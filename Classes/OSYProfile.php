@@ -41,7 +41,10 @@ class OSYProfile
         }
 
         if ($file['error'] !== UPLOAD_ERR_OK) {
-            throw new Exception("Upload error: " . $file['error']);
+            if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
+                throw new Exception("The uploaded file exceeds the server upload limit. Please choose a smaller file.");
+            }
+            throw new Exception("The file could not be uploaded (error " . $file['error'] . "). Please try again.");
         }
 
         if (!is_uploaded_file($file['tmp_name'])) {

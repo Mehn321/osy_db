@@ -115,8 +115,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
         if (empty($password)) {
             $errors[] = 'Password is required.';
-        } elseif (strlen($password) < 12) {
-            $errors[] = 'Password must be at least 12 characters and include letters, numbers, and symbols.';
+        } elseif (strlen($password) < 12 || !preg_match('/[A-Z]/', $password) || !preg_match('/[a-z]/', $password) || !preg_match('/[0-9]/', $password) || !preg_match('/[^A-Za-z0-9]/', $password)) {
+            $errors[] = 'Password must be at least 12 characters and include uppercase and lowercase letters, a number, and a symbol.';
         }
 
         if ($password !== $confirmPassword) {
@@ -181,6 +181,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         $idUploadFile = null;
         $profileImageUploadFile = null;
         $certificationUploadFile = null;
+        $uploadErrorMessage = static function (string $document, int $uploadError): string {
+            if ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE) {
+                return $document . ' exceeds the server upload limit. Please choose a smaller file.';
+            }
+            return 'Error uploading ' . $document . '.';
+        };
 
         if (!empty($_FILES['govt_id_image']['name']) || !empty($_FILES['profile_image']['name']) || !empty($_FILES['certification_file']['name'])) {
             // At least one document must be uploaded
@@ -194,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                         $errors[] = 'Government ID number is required when uploading ID.';
                     }
                 } elseif ($_FILES['govt_id_image']['error'] !== UPLOAD_ERR_NO_FILE) {
-                    $errors[] = 'Error uploading government ID image.';
+                    $errors[] = $uploadErrorMessage('government ID image', (int) $_FILES['govt_id_image']['error']);
                 }
             }
 
@@ -202,7 +208,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 if ($_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
                     $profileImageUploadFile = $_FILES['profile_image'];
                 } elseif ($_FILES['profile_image']['error'] !== UPLOAD_ERR_NO_FILE) {
-                    $errors[] = 'Error uploading profile image.';
+                    $errors[] = $uploadErrorMessage('profile image', (int) $_FILES['profile_image']['error']);
                 }
             }
 
@@ -210,7 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 if ($_FILES['certification_file']['error'] === UPLOAD_ERR_OK) {
                     $certificationUploadFile = $_FILES['certification_file'];
                 } elseif ($_FILES['certification_file']['error'] !== UPLOAD_ERR_NO_FILE) {
-                    $errors[] = 'Error uploading certification document.';
+                    $errors[] = $uploadErrorMessage('certification document', (int) $_FILES['certification_file']['error']);
                 }
             }
         } else {
@@ -444,7 +450,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                 </h3>
                                 <div class="space-y-4">
                                     <div>
-                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Username</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Username <span class="text-red-600" aria-hidden="true">*</span></label>
                                         <input type="text" name="username"
                                             value="<?php echo htmlspecialchars($username); ?>" required
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -452,7 +458,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     </div>
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Email
-                                            Address</label>
+                                            Address <span class="text-red-600" aria-hidden="true">*</span></label>
                                         <input type="email" name="email" value="<?php echo htmlspecialchars($email); ?>"
                                             required
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -460,16 +466,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     </div>
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Password</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Password <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <div class="relative">
                                                 <input type="password" name="password" required
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                    placeholder="6+ characters">
+                                                    placeholder="12+ characters">
                                                 <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                                             </div>
+                                            <p class="text-xs text-slate-500 mt-1">Required: at least 12 characters, with uppercase and lowercase letters, a number, and a symbol.</p>
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Confirm Password</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Confirm Password <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <div class="relative">
                                                 <input type="password" name="confirm_password" required
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -491,7 +498,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">First Name
-                                                *</label>
+                                                <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <input type="text" name="first_name"
                                                 value="<?php echo htmlspecialchars($firstName); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -505,7 +512,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Last Name
-                                                *</label>
+                                                <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <input type="text" name="last_name"
                                                 value="<?php echo htmlspecialchars($lastName); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -525,7 +532,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div class="grid grid-cols-3 gap-4">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Gender
-                                                *</label>
+                                                <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <select name="gender" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <option value="">Select gender</option>
@@ -540,14 +547,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Date of Birth
-                                                *</label>
+                                                <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <input type="date" name="date_of_birth"
                                                 value="<?php echo htmlspecialchars($dateOfBirth); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 onchange="updateAge()">
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Age *</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Age <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <input type="number" name="age"
                                                 value="<?php echo htmlspecialchars($age); ?>" readonly
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -557,7 +564,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Civil Status
-                                                *</label>
+                                                <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <select name="civil_status" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <option value="">Select status</option>
@@ -577,7 +584,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Educational
-                                                Attainment *</label>
+                                                Attainment <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <?php $educationLevels = $ref->getByCategory('education_level'); ?>
                                             <select name="education_level" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -594,7 +601,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Phone Number
-                                                *</label>
+                                                <span class="text-red-600" aria-hidden="true">*</span></label>
                                             <input type="tel" name="phone"
                                                 value="<?php echo htmlspecialchars($phone); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -707,7 +714,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                             <div class="border-t border-slate-200 pt-6">
                                 <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                                     <span class="material-symbols-outlined text-blue-700">id_card</span>
-                                    Document Verification (Required)
+                                    Document Verification <span class="text-red-600" aria-hidden="true">*</span>
                                 </h3>
                                 <p class="text-sm text-slate-600 mb-4">Upload at least one document for identity
                                     verification. You can upload a government ID or certificate of residency.</p>
@@ -861,9 +868,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
                                         <input type="checkbox" name="data_privacy_accepted"
                                             <?php echo $dataPrivacyAccepted ? 'checked' : ''; ?>
+                                            required
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
-                                            <strong>I acknowledge and consent</strong> to the collection, processing,
+                                            <strong>I acknowledge and consent <span class="text-red-600" aria-hidden="true">*</span></strong> to the collection, processing,
                                             and sharing of my personal data as described in the Data Privacy Notice
                                             above. I understand that my data will be used for youth profiling,
                                             opportunity matching, and employment services in accordance with RA 10173.
@@ -874,9 +882,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
                                         <input type="checkbox" name="consent_accepted"
                                             <?php echo $consentAccepted ? 'checked' : ''; ?>
+                                            required
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
-                                            <strong>I understand and accept</strong> the terms and conditions of the
+                                            <strong>I understand and accept <span class="text-red-600" aria-hidden="true">*</span></strong> the terms and conditions of the
                                             Youth Profiling System. I confirm that the information I provided is
                                             accurate and complete. I will not be able to access the system until my SK
                                             Chairman verifies and approves my registration.
@@ -892,7 +901,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <span class="material-symbols-outlined">check_circle</span>
                                     Submit Registration
                                 </button>
-                                <a href="login.php"
+                                <a href="login.php" onclick="return confirm('Leave registration? Any information you entered will be lost.');"
                                     class="flex-1 rounded-2xl border border-slate-200 text-slate-700 px-6 py-3 text-sm font-semibold hover:bg-slate-50 transition flex items-center justify-center gap-2">
                                     <span class="material-symbols-outlined">arrow_back</span>
                                     Back to Login

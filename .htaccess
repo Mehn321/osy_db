@@ -21,3 +21,10 @@
 
 # Prevent directory listing
 Options -Indexes
+
+# Support the application's 5 MB file limit, including multi-file signup uploads.
+<IfModule mod_php.c>
+    php_value upload_max_filesize 10M
+    php_value post_max_size 32M
+    php_value max_file_uploads 10
+</IfModule>

@@ -28,18 +28,34 @@ $basePath = $basePath === '/' ? '' : $basePath;
                     },
                     keyframes: {
                         blob: {
-                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
-                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
-                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
-                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '0%': {
+                                transform: 'translate(0px, 0px) scale(1)'
+                            },
+                            '33%': {
+                                transform: 'translate(30px, -50px) scale(1.1)'
+                            },
+                            '66%': {
+                                transform: 'translate(-20px, 20px) scale(0.9)'
+                            },
+                            '100%': {
+                                transform: 'translate(0px, 0px) scale(1)'
+                            },
                         },
                         shimmer: {
-                            from: { backgroundPosition: '200% 0' },
-                            to: { backgroundPosition: '-200% 0' },
+                            from: {
+                                backgroundPosition: '200% 0'
+                            },
+                            to: {
+                                backgroundPosition: '-200% 0'
+                            },
                         },
                         float: {
-                            '0%, 100%': { transform: 'translateY(0)' },
-                            '50%': { transform: 'translateY(-20px)' },
+                            '0%, 100%': {
+                                transform: 'translateY(0)'
+                            },
+                            '50%': {
+                                transform: 'translateY(-20px)'
+                            },
                         }
                     }
                 }
@@ -217,7 +233,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
             <div class="flex items-center gap-3 px-2 py-4 mb-6">
                 <img src="<?php echo $basePath; ?>/assets/images/logo.svg" alt="Panaon KK logo" class="w-10 h-10 rounded-lg object-contain shadow-lg">
                 <div>
-                    <h1 class="font-bold text-white leading-tight text-sm">Panaon KK</h1>
+                    <h1 class="font-bold text-white leading-tight text-lg">Panaon KK</h1>
                     <p class="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-widest mt-1">Youth Registry</p>
                 </div>
             </div>

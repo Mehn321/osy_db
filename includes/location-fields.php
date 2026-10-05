@@ -31,7 +31,7 @@ $purokId = $fieldPrefix . 'purok';
 ?>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 location-cascade" data-barangays="<?php echo htmlspecialchars(json_encode(array_values($barangays)), ENT_QUOTES, 'UTF-8'); ?>">
     <div>
-        <label class="<?php echo $labelClassLoc; ?>" for="<?php echo htmlspecialchars($provinceId); ?>">Province *</label>
+        <label class="<?php echo $labelClassLoc; ?>" for="<?php echo htmlspecialchars($provinceId); ?>">Province <span class="text-red-600" aria-hidden="true">*</span></label>
         <select name="province" id="<?php echo htmlspecialchars($provinceId); ?>" required class="<?php echo $inputClass; ?> loc-province">
             <option value="">Select province</option>
             <?php foreach (Location::provinces() as $provinceOption): ?>
@@ -40,7 +40,7 @@ $purokId = $fieldPrefix . 'purok';
         </select>
     </div>
     <div>
-        <label class="<?php echo $labelClassLoc; ?>" for="<?php echo htmlspecialchars($municipalityId); ?>">Municipality *</label>
+        <label class="<?php echo $labelClassLoc; ?>" for="<?php echo htmlspecialchars($municipalityId); ?>">Municipality <span class="text-red-600" aria-hidden="true">*</span></label>
         <select name="municipality" id="<?php echo htmlspecialchars($municipalityId); ?>" required class="<?php echo $inputClass; ?> loc-municipality">
             <option value="">Select municipality</option>
             <?php foreach (Location::municipalities($selectedProvince) as $muniOption): ?>
@@ -49,7 +49,7 @@ $purokId = $fieldPrefix . 'purok';
         </select>
     </div>
     <div>
-        <label class="<?php echo $labelClassLoc; ?>" for="<?php echo htmlspecialchars($barangayId); ?>">Barangay *</label>
+        <label class="<?php echo $labelClassLoc; ?>" for="<?php echo htmlspecialchars($barangayId); ?>">Barangay <span class="text-red-600" aria-hidden="true">*</span></label>
         <?php if ($lockBarangay): ?>
             <input type="text" value="<?php echo htmlspecialchars($lockBarangay); ?>" disabled class="<?php echo $inputClass; ?>">
             <input type="hidden" name="barangay" value="<?php echo htmlspecialchars($lockBarangay); ?>">
@@ -63,7 +63,7 @@ $purokId = $fieldPrefix . 'purok';
         <?php endif; ?>
     </div>
     <div>
-        <label class="<?php echo $labelClassLoc; ?>" for="<?php echo htmlspecialchars($purokId); ?>">Purok<?php echo $purokRequired ? ' *' : ''; ?></label>
+        <label class="<?php echo $labelClassLoc; ?>" for="<?php echo htmlspecialchars($purokId); ?>">Purok<?php if ($purokRequired): ?> <span class="text-red-600" aria-hidden="true">*</span><?php endif; ?></label>
         <input type="text" name="purok" id="<?php echo htmlspecialchars($purokId); ?>" maxlength="255" <?php echo $purokRequired ? 'required' : ''; ?> value="<?php echo htmlspecialchars($selectedPurok); ?>" placeholder="Enter your purok" class="<?php echo $inputClass; ?>">
     </div>
 </div>
