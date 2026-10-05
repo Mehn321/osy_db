@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Cascading province → municipality → barangay selects, plus a manual purok field.
  *
@@ -68,58 +69,64 @@ $purokId = $fieldPrefix . 'purok';
     </div>
 </div>
 <script>
-(function() {
-    if (window.osyLocationCascadeBound) {
-        document.querySelectorAll('.location-cascade:not([data-bound])').forEach(function(root) {
-            root.setAttribute('data-bound', '1');
-        });
-        return;
-    }
-    window.osyLocationCascadeBound = true;
-    const municipalities = { 'Misamis Occidental': ['Panaon'] };
-    function bindCascade(root) {
-        const province = root.querySelector('.loc-province');
-        const municipality = root.querySelector('.loc-municipality');
-        const barangay = root.querySelector('.loc-barangay');
-        if (!province || !municipality) return;
-        const barangayList = JSON.parse(root.getAttribute('data-barangays') || '[]');
-        function fillSelect(select, items, placeholder, selected) {
-            if (!select) return;
-            const current = selected || select.value;
-            select.innerHTML = '';
-            const empty = document.createElement('option');
-            empty.value = '';
-            empty.textContent = placeholder;
-            select.appendChild(empty);
-            items.forEach(function(item) {
-                const opt = document.createElement('option');
-                opt.value = item;
-                opt.textContent = item;
-                if (item === current) opt.selected = true;
-                select.appendChild(opt);
+    (function() {
+        if (window.osyLocationCascadeBound) {
+            document.querySelectorAll('.location-cascade:not([data-bound])').forEach(function(root) {
+                root.setAttribute('data-bound', '1');
             });
-            select.disabled = items.length === 0;
+            return;
         }
-        function onProvinceChange() {
-            fillSelect(municipality, municipalities[province.value] || [], 'Select municipality', municipality.value);
-            onMunicipalityChange();
-        }
-        function onMunicipalityChange() {
-            if (barangay) {
-                fillSelect(barangay, municipality.value ? barangayList : [], 'Select barangay', barangay.value);
+        window.osyLocationCascadeBound = true;
+        const municipalities = {
+            'Misamis Occidental': ['Panaon']
+        };
+
+        function bindCascade(root) {
+            const province = root.querySelector('.loc-province');
+            const municipality = root.querySelector('.loc-municipality');
+            const barangay = root.querySelector('.loc-barangay');
+            if (!province || !municipality) return;
+            const barangayList = JSON.parse(root.getAttribute('data-barangays') || '[]');
+
+            function fillSelect(select, items, placeholder, selected) {
+                if (!select) return;
+                const current = selected || select.value;
+                select.innerHTML = '';
+                const empty = document.createElement('option');
+                empty.value = '';
+                empty.textContent = placeholder;
+                select.appendChild(empty);
+                items.forEach(function(item) {
+                    const opt = document.createElement('option');
+                    opt.value = item;
+                    opt.textContent = item;
+                    if (item === current) opt.selected = true;
+                    select.appendChild(opt);
+                });
+                select.disabled = items.length === 0;
+            }
+
+            function onProvinceChange() {
+                fillSelect(municipality, municipalities[province.value] || [], 'Select municipality', municipality.value);
+                onMunicipalityChange();
+            }
+
+            function onMunicipalityChange() {
+                if (barangay) {
+                    fillSelect(barangay, municipality.value ? barangayList : [], 'Select barangay', barangay.value);
+                }
+            }
+            province.addEventListener('change', onProvinceChange);
+            municipality.addEventListener('change', onMunicipalityChange);
+            if (!municipality.value) {
+                onProvinceChange();
+            } else if (barangay && !barangay.value) {
+                onMunicipalityChange();
             }
         }
-        province.addEventListener('change', onProvinceChange);
-        municipality.addEventListener('change', onMunicipalityChange);
-        if (!municipality.value) {
-            onProvinceChange();
-        } else if (barangay && !barangay.value) {
-            onMunicipalityChange();
-        }
-    }
-    document.querySelectorAll('.location-cascade:not([data-bound])').forEach(function(root) {
-        root.setAttribute('data-bound', '1');
-        bindCascade(root);
-    });
-})();
+        document.querySelectorAll('.location-cascade:not([data-bound])').forEach(function(root) {
+            root.setAttribute('data-bound', '1');
+            bindCascade(root);
+        });
+    })();
 </script>

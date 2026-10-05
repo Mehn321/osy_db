@@ -1,28 +1,31 @@
 <FilesMatch "\.(txt|log|sql|ini|example\.php|example)$">
-    <IfModule mod_authz_core.c>
-        Require all denied
-    </IfModule>
-    <IfModule !mod_authz_core.c>
-        Order deny,allow
-        Deny from all
-    </IfModule>
+<IfModule mod_authz_core.c>
+Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+Order deny,allow
+Deny from all
+</IfModule>
 </FilesMatch>
 
 # Protect setup and debug scripts
-<FilesMatch "^(CSRF_DIAGNOSTIC\.php|FEATURE_TEST_RUNNER\.php|TEST_SUITE\.php|create_db\.php|create_matches_table\.php|migrate.*\.php|run_mig\.php|run_migrations\.php|seed_.*\.php|send_sms_.*\.php|setup_.*\.php|sms_.*\.php|test-.*\.html|test_.*\.php|check_tables\.php)$">
-    <IfModule mod_authz_core.c>
-        Require all denied
-    </IfModule>
-    <IfModule !mod_authz_core.c>
-        Order deny,allow
-        Deny from all
-    </IfModule>
+
+<FilesMatch "^(CSRF*DIAGNOSTIC\.php|FEATURE_TEST_RUNNER\.php|TEST_SUITE\.php|create_db\.php|create_matches_table\.php|migrate.\*\.php|run_mig\.php|run_migrations\.php|seed*._\.php|send*sms*._\.php|setup*.\*\.php|sms*._\.php|test-._\.html|test\_.\*\.php|check_tables\.php)$">
+<IfModule mod_authz_core.c>
+Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+Order deny,allow
+Deny from all
+</IfModule>
 </FilesMatch>
 
 # Prevent directory listing
+
 Options -Indexes
 
 # Support the application's 5 MB file limit, including multi-file signup uploads.
+
 <IfModule mod_php.c>
     php_value upload_max_filesize 10M
     php_value post_max_size 32M

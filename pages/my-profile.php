@@ -408,7 +408,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
     <?php endif; ?>
 
     <?php if ($isEditing): ?>
-        <form method="POST" enctype="multipart/form-data" class="space-y-6">
+        <form id="profileEditForm" method="POST" enctype="multipart/form-data" class="space-y-6">
             <input type="hidden" name="update_profile" value="1">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
 
@@ -422,14 +422,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                         <div class="w-36 h-36 mx-auto rounded-full overflow-hidden border-4 border-white shadow-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
                             <?php if ($photoSrc): ?>
                                 <img id="profilePhotoPreview" src="<?php echo htmlspecialchars($photoSrc); ?>" alt="Profile photo" class="w-full h-full object-cover">
+                                <span id="profilePhotoPlaceholder" class="material-symbols-outlined text-5xl text-slate-400 hidden" aria-hidden="true">person</span>
                             <?php else: ?>
-                                <img id="profilePhotoPreview" src="" alt="" class="w-full h-full object-cover hidden">
-                                <span id="profilePhotoPlaceholder" class="material-symbols-outlined text-5xl text-slate-400">person</span>
+                                <img id="profilePhotoPreview" alt="Profile photo" class="w-full h-full object-cover hidden">
+                                <span id="profilePhotoPlaceholder" class="material-symbols-outlined text-5xl text-slate-400" aria-hidden="true">person</span>
                             <?php endif; ?>
                         </div>
                         <label class="<?php echo $labelClass; ?> mt-4">Profile photo</label>
                         <input type="file" name="profile_image" id="profileImageInput" accept="image/jpeg,image/png,image/gif" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
-                        <p class="mt-1 text-[11px] text-slate-500">JPG, PNG, or GIF. Max 5MB.</p>
+                        <p class="mt-1 text-[11px] text-slate-500">JPG, PNG, or GIF. Maximum file size: 5 MB.</p>
                     </div>
                     <div class="space-y-5">
                         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -609,6 +610,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                     <div>
                         <label class="<?php echo $labelClass; ?>">Update government ID file</label>
                         <input type="file" name="govt_id_image" accept="image/jpeg,image/png,image/gif,application/pdf" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
+                        <p class="mt-1 text-xs text-slate-500">Maximum file size: 5 MB.</p>
                         <?php if (!empty($profile['govt_id_image'])): ?>
                             <a href="youth-document.php?type=govt_id&profile_id=<?php echo intval($profile['id']); ?>" target="_blank" class="inline-flex items-center gap-1 mt-2 text-sm font-semibold text-blue-700 hover:text-blue-800">
                                 <span class="material-symbols-outlined text-base">open_in_new</span> View current ID
@@ -620,6 +622,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                     <div>
                         <label class="<?php echo $labelClass; ?>">Update certification / supporting document</label>
                         <input type="file" name="certification_file[]" accept="image/jpeg,image/png,image/gif,application/pdf" multiple class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
+                        <p class="mt-1 text-xs text-slate-500">Maximum file size: 5 MB per file.</p>
                         <?php if (!empty($profile['identity_document_path'])): ?>
                             <p class="mt-2 text-xs text-slate-500">Select one or more files to replace the current documents.</p>
                         <?php else: ?>
@@ -631,9 +634,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
 
             <div class="sticky bottom-4 z-20 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur rounded-2xl border border-slate-200 dark:border-slate-700 p-4 shadow-lg">
                 <a href="my-profile.php" class="px-6 py-3 bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-white rounded-xl font-bold text-sm text-center">Cancel</a>
-                <button type="submit" class="px-6 py-3 bg-blue-900 hover:bg-blue-800 text-white rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2">
-                    <span class="material-symbols-outlined text-base">save</span>
-                    Save all changes
+                <button id="saveProfileButton" type="submit" class="px-6 py-3 bg-blue-900 hover:bg-blue-800 text-white rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2">
+                    <span id="saveProfileIcon" class="material-symbols-outlined text-base">save</span>
+                    <span id="saveProfileSpinner" class="hidden h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true"></span>
+                    <span id="saveProfileButtonText" aria-live="polite">Save all changes</span>
                 </button>
             </div>
         </form>
@@ -875,6 +879,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
             var photoInput = document.getElementById('profileImageInput');
             var preview = document.getElementById('profilePhotoPreview');
             var placeholder = document.getElementById('profilePhotoPlaceholder');
+            var editForm = document.getElementById('profileEditForm');
+            var saveButton = document.getElementById('saveProfileButton');
+            var saveButtonText = document.getElementById('saveProfileButtonText');
+            var saveIcon = document.getElementById('saveProfileIcon');
+            var saveSpinner = document.getElementById('saveProfileSpinner');
+
+            if (editForm && saveButton) {
+                editForm.addEventListener('submit', function() {
+                    saveButton.disabled = true;
+                    saveButton.classList.add('opacity-70', 'cursor-not-allowed');
+                    if (saveButtonText) saveButtonText.textContent = 'Saving profile...';
+                    if (saveIcon) saveIcon.classList.add('hidden');
+                    if (saveSpinner) saveSpinner.classList.remove('hidden');
+                });
+            }
+
             if (photoInput && preview) {
                 photoInput.addEventListener('change', function() {
                     var file = photoInput.files && photoInput.files[0];
@@ -941,15 +961,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                         updateInput('govt_id_number', profile.govt_id_number);
 
                         var photoSrc = data.photoSrc;
-                        if (photoSrc) {
-                            var preview = document.getElementById('profilePhotoPreview');
-                            var placeholder = document.getElementById('profilePhotoPlaceholder');
-                            if (preview) {
+                        var preview = document.getElementById('profilePhotoPreview');
+                        var placeholder = document.getElementById('profilePhotoPlaceholder');
+                        if (preview) {
+                            if (photoSrc) {
                                 preview.src = photoSrc;
                                 preview.classList.remove('hidden');
-                            }
-                            if (placeholder) {
-                                placeholder.classList.add('hidden');
+                                if (placeholder) placeholder.classList.add('hidden');
+                            } else {
+                                preview.removeAttribute('src');
+                                preview.classList.add('hidden');
+                                if (placeholder) placeholder.classList.remove('hidden');
                             }
                         }
                     } else {

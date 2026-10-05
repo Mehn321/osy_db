@@ -297,7 +297,7 @@ if ($user->isLoggedIn()) {
                     <div class="space-y-2">
                         <label class="block text-sm font-bold text-slate-700">Proof of Legitimacy <span class="text-red-600" aria-hidden="true">*</span></label>
                         <input type="file" name="provider_document" accept="application/pdf,image/png,image/jpeg" required class="w-full text-sm text-slate-900">
-                        <p class="text-xs text-slate-500">Upload a business permit, training certification, or other valid document (PDF, JPEG, PNG).</p>
+                        <p class="text-xs text-slate-500">Upload a business permit, training certification, or other valid document (PDF, JPEG, PNG). Maximum file size: 5 MB.</p>
                     </div>
 
                     <!-- Submit Button -->

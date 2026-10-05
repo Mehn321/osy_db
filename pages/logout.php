@@ -40,12 +40,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Confirm Sign Out - Panaon KK</title>
     <script src="../assets/js/tailwind.js"></script>
 </head>
+
 <body class="min-h-screen bg-slate-100 flex items-center justify-center p-6 text-slate-900">
     <main class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
         <h1 class="text-2xl font-bold">Sign out?</h1>
@@ -59,4 +61,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </main>
 </body>
+
 </html>

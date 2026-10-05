@@ -450,7 +450,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                 </h3>
                                 <div class="space-y-4">
                                     <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Username <span class="text-red-600" aria-hidden="true">*</span></label>
+                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Username <span class="text-red-600" aria-hidden="true">*</span></label>
                                         <input type="text" name="username"
                                             value="<?php echo htmlspecialchars($username); ?>" required
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -675,7 +675,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                             accept="image/jpeg,image/png,image/gif,application/pdf"
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                         <p class="text-xs text-slate-500 mt-1">Upload your certification file if
-                                            available. Accepted: JPG, PNG, GIF, PDF (Max 5MB).</p>
+                                            available. Accepted: JPG, PNG, GIF, PDF (maximum 5 MB).</p>
                                     </div>
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Reason Not in
@@ -770,7 +770,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                                     accept="image/jpeg,image/png,image/gif"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <p class="text-xs text-slate-500 mt-1">Accepted: JPEG, PNG, GIF (Max
-                                                    5MB)</p>
+                                                    5 MB)</p>
                                             </div>
                                         </div>
                                     </div>
@@ -799,7 +799,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                                     accept="image/jpeg,image/png,image/gif"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <p class="text-xs text-slate-500 mt-1">Clear photo of Certificate of
-                                                    Residency or recent portrait photo</p>
+                                                    Residency or recent portrait photo. Maximum file size: 5 MB.</p>
                                             </div>
                                         </div>
                                     </div>
