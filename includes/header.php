@@ -17,13 +17,42 @@ $basePath = $basePath === '/' ? '' : $basePath;
     <script src="<?php echo $basePath; ?>/assets/js/tailwind.js"></script>
     <script>
         tailwind.config = {
-            darkMode: 'class'
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    animation: {
+                        'blob': 'blob 7s infinite',
+                        'shimmer': 'shimmer 2s linear infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                        },
+                        shimmer: {
+                            from: { backgroundPosition: '200% 0' },
+                            to: { backgroundPosition: '-200% 0' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        }
+                    }
+                }
+            }
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
     <link href="<?php echo $basePath; ?>/assets/css/design-system.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script src="<?php echo $basePath; ?>/assets/js/auto-filter.js"></script>
     <script src="<?php echo $basePath; ?>/assets/js/profile-modal.js"></script>
     <style>
@@ -232,6 +261,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'My Job Openings',    'icon' => 'work',               'path' => 'my-job-openings.php'],
                         ['name' => 'Skills Matching',    'icon' => 'psychology',         'path' => 'matching.php'],
+                        ['name' => 'Reports',            'icon' => 'bar_chart',          'path' => 'provider-reports.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'training_provider') {
@@ -239,6 +269,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'My Programs',        'icon' => 'school',             'path' => 'my-training-programs.php'],
                         ['name' => 'Program Applicants', 'icon' => 'groups',             'path' => 'opportunity-applications.php'],
+                        ['name' => 'Reports',            'icon' => 'bar_chart',          'path' => 'provider-reports.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'youth') {

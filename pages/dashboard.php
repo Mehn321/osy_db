@@ -38,29 +38,27 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 <!-- Charts Row -->
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
     <div class="lg:col-span-2 bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <div class="flex justify-between items-center mb-8">
+        <div class="flex justify-between items-center mb-4">
             <h4 class="text-lg font-bold text-slate-900 dark:text-white">Skill Category Distribution</h4>
             <a href="reports.php" class="text-sm font-semibold text-blue-900 dark:text-blue-400 flex items-center gap-1 hover:underline">View Full Report <span class="material-symbols-outlined text-sm">arrow_forward</span></a>
         </div>
-        <div id="skillChart" class="flex items-end gap-3 sm:gap-6 h-80 pt-10 px-2">
-            <!-- Skeleton bars -->
+        <div id="skillChart" class="w-full h-80">
+            <!-- Skeleton bars while loading -->
+            <div class="w-full h-full flex items-end gap-3 px-2 pb-6">
             <?php foreach ([60,90,45,70,55,40,80,35] as $h): ?>
-            <div class="flex-1 flex flex-col items-center gap-4 min-w-[40px]">
-                <div class="skeleton-pulse w-full rounded-t-xl" style="height:<?= $h ?>%;"></div>
-                <div class="skeleton-pulse h-3 w-10 rounded"></div>
-            </div>
+                <div class="flex-1 flex flex-col items-center gap-4 min-w-[40px]">
+                    <div class="skeleton-pulse w-full rounded-t-xl" style="height:<?= $h ?>%;"></div>
+                    <div class="skeleton-pulse h-3 w-10 rounded"></div>
+                </div>
             <?php endforeach; ?>
+            </div>
         </div>
     </div>
     <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <h4 class="text-lg font-bold text-slate-900 dark:text-white mb-8">OSY Status</h4>
-        <div id="statusBreakdown" class="space-y-4">
-            <?php foreach (['Active/Profiling','In Training','Employed'] as $_): ?>
-            <div class="flex items-center justify-between">
-                <div class="skeleton-pulse h-4 w-28 rounded"></div>
-                <div class="skeleton-pulse h-4 w-8 rounded"></div>
-            </div>
-            <?php endforeach; ?>
+        <h4 class="text-lg font-bold text-slate-900 dark:text-white mb-4">OSY Status</h4>
+        <div id="statusBreakdown" class="w-full h-64 flex justify-center items-center">
+            <!-- Skeleton circle -->
+            <div class="skeleton-pulse w-48 h-48 rounded-full"></div>
         </div>
     </div>
 </div>
@@ -293,41 +291,62 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                         </div>`).join('');
                 }
 
-                // Skill chart
+                // Skill chart (ApexCharts)
                 const skills = data.skill_distribution || [];
                 const skillEl = document.getElementById('skillChart');
                 if (skillEl && skills.length) {
-                    const max = Math.max(...skills.map(s => +s.count), 1);
-                    skillEl.innerHTML = skills.map(s => {
-                        const pct = (s.count / max) * 100;
-                        const name = s.primary_skill;
-                        const disp = name.length > 12 ? name.slice(0,10)+'..' : name;
-                        return `<div class="flex-1 flex flex-col items-center gap-4 group min-w-[40px]">
-                            <div class="w-full bg-blue-600/20 dark:bg-blue-900/40 rounded-t-xl relative hover:bg-blue-600/40" style="height:${pct}%;">
-                                <div class="absolute -top-10 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[11px] font-bold py-1.5 px-3 rounded-lg opacity-0 group-hover:opacity-100 pointer-events-none z-10 whitespace-nowrap">${name}: ${s.count}</div>
-                            </div>
-                            <span class="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 text-center">${disp}</span>
-                        </div>`;
-                    }).join('');
+                    skillEl.innerHTML = '';
+                    const options = {
+                        series: [{
+                            name: 'Youth Count',
+                            data: skills.map(s => Number(s.count))
+                        }],
+                        chart: {
+                            type: 'bar',
+                            height: 320,
+                            toolbar: { show: false },
+                            fontFamily: 'Inter, sans-serif',
+                            background: 'transparent'
+                        },
+                        colors: ['#00288e'],
+                        plotOptions: {
+                            bar: { borderRadius: 4, horizontal: false, columnWidth: '40%' }
+                        },
+                        dataLabels: { enabled: false },
+                        xaxis: {
+                            categories: skills.map(s => s.primary_skill.length > 15 ? s.primary_skill.slice(0,12)+'...' : s.primary_skill),
+                            labels: { style: { colors: '#64748b', fontSize: '11px', fontWeight: 600 } }
+                        },
+                        yaxis: {
+                            labels: { style: { colors: '#64748b', fontSize: '11px', fontWeight: 600 } }
+                        },
+                        grid: { borderColor: '#e2e8f0', strokeDashArray: 4 },
+                        theme: { mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light' }
+                    };
+                    const chart = new ApexCharts(skillEl, options);
+                    chart.render();
                 }
 
-                // Status breakdown
+                // Status breakdown (ApexCharts)
                 const statusEl = document.getElementById('statusBreakdown');
                 if (statusEl) {
-                    const rows = [
-                        { label:'Active/Profiling', color:'bg-blue-900', val: s.active_osy },
-                        { label:'In Training',      color:'bg-orange-400', val: '—' },
-                        { label:'Employed',         color:'bg-green-500', val: s.employed_osy },
-                    ];
-                    // find in-training from status_distribution
+                    statusEl.innerHTML = '';
                     const dist = data.status_distribution || [];
-                    const inTr = dist.find(d => d.status === 'In Training');
-                    rows[1].val = inTr ? inTr.count : 0;
-                    statusEl.innerHTML = rows.map(r => `
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full ${r.color}"></span><span class="text-sm font-medium text-slate-700 dark:text-slate-300">${r.label}</span></div>
-                            <span class="text-sm font-bold text-slate-900 dark:text-white">${r.val}</span>
-                        </div>`).join('');
+                    const inTr = dist.find(d => d.status === 'In Training') ? Number(dist.find(d => d.status === 'In Training').count) : 0;
+                    
+                    const options = {
+                        series: [Number(s.active_osy) || 0, inTr || 0, Number(s.employed_osy) || 0],
+                        chart: { type: 'donut', height: 260, fontFamily: 'Inter, sans-serif', background: 'transparent' },
+                        labels: ['Active/Profiling', 'In Training', 'Employed'],
+                        colors: ['#1e3a8a', '#fb923c', '#22c55e'],
+                        plotOptions: { pie: { donut: { size: '70%', labels: { show: true, name: { show: true }, value: { show: true } } } } },
+                        dataLabels: { enabled: false },
+                        legend: { position: 'bottom', fontSize: '13px', markers: { radius: 12 }, itemMargin: { horizontal: 10, vertical: 5 } },
+                        stroke: { show: false },
+                        theme: { mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light' }
+                    };
+                    const chart2 = new ApexCharts(statusEl, options);
+                    chart2.render();
                 }
 
                 // Recent registrations

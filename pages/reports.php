@@ -315,9 +315,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             <h3 class="font-bold text-slate-900 dark:text-white mb-2">Youth Profiles by Type</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">Distribution of youth profile registrations</p>
         </div>
-        <div class="relative h-[250px] w-full flex items-center justify-center">
-            <canvas id="chart-profile-types"></canvas>
-        </div>
+        <div class="relative h-[250px] w-full flex items-center justify-center" id="chart-profile-types"></div>
     </div>
 
     <!-- Chart 2: Employment Status -->
@@ -326,9 +324,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             <h3 class="font-bold text-slate-900 dark:text-white mb-2">Employment Status</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">Current employment status breakdown</p>
         </div>
-        <div class="relative h-[250px] w-full flex items-center justify-center">
-            <canvas id="chart-employment-status"></canvas>
-        </div>
+        <div class="relative h-[250px] w-full flex items-center justify-center" id="chart-employment-status"></div>
     </div>
 
     <!-- Chart 3: Monthly Registrations -->
@@ -337,9 +333,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             <h3 class="font-bold text-slate-900 dark:text-white mb-2">Registrations Over Time</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">Monthly trend of profile registrations</p>
         </div>
-        <div class="relative h-[250px] w-full flex items-center justify-center">
-            <canvas id="chart-monthly-registrations"></canvas>
-        </div>
+        <div class="relative h-[250px] w-full flex items-center justify-center" id="chart-monthly-registrations"></div>
     </div>
 </div>
 
@@ -520,8 +514,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
 
         function renderCharts(data) {
             // Destroy existing if any
-            Object.keys(charts).forEach(key => charts[key].destroy());
-
+            Object.keys(charts).forEach(key => { if(charts[key]) charts[key].destroy(); });
             
             if (data.stats) {
                 document.getElementById('stat_total_matches').textContent = data.stats.total_matches_made;
@@ -534,94 +527,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                 document.getElementById('profilingCountPlural').textContent = data.profilingCount === 1 ? '' : 's';
             }
 
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+
             // 1. Profile Types Chart
             const typeLabels = data.profile_types.map(item => item.type);
             const typeCounts = data.profile_types.map(item => item.count);
-            const ctxTypes = document.getElementById('chart-profile-types')?.getContext('2d');
-            if (ctxTypes) {
-                charts.profileTypes = new Chart(ctxTypes, {
-                    type: 'bar',
-                    data: {
-                        labels: typeLabels,
-                        datasets: [{
-                            label: 'Profiles',
-                            data: typeCounts,
-                            backgroundColor: '#1d4ed8',
-                            borderRadius: 6
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                ticks: {
-                                    precision: 0
-                                }
-                            }
-                        }
-                    }
+            const elTypes = document.getElementById('chart-profile-types');
+            if (elTypes) {
+                charts.profileTypes = new ApexCharts(elTypes, {
+                    series: [{ name: 'Profiles', data: typeCounts }],
+                    chart: { type: 'bar', height: 250, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
+                    colors: ['#1d4ed8'],
+                    plotOptions: { bar: { borderRadius: 4, horizontal: false, columnWidth: '45%' } },
+                    dataLabels: { enabled: false },
+                    xaxis: { categories: typeLabels, labels: { style: { colors: textColor } } },
+                    yaxis: { labels: { style: { colors: textColor } } },
+                    grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
+                    theme: { mode: isDark ? 'dark' : 'light' }
                 });
+                charts.profileTypes.render();
             }
 
             // 2. Employment Status Chart
             const statusLabels = data.employment_status.map(item => item.status);
             const statusCounts = data.employment_status.map(item => item.count);
-            const ctxStatus = document.getElementById('chart-employment-status')?.getContext('2d');
-            if (ctxStatus) {
-                charts.employmentStatus = new Chart(ctxStatus, {
-                    type: 'doughnut',
-                    data: {
-                        labels: statusLabels,
-                        datasets: [{
-                            data: statusCounts,
-                            backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#8b5cf6']
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                position: 'bottom'
-                            }
-                        }
-                    }
+            const elStatus = document.getElementById('chart-employment-status');
+            if (elStatus) {
+                charts.employmentStatus = new ApexCharts(elStatus, {
+                    series: statusCounts,
+                    labels: statusLabels,
+                    chart: { type: 'donut', height: 250, fontFamily: 'Inter, sans-serif' },
+                    colors: ['#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#8b5cf6'],
+                    plotOptions: { pie: { donut: { size: '65%' } } },
+                    dataLabels: { enabled: false },
+                    legend: { position: 'bottom', fontSize: '12px' },
+                    stroke: { show: false },
+                    theme: { mode: isDark ? 'dark' : 'light' }
                 });
+                charts.employmentStatus.render();
             }
 
             // 3. Monthly Registrations Chart
             const monthlyLabels = data.monthly_registrations.map(item => item.month);
             const monthlyCounts = data.monthly_registrations.map(item => item.count);
-            const ctxMonthly = document.getElementById('chart-monthly-registrations')?.getContext('2d');
-            if (ctxMonthly) {
-                charts.monthlyRegs = new Chart(ctxMonthly, {
-                    type: 'line',
-                    data: {
-                        labels: monthlyLabels,
-                        datasets: [{
-                            label: 'Registrations',
-                            data: monthlyCounts,
-                            borderColor: '#f97316',
-                            backgroundColor: 'rgba(249, 115, 22, 0.1)',
-                            fill: true,
-                            tension: 0.3
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                ticks: {
-                                    precision: 0
-                                }
-                            }
-                        }
-                    }
+            const elMonthly = document.getElementById('chart-monthly-registrations');
+            if (elMonthly) {
+                charts.monthlyRegs = new ApexCharts(elMonthly, {
+                    series: [{ name: 'Registrations', data: monthlyCounts }],
+                    chart: { type: 'area', height: 250, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
+                    colors: ['#f97316'],
+                    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.05, stops: [0, 90, 100] } },
+                    dataLabels: { enabled: false },
+                    stroke: { curve: 'smooth', width: 3 },
+                    xaxis: { categories: monthlyLabels, labels: { style: { colors: textColor } } },
+                    yaxis: { labels: { style: { colors: textColor } } },
+                    grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
+                    theme: { mode: isDark ? 'dark' : 'light' }
                 });
+                charts.monthlyRegs.render();
             }
         }
     })();

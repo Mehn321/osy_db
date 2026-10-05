@@ -76,7 +76,7 @@ if ($action === 'cancel') {
     exit;
 }
 
-if ($existingMatch) {
+if ($existingMatch && !empty($existingMatch['is_application'])) {
     echo json_encode(['success' => false, 'message' => 'You have already applied to this opportunity']);
     exit;
 }

@@ -1,0 +1,180 @@
+<?php
+
+class ProviderNotificationService
+{
+    private Database $db;
+
+    public function __construct(Database $database)
+    {
+        $this->db = $database;
+    }
+
+    public function send(int $providerId, int $opportunityId, string $audience, array $matchIds, string $title, string $message, array $channels): array
+    {
+        if ($providerId <= 0 || $opportunityId <= 0 || !in_array($audience, ['applicants', 'matched'], true)) {
+            return ['success' => false, 'message' => 'Invalid provider notification request.'];
+        }
+        if (count($matchIds) === 0 || count($matchIds) > 100) {
+            return ['success' => false, 'message' => 'Select between 1 and 100 recipients.'];
+        }
+
+        $provider = $this->db->fetchOne(
+            "SELECT id FROM users WHERE id = ? AND role IN ('employer', 'training_provider') AND status = 'Active' AND is_active = 1 LIMIT 1",
+            [$providerId],
+            'i'
+        );
+        if (!$provider) {
+            return ['success' => false, 'message' => 'An approved provider account is required.'];
+        }
+
+        $opportunity = $this->db->fetchOne(
+            "SELECT id, title, status, deadline FROM opportunities WHERE id = ? AND provider_id = ? LIMIT 1",
+            [$opportunityId, $providerId],
+            'ii'
+        );
+        if (!$opportunity) {
+            return ['success' => false, 'message' => 'You can only message youth associated with your own opportunity.'];
+        }
+        if ($audience === 'matched' && ($opportunity['status'] !== 'Open' || (!empty($opportunity['deadline']) && $opportunity['deadline'] < date('Y-m-d')))) {
+            return ['success' => false, 'message' => 'Matched-youth outreach is available only for open opportunities before their deadline.'];
+        }
+
+        $matchIds = array_values(array_unique(array_map('intval', $matchIds)));
+        $placeholders = implode(',', array_fill(0, count($matchIds), '?'));
+        $params = [$opportunityId, ...$matchIds];
+        $types = 'i' . str_repeat('i', count($matchIds));
+        $audienceFilter = $audience === 'applicants'
+            ? 'm.is_application = 1'
+            : 'm.is_application = 0 AND m.match_score >= 70 AND p.verification_status = \'Verified\'';
+
+        $recipients = $this->db->fetchAll(
+            "SELECT m.id AS match_id, m.osy_id, p.first_name, p.last_name, p.email AS profile_email, p.phone AS profile_phone,
+                    u.id AS user_id, u.email AS user_email, u.phone AS user_phone, o.title AS opportunity_title
+             FROM osy_matches m
+             JOIN opportunities o ON o.id = m.opportunity_id AND o.provider_id = ?
+             JOIN osy_profiles p ON p.id = m.osy_id
+             JOIN users u ON u.id = p.created_by AND u.status = 'Active'
+             WHERE m.opportunity_id = ? AND m.id IN ({$placeholders}) AND {$audienceFilter}",
+            [$providerId, ...$params],
+            'i' . $types
+        ) ?: [];
+
+        if (count($recipients) !== count($matchIds)) {
+            return ['success' => false, 'message' => 'One or more selected recipients are not eligible for this opportunity or audience. No notifications were sent.'];
+        }
+
+        if (empty($channels['in_app']) && empty($channels['push']) && empty($channels['email']) && empty($channels['sms'])) {
+            return ['success' => false, 'message' => 'Select at least one delivery channel.'];
+        }
+
+        $counts = [];
+        foreach (['in_app', 'push', 'email', 'sms'] as $channel) {
+            $counts[$channel] = ['sent' => 0, 'failed' => 0, 'skipped' => 0];
+        }
+
+        require_once __DIR__ . '/Notification.php';
+        $notification = new Notification($this->db);
+        $emailService = null;
+        $smsService = null;
+        $traccarService = null;
+
+        if (!empty($channels['email'])) {
+            require_once __DIR__ . '/EmailService.php';
+            $emailService = new EmailService($this->db);
+        }
+        if (!empty($channels['sms'])) {
+            require_once __DIR__ . '/SmsService.php';
+            $smsService = new SmsService($this->db);
+        }
+        if (!empty($channels['push'])) {
+            require_once __DIR__ . '/TraccarNotificationService.php';
+            $traccarService = new TraccarNotificationService($this->db);
+        }
+
+        $deliveryErrors = [];
+        foreach ($recipients as $recipient) {
+            $name = trim(($recipient['first_name'] ?? '') . ' ' . ($recipient['last_name'] ?? ''));
+            $personalMessage = str_replace(
+                ['{{name}}', '{{opportunity}}', '{{provider}}'],
+                [$name, $recipient['opportunity_title'], $_SESSION['fullname'] ?? 'Your opportunity provider'],
+                $message
+            );
+
+            if (!empty($channels['in_app'])) {
+                $saved = $notification->create([
+                    'title' => $title,
+                    'message' => $personalMessage,
+                    'type' => $audience === 'applicants' ? 'Opportunity' : 'Match',
+                    'recipient_type' => 'Specific',
+                    'recipient_id' => (int) $recipient['user_id'],
+                    'created_by' => $providerId,
+                ]);
+                $counts['in_app'][$saved['success'] ? 'sent' : 'failed']++;
+                if (!$saved['success']) $deliveryErrors[] = $saved['message'];
+            }
+
+            if (!empty($channels['push'])) {
+                $result = $traccarService->sendFromProvider(
+                    $providerId,
+                    (int) $recipient['osy_id'],
+                    $title,
+                    $personalMessage,
+                    $audience === 'applicants' ? 'application' : 'opportunity'
+                );
+                $counts['push'][!empty($result['success']) ? 'sent' : 'failed']++;
+                if (empty($result['success'])) $deliveryErrors[] = $result['message'] ?? 'App notification failed.';
+            }
+
+            if (!empty($channels['email'])) {
+                $email = $recipient['user_email'] ?: $recipient['profile_email'];
+                if (!$email) {
+                    $counts['email']['skipped']++;
+                } else {
+                    $safeTitle = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+                    $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+                    $safeMessage = nl2br(htmlspecialchars($personalMessage, ENT_QUOTES, 'UTF-8'));
+                    $body = $emailService->buildStyledEmail($safeTitle, '<p>Hello ' . $safeName . ',</p><p>' . $safeMessage . '</p>');
+                    $result = $emailService->send($email, $title, $body);
+                    $counts['email'][!empty($result['success']) ? 'sent' : 'failed']++;
+                    if (empty($result['success'])) $deliveryErrors[] = $result['message'] ?? 'Email delivery failed.';
+                }
+            }
+
+            if (!empty($channels['sms'])) {
+                $phone = $recipient['user_phone'] ?: $recipient['profile_phone'];
+                if (!$phone) {
+                    $counts['sms']['skipped']++;
+                } else {
+                    $result = $smsService->send($phone, $title . ': ' . $personalMessage);
+                    $counts['sms'][!empty($result['success']) ? 'sent' : 'failed']++;
+                    if (empty($result['success'])) $deliveryErrors[] = $result['message'] ?? 'SMS delivery failed.';
+                }
+            }
+        }
+
+        if (class_exists('AuditLog')) {
+            $auditLog = new AuditLog($this->db);
+            $auditLog->logAction($providerId, $_SESSION['role'] ?? 'provider', 'sent opportunity notification', 'opportunity', $opportunityId, json_encode([
+                'audience' => $audience,
+                'match_ids' => $matchIds,
+                'channels' => $channels,
+                'results' => $counts,
+            ]));
+        }
+
+        $attempted = 0;
+        $sent = 0;
+        foreach ($counts as $channelCounts) {
+            $attempted += $channelCounts['sent'] + $channelCounts['failed'];
+            $sent += $channelCounts['sent'];
+        }
+
+        return [
+            'success' => $attempted > 0 && $sent > 0,
+            'message' => $sent > 0 ? 'Notification delivery completed.' : 'All selected delivery attempts failed or were unavailable.',
+            'recipients' => count($recipients),
+            'channels' => $counts,
+            'errors' => array_slice($deliveryErrors, 0, 5),
+        ];
+    }
+}

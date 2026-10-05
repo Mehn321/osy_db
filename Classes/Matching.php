@@ -177,8 +177,8 @@ class Matching
     {
         try {
             $query = "INSERT INTO {$this->table} 
-                     (osy_id, opportunity_id, match_score, status, created_at) 
-                     VALUES (?, ?, ?, 'Pending', NOW())";
+                     (osy_id, opportunity_id, match_score, is_application, status, created_at)
+                     VALUES (?, ?, ?, 0, 'Pending', NOW())";
 
             $this->db->execute($query, [$osy_id, $opportunity_id, $match_score], "iii");
 
@@ -206,20 +206,30 @@ class Matching
                 throw new Exception('OSY profile ID is required to create a match');
             }
 
-            $query = "INSERT INTO {$this->table} 
-                     (osy_id, opportunity_id, status, created_at) 
-                     VALUES (?, ?, ?, NOW())";
-
-            $this->db->execute($query, [
-                $osy_id,
-                $data['opportunity_id'],
-                $data['status'] ?? 'Pending'
-            ], "iis");
+            $existing = $this->getMatchByYouthAndOpportunity($osy_id, (int) $data['opportunity_id']);
+            if ($existing) {
+                $this->db->execute(
+                    "UPDATE {$this->table} SET is_application = 1, status = ?, updated_at = NOW() WHERE id = ?",
+                    [$data['status'] ?? 'Pending', (int) $existing['id']],
+                    'si'
+                );
+                $matchId = (int) $existing['id'];
+            } else {
+                $query = "INSERT INTO {$this->table}
+                         (osy_id, opportunity_id, status, is_application, created_at)
+                         VALUES (?, ?, ?, 1, NOW())";
+                $this->db->execute($query, [
+                    $osy_id,
+                    $data['opportunity_id'],
+                    $data['status'] ?? 'Pending'
+                ], "iis");
+                $matchId = (int) $this->db->lastInsertId();
+            }
 
             return [
                 'success' => true,
                 'message' => 'Application submitted successfully',
-                'id' => $this->db->lastInsertId()
+                'id' => $matchId
             ];
         } catch (Exception $e) {
             return [

@@ -175,7 +175,7 @@ $pageTitle = 'About Us';
                     <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="w-8 h-8 rounded-lg object-contain" />
                     <span class="text-lg font-headline font-bold tracking-tight text-primary">Youth Profiling System</span>
                 </div>
-                <nav class="hidden md:flex items-center gap-10">
+                <nav class="hidden md:flex items-center gap-10 absolute left-1/2 -translate-x-1/2">
                     <a href="../index.php" class="text-sm text-on-surface-variant hover:text-on-surface transition-colors">Home</a>
                     <a href="about.php" class="transition-colors text-primary font-semibold">About</a>
                 </nav>

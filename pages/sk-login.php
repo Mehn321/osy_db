@@ -72,33 +72,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div
             class="w-full max-w-[1100px] grid md:grid-cols-2 bg-white rounded-xl overflow-hidden shadow-2xl shadow-blue-200 border border-slate-200">
             <!-- Left Side: Branding -->
-            <div
-                class="hidden md:flex flex-col justify-between p-12 bg-gradient-to-br from-blue-900 to-blue-800 relative overflow-hidden text-white">
-                <div
-                    class="absolute inset-0 opacity-20 bg-[url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2220%22 cy=%2220%22 r=%225%22 fill=%22white%22/></svg>')]">
-                </div>
-                <div class="relative z-10">
-                    <div class="flex items-center gap-2 mb-8">
-                        <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="h-10 w-10 rounded-lg object-contain">
-                        <span class="text-2xl font-bold tracking-tighter">Youth Profiling</span>
+            <div class="hidden md:flex flex-col justify-between p-12 bg-gradient-to-br from-indigo-600 to-blue-800 relative overflow-hidden text-white">
+                <div class="absolute inset-0 opacity-20 bg-[url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2220%22 cy=%2220%22 r=%225%22 fill=%22white%22/></svg>')]"></div>
+                <!-- Animated geometric shapes -->
+                <div class="absolute -top-24 -right-24 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-50 animate-blob"></div>
+                <div class="absolute top-1/2 -left-24 w-72 h-72 bg-indigo-500 rounded-full mix-blend-multiply filter blur-3xl opacity-50 animate-blob" style="animation-delay: 2s"></div>
+                
+                <div class="relative z-10 animate-fade-in">
+                    <div class="flex items-center gap-3 mb-8">
+                        <div class="p-2 bg-white/10 rounded-xl backdrop-blur-sm border border-white/20">
+                            <span class="material-symbols-outlined text-3xl">location_city</span>
+                        </div>
+                        <span class="text-xl font-bold tracking-wider uppercase text-blue-100">SK Chairman</span>
                     </div>
-                    <h1 class="text-4xl font-extrabold leading-tight tracking-tight mb-4">
-                        Opportunities & Skills<br />for Our Youth.
+                    <h1 class="text-5xl font-extrabold leading-[1.1] tracking-tight mb-6 text-transparent bg-clip-text bg-gradient-to-r from-white to-blue-200">
+                        Lead Your<br />Barangay.
                     </h1>
-                    <p class="text-blue-100 text-lg max-w-sm font-medium">
-                        Securely connect with employment opportunities, training programs, and community support
-                        services.
+                    <p class="text-blue-100/90 text-lg max-w-sm font-medium leading-relaxed">
+                        Manage local youth profiles, monitor community engagement, and lead grassroots initiatives for your barangay.
                     </p>
                 </div>
-                <div class="relative z-10">
-                    <div
-                        class="flex items-center gap-4 p-4 rounded-xl bg-white/10 border border-white/20 backdrop-blur-md">
-                        <div class="w-12 h-12 rounded-full bg-green-400 flex items-center justify-center text-blue-900">
-                            <span class="material-symbols-outlined">security</span>
+                
+                <div class="relative z-10 mt-12 space-y-4">
+                    <div class="flex items-center gap-4 p-4 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-md hover:bg-white/15 transition-all cursor-default">
+                        <div class="w-12 h-12 rounded-full bg-blue-400/20 flex items-center justify-center text-blue-300">
+                            <span class="material-symbols-outlined">supervisor_account</span>
                         </div>
                         <div>
-                            <p class="text-white text-sm font-semibold">Secure Access</p>
-                            <p class="text-blue-100 text-xs">Your data is protected by industry-standard protocols.</p>
+                            <p class="text-white text-sm font-bold">Community Focus</p>
+                            <p class="text-blue-100/80 text-xs">Direct access to the youths registered in your specific locality.</p>
                         </div>
                     </div>
                 </div>

@@ -1,0 +1,238 @@
+<?php
+/**
+ * Export: Provider Report Download
+ * Generates a CSV spreadsheet for employer or training_provider.
+ * Always scoped to the logged-in provider's own data.
+ *
+ * GET params:
+ *   type = 'summary'    — Postings summary (one row per posting)
+ *   type = 'applicants' — Full applicant list across all postings
+ */
+require_once __DIR__ . '/../init.php';
+
+if (!$user->isLoggedIn()) {
+    header('Location: ../pages/login.php');
+    exit;
+}
+
+requireRole(['employer', 'training_provider']);
+
+$userId     = (int) $_SESSION['user_id'];
+$userRole   = $_SESSION['role'];
+$isEmployer = ($userRole === 'employer');
+$fullname   = $_SESSION['fullname'] ?? 'Provider';
+$type       = $_GET['type'] ?? 'summary';  // 'summary' | 'applicants'
+$roleLabel  = $isEmployer ? 'Employer' : 'Training Provider';
+
+// Clear any output buffers before streaming
+while (ob_get_level() > 0) ob_end_clean();
+
+$dateGenerated = date('F j, Y g:i A');
+$dateStamp     = date('Ymd_His');
+
+// ── Helper ────────────────────────────────────────────────────────────────────
+function safe(mixed $val): string {
+    return $val !== null ? (string)$val : '';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  SUMMARY REPORT  (one row per posting)
+// ─────────────────────────────────────────────────────────────────────────────
+if ($type === 'summary') {
+    $rows = $database->fetchAll(
+        "SELECT o.id, o.title, o.type, o.status, o.location,
+                o.total_slots, o.deadline, o.created_at,
+                COUNT(m.id)                                              AS total_applications,
+                SUM(CASE WHEN m.status = 'Accepted'  THEN 1 ELSE 0 END) AS accepted,
+                SUM(CASE WHEN m.status = 'Rejected'  THEN 1 ELSE 0 END) AS rejected,
+                SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending
+         FROM opportunities o
+         LEFT JOIN osy_matches m ON m.opportunity_id = o.id
+         WHERE o.provider_id = ?
+         GROUP BY o.id
+         ORDER BY o.created_at DESC",
+        [$userId], 'i'
+    );
+
+    $label    = $isEmployer ? 'Job-Openings' : 'Training-Programs';
+    $filename = "{$roleLabel}_{$label}_Summary_{$dateStamp}.csv";
+
+    header('Content-Type: text/csv; charset=utf-8');
+    header("Content-Disposition: attachment; filename=\"{$filename}\"");
+    header('Cache-Control: no-cache, no-store, must-revalidate');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+
+    $out = fopen('php://output', 'w');
+
+    // ── Cover rows ──────────────────────────────────────────────────────────
+    fputcsv($out, [($isEmployer ? 'Job Openings' : 'Training Programs') . ' — Summary Report']);
+    fputcsv($out, ["Provider: {$fullname}"]);
+    fputcsv($out, ["Generated: {$dateGenerated}"]);
+    fputcsv($out, []);  // blank row
+
+    // ── Column headers ──────────────────────────────────────────────────────
+    fputcsv($out, [
+        '#',
+        $isEmployer ? 'Job Title' : 'Program Name',
+        'Type',
+        'Status',
+        'Location',
+        'Total Slots',
+        'Deadline',
+        'Date Posted',
+        'Total Applications',
+        'Accepted',
+        'Rejected',
+        'Pending',
+        'Acceptance Rate (%)',
+    ]);
+
+    // ── Data rows ───────────────────────────────────────────────────────────
+    foreach ($rows as $i => $r) {
+        $total = max(1, (int)$r['total_applications']);
+        $rate  = $r['total_applications'] > 0
+            ? round(((int)$r['accepted'] / $total) * 100, 1)
+            : 0;
+
+        fputcsv($out, [
+            $i + 1,
+            safe($r['title']),
+            safe($r['type']),
+            safe($r['status']),
+            safe($r['location']),
+            safe($r['total_slots']),
+            $r['deadline'] ? date('Y-m-d', strtotime($r['deadline'])) : 'No deadline',
+            $r['created_at'] ? date('Y-m-d', strtotime($r['created_at'])) : '',
+            (int)$r['total_applications'],
+            (int)$r['accepted'],
+            (int)$r['rejected'],
+            (int)$r['pending'],
+            $rate,
+        ]);
+    }
+
+    // ── Totals row ──────────────────────────────────────────────────────────
+    if (!empty($rows)) {
+        $totals = array_reduce($rows, function ($carry, $r) {
+            $carry['apps']     += (int)$r['total_applications'];
+            $carry['accepted'] += (int)$r['accepted'];
+            $carry['rejected'] += (int)$r['rejected'];
+            $carry['pending']  += (int)$r['pending'];
+            return $carry;
+        }, ['apps' => 0, 'accepted' => 0, 'rejected' => 0, 'pending' => 0]);
+
+        $overallRate = $totals['apps'] > 0
+            ? round(($totals['accepted'] / $totals['apps']) * 100, 1)
+            : 0;
+
+        fputcsv($out, []);
+        fputcsv($out, [
+            '', 'TOTALS', '', '', '', '', '', '',
+            $totals['apps'],
+            $totals['accepted'],
+            $totals['rejected'],
+            $totals['pending'],
+            $overallRate,
+        ]);
+    }
+
+    fclose($out);
+    exit;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  APPLICANTS REPORT  (one row per applicant)
+// ─────────────────────────────────────────────────────────────────────────────
+if ($type === 'applicants') {
+    $rows = $database->fetchAll(
+        "SELECT o.title                                AS posting_title,
+                o.type                                AS posting_type,
+                o.status                              AS posting_status,
+                p.last_name, p.first_name, p.middle_name,
+                p.gender, p.age, p.date_of_birth,
+                p.barangay, p.education_level,
+                p.primary_skill,
+                p.email, p.phone,
+                m.status                              AS application_status,
+                m.match_score,
+                m.created_at                          AS applied_at
+         FROM osy_matches m
+         JOIN opportunities o ON o.id = m.opportunity_id
+         JOIN osy_profiles  p ON p.id = m.osy_id
+         WHERE o.provider_id = ?
+         ORDER BY o.title ASC, m.status ASC, p.last_name ASC, p.first_name ASC",
+        [$userId], 'i'
+    );
+
+    $label    = $isEmployer ? 'Job-Applicants' : 'Program-Enrollees';
+    $filename = "{$roleLabel}_{$label}_List_{$dateStamp}.csv";
+
+    header('Content-Type: text/csv; charset=utf-8');
+    header("Content-Disposition: attachment; filename=\"{$filename}\"");
+    header('Cache-Control: no-cache, no-store, must-revalidate');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+
+    $out = fopen('php://output', 'w');
+
+    // ── Cover rows ──────────────────────────────────────────────────────────
+    fputcsv($out, [($isEmployer ? 'Job Applicants' : 'Program Enrollees') . ' — Full List']);
+    fputcsv($out, ["Provider: {$fullname}"]);
+    fputcsv($out, ["Generated: {$dateGenerated}"]);
+    fputcsv($out, ["Total Records: " . count($rows)]);
+    fputcsv($out, []);
+
+    // ── Column headers ──────────────────────────────────────────────────────
+    fputcsv($out, [
+        '#',
+        $isEmployer ? 'Job Title' : 'Program Name',
+        'Posting Type',
+        'Posting Status',
+        'Last Name',
+        'First Name',
+        'Middle Name',
+        'Gender',
+        'Age',
+        'Date of Birth',
+        'Barangay',
+        'Education Level',
+        'Primary Skill',
+        'Email',
+        'Phone',
+        'Application Status',
+        'Match Score',
+        'Date Applied',
+    ]);
+
+    // ── Data rows ───────────────────────────────────────────────────────────
+    foreach ($rows as $i => $r) {
+        fputcsv($out, [
+            $i + 1,
+            safe($r['posting_title']),
+            safe($r['posting_type']),
+            safe($r['posting_status']),
+            safe($r['last_name']),
+            safe($r['first_name']),
+            safe($r['middle_name']),
+            safe($r['gender']),
+            safe($r['age']),
+            $r['date_of_birth'] ? date('Y-m-d', strtotime($r['date_of_birth'])) : '',
+            safe($r['barangay']),
+            safe($r['education_level']),
+            safe($r['primary_skill']),
+            safe($r['email']),
+            safe($r['phone']),
+            safe($r['application_status']),
+            $r['match_score'] !== null ? (int)$r['match_score'] : '',
+            $r['applied_at'] ? date('Y-m-d', strtotime($r['applied_at'])) : '',
+        ]);
+    }
+
+    fclose($out);
+    exit;
+}
+
+// Fallback
+http_response_code(400);
+echo 'Invalid export type.';

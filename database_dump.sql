@@ -448,6 +448,7 @@ CREATE TABLE `osy_matches` (
   `osy_id` int(11) NOT NULL,
   `opportunity_id` int(11) NOT NULL,
   `match_score` int(3) DEFAULT 0,
+  `is_application` tinyint(1) NOT NULL DEFAULT 0,
   `status` enum('Pending','Accepted','Rejected','In Progress','Completed') DEFAULT 'Pending',
   `notes` text DEFAULT NULL,
   `ai_insight` text DEFAULT NULL,

@@ -40,10 +40,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// Check user role - only LYDO, SK Chairman, and Providers can send Traccar notifications
+// Raw recipient IDs are limited to LYDO and SK; providers use the opportunity-scoped endpoint.
 $userRole = $_SESSION['role'] ?? '';
-if (!in_array($userRole, ['lydo', 'sk_chairman', 'provider'])) {
-    echo json_encode(['success' => false, 'message' => 'Only LYDO, SK Chairman, and Providers can send notifications.']);
+if (!in_array($userRole, ['lydo', 'sk_chairman'], true)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Providers must send notifications from an opportunity they own.']);
     exit;
 }
 
@@ -100,8 +101,6 @@ try {
         $result = $traccarNotif->sendFromLydo($senderId, $recipientIds, $title, $message, $type);
     } elseif ($userRole === 'sk_chairman') {
         $result = $traccarNotif->sendFromSK($senderId, $recipientIds, $title, $message, $type);
-    } elseif ($userRole === 'provider') {
-        $result = $traccarNotif->sendFromProvider($senderId, $recipientIds, $title, $message, $type);
     } else {
         $result = ['success' => false, 'message' => 'Invalid role.'];
     }

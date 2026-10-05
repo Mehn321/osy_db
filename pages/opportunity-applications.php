@@ -76,6 +76,47 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
     <h1 class="text-2xl font-bold mb-4">Applications for "<?= htmlspecialchars($opportunity['title']) ?>"</h1>
 
+    <?php if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)): ?>
+        <form id="providerNotificationForm" class="mb-6 space-y-4 rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+            <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <input type="hidden" name="opportunity_id" value="<?php echo (int) $opportunityId; ?>">
+            <div class="grid gap-4 md:grid-cols-2">
+                <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Audience
+                    <select id="providerAudience" name="audience" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white">
+                        <option value="applicants">Applicants to this opportunity</option>
+                        <option value="matched">Matched youth (70%+, open listing)</option>
+                    </select>
+                </label>
+                <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Subject
+                    <input name="title" maxlength="255" required class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white" placeholder="Application update or opportunity details">
+                </label>
+            </div>
+            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                Message
+                <textarea name="message" maxlength="5000" rows="3" required class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white" placeholder="Use {{name}}, {{opportunity}}, or {{provider}} for personalization."></textarea>
+            </label>
+            <div class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-4 dark:border-slate-700">
+                <fieldset class="flex flex-wrap gap-5 text-sm text-slate-700 dark:text-slate-200">
+                    <legend class="mb-2 font-semibold">Delivery channels</legend>
+                    <label class="flex items-center gap-2"><input type="checkbox" name="send_in_app" value="1" checked> In-system inbox</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" name="send_push" value="1" checked> App notification</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" name="send_email" value="1"> Email</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" name="send_sms" value="1"> SMS</label>
+                </fieldset>
+                <div class="flex items-center gap-3">
+                    <span id="providerRecipientCount" class="text-sm text-slate-500 dark:text-slate-400">0 selected</span>
+                    <button type="submit" class="inline-flex items-center gap-2 rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+                        <span class="material-symbols-outlined text-base">send</span> Send update
+                    </button>
+                </div>
+            </div>
+            <p id="providerNotificationResult" class="hidden text-sm" role="status" aria-live="polite"></p>
+        </form>
+    <?php endif; ?>
+
     <?php if (!empty($updateMessage)): ?>
         <div class="p-4 mb-4 <?= strpos($updateMessage, 'success') !== false ? 'bg-green-100 border border-green-200' : 'bg-red-100 border border-red-200' ?> rounded">
             <p class="text-sm <?= strpos($updateMessage, 'success') !== false ? 'text-green-800' : 'text-red-800' ?>">
@@ -107,6 +148,9 @@ require_once __DIR__ . '/../includes/header.php';
         <table class="w-full table-auto bg-white dark:bg-slate-800 rounded-lg overflow-hidden shadow">
             <thead class="bg-gray-50 dark:bg-slate-700">
                 <tr>
+                    <?php if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)): ?>
+                        <th class="px-4 py-2 text-center text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Notify</th>
+                    <?php endif; ?>
                     <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Applicant</th>
                     <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Age</th>
                     <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Primary Skill</th>
@@ -151,7 +195,8 @@ require_once __DIR__ . '/../includes/header.php';
         const oppId = <?php echo $opportunityId; ?>;
         const isYouth = <?php echo $_SESSION['role'] === 'youth' ? 'true' : 'false'; ?>;
         const csrfToken = "<?php echo htmlspecialchars(getCsrfToken()); ?>";
-        const formNonce = "<?php echo htmlspecialchars(getFormNonce()); ?>";
+        let formNonce = "<?php echo htmlspecialchars(getFormNonce()); ?>";
+        const canSendProviderNotifications = <?php echo in_array($_SESSION['role'], ['employer', 'training_provider'], true) ? 'true' : 'false'; ?>;
         let allApps = [];
 
         function renderApps() {
@@ -169,13 +214,21 @@ require_once __DIR__ . '/../includes/header.php';
             });
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="${isYouth ? 4 : 5}" class="px-4 py-8 text-center text-gray-500">No applications match your criteria.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-gray-500">No applications or recommendations match your criteria.</td></tr>`;
                 return;
             }
 
             let html = '';
             filtered.forEach(app => {
                 const statusClass = app.status === 'Accepted' ? 'bg-emerald-100 text-emerald-800' : (app.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-yellow-100 text-yellow-800');
+                const isApplication = Number(app.is_application) === 1;
+                const score = Number(app.match_score || 0);
+                const eligibleForAudience = document.getElementById('providerAudience')?.value === 'matched'
+                    ? !isApplication && score >= 70
+                    : isApplication;
+                const notifySelector = canSendProviderNotifications
+                    ? `<td class="px-4 py-2 text-center"><input type="checkbox" class="provider-recipient h-4 w-4" value="${app.id}" ${eligibleForAudience ? '' : 'disabled'} aria-label="Select ${app.first_name} ${app.last_name}"></td>`
+                    : '';
 
                 let actions = '—';
                 if (!isYouth && app.status === 'Pending') {
@@ -198,9 +251,11 @@ require_once __DIR__ . '/../includes/header.php';
 
                 html += `
             <tr class="border-b border-gray-200 dark:border-slate-700">
+                ${notifySelector}
                 <td class="px-4 py-2">
                     ${app.first_name} ${app.last_name}<br>
-                    <span class="text-sm text-gray-500 dark:text-gray-400">${app.email} | ${app.phone}</span>
+                    <span class="text-xs font-semibold ${isApplication ? 'text-emerald-700' : 'text-blue-700'}">${isApplication ? 'Applicant' : `Recommended · ${score}% match`}</span><br>
+                    <span class="text-sm text-gray-500 dark:text-gray-400">${app.email || ''} | ${app.phone || ''}</span>
                 </td>
                 <td class="px-4 py-2 text-center">${app.age || '-'}</td>
                 <td class="px-4 py-2">${app.primary_skill || '-'}</td>
@@ -220,15 +275,78 @@ require_once __DIR__ . '/../includes/header.php';
                     allApps = res.matches;
                     renderApps();
                 } else {
-                    document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : 5}" class="px-4 py-8 text-center text-red-500">Failed to load data.</td></tr>`;
+                    document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-red-500">Failed to load data.</td></tr>`;
                 }
             })
             .catch(() => {
-                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : 5}" class="px-4 py-8 text-center text-red-500">Network error.</td></tr>`;
+                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-red-500">Network error.</td></tr>`;
             });
 
         document.getElementById('applicant_search').addEventListener('input', renderApps);
         document.getElementById('applicant_status').addEventListener('change', renderApps);
+
+        if (canSendProviderNotifications) {
+            const audienceSelect = document.getElementById('providerAudience');
+            const countLabel = document.getElementById('providerRecipientCount');
+            const notificationForm = document.getElementById('providerNotificationForm');
+            const resultLabel = document.getElementById('providerNotificationResult');
+            const updateRecipientCount = () => {
+                countLabel.textContent = `${document.querySelectorAll('.provider-recipient:checked').length} selected`;
+            };
+            audienceSelect.addEventListener('change', () => {
+                renderApps();
+                updateRecipientCount();
+                notificationForm.querySelector('button[type="submit"]').lastChild.textContent = audienceSelect.value === 'matched' ? ' Notify matched youth' : ' Send update';
+            });
+            document.getElementById('applicationsTableBody').addEventListener('change', event => {
+                if (event.target.matches('.provider-recipient')) updateRecipientCount();
+            });
+            notificationForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                const selectedIds = [...document.querySelectorAll('.provider-recipient:checked')].map(input => input.value);
+                if (selectedIds.length === 0) {
+                    resultLabel.textContent = 'Select at least one eligible recipient.';
+                    resultLabel.className = 'text-sm text-rose-700';
+                    resultLabel.classList.remove('hidden');
+                    return;
+                }
+
+                const formData = new FormData(notificationForm);
+                formData.delete('match_ids[]');
+                selectedIds.forEach(id => formData.append('match_ids[]', id));
+                const button = notificationForm.querySelector('button[type="submit"]');
+                button.disabled = true;
+                try {
+                    const response = await fetch('../api/send_provider_notification.php', { method: 'POST', body: formData });
+                    const result = await response.json();
+                    resultLabel.textContent = result.message || 'Notification request completed.';
+                    if (result.channels) {
+                        const labels = { in_app: 'Inbox', push: 'App', email: 'Email', sms: 'SMS' };
+                        const summaries = Object.entries(result.channels).map(([name, stats]) => `${labels[name]} ${stats.sent} sent, ${stats.failed} failed, ${stats.skipped} skipped`);
+                        resultLabel.textContent += ` ${summaries.join(' | ')}`;
+                    }
+                    resultLabel.className = `text-sm ${result.success ? 'text-emerald-700' : 'text-rose-700'}`;
+                    resultLabel.classList.remove('hidden');
+                    if (result.success) {
+                        document.querySelectorAll('.provider-recipient:checked').forEach(input => { input.checked = false; });
+                        updateRecipientCount();
+                        const nonceResponse = await fetch('../api/get_form_nonce.php');
+                        const nonceResult = await nonceResponse.json();
+                        if (nonceResult.success) {
+                            formNonce = nonceResult.form_nonce;
+                            notificationForm.querySelector('[name="form_nonce"]').value = formNonce;
+                            renderApps();
+                        }
+                    }
+                } catch (error) {
+                    resultLabel.textContent = 'Network error while sending notifications.';
+                    resultLabel.className = 'text-sm text-rose-700';
+                    resultLabel.classList.remove('hidden');
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
     })();
 </script>
 

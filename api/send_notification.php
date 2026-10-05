@@ -28,6 +28,12 @@ if (!$user->isLoggedIn()) {
   exit;
 }
 
+if (($_SESSION['role'] ?? '') !== 'lydo') {
+  http_response_code(403);
+  echo json_encode(['success' => false, 'message' => 'Only LYDO can use the system-wide broadcast workflow.']);
+  exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
   echo json_encode(['success' => false, 'message' => 'Method not allowed']);
   exit;

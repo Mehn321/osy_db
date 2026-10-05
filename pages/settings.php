@@ -140,6 +140,9 @@ $gemini = new GeminiService($database);
 $aiStats = $gemini->getUsageStats();
 
 // Load matching sync stats
+require_once __DIR__ . '/../Classes/Matching.php';
+$matching = new Matching($database);
+$syncStats = $matching->getGlobalSyncStats();
 
 $scoringPct = $syncStats['total_possible'] > 0
     ? round(($syncStats['existing_matches'] / $syncStats['total_possible']) * 100, 1)
@@ -147,10 +150,17 @@ $scoringPct = $syncStats['total_possible'] > 0
 
 ?>
 
-<!-- Page Header -->
-<div class="mb-10">
-    <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">Settings</h2>
-    <p class="text-slate-600 dark:text-slate-400">Manage your account and system settings.</p>
+<div class="settings-page">
+    <!-- Page Header -->
+    <div class="settings-page__heading mb-8">
+        <div class="settings-page__heading-icon">
+            <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+        </div>
+        <div class="min-w-0">
+            <p class="settings-page__eyebrow">System administration</p>
+            <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-1">Settings</h2>
+            <p class="text-slate-600 dark:text-slate-400">Manage your account and system settings.</p>
+        </div>
 </div>
 
 <?php if ($message): ?>
@@ -162,11 +172,11 @@ $scoringPct = $syncStats['total_possible'] > 0
     </div>
 <?php endif; ?>
 
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+<div class="settings-layout grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] gap-6 lg:gap-8 items-start">
     <!-- Sidebar Navigation -->
     <div class="lg:col-span-1">
         <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-            <nav class="space-y-1 p-4">
+            <nav class="settings-tabs space-y-1 p-4" aria-label="Settings sections">
                 <button onclick="switchTab('profile')" id="tab-profile" class="w-full text-left px-4 py-3 <?php echo $activeTab === 'profile' ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-900 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'; ?> rounded-lg font-semibold flex items-center gap-3 transition-colors">
                     <span class="material-symbols-outlined">account_circle</span>
                     Profile
@@ -203,7 +213,7 @@ $scoringPct = $syncStats['total_possible'] > 0
     </div>
 
     <!-- Main Settings Content -->
-    <div class="lg:col-span-2 space-y-8">
+    <div class="settings-content lg:col-span-2 space-y-8">
         <!-- Profile Settings -->
         <div id="section-profile" class="<?php echo $activeTab !== 'profile' ? 'hidden' : ''; ?>">
             <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6 lg:p-8">
@@ -765,6 +775,7 @@ $scoringPct = $syncStats['total_possible'] > 0
             </div>
         </div>
     </div>
+</div>
 </div>
 
 <script>

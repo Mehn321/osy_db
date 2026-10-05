@@ -34,7 +34,25 @@ try {
         $limit  = (int)($_GET['limit'] ?? 50);
         $offset = (int)($_GET['offset'] ?? 0);
 
-        $cacheKey = 'matches_opp_' . $oppId . '_' . $limit . '_' . $offset;
+        if ($role === 'lydo') {
+            $authorized = $database->fetchOne("SELECT id FROM opportunities WHERE id = ? LIMIT 1", [$oppId], 'i');
+        } elseif (in_array($role, ['employer', 'training_provider'], true)) {
+            $authorized = $database->fetchOne(
+                "SELECT o.id FROM opportunities o JOIN users u ON u.id = o.provider_id
+                 WHERE o.id = ? AND o.provider_id = ? AND u.status = 'Active' AND u.is_active = 1 LIMIT 1",
+                [$oppId, (int) $userId],
+                'ii'
+            );
+        } else {
+            $authorized = null;
+        }
+        if (!$authorized) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Opportunity not found or access denied.']);
+            exit;
+        }
+
+        $cacheKey = 'matches_opp_' . $userId . '_' . $oppId . '_' . $limit . '_' . $offset;
         $data = $cache->remember($cacheKey, function () use ($matching, $oppId, $limit, $offset) {
             return [
                 'matches' => $matching->getMatchesForOpportunity($oppId, 0, $limit, $offset),
