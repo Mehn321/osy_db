@@ -10,164 +10,10 @@ class Matching
 {
     private $db;
     private $table = 'osy_matches';
-    private $matchingConfig = []; // holds weights and filter flags
 
     public function __construct($database)
     {
         $this->db = $database;
-        // Load matching configuration (weights, filters)
-        $configPath = __DIR__ . '/../config/matching.php';
-        if (file_exists($configPath)) {
-            $this->matchingConfig = require $configPath;
-        } else {
-            // Default fallback configuration
-            $this->matchingConfig = [
-                'demographic_weight' => 0.4,
-                'semantic_weight'    => 0.6,
-                'filter_age'        => true,
-                'filter_location'   => true,
-                'filter_education'  => true,
-                'filter_gender'     => false,
-            ];
-        }
-    }
-
-    /**
-     * Filter demographic criteria based on config flags.
-     * Returns true if OSY passes all enabled demographic checks.
-     */
-    private function passesDemographicFilters(array $osy, array $opp): bool
-    {
-        // Age range
-        if (!empty($this->matchingConfig['filter_age'])) {
-            $userAge = intval($osy['age'] ?? 0);
-            $minAge = intval($opp['age_min'] ?? 0);
-            $maxAge = intval($opp['age_max'] ?? 0);
-            if ($userAge > 0) {
-                if ($minAge > 0 && $userAge < $minAge) return false;
-                if ($maxAge > 0 && $userAge > $maxAge) return false;
-            }
-        }
-
-        // Education level
-        if (!empty($this->matchingConfig['filter_education'])) {
-            $eduLevel = $osy['education_level'] ?? '';
-            $reqText = strtolower(($opp['certification'] ?? '') . ' ' . ($opp['description'] ?? ''));
-            $hasCollege = strpos($reqText, 'college') !== false || strpos($reqText, 'degree') !== false;
-            $hasHigh = strpos($reqText, 'high school') !== false || strpos($reqText, 'shs') !== false;
-            if ($hasCollege && !in_array($eduLevel, ['College Graduate', 'College Undergraduate'])) {
-                return false;
-            }
-            if ($hasHigh && !in_array($eduLevel, ['High School Graduate', 'Senior High School Graduate', 'College Undergraduate', 'College Graduate'])) {
-                return false;
-            }
-        }
-
-        // Location proximity / remote
-        if (!empty($this->matchingConfig['filter_location'])) {
-            $barangay = strtolower($osy['barangay'] ?? '');
-            $oppLoc = strtolower($opp['location'] ?? '');
-            if (
-                strpos($oppLoc, $barangay) === false &&
-                strpos($oppLoc, 'any') === false &&
-                strpos($oppLoc, 'remote') === false &&
-                !empty($opp['location'])
-            ) {
-                return false;
-            }
-        }
-
-        // Gender (optional)
-        if (!empty($this->matchingConfig['filter_gender'])) {
-            if (isset($osy['gender']) && isset($opp['gender'])) {
-                if (strtolower($osy['gender']) !== strtolower($opp['gender'])) return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Obtain semantic skill alignment score via Gemini.
-     * Returns false on API failure.
-     */
-    private function calculateSemanticScore(array $osy, array $opp)
-    {
-        require_once __DIR__ . '/GeminiService.php';
-        $gemini = new GeminiService($this->db);
-        $score = $gemini->calculateScoreOnly($osy, $opp);
-        return $score; // may be false
-    }
-
-    /**
-     * Hybrid score combining demographic filter score and Gemini semantic score.
-     */
-    private function calculateHybridScore($osy_id, $opportunity_id)
-    {
-        // Load data
-        $osy = $this->db->fetchOne(
-            "SELECT primary_skill, skills, interests, education_level, age, barangay, gender FROM osy_profiles WHERE id = ? LIMIT 1",
-            [$osy_id],
-            "i"
-        );
-        $opp = $this->db->fetchOne(
-            "SELECT title, description, location, certification, age_min, age_max, gender FROM opportunities WHERE id = ? LIMIT 1",
-            [$opportunity_id],
-            "i"
-        );
-        if (!$osy || !$opp) return 0;
-
-        // Demographic score components (max 40)
-        $demoScore = 0;
-        // Age (up to 15)
-        if (!empty($this->matchingConfig['filter_age'])) {
-            $userAge = intval($osy['age'] ?? 0);
-            $minAge = intval($opp['age_min'] ?? 0);
-            $maxAge = intval($opp['age_max'] ?? 0);
-            if ($userAge > 0) {
-                if (($minAge == 0 || $userAge >= $minAge) && ($maxAge == 0 || $userAge <= $maxAge)) {
-                    $demoScore += 15;
-                }
-            }
-        }
-        // Education (up to 15)
-        if (!empty($this->matchingConfig['filter_education'])) {
-            $eduLevel = $osy['education_level'];
-            $reqText = strtolower(($opp['certification'] ?? '') . ' ' . ($opp['description'] ?? ''));
-            if (strpos($reqText, 'college') !== false || strpos($reqText, 'degree') !== false) {
-                if ($eduLevel == 'College Graduate') $demoScore += 15;
-                elseif ($eduLevel == 'College Undergraduate') $demoScore += 8;
-            } elseif (strpos($reqText, 'high school') !== false || strpos($reqText, 'shs') !== false) {
-                if (in_array($eduLevel, ['High School Graduate', 'Senior High School Graduate', 'College Undergraduate', 'College Graduate'])) {
-                    $demoScore += 15;
-                }
-            } else {
-                $demoScore += 5; // generic small credit
-            }
-        }
-        // Location (up to 10)
-        if (!empty($this->matchingConfig['filter_location'])) {
-            $barangay = strtolower($osy['barangay'] ?? '');
-            $oppLoc = strtolower($opp['location'] ?? '');
-            if (strpos($oppLoc, $barangay) !== false) {
-                $demoScore += 10;
-            } elseif (strpos($oppLoc, 'any') !== false || strpos($oppLoc, 'remote') !== false || empty($opp['location'])) {
-                $demoScore += 5;
-            }
-        }
-
-        // Semantic score via Gemini
-        $semanticScore = $this->calculateSemanticScore($osy, $opp);
-        if ($semanticScore === false) {
-            // Fallback to existing deterministic full match score
-            return $this->calculateMatchScore($osy_id, $opportunity_id);
-        }
-
-        // Weighting
-        $demoWeight = $this->matchingConfig['demographic_weight'] ?? 0.4;
-        $semanticWeight = $this->matchingConfig['semantic_weight'] ?? 0.6;
-        $combined = ($demoScore * $demoWeight) + ($semanticScore * $semanticWeight);
-        return min(100, max(0, $combined));
     }
 
     /**
@@ -255,6 +101,7 @@ class Matching
             static fn($skill) => trim(strtolower((string) $skill)),
             preg_split('/[,;]/', strtolower((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? '')))
         )));
+        $listingText = strtolower((string) ($opportunity['title'] ?? '') . ' ' . (string) ($opportunity['description'] ?? ''));
 
         if ($requiredSkills) {
             $matchedSkills = [];
@@ -290,22 +137,64 @@ class Matching
                         . ($missingSkills ? '; not listed: ' . implode(', ', $missingSkills) : ''),
                 ];
             }
-        } else {
-            $listingText = strtolower((string) ($opportunity['title'] ?? '') . ' ' . (string) ($opportunity['description'] ?? ''));
-            $primarySkill = trim(strtolower((string) ($profile['primary_skill'] ?? '')));
-            if ($primarySkill !== '') {
-                $matched = strpos($listingText, $primarySkill) !== false;
-                $factors[] = [
-                    'label' => 'Primary skill',
-                    'status' => $matched ? 'matched' : 'not_matched',
-                    'detail' => $matched
-                        ? '“' . trim((string) $profile['primary_skill']) . '” appears in the listing title or description'
-                        : 'No direct mention of “' . trim((string) $profile['primary_skill']) . '” in the listing title or description',
-                ];
-            }
         }
 
-        $requirementsText = strtolower((string) ($opportunity['certification'] ?? '') . ' ' . (string) ($opportunity['description'] ?? ''));
+        $primarySkill = trim(strtolower((string) ($profile['primary_skill'] ?? '')));
+        if ($primarySkill !== '') {
+            $primaryMatched = strpos($listingText, $primarySkill) !== false;
+            if (!$primaryMatched) {
+                $synonyms = [
+                    'cooking' => ['culinary', 'kitchen', 'food', 'chef', 'baking', 'cook'],
+                    'driving' => ['driver', 'truck', 'delivery', 'transport', 'logistics', 'vehicle'],
+                    'welding' => ['welder', 'metal', 'fabrication', 'construction'],
+                    'it' => ['computer', 'tech', 'software', 'hardware', 'programming', 'developer', 'coding'],
+                    'sales' => ['retail', 'cashier', 'marketing', 'customer service', 'store'],
+                    'housekeeping' => ['cleaning', 'maid', 'maintenance', 'janitor'],
+                ];
+                foreach ($synonyms as $key => $related) {
+                    if (strpos($primarySkill, $key) !== false || in_array($primarySkill, $related, true)) {
+                        foreach ($related as $synonym) {
+                            if (strpos($listingText, $synonym) !== false) {
+                                $primaryMatched = true;
+                                break 2;
+                            }
+                        }
+                    }
+                }
+            }
+            $factors[] = [
+                'label' => 'Primary skill',
+                'status' => $primaryMatched ? 'matched' : 'not_matched',
+                'detail' => $primaryMatched
+                    ? '“' . trim((string) $profile['primary_skill']) . '” appears directly or by a supported related term in the listing'
+                    : 'No direct or supported related term for “' . trim((string) $profile['primary_skill']) . '” was found in the listing',
+            ];
+        }
+
+        $secondarySkills = array_values(array_filter(
+            $profileSkills,
+            static fn($skill) => $skill !== '' && $skill !== $primarySkill
+        ));
+        if ($secondarySkills) {
+            $matchedSecondarySkills = array_values(array_filter(
+                $secondarySkills,
+                static fn($skill) => strpos($listingText, $skill) !== false
+            ));
+            $factors[] = [
+                'label' => 'Other skills',
+                'status' => count($matchedSecondarySkills) === count($secondarySkills)
+                    ? 'matched'
+                    : ($matchedSecondarySkills ? 'partial' : 'not_matched'),
+                'detail' => count($matchedSecondarySkills) . ' of ' . count($secondarySkills) . ' additional profile skills appear in the listing'
+                    . ($matchedSecondarySkills ? ': ' . implode(', ', $matchedSecondarySkills) : ''),
+            ];
+        }
+
+        $requirementsText = strtolower(
+            (string) ($opportunity['title'] ?? '') . ' '
+            . (string) ($opportunity['certification'] ?? '') . ' '
+            . (string) ($opportunity['description'] ?? '')
+        );
         $education = (string) ($profile['education_level'] ?? '');
         $needsCollege = strpos($requirementsText, 'college') !== false || strpos($requirementsText, 'degree') !== false;
         $needsHighSchool = strpos($requirementsText, 'high school') !== false || strpos($requirementsText, 'shs') !== false;
@@ -325,7 +214,7 @@ class Matching
         $minimumAge = (int) ($opportunity['age_min'] ?? 0);
         $maximumAge = (int) ($opportunity['age_max'] ?? 0);
         if ($minimumAge > 0 || $maximumAge > 0) {
-            $age = (int) ($profile['age'] ?? 0);
+            $age = $this->profileAge($profile);
             $withinRange = $age > 0
                 && ($minimumAge === 0 || $age >= $minimumAge)
                 && ($maximumAge === 0 || $age <= $maximumAge);
@@ -365,7 +254,6 @@ class Matching
             preg_split('/[,;]/', strtolower((string) ($profile['interests'] ?? '')))
         )));
         if ($interests) {
-            $listingText = strtolower((string) ($opportunity['title'] ?? '') . ' ' . (string) ($opportunity['description'] ?? ''));
             $matchedInterests = array_values(array_filter(
                 $interests,
                 static fn($interest) => $interest !== '' && strpos($listingText, $interest) !== false
@@ -382,10 +270,317 @@ class Matching
         return $factors;
     }
 
+    public function calculateBreakdown(array $profile, array $opportunity, array $requiredSkills, array $semanticMatches = []): array
+    {
+        $profileSkills = $this->splitTerms((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? ''));
+        $listingText = strtolower(
+            (string) ($opportunity['title'] ?? '') . ' '
+            . (string) ($opportunity['description'] ?? '') . ' '
+            . (string) ($opportunity['certification'] ?? '')
+        );
+        $requirements = array_values(array_filter(array_map(
+            static fn($item) => trim((string) ($item['skill'] ?? '')),
+            $requiredSkills
+        )));
+        $factors = [];
+
+        if ($requirements) {
+            $matched = [];
+            $unmatched = [];
+            $usedSemantic = false;
+            foreach ($requirements as $index => $requirement) {
+                $found = false;
+                foreach ($profileSkills as $profileSkill) {
+                    if (strtolower($profileSkill) === strtolower($requirement)) {
+                        $found = true;
+                        break;
+                    }
+                }
+                if (in_array($index, $semanticMatches['required_skill_indices'] ?? [], true)) {
+                    $found = true;
+                    $usedSemantic = true;
+                }
+                if ($found) {
+                    $matched[] = $requirement;
+                } else {
+                    $unmatched[] = $requirement;
+                }
+            }
+            $this->appendScoreFactor(
+                $factors,
+                'Skills',
+                count($matched) / count($requirements) * 100,
+                count($matched) . ' of ' . count($requirements) . ' employer-listed skills match the combined primary and other youth skills'
+                    . ($matched ? ': ' . implode(', ', $matched) : '')
+                    . ($unmatched ? '; not matched: ' . implode(', ', $unmatched) : ''),
+                $usedSemantic
+            );
+        } elseif ($profileSkills) {
+            $matched = [];
+            $usedSemantic = false;
+            foreach ($profileSkills as $index => $skill) {
+                $semanticMatch = in_array($index, $semanticMatches['profile_skill_indices'] ?? [], true);
+                if (strpos($listingText, strtolower($skill)) !== false || $semanticMatch) {
+                    $matched[] = $skill;
+                    $usedSemantic = $usedSemantic || $semanticMatch;
+                }
+            }
+            $this->appendScoreFactor(
+                $factors,
+                'Skills',
+                count($matched) / count($profileSkills) * 100,
+                count($matched) . ' of ' . count($profileSkills) . ' profile skills relate to the job title, description, or certification'
+                    . ($matched ? ': ' . implode(', ', $matched) : ''),
+                $usedSemantic
+            );
+        }
+
+        $interests = $this->splitTerms((string) ($profile['interests'] ?? ''));
+        if ($interests) {
+            $matched = [];
+            $usedSemantic = false;
+            foreach ($interests as $index => $interest) {
+                $semanticMatch = in_array($index, $semanticMatches['interest_indices'] ?? [], true);
+                if (strpos($listingText, strtolower($interest)) !== false || $semanticMatch) {
+                    $matched[] = $interest;
+                    $usedSemantic = $usedSemantic || $semanticMatch;
+                }
+            }
+            $this->appendScoreFactor(
+                $factors,
+                'Interests',
+                count($matched) / count($interests) * 100,
+                count($matched) . ' of ' . count($interests) . ' profile interests relate to the job listing'
+                    . ($matched ? ': ' . implode(', ', $matched) : ''),
+                $usedSemantic
+            );
+        }
+
+        $education = trim((string) ($profile['education_level'] ?? ''));
+        $requirementsText = strtolower(
+            (string) ($opportunity['title'] ?? '') . ' '
+            . (string) ($opportunity['certification'] ?? '') . ' '
+            . (string) ($opportunity['description'] ?? '')
+        );
+        $educationRequirement = $this->educationRequirement($requirementsText);
+        if ($educationRequirement !== null) {
+            $matched = $education !== '' && in_array($education, $educationRequirement['levels'], true);
+            $this->appendScoreFactor(
+                $factors,
+                'Education',
+                $matched ? 100 : 0,
+                $education === ''
+                    ? 'Education level is not provided; listing requires ' . $educationRequirement['label']
+                    : $education . ($matched ? ' meets ' : ' does not meet ') . $educationRequirement['label'] . ' wording in the listing',
+                false,
+                $education === '' ? 'not_specified' : null
+            );
+        }
+
+        $age = $this->profileAge($profile);
+        $minimumAge = (int) ($opportunity['age_min'] ?? 0);
+        $maximumAge = (int) ($opportunity['age_max'] ?? 0);
+        if ($minimumAge > 0 || $maximumAge > 0) {
+            $matched = $age > 0
+                && ($minimumAge === 0 || $age >= $minimumAge)
+                && ($maximumAge === 0 || $age <= $maximumAge);
+            $range = $minimumAge > 0 && $maximumAge > 0
+                ? $minimumAge . '–' . $maximumAge
+                : ($minimumAge > 0 ? $minimumAge . '+' : 'up to ' . $maximumAge);
+            $this->appendScoreFactor(
+                $factors,
+                'Age',
+                $matched ? 100 : 0,
+                $age > 0 ? 'Profile age ' . $age . '; listing range: ' . $range : 'Age is not provided; listing range: ' . $range,
+                false,
+                $age > 0 ? null : 'not_specified'
+            );
+        }
+
+        $listingLocation = trim((string) ($opportunity['location'] ?? ''));
+        $profileAreas = array_values(array_filter([
+            trim((string) ($profile['barangay'] ?? '')),
+            trim((string) ($profile['municipality'] ?? '')),
+            trim((string) ($profile['province'] ?? '')),
+        ]));
+        if ($listingLocation !== '') {
+            $locationMatches = false;
+            foreach ($profileAreas as $area) {
+                if (strpos(strtolower($listingLocation), strtolower($area)) !== false) {
+                    $locationMatches = true;
+                    break;
+                }
+            }
+            $locationFlexible = strpos(strtolower($listingLocation), 'any') !== false
+                || strpos(strtolower($listingLocation), 'remote') !== false;
+            $matched = $locationMatches || $locationFlexible;
+            $this->appendScoreFactor(
+                $factors,
+                'Location',
+                $matched ? 100 : 0,
+                !$profileAreas && !$locationFlexible
+                    ? 'Profile location is not provided; listing location: ' . $listingLocation
+                    : ($matched
+                    ? ($locationFlexible && !$locationMatches ? 'Listing accepts any location or remote work' : 'Profile location matches: ' . implode(', ', $profileAreas))
+                    : 'Profile location (' . implode(', ', $profileAreas) . ') does not appear in listing location: ' . $listingLocation),
+                false,
+                !$profileAreas && !$locationFlexible ? 'not_specified' : null
+            );
+        }
+
+        $factorCount = count($factors);
+        $weight = $factorCount > 0 ? 100 / $factorCount : 0;
+        $total = 0;
+        foreach ($factors as &$factor) {
+            $factor['weight'] = $weight;
+            $factor['contribution'] = $factor['score'] * $weight / 100;
+            $total += $factor['contribution'];
+        }
+        unset($factor);
+
+        return [
+            'score' => $factorCount > 0 ? (int) round($total) : 0,
+            'factors' => $factors,
+            'semantic_available' => !empty($semanticMatches['available']),
+        ];
+    }
+
+    private function splitTerms(string $value): array
+    {
+        return array_values(array_unique(array_filter(array_map(
+            static fn($term) => trim($term),
+            preg_split('/[,;]/', $value)
+        ), static fn($term) => $term !== '')));
+    }
+
+    private function profileAge(array $profile): int
+    {
+        $birthDate = trim((string) ($profile['date_of_birth'] ?? ''));
+        if ($birthDate !== '' && $birthDate !== '0000-00-00') {
+            $date = DateTimeImmutable::createFromFormat('!Y-m-d', substr($birthDate, 0, 10));
+            $errors = DateTimeImmutable::getLastErrors();
+            if ($date && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
+                return $date->diff(new DateTimeImmutable('today'))->y;
+            }
+        }
+        return max(0, (int) ($profile['age'] ?? 0));
+    }
+
+    private function appendScoreFactor(
+        array &$factors,
+        string $label,
+        float $score,
+        string $detail,
+        bool $semanticUsed = false,
+        ?string $statusOverride = null
+    ): void
+    {
+        $score = max(0, min(100, $score));
+        $factors[] = [
+            'label' => $label,
+            'score' => $score,
+            'status' => $statusOverride ?? ($score >= 100 ? 'matched' : ($score > 0 ? 'partial' : 'not_matched')),
+            'detail' => $detail,
+            'semantic_used' => $semanticUsed,
+        ];
+    }
+
+    private function educationRequirement(string $text): ?array
+    {
+        if (preg_match('/\\b(bachelor|college graduate|university degree|degree required)\\b/i', $text)) {
+            return ['label' => 'college graduate or degree', 'levels' => ['College Graduate']];
+        }
+        if (preg_match('/\\b(college undergraduate|college level|undergraduate)\\b/i', $text)) {
+            return ['label' => 'college level', 'levels' => ['College Undergraduate', 'College Graduate']];
+        }
+        if (preg_match('/\\b(senior high school|senior high|shs)\\b/i', $text)) {
+            return ['label' => 'senior high school', 'levels' => ['Senior High School Graduate', 'College Undergraduate', 'College Graduate']];
+        }
+        if (preg_match('/\\b(high school graduate|high school diploma|secondary school)\\b/i', $text)) {
+            return ['label' => 'high school graduate', 'levels' => ['High School Graduate', 'Senior High School Graduate', 'College Undergraduate', 'College Graduate']];
+        }
+        return null;
+    }
+
+    public function calculateProfileBreakdown(array $profile, array $opportunity, array $requiredSkills): array
+    {
+        $semanticMatches = [
+            'required_skill_indices' => [],
+            'profile_skill_indices' => [],
+            'interest_indices' => [],
+            'available' => false,
+        ];
+        try {
+            require_once __DIR__ . '/GeminiService.php';
+            $gemini = new GeminiService($this->db);
+            $profileSkills = $this->splitTerms((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? ''));
+            $interests = $this->splitTerms((string) ($profile['interests'] ?? ''));
+            $requiredSkillNames = array_values(array_filter(array_map(
+                static fn($item) => trim((string) ($item['skill'] ?? '')),
+                $requiredSkills
+            )));
+            $listingText = trim(
+                (string) ($opportunity['title'] ?? '') . "\n"
+                . (string) ($opportunity['description'] ?? '') . "\n"
+                . (string) ($opportunity['certification'] ?? '')
+            );
+            if ($profileSkills || $requiredSkillNames || $interests) {
+                $matches = $gemini->matchProfileItemsSemantically(
+                    $profileSkills,
+                    $requiredSkillNames,
+                    $interests,
+                    $listingText
+                );
+                if ($matches !== false) {
+                    $semanticMatches = $matches;
+                } else {
+                    error_log('Semantic match lookup failed; exact text matches are being used.');
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('Semantic match lookup failed; exact text matches are being used: ' . $e->getMessage());
+        }
+
+        return $this->calculateBreakdown($profile, $opportunity, $requiredSkills, $semanticMatches);
+    }
+
     /**
      * Calculate match score between OSY and opportunity
      */
     public function calculateMatchScore($osy_id, $opportunity_id)
+    {
+        try {
+            $profile = $this->db->fetchOne(
+                "SELECT primary_skill, skills, interests, education_level, age, date_of_birth, barangay, municipality, province
+                 FROM osy_profiles WHERE id = ? LIMIT 1",
+                [$osy_id],
+                "i"
+            );
+            $opportunity = $this->db->fetchOne(
+                "SELECT title, description, location, certification, age_min, age_max, type
+                 FROM opportunities WHERE id = ? LIMIT 1",
+                [$opportunity_id],
+                "i"
+            );
+            if (!$profile || !$opportunity) {
+                throw new Exception('Profile or opportunity not found.');
+            }
+            if ($opportunity['type'] !== 'Job Opening') {
+                return null;
+            }
+            $requiredSkills = $this->db->fetchAll(
+                "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
+                [$opportunity_id],
+                'i'
+            );
+            return $this->calculateProfileBreakdown($profile, $opportunity, $requiredSkills)['score'];
+        } catch (Exception $e) {
+            error_log('Unable to calculate match score: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    private function calculateMatchScoreLegacy($osy_id, $opportunity_id)
     {
         try {
             // Get OSY profile with all relevant fields
@@ -574,7 +769,7 @@ class Matching
     {
         $query = "SELECT m.*, 
                  p.first_name, p.last_name, p.age, u.email, u.phone, p.primary_skill,
-                 p.gender, p.education_level, p.skills, p.interests, p.barangay,
+                 p.gender, p.education_level, p.skills, p.interests, p.date_of_birth, p.barangay, p.municipality, p.province,
                  o.title, o.type
                  FROM {$this->table} m
                  JOIN osy_profiles p ON m.osy_id = p.id
@@ -707,13 +902,27 @@ class Matching
     public function generateMatches($opportunity_id)
     {
         try {
-            $opp = $this->db->fetchOne("SELECT id, type FROM opportunities WHERE id = ? LIMIT 1", [$opportunity_id], "i");
+            $opp = $this->db->fetchOne(
+                "SELECT id, type, title, description, certification, location, age_min, age_max
+                 FROM opportunities WHERE id = ? LIMIT 1",
+                [$opportunity_id],
+                "i"
+            );
             if (!$opp || $opp['type'] !== 'Job Opening') {
                 return ['success' => false, 'message' => 'Match generation only applies to Job Openings.'];
             }
 
-            $osy_list = $this->db->fetchAll("SELECT id FROM osy_profiles WHERE verification_status = 'Verified'");
+            $requiredSkills = $this->db->fetchAll(
+                "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
+                [$opportunity_id],
+                'i'
+            );
+            $osy_list = $this->db->fetchAll(
+                "SELECT id, primary_skill, skills, interests, education_level, age, date_of_birth, barangay, municipality, province
+                 FROM osy_profiles WHERE verification_status = 'Verified'"
+            );
             $created = 0;
+            $updated = 0;
 
             foreach ($osy_list as $osy) {
                 $existing = $this->db->fetchOne(
@@ -721,17 +930,29 @@ class Matching
                     [$osy['id'], $opportunity_id],
                     "ii"
                 );
+                $breakdown = $this->calculateProfileBreakdown($osy, $opp, $requiredSkills);
                 if (!$existing) {
-                    $score = $this->calculateHybridScore($osy['id'], $opportunity_id);
-                    $this->createMatch($osy['id'], $opportunity_id, $score);
+                    $result = $this->createMatch($osy['id'], $opportunity_id, $breakdown['score']);
+                    if (!$result['success']) {
+                        throw new Exception($result['message']);
+                    }
                     $created++;
+                }
+                if ($existing) {
+                    $this->db->execute(
+                        "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
+                        [$breakdown['score'], $existing['id']],
+                        'ii'
+                    );
+                    $updated++;
                 }
             }
 
             return [
                 'success' => true,
-                'message' => "Matches generated successfully ($created created)",
-                'created' => $created
+                'message' => "Matches generated successfully ($created created, $updated updated)",
+                'created' => $created,
+                'updated' => $updated,
             ];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -739,50 +960,50 @@ class Matching
     }
 
     /**
-     * Automatically update AI match scores for all active Job Opening opportunities for a specific OSY.
-     * Training/Vocational opportunities are skipped.
+     * Recalculate deterministic match scores for all active Job Opening opportunities for one youth.
      */
     public function updateAllScoresForOSY($osy_id)
     {
         try {
-            require_once __DIR__ . '/GeminiService.php';
-            $gemini = new GeminiService($this->db);
-
             $osy = $this->db->fetchOne(
-                "SELECT id, primary_skill, skills, interests, education_level FROM osy_profiles WHERE id = ?",
+                "SELECT id, primary_skill, skills, interests, education_level, age, date_of_birth, barangay, municipality, province
+                 FROM osy_profiles WHERE id = ?",
                 [$osy_id],
                 "i"
             );
             if (!$osy) return false;
 
-            // Only Job Openings get match scores
             $opportunities = $this->db->fetchAll(
-                "SELECT id, title, description, certification FROM opportunities WHERE status = 'Open' AND type = 'Job Opening'"
+                "SELECT id, type, title, description, certification, location, age_min, age_max
+                 FROM opportunities WHERE status = 'Open' AND type = 'Job Opening'"
             );
 
             foreach ($opportunities as $opp) {
+                $requiredSkills = $this->db->fetchAll(
+                    "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
+                    [$opp['id']],
+                    'i'
+                );
                 $existing = $this->db->fetchOne(
                     "SELECT id FROM {$this->table} WHERE osy_id = ? AND opportunity_id = ? LIMIT 1",
                     [$osy_id, $opp['id']],
                     "ii"
                 );
 
-                $score = $gemini->calculateScoreOnly($osy, $opp);
-                if ($score === false) {
-                    $score = $this->calculateMatchScore($osy_id, $opp['id']);
-                }
+                $breakdown = $this->calculateProfileBreakdown($osy, $opp, $requiredSkills);
 
                 if ($existing) {
                     $this->db->execute(
                         "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
-                        [$score, $existing['id']],
+                        [$breakdown['score'], $existing['id']],
                         "ii"
                     );
                 } else {
-                    $this->createMatch($osy_id, $opp['id'], $score);
+                    $result = $this->createMatch($osy_id, $opp['id'], $breakdown['score']);
+                    if (!$result['success']) {
+                        throw new Exception($result['message']);
+                    }
                 }
-
-                usleep(1000000);
             }
 
             return true;

@@ -53,12 +53,21 @@ try {
             $opportunities = $opportunity->getForYouth($filters);
             
             $profile = $database->fetchOne(
-                "SELECT id, primary_skill, skills, interests, education_level, age, barangay
+                "SELECT id, primary_skill, skills, interests, education_level, age, date_of_birth, barangay, municipality, province
                  FROM osy_profiles WHERE created_by = ? LIMIT 1",
                 [$userId],
                 'i'
             );
             if ($profile) {
+                $birthDate = trim((string) ($profile['date_of_birth'] ?? ''));
+                if ($birthDate !== '' && $birthDate !== '0000-00-00') {
+                    $date = DateTimeImmutable::createFromFormat('!Y-m-d', substr($birthDate, 0, 10));
+                    $dateErrors = DateTimeImmutable::getLastErrors();
+                    if ($date && ($dateErrors === false || ($dateErrors['warning_count'] === 0 && $dateErrors['error_count'] === 0))) {
+                        $profile['age'] = $date->diff(new DateTimeImmutable('today'))->y;
+                    }
+                }
+
                 // Fetch matches
                 $youthMatches = [];
                 $matches = $database->fetchAll("SELECT opportunity_id, status, match_score FROM osy_matches WHERE osy_id = ?", [$profile['id']], 'i');
@@ -92,17 +101,20 @@ try {
                     $isJob = ($opp['type'] === 'Job Opening');
                     if (isset($youthMatches[$oppId])) {
                         $opp['application_status'] = $youthMatches[$oppId]['status'];
-                        $opp['match_score'] = $isJob ? $youthMatches[$oppId]['match_score'] : null;
                     } else {
                         $opp['application_status'] = null;
-                        $opp['match_score'] = $isJob ? $matching->calculateMatchScore($profile['id'], $oppId) : null;
                     }
-                    if ($isJob && $opp['match_score'] !== null) {
-                        $opp['match_factors'] = $matching->buildMatchFactors(
+                    if ($isJob) {
+                        $breakdown = $matching->calculateProfileBreakdown(
                             $profile,
                             $opp,
                             $requiredSkillsByOpportunity[$oppId] ?? []
                         );
+                        $opp['match_score'] = $breakdown['score'];
+                        $opp['match_factors'] = $breakdown['factors'];
+                        $opp['semantic_matching'] = $breakdown['semantic_available'];
+                    } else {
+                        $opp['match_score'] = null;
                     }
                 }
                 unset($opp);

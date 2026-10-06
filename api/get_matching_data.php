@@ -69,13 +69,18 @@ try {
                     'i'
                 );
                 foreach ($data['matches'] as &$match) {
-                    if ($match['match_score'] !== null) {
-                        $match['match_factors'] = $matching->buildMatchFactors(
-                            $match,
-                            $opportunityDetails,
-                            $requiredSkills
-                        );
-                    }
+                    $breakdownCacheKey = 'match_breakdown_' . hash(
+                        'sha256',
+                        serialize([$match, $opportunityDetails, $requiredSkills])
+                    );
+                    $breakdown = $cache->remember(
+                        $breakdownCacheKey,
+                        fn() => $matching->calculateProfileBreakdown($match, $opportunityDetails, $requiredSkills),
+                        60
+                    );
+                    $match['match_score'] = $breakdown['score'];
+                    $match['match_factors'] = $breakdown['factors'];
+                    $match['semantic_matching'] = $breakdown['semantic_available'];
                 }
                 unset($match);
             }

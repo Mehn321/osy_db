@@ -443,6 +443,8 @@ $minScore = $filters['min_score'];
 
 
 <!-- Real-time Logic -->
+<link rel="stylesheet" href="../assets/css/match-tooltip.css">
+<script src="../assets/js/match-tooltip.js"></script>
 <script>
 (function() {
     window.switchTab = function(tab) {
@@ -621,7 +623,7 @@ $minScore = $filters['min_score'];
         `;
 
         return `
-            <div id="matchCard-${match.id}" class="match-card bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-hidden group" data-score="${match.match_score}">
+            <div id="matchCard-${match.id}" class="match-card bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-visible group" data-score="${match.match_score}">
                 <div class="flex items-start justify-between mb-3">
                     <div class="flex items-start gap-4">
                         <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-base shadow-sm">
@@ -633,7 +635,7 @@ $minScore = $filters['min_score'];
                         </div>
                     </div>
                     <div class="text-right">
-                        <div class="text-2xl font-black ${scoreClass} tracking-tighter">${match.match_score}%</div>
+                        <div class="text-sm font-black ${scoreClass} tracking-tighter">${window.renderMatchFactorTooltip(match.match_score, match.match_factors, match.semantic_matching)}</div>
                     </div>
                 </div>
                 ${actionHtml}

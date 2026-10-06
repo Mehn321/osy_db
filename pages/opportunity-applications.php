@@ -210,6 +210,8 @@ require_once __DIR__ . '/../includes/header.php';
 
 </div>
 
+<link rel="stylesheet" href="../assets/css/match-tooltip.css">
+<script src="../assets/js/match-tooltip.js"></script>
 <script>
     (function() {
         const oppId = <?php echo $opportunityId; ?>;
@@ -274,7 +276,9 @@ require_once __DIR__ . '/../includes/header.php';
                 ${notifySelector}
                 <td class="px-4 py-2">
                     ${app.first_name} ${app.last_name}<br>
-                    <span class="text-xs font-semibold ${isApplication ? 'text-emerald-700' : 'text-blue-700'}">${isApplication ? 'Applicant' : `Recommended · ${score}% match`}</span><br>
+                    ${isApplication
+                        ? '<span class="text-xs font-semibold text-emerald-700">Applicant</span>'
+                        : `<span class="text-xs font-semibold text-blue-700">Recommended · ${window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching)}</span>`}<br>
                     <span class="text-sm text-gray-500 dark:text-gray-400">${app.email || ''} | ${app.phone || ''}</span>
                 </td>
                 <td class="px-4 py-2 text-center">${app.age || '-'}</td>

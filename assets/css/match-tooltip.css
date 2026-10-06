@@ -1,0 +1,127 @@
+.match-factor-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.match-factor-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    cursor: help;
+    border-radius: .35rem;
+    font-weight: 700;
+    text-decoration: underline dotted;
+    text-underline-offset: .2rem;
+}
+
+.match-factor-trigger.score-high {
+    color: #047857;
+}
+
+.match-factor-trigger.score-medium {
+    color: #b45309;
+}
+
+.match-factor-trigger.score-low {
+    color: #475569;
+}
+
+.match-factor-trigger:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 3px;
+}
+
+.match-factor-info {
+    font-size: .85em;
+    opacity: .75;
+}
+
+.match-factor-popover {
+    position: absolute;
+    z-index: 100;
+    top: calc(100% + .55rem);
+    left: 0;
+    display: none;
+    width: min(21rem, calc(100vw - 2.5rem));
+    padding: 1rem;
+    color: #1e293b;
+    white-space: normal;
+    text-align: left;
+    font-size: .75rem;
+    line-height: 1.4;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: .75rem;
+    box-shadow: 0 12px 32px rgb(15 23 42 / 20%);
+}
+
+.match-factor-wrap:hover .match-factor-popover,
+.match-factor-trigger:focus + .match-factor-popover {
+    display: block;
+}
+
+.match-factor-heading,
+.match-factor-score,
+.match-factor-note {
+    display: block;
+}
+
+.match-factor-heading {
+    font-size: .85rem;
+}
+
+.match-factor-score {
+    margin-top: .2rem;
+    color: #475569;
+}
+
+.match-factor-popover ul {
+    display: grid;
+    gap: .6rem;
+    margin: .75rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.match-factor-row {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: .5rem;
+}
+
+.match-factor-status {
+    font-size: .6rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.match-factor-matched .match-factor-status {
+    color: #047857;
+}
+
+.match-factor-partial .match-factor-status {
+    color: #b45309;
+}
+
+.match-factor-not_matched .match-factor-status {
+    color: #b91c1c;
+}
+
+.match-factor-not_specified .match-factor-status,
+.match-factor-empty,
+.match-factor-note {
+    color: #64748b;
+}
+
+.match-factor-detail {
+    display: block;
+    margin-top: .1rem;
+    color: #475569;
+}
+
+.match-factor-note {
+    padding-top: .65rem;
+    border-top: 1px solid #e2e8f0;
+    font-size: .68rem;
+}

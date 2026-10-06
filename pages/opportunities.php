@@ -392,6 +392,8 @@ $filters = [
     </div>
 </div>
 
+<link rel="stylesheet" href="../assets/css/match-tooltip.css">
+<script src="../assets/js/match-tooltip.js"></script>
 <script>
     // Store opportunities data for JS access
     var opportunitiesData = {};
@@ -627,10 +629,7 @@ $filters = [
         let scoreBadge = '';
         if (sessionRole === 'youth' && opp.match_score !== null && opp.type === 'Job Opening') {
             const score = parseInt(opp.match_score);
-            const scoreColor = score >= 70 ? 'bg-emerald-100 text-emerald-800' : (score >= 40 ?
-                'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600');
-            scoreBadge =
-                `<div class="mb-3"><span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold ${scoreColor}"><span class="material-symbols-outlined text-[14px] mr-1">auto_awesome</span>${score}% Match</span></div>`;
+            scoreBadge = `<div class="mb-3">${window.renderMatchFactorTooltip(score, opp.match_factors, opp.semantic_matching)}</div>`;
         }
 
         const typeDisplay = opp.type === 'Vocational Training' ? 'Training Opportunity' : opp.type;

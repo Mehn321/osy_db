@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/Matching.php';
+require_once __DIR__ . '/../Classes/Cache.php';
 
 header('Content-Type: application/json');
 
@@ -24,6 +25,7 @@ if (!$opportunity_id) {
 
 $matching = new Matching($database);
 $opportunityObj = new Opportunity($database);
+$cache = new Cache(60);
 
 $opportunity = $opportunityObj->getById($opportunity_id);
 if (!$opportunity || ($role !== 'lydo' && (int)$opportunity['provider_id'] !== (int)$_SESSION['user_id'])) {
@@ -33,6 +35,29 @@ if (!$opportunity || ($role !== 'lydo' && (int)$opportunity['provider_id'] !== (
 
 // Get matches and opportunity details
 $matches = $matching->getMatchesForOpportunity($opportunity_id, 0);
+if ($opportunity['type'] === 'Job Opening') {
+    $requiredSkills = $database->fetchAll(
+        "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
+        [$opportunity_id],
+        'i'
+    );
+    foreach ($matches as &$match) {
+        $breakdownCacheKey = 'match_breakdown_' . hash(
+            'sha256',
+            serialize([$match, $opportunity, $requiredSkills])
+        );
+        $breakdown = $cache->remember(
+            $breakdownCacheKey,
+            fn() => $matching->calculateProfileBreakdown($match, $opportunity, $requiredSkills),
+            60
+        );
+        $match['match_score'] = $breakdown['score'];
+        $match['match_factors'] = $breakdown['factors'];
+        $match['semantic_matching'] = $breakdown['semantic_available'];
+    }
+    unset($match);
+}
+
 echo json_encode([
     'success' => true,
     'data' => $matches,
