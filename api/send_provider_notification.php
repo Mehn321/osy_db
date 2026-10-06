@@ -35,8 +35,16 @@ if ($formNonce === '' || empty($_SESSION['form_nonce']) || !hash_equals($_SESSIO
 
 $opportunityId = filter_var($_POST['opportunity_id'] ?? null, FILTER_VALIDATE_INT);
 $audience = $_POST['audience'] ?? '';
-$title = trim($_POST['title'] ?? '');
-$message = trim($_POST['message'] ?? '');
+$purpose = $_POST['purpose'] ?? '';
+$rawTitle = $_POST['title'] ?? '';
+$rawMessage = $_POST['message'] ?? '';
+if (!is_string($audience) || !is_string($purpose) || !is_string($rawTitle) || !is_string($rawMessage)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'Invalid notification details.']);
+    exit;
+}
+$title = trim($rawTitle);
+$message = trim($rawMessage);
 $rawMatchIds = $_POST['match_ids'] ?? [];
 if (!is_array($rawMatchIds)) $rawMatchIds = [$rawMatchIds];
 $matchIds = [];
@@ -73,7 +81,8 @@ try {
         $matchIds,
         $title,
         $message,
-        $channels
+        $channels,
+        $purpose
     );
 
     if (!empty($result['success'])) {

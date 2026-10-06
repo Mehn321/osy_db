@@ -18,17 +18,23 @@ Give approved opportunity providers email, SMS, and app push/in-app notification
 
 - Provider messages are sent from the selected owned-opportunity applications view, not from the LYDO broadcast page.
 - Provider audiences are limited to explicitly marked applications or verified youth with a 70%+ match for that provider's open opportunity.
+- Providers select a purpose that is validated against the audience and opportunity type: application update, interview invitation, information request, training details, scholarship details, or job opportunity outreach.
 - `osy_matches.is_application` distinguishes submissions from recommendations. The migration is `migrate_provider_application_marker.php`; it marks historical decided rows as applications and leaves ambiguous legacy `Pending` rows unclassified.
 - Provider sends use a dedicated endpoint, validate all recipients before delivery, and report in-system, app, email, and SMS outcomes separately.
+- The selected purpose is included in the provider notification audit record.
 - LYDO's broad sender is LYDO-only. The raw-ID Traccar sender is unavailable to providers; they must use the opportunity-scoped flow.
 
 ## Provider-Specific Purpose and Boundaries
 
 Provider communication is transactional and opportunity-scoped, not an administrative broadcast:
 
-- **Application updates:** Notify applicants for one of the sender's owned opportunities about acceptance, rejection, interview/schedule details, or a request for more information.
+- **Application updates:** Notify applicants for one of the sender's owned opportunities about application progress or a decision.
+- **Interview invitations:** Available only for job applicants; share interview timing or next steps.
+- **Training details:** Available only for vocational training applicants; share program enrollment or start information.
+- **Scholarship details:** Available only for scholarship applicants; share eligibility, funding, or next-step information.
+- **Information requests:** Ask applicants for additional information required to review their application.
 - **Applicant follow-up:** Let a provider send a message to one or more applicants attached to a selected owned opportunity. Do not expose unrelated youth, all-youth lists, barangay-wide lists, or LYDO staff targeting.
-- **Opportunity outreach:** Optionally notify eligible/matched youth when the provider publishes or reopens an owned opportunity. Candidate selection must come from that opportunity's match records and approved targeting rules, never a caller-supplied arbitrary profile list.
+- **Opportunity outreach:** Notify eligible/matched youth about an owned open job opportunity. Candidate selection must come from that opportunity's match records and approved targeting rules, never a caller-supplied arbitrary profile list.
 - **Channel behavior:** In-app/app push is the durable inbox record; email and SMS are selectable delivery channels for the relevant provider workflow. Use recipient contact preferences/consent when available, and report skipped/missing contact details and per-channel failures.
 - **Role separation:** LYDO continues to handle system notices, approvals, policy announcements, and broad youth/staff broadcasts. Providers cannot send those categories or impersonate LYDO.
 
@@ -38,12 +44,12 @@ Provider communication is transactional and opportunity-scoped, not an administr
 
 - Verify the canonical provider roles, approval/status fields, provider-to-opportunity ownership key, and youth profile-to-user/contact mapping from the live schema and current authorization helpers.
 - **Resolved:** providers may send opportunity outreach to verified matched youth who have not applied, only for their own open opportunity at a match score of 70% or higher. Applicant messages remain restricted to explicitly marked applications.
-- Confirm how email/SMS opt-in or channel preferences are represented. If no preference model exists, define a conservative default with in-app delivery and explicit per-send opt-in for email/SMS.
+- Email and SMS are opt-in per send through unchecked-by-default channel choices; in-app inbox and app notification are enabled by default. A persistent recipient-preference model is not currently used by this flow.
 
 ### 2. Define provider notification actions
 
 - Add a provider-facing communications surface from the owned-opportunity/application workflow, not by exposing the LYDO Notifications page.
-- Support a selected opportunity, a permitted audience derived server-side, purpose-specific message types/templates, and delivery channel toggles.
+- Support a selected opportunity, purpose choices appropriate to the audience and opportunity type, provider-composed message content, and delivery channel toggles.
 - Include useful event data in templates, such as youth name, opportunity title, provider name, application status, and interview details; validate output separately for plain-text SMS and HTML email.
 
 ### 3. Enforce authorization in the backend
@@ -51,13 +57,13 @@ Provider communication is transactional and opportunity-scoped, not an administr
 - Keep LYDO broadcast behavior behind an explicit LYDO-only authorization check in its endpoint.
 - Add provider-specific send handling with an explicit role allowlist and active/approved provider check.
 - Resolve recipients on the server from the selected opportunity and verify ownership for every request. For applicant messages, require a matching application; for outreach, require permitted match/eligibility records.
-- Enforce CSRF/nonces, allowed notification purposes, rate/recipient limits, content validation, and safe handling of invalid or duplicate recipient IDs.
+- Enforce CSRF/nonces, purpose/audience/opportunity compatibility, rate/recipient limits, content validation, and safe handling of invalid or duplicate recipient IDs.
 - Do not reuse the current raw-ID Traccar path for provider sends unless it gains the same opportunity ownership and recipient relationship checks.
 
 ### 4. Deliver, persist, and report
 
 - Reuse `EmailService`, `SmsService`, and `TraccarNotificationService` behind a shared delivery coordinator or narrowly scoped provider service.
-- Persist one auditable notification event per recipient with sender, provider role, opportunity, purpose, selected channels, and channel outcomes. Keep in-app delivery as the inbox source of truth.
+- Record the selected purpose, audience, recipient match IDs, selected channels, and aggregate channel outcomes in the provider audit event. Keep in-app delivery as the inbox source of truth.
 - Return counts for delivered, failed, skipped, and unavailable channels; avoid reporting total success when every selected external channel failed.
 - Ensure in-app records resolve recipient user IDs consistently; Traccar records currently use OSY profile IDs, so do not mix those IDs with `users.id`.
 

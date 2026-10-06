@@ -86,8 +86,28 @@ require_once __DIR__ . '/../includes/header.php';
                     Audience
                     <select id="providerAudience" name="audience" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white">
                         <option value="applicants">Applicants to this opportunity</option>
-                        <option value="matched">Matched youth (70%+, open listing)</option>
+                        <?php if ($opportunity['type'] === 'Job Opening'): ?>
+                            <option value="matched">Matched youth (70%+, open listing)</option>
+                        <?php endif; ?>
                     </select>
+                </label>
+                <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Purpose
+                    <select id="providerPurpose" name="purpose" required class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white">
+                        <option value="application_update" data-audience="applicants">Application status update</option>
+                        <?php if ($opportunity['type'] === 'Job Opening'): ?>
+                            <option value="interview_invitation" data-audience="applicants">Interview invitation or schedule</option>
+                        <?php elseif ($opportunity['type'] === 'Vocational Training'): ?>
+                            <option value="training_details" data-audience="applicants">Training or enrollment details</option>
+                        <?php else: ?>
+                            <option value="scholarship_details" data-audience="applicants">Scholarship details</option>
+                        <?php endif; ?>
+                        <option value="information_request" data-audience="applicants">Request more information</option>
+                        <?php if ($opportunity['type'] === 'Job Opening'): ?>
+                            <option value="opportunity_outreach" data-audience="matched">Job opportunity outreach</option>
+                        <?php endif; ?>
+                    </select>
+                    <span id="providerPurposeHelp" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400"></span>
                 </label>
                 <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Subject
@@ -287,16 +307,44 @@ require_once __DIR__ . '/../includes/header.php';
 
         if (canSendProviderNotifications) {
             const audienceSelect = document.getElementById('providerAudience');
+            const purposeSelect = document.getElementById('providerPurpose');
+            const purposeHelp = document.getElementById('providerPurposeHelp');
             const countLabel = document.getElementById('providerRecipientCount');
             const notificationForm = document.getElementById('providerNotificationForm');
             const resultLabel = document.getElementById('providerNotificationResult');
             const updateRecipientCount = () => {
                 countLabel.textContent = `${document.querySelectorAll('.provider-recipient:checked').length} selected`;
             };
+            const purposeHelpText = {
+                application_update: 'Send a decision or progress update to people who applied.',
+                interview_invitation: 'Share interview timing or next steps with job applicants.',
+                information_request: 'Ask applicants for details needed to review their application.',
+                training_details: 'Share training, enrollment, or program-start information with applicants.',
+                scholarship_details: 'Share scholarship eligibility, funding, or next-step information with applicants.',
+                opportunity_outreach: 'Invite eligible, verified matched youth who have not applied.',
+            };
+            const updatePurposeOptions = () => {
+                const previousPurpose = purposeSelect.value;
+                [...purposeSelect.options].forEach(option => {
+                    option.hidden = option.dataset.audience !== audienceSelect.value;
+                });
+                if (purposeSelect.selectedOptions[0]?.hidden) {
+                    const firstVisibleOption = [...purposeSelect.options].find(option => !option.hidden);
+                    purposeSelect.value = firstVisibleOption ? firstVisibleOption.value : '';
+                } else {
+                    purposeSelect.value = previousPurpose;
+                }
+                purposeHelp.textContent = purposeHelpText[purposeSelect.value] || '';
+            };
+            updatePurposeOptions();
             audienceSelect.addEventListener('change', () => {
+                updatePurposeOptions();
                 renderApps();
                 updateRecipientCount();
                 notificationForm.querySelector('button[type="submit"]').lastChild.textContent = audienceSelect.value === 'matched' ? ' Notify matched youth' : ' Send update';
+            });
+            purposeSelect.addEventListener('change', () => {
+                purposeHelp.textContent = purposeHelpText[purposeSelect.value] || '';
             });
             document.getElementById('applicationsTableBody').addEventListener('change', event => {
                 if (event.target.matches('.provider-recipient')) updateRecipientCount();

@@ -52,7 +52,12 @@ try {
             // Youth sees public opportunities (filtered by type if set)
             $opportunities = $opportunity->getForYouth($filters);
             
-            $profile = $database->fetchOne("SELECT id, age FROM osy_profiles WHERE created_by = ? LIMIT 1", [$userId], 'i');
+            $profile = $database->fetchOne(
+                "SELECT id, primary_skill, skills, interests, education_level, age, barangay
+                 FROM osy_profiles WHERE created_by = ? LIMIT 1",
+                [$userId],
+                'i'
+            );
             if ($profile) {
                 // Fetch matches
                 $youthMatches = [];
@@ -63,6 +68,23 @@ try {
                 
                 require_once __DIR__ . '/../Classes/Matching.php';
                 $matching = new Matching($database);
+                $jobIds = array_values(array_map(
+                    static fn(array $opp): int => (int) $opp['id'],
+                    array_filter($opportunities, static fn(array $opp): bool => $opp['type'] === 'Job Opening')
+                ));
+                $requiredSkillsByOpportunity = [];
+                if ($jobIds) {
+                    $placeholders = implode(',', array_fill(0, count($jobIds), '?'));
+                    $requiredSkills = $database->fetchAll(
+                        "SELECT opportunity_id, skill FROM opportunity_required_skills
+                         WHERE opportunity_id IN ({$placeholders})",
+                        $jobIds,
+                        str_repeat('i', count($jobIds))
+                    );
+                    foreach ($requiredSkills as $requiredSkill) {
+                        $requiredSkillsByOpportunity[(int) $requiredSkill['opportunity_id']][] = $requiredSkill;
+                    }
+                }
 
                 // Process Match Scores & Application Statuses
                 foreach ($opportunities as &$opp) {
@@ -74,6 +96,13 @@ try {
                     } else {
                         $opp['application_status'] = null;
                         $opp['match_score'] = $isJob ? $matching->calculateMatchScore($profile['id'], $oppId) : null;
+                    }
+                    if ($isJob && $opp['match_score'] !== null) {
+                        $opp['match_factors'] = $matching->buildMatchFactors(
+                            $profile,
+                            $opp,
+                            $requiredSkillsByOpportunity[$oppId] ?? []
+                        );
                     }
                 }
                 unset($opp);

@@ -105,6 +105,10 @@ if ($user->isLoggedIn()) {
 
             <!-- Right Side: Login Form -->
             <div class="p-8 md:p-16 flex flex-col justify-center">
+                <a href="../index.php" class="inline-flex items-center gap-2 self-start mb-6 text-sm font-semibold text-slate-600 hover:text-blue-900 transition">
+                    <span class="material-symbols-outlined text-lg">arrow_back</span>
+                    Back
+                </a>
                 <div class="mb-10">
                     <h2 class="text-3xl font-bold text-slate-900 mb-2">Welcome Back</h2>
                     <p class="text-slate-600 font-medium">Enter your account credentials to access the portal.</p>

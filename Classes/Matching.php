@@ -248,6 +248,140 @@ class Matching
         return $this->db->fetchOne($query, [$profile_id, $opportunity_id], "ii");
     }
 
+    public function buildMatchFactors(array $profile, array $opportunity, array $requiredSkills): array
+    {
+        $factors = [];
+        $profileSkills = array_values(array_filter(array_map(
+            static fn($skill) => trim(strtolower((string) $skill)),
+            preg_split('/[,;]/', strtolower((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? '')))
+        )));
+
+        if ($requiredSkills) {
+            $matchedSkills = [];
+            $missingSkills = [];
+            foreach ($requiredSkills as $requiredSkill) {
+                $required = trim(strtolower((string) ($requiredSkill['skill'] ?? '')));
+                if ($required === '') {
+                    continue;
+                }
+
+                $matched = in_array($required, $profileSkills, true);
+                if (!$matched && in_array($required, ['computer', 'it', 'technology', 'tech'], true)) {
+                    $matched = (bool) array_intersect(
+                        $profileSkills,
+                        ['computer', 'it', 'technology', 'tech', 'programming', 'coding', 'software', 'hardware']
+                    );
+                }
+
+                if ($matched) {
+                    $matchedSkills[] = trim((string) $requiredSkill['skill']);
+                } else {
+                    $missingSkills[] = trim((string) $requiredSkill['skill']);
+                }
+            }
+
+            $skillCount = count($matchedSkills) + count($missingSkills);
+            if ($skillCount > 0) {
+                $factors[] = [
+                    'label' => 'Required skills',
+                    'status' => count($matchedSkills) === $skillCount ? 'matched' : ($matchedSkills ? 'partial' : 'not_matched'),
+                    'detail' => count($matchedSkills) . ' of ' . $skillCount . ' listed skills found in the profile'
+                        . ($matchedSkills ? ': ' . implode(', ', $matchedSkills) : '')
+                        . ($missingSkills ? '; not listed: ' . implode(', ', $missingSkills) : ''),
+                ];
+            }
+        } else {
+            $listingText = strtolower((string) ($opportunity['title'] ?? '') . ' ' . (string) ($opportunity['description'] ?? ''));
+            $primarySkill = trim(strtolower((string) ($profile['primary_skill'] ?? '')));
+            if ($primarySkill !== '') {
+                $matched = strpos($listingText, $primarySkill) !== false;
+                $factors[] = [
+                    'label' => 'Primary skill',
+                    'status' => $matched ? 'matched' : 'not_matched',
+                    'detail' => $matched
+                        ? '“' . trim((string) $profile['primary_skill']) . '” appears in the listing title or description'
+                        : 'No direct mention of “' . trim((string) $profile['primary_skill']) . '” in the listing title or description',
+                ];
+            }
+        }
+
+        $requirementsText = strtolower((string) ($opportunity['certification'] ?? '') . ' ' . (string) ($opportunity['description'] ?? ''));
+        $education = (string) ($profile['education_level'] ?? '');
+        $needsCollege = strpos($requirementsText, 'college') !== false || strpos($requirementsText, 'degree') !== false;
+        $needsHighSchool = strpos($requirementsText, 'high school') !== false || strpos($requirementsText, 'shs') !== false;
+        if ($needsCollege || $needsHighSchool) {
+            $eligibleEducation = $needsCollege
+                ? in_array($education, ['College Graduate', 'College Undergraduate'], true)
+                : in_array($education, ['High School Graduate', 'Senior High School Graduate', 'College Undergraduate', 'College Graduate'], true);
+            $factors[] = [
+                'label' => 'Education',
+                'status' => $education === '' ? 'not_specified' : ($eligibleEducation ? 'matched' : 'not_matched'),
+                'detail' => $education === ''
+                    ? 'Education level is not provided in the profile'
+                    : $education . ($eligibleEducation ? ' meets the education wording found in the listing' : ' does not meet the education wording found in the listing'),
+            ];
+        }
+
+        $minimumAge = (int) ($opportunity['age_min'] ?? 0);
+        $maximumAge = (int) ($opportunity['age_max'] ?? 0);
+        if ($minimumAge > 0 || $maximumAge > 0) {
+            $age = (int) ($profile['age'] ?? 0);
+            $withinRange = $age > 0
+                && ($minimumAge === 0 || $age >= $minimumAge)
+                && ($maximumAge === 0 || $age <= $maximumAge);
+            $range = $minimumAge > 0 && $maximumAge > 0
+                ? $minimumAge . '–' . $maximumAge
+                : ($minimumAge > 0 ? $minimumAge . '+' : 'up to ' . $maximumAge);
+            $factors[] = [
+                'label' => 'Age range',
+                'status' => $age === 0 ? 'not_specified' : ($withinRange ? 'matched' : 'not_matched'),
+                'detail' => $age === 0
+                    ? 'Age is not provided in the profile; listing range: ' . $range
+                    : 'Profile age ' . $age . '; listing range: ' . $range,
+            ];
+        }
+
+        $listingLocation = trim((string) ($opportunity['location'] ?? ''));
+        $barangay = trim((string) ($profile['barangay'] ?? ''));
+        if ($listingLocation !== '') {
+            $locationMatches = $barangay !== '' && strpos(strtolower($listingLocation), strtolower($barangay)) !== false;
+            $locationFlexible = strpos(strtolower($listingLocation), 'any') !== false
+                || strpos(strtolower($listingLocation), 'remote') !== false;
+            $factors[] = [
+                'label' => 'Location',
+                'status' => $locationMatches || $locationFlexible ? 'matched' : ($barangay === '' ? 'not_specified' : 'not_matched'),
+                'detail' => $barangay === ''
+                    ? 'Barangay is not provided in the profile; listing location: ' . $listingLocation
+                    : ($locationMatches
+                        ? $barangay . ' appears in the listing location'
+                        : ($locationFlexible
+                            ? 'Listing location allows remote or any location'
+                            : 'Profile barangay: ' . $barangay . '; listing location: ' . $listingLocation)),
+            ];
+        }
+
+        $interests = array_values(array_filter(array_map(
+            'trim',
+            preg_split('/[,;]/', strtolower((string) ($profile['interests'] ?? '')))
+        )));
+        if ($interests) {
+            $listingText = strtolower((string) ($opportunity['title'] ?? '') . ' ' . (string) ($opportunity['description'] ?? ''));
+            $matchedInterests = array_values(array_filter(
+                $interests,
+                static fn($interest) => $interest !== '' && strpos($listingText, $interest) !== false
+            ));
+            $factors[] = [
+                'label' => 'Interests',
+                'status' => $matchedInterests ? 'matched' : 'not_matched',
+                'detail' => $matchedInterests
+                    ? 'Listing mentions: ' . implode(', ', $matchedInterests)
+                    : 'No profile interests were found in the listing title or description',
+            ];
+        }
+
+        return $factors;
+    }
+
     /**
      * Calculate match score between OSY and opportunity
      */

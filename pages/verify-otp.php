@@ -70,6 +70,14 @@ $identityLabel = $user->getPendingOtpIdentityLabel();
     <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-cyan-100 rounded-full blur-3xl opacity-50"></div>
 
     <div class="w-full max-w-md bg-white rounded-xl shadow-2xl border border-slate-200 p-8 relative z-10">
+        <form method="POST" action="logout.php" class="mb-6">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+            <button type="submit" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-blue-900 transition">
+                <span class="material-symbols-outlined text-lg">arrow_back</span>
+                Back to login
+            </button>
+        </form>
+
         <div class="text-center mb-8">
             <span class="material-symbols-outlined text-5xl text-blue-900 mb-2">mark_email_unread</span>
             <h1 class="text-2xl font-bold text-slate-900">Verify Your Login</h1>

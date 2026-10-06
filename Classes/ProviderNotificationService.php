@@ -9,7 +9,7 @@ class ProviderNotificationService
         $this->db = $database;
     }
 
-    public function send(int $providerId, int $opportunityId, string $audience, array $matchIds, string $title, string $message, array $channels): array
+    public function send(int $providerId, int $opportunityId, string $audience, array $matchIds, string $title, string $message, array $channels, string $purpose): array
     {
         if ($providerId <= 0 || $opportunityId <= 0 || !in_array($audience, ['applicants', 'matched'], true)) {
             return ['success' => false, 'message' => 'Invalid provider notification request.'];
@@ -28,7 +28,7 @@ class ProviderNotificationService
         }
 
         $opportunity = $this->db->fetchOne(
-            "SELECT id, title, status, deadline FROM opportunities WHERE id = ? AND provider_id = ? LIMIT 1",
+            "SELECT id, title, type, status, deadline FROM opportunities WHERE id = ? AND provider_id = ? LIMIT 1",
             [$opportunityId, $providerId],
             'ii'
         );
@@ -37,6 +37,30 @@ class ProviderNotificationService
         }
         if ($audience === 'matched' && ($opportunity['status'] !== 'Open' || (!empty($opportunity['deadline']) && $opportunity['deadline'] < date('Y-m-d')))) {
             return ['success' => false, 'message' => 'Matched-youth outreach is available only for open opportunities before their deadline.'];
+        }
+
+        $purposeAudiences = [
+            'application_update' => ['applicants'],
+            'interview_invitation' => ['applicants'],
+            'information_request' => ['applicants'],
+            'training_details' => ['applicants'],
+            'scholarship_details' => ['applicants'],
+            'opportunity_outreach' => ['matched'],
+        ];
+        if (!isset($purposeAudiences[$purpose]) || !in_array($audience, $purposeAudiences[$purpose], true)) {
+            return ['success' => false, 'message' => 'That notification purpose is not available for the selected audience.'];
+        }
+        if ($purpose === 'interview_invitation' && $opportunity['type'] !== 'Job Opening') {
+            return ['success' => false, 'message' => 'Interview invitations are available only for job applications.'];
+        }
+        if ($purpose === 'training_details' && $opportunity['type'] !== 'Vocational Training') {
+            return ['success' => false, 'message' => 'Training details are available only for vocational training opportunities.'];
+        }
+        if ($purpose === 'scholarship_details' && $opportunity['type'] !== 'Scholarship') {
+            return ['success' => false, 'message' => 'Scholarship details are available only for scholarship opportunities.'];
+        }
+        if ($purpose === 'opportunity_outreach' && $opportunity['type'] !== 'Job Opening') {
+            return ['success' => false, 'message' => 'Matched-youth outreach is available only for job opportunities.'];
         }
 
         $matchIds = array_values(array_unique(array_map('intval', $matchIds)));
@@ -155,6 +179,7 @@ class ProviderNotificationService
         if (class_exists('AuditLog')) {
             $auditLog = new AuditLog($this->db);
             $auditLog->logAction($providerId, $_SESSION['role'] ?? 'provider', 'sent opportunity notification', 'opportunity', $opportunityId, json_encode([
+                'purpose' => $purpose,
                 'audience' => $audience,
                 'match_ids' => $matchIds,
                 'channels' => $channels,

@@ -60,6 +60,27 @@ try {
             ];
         }, 30);
 
+        if ($data['matches']) {
+            $opportunityDetails = $opportunity->getById($oppId);
+            if ($opportunityDetails && $opportunityDetails['type'] === 'Job Opening') {
+                $requiredSkills = $database->fetchAll(
+                    "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
+                    [$oppId],
+                    'i'
+                );
+                foreach ($data['matches'] as &$match) {
+                    if ($match['match_score'] !== null) {
+                        $match['match_factors'] = $matching->buildMatchFactors(
+                            $match,
+                            $opportunityDetails,
+                            $requiredSkills
+                        );
+                    }
+                }
+                unset($match);
+            }
+        }
+
         echo json_encode(['success' => true] + $data);
         exit;
     }
