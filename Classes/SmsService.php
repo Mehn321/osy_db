@@ -6,6 +6,7 @@
 class SmsService
 {
     private $semaphoreApiKey;
+    private string $semaphoreSenderName = '';
 
     public function __construct(?Database $database = null)
     {
@@ -15,9 +16,17 @@ class SmsService
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'semaphore_api_key' LIMIT 1"
             );
             $this->semaphoreApiKey = trim((string) ($setting['setting_value'] ?? ''));
+
+            $senderSetting = $database->fetchOne(
+                "SELECT setting_value FROM system_settings WHERE setting_key = 'semaphore_sender_name' LIMIT 1"
+            );
+            $this->semaphoreSenderName = trim((string) ($senderSetting['setting_value'] ?? ''));
         }
         if ($this->semaphoreApiKey === '') {
-            $this->semaphoreApiKey = trim(getenv('SEMAPHORE_API_KEY') ?: '');
+            $this->semaphoreApiKey = trim((string) (getenv('SEMAPHORE_API_KEY') ?: ($_ENV['SEMAPHORE_API_KEY'] ?? $_SERVER['SEMAPHORE_API_KEY'] ?? '')));
+        }
+        if ($this->semaphoreSenderName === '') {
+            $this->semaphoreSenderName = trim((string) (getenv('SEMAPHORE_SENDER_NAME') ?: ($_ENV['SEMAPHORE_SENDER_NAME'] ?? $_SERVER['SEMAPHORE_SENDER_NAME'] ?? '')));
         }
     }
 
@@ -62,11 +71,7 @@ class SmsService
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, 15);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query([
-            'apikey' => $this->semaphoreApiKey,
-            'number' => $cleanPhone,
-            'message' => $message,
-        ]));
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($this->getRequestParameters($cleanPhone, $message)));
         curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json']);
 
         $response = curl_exec($ch);
@@ -75,27 +80,7 @@ class SmsService
         curl_close($ch);
 
         if ($response !== false && $httpCode >= 200 && $httpCode < 300) {
-            $decodedResponse = json_decode($response, true);
-            if (is_array($decodedResponse) && array_is_list($decodedResponse) && $decodedResponse !== []) {
-                $statuses = array_filter(array_map(
-                    static fn($messageResult) => is_array($messageResult) ? strtolower((string) ($messageResult['status'] ?? '')) : '',
-                    $decodedResponse
-                ));
-                if (
-                    count($statuses) === count($decodedResponse)
-                    && count(array_diff($statuses, ['queued', 'pending', 'sent'])) === 0
-                ) {
-                    return ['success' => true, 'message' => 'SMS queued successfully via Semaphore.'];
-                }
-            }
-
-            $providerError = $this->getProviderError($response);
-            return [
-                'success' => false,
-                'message' => $providerError !== ''
-                    ? 'Semaphore rejected the SMS request: ' . $providerError
-                    : 'Semaphore returned an unexpected response. Check the API key, sender name, and account status.',
-            ];
+            return $this->interpretApiResponse($response);
         }
 
         $failure = $httpCode > 0
@@ -111,6 +96,73 @@ class SmsService
             $failure .= ' ' . $curlError;
         }
         return ['success' => false, 'message' => $failure];
+    }
+
+    /**
+     * @return array{apikey: string, number: string, message: string, sendername?: string}
+     */
+    private function getRequestParameters(string $number, string $message): array
+    {
+        $parameters = [
+            'apikey' => $this->semaphoreApiKey,
+            'number' => $number,
+            'message' => $message,
+        ];
+        if ($this->semaphoreSenderName !== '') {
+            $parameters['sendername'] = $this->semaphoreSenderName;
+        }
+        return $parameters;
+    }
+
+    /**
+     * Interpret Semaphore's documented array of per-message results.
+     *
+     * @return array{success: bool, message: string}
+     */
+    private function interpretApiResponse(string $response): array
+    {
+        $decodedResponse = json_decode($response, true);
+        if (!is_array($decodedResponse) || !array_is_list($decodedResponse) || $decodedResponse === []) {
+            $providerError = $this->getProviderError($response);
+            return [
+                'success' => false,
+                'message' => $providerError !== ''
+                    ? 'Semaphore rejected the SMS request: ' . $providerError
+                    : 'Semaphore returned an unexpected response. Check the API key, sender name, and account status.',
+            ];
+        }
+
+        $statuses = [];
+        foreach ($decodedResponse as $messageResult) {
+            if (!is_array($messageResult) || !isset($messageResult['status']) || !is_scalar($messageResult['status'])) {
+                return [
+                    'success' => false,
+                    'message' => 'Semaphore returned an unexpected message status. Check the API key, sender name, and account status.',
+                ];
+            }
+            $statuses[] = strtolower(trim((string) $messageResult['status']));
+        }
+
+        if (array_diff($statuses, ['queued', 'pending', 'sent']) === []) {
+            return ['success' => true, 'message' => 'SMS queued successfully via Semaphore.'];
+        }
+
+        $failed = in_array('failed', $statuses, true);
+        $refunded = in_array('refunded', $statuses, true);
+        if ($failed || $refunded) {
+            $statusMessage = $failed && $refunded
+                ? 'Failed and refunded'
+                : ($failed ? 'Failed' : 'Refunded');
+            return [
+                'success' => false,
+                'message' => 'Semaphore reported SMS status ' . $statusMessage . '. Check the recipient number, sender name, and account status.',
+            ];
+        }
+
+        return [
+            'success' => false,
+            'message' => 'Semaphore returned an unexpected message status. Check the API key, sender name, and account status.',
+        ];
     }
 
     private function getProviderError(string $response): string

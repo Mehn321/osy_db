@@ -37,7 +37,10 @@ $settings = [];
 $raw = $database->fetchAll("SELECT setting_key, setting_value FROM system_settings WHERE setting_key IN ('brevo_api_key','brevo_sender_email')");
 foreach ($raw as $s) $settings[$s['setting_key']] = $s['setting_value'];
 $smsConfigured   = !empty(getenv('SEMAPHORE_API_KEY'));
-$emailConfigured = !empty($settings['brevo_api_key']) && !empty($settings['brevo_sender_email']);
+$brevoEnvironmentApiKey = trim((string) (getenv('BREVO_API_KEY') ?: ($_ENV['BREVO_API_KEY'] ?? $_SERVER['BREVO_API_KEY'] ?? '')));
+$brevoEnvironmentSenderEmail = trim((string) (getenv('BREVO_SENDER_EMAIL') ?: ($_ENV['BREVO_SENDER_EMAIL'] ?? $_SERVER['BREVO_SENDER_EMAIL'] ?? '')));
+$emailConfigured = (!empty($settings['brevo_api_key']) || $brevoEnvironmentApiKey !== '')
+    && (!empty($settings['brevo_sender_email']) || $brevoEnvironmentSenderEmail !== '');
 ?>
 <?php require_once __DIR__ . '/../includes/header.php'; ?>
 

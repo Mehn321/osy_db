@@ -21,6 +21,11 @@ $raw_settings = $database->fetchAll("SELECT * FROM system_settings");
 foreach ($raw_settings as $s) {
     $sys_settings[$s['setting_key']] = $s['setting_value'];
 }
+$brevoEnvironmentApiKey = trim((string) (getenv('BREVO_API_KEY') ?: ($_ENV['BREVO_API_KEY'] ?? $_SERVER['BREVO_API_KEY'] ?? '')));
+$brevoEnvironmentSenderEmail = trim((string) (getenv('BREVO_SENDER_EMAIL') ?: ($_ENV['BREVO_SENDER_EMAIL'] ?? $_SERVER['BREVO_SENDER_EMAIL'] ?? '')));
+$semaphoreEnvironmentSenderName = trim((string) (getenv('SEMAPHORE_SENDER_NAME') ?: ($_ENV['SEMAPHORE_SENDER_NAME'] ?? $_SERVER['SEMAPHORE_SENDER_NAME'] ?? '')));
+$brevoConfigured = (!empty($sys_settings['brevo_api_key']) || $brevoEnvironmentApiKey !== '')
+   && (!empty($sys_settings['brevo_sender_email']) || $brevoEnvironmentSenderEmail !== '');
 
 
 // Handle form submissions
@@ -61,18 +66,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (isset($_POST['update_notifications'])) {
             $supportEmail = trim((string) ($_POST['contact_support_email'] ?? ''));
             $semaphoreApiKey = trim((string) ($_POST['semaphore_api_key'] ?? ''));
+            $semaphoreSenderName = trim((string) ($_POST['semaphore_sender_name'] ?? ''));
+            $brevoApiKey = trim((string) ($_POST['brevo_api_key'] ?? ''));
+            $brevoSenderEmail = trim((string) ($_POST['brevo_sender_email'] ?? ''));
             if (!filter_var($supportEmail, FILTER_VALIDATE_EMAIL)) {
                 $message = 'Enter a valid general Contact Support email address.';
                 $messageType = 'error';
+            } elseif ($brevoSenderEmail !== '' && !filter_var($brevoSenderEmail, FILTER_VALIDATE_EMAIL)) {
+                $message = 'Enter a valid verified Brevo sender email address.';
+                $messageType = 'error';
             } else {
-                $fields = ['brevo_api_key', 'brevo_sender_email'];
-                foreach ($fields as $f) {
-                    // Use INSERT ... ON DUPLICATE KEY UPDATE so new keys are created automatically
+                if ($brevoApiKey !== '') {
                     $database->execute(
                         "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
-                        [$f, $_POST[$f] ?? ''],
+                        ['brevo_api_key', $brevoApiKey],
                         "ss"
                     );
+                    $sys_settings['brevo_api_key'] = $brevoApiKey;
+                } elseif (isset($_POST['clear_brevo_api_key'])) {
+                    $database->execute(
+                        "DELETE FROM system_settings WHERE setting_key = ?",
+                        ['brevo_api_key'],
+                        "s"
+                    );
+                    unset($sys_settings['brevo_api_key']);
+                }
+
+                if (isset($_POST['clear_brevo_sender_email'])) {
+                    $database->execute(
+                        "DELETE FROM system_settings WHERE setting_key = ?",
+                        ['brevo_sender_email'],
+                        "s"
+                    );
+                    unset($sys_settings['brevo_sender_email']);
+                } elseif ($brevoSenderEmail !== '') {
+                    $database->execute(
+                        "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
+                        ['brevo_sender_email', $brevoSenderEmail],
+                        "ss"
+                    );
+                    $sys_settings['brevo_sender_email'] = $brevoSenderEmail;
                 }
                 if ($semaphoreApiKey !== '') {
                     $database->execute(
@@ -89,15 +122,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     );
                     unset($sys_settings['semaphore_api_key']);
                 }
+                if (isset($_POST['clear_semaphore_sender_name'])) {
+                    $database->execute(
+                        "DELETE FROM system_settings WHERE setting_key = ?",
+                        ['semaphore_sender_name'],
+                        "s"
+                    );
+                    unset($sys_settings['semaphore_sender_name']);
+                } elseif ($semaphoreSenderName !== '') {
+                    $database->execute(
+                        "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
+                        ['semaphore_sender_name', $semaphoreSenderName],
+                        "ss"
+                    );
+                    $sys_settings['semaphore_sender_name'] = $semaphoreSenderName;
+                }
                 $database->execute(
                     "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
                     ['contact_support_email', $supportEmail],
                     "ss"
                 );
                 $sys_settings['contact_support_email'] = $supportEmail;
-                foreach ($fields as $f) {
-                    $sys_settings[$f] = $_POST[$f] ?? '';
-                }
+                $brevoConfigured = (!empty($sys_settings['brevo_api_key']) || $brevoEnvironmentApiKey !== '')
+                    && (!empty($sys_settings['brevo_sender_email']) || $brevoEnvironmentSenderEmail !== '');
                 $message = "Notification settings updated successfully.";
                 $messageType = "success";
             }
@@ -322,7 +369,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <div class="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
                                 <p class="text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2">
                                     <span class="material-symbols-outlined text-sm mt-0.5">info</span>
-                                    <span>SMS is sent through Semaphore. LYDO can save the API key here, or configure <code>SEMAPHORE_API_KEY</code> as an environment secret. A saved LYDO setting takes priority over the environment key. The saved key is never shown after saving.</span>
+                                    <span>SMS is sent through Semaphore. LYDO can save the API key here, or configure <code>SEMAPHORE_API_KEY</code> as an environment secret. A saved LYDO setting takes priority over the environment key. The saved key is never shown after saving. Semaphore uses your default registered sender name unless an optional sender name is supplied.</span>
                                 </p>
                             </div>
 
@@ -334,6 +381,17 @@ $scoringPct = $syncStats['total_possible'] > 0
                                     <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                                         <input type="checkbox" name="clear_semaphore_api_key" value="1" class="rounded border-slate-300">
                                         Clear saved Semaphore API key
+                                    </label>
+                                <?php endif; ?>
+                            </div>
+                            <div>
+                                <label for="semaphore-sender-name" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Semaphore Sender Name (Optional)</label>
+                                <input id="semaphore-sender-name" type="text" name="semaphore_sender_name" value="<?php echo htmlspecialchars($sys_settings['semaphore_sender_name'] ?? $semaphoreEnvironmentSenderName); ?>" placeholder="Use the default registered sender name" class="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Leave blank to use Semaphore’s default sender name.</p>
+                                <?php if (!empty($sys_settings['semaphore_sender_name'])): ?>
+                                    <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                                        <input type="checkbox" name="clear_semaphore_sender_name" value="1" class="rounded border-slate-300">
+                                        Clear saved Semaphore sender name
                                     </label>
                                 <?php endif; ?>
                             </div>
@@ -350,16 +408,38 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <h4 class="font-bold uppercase tracking-widest text-xs">Brevo API Configuration</h4>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-5 bg-slate-50 dark:bg-slate-700/30 rounded-xl border border-slate-200 dark:border-slate-700">
-                            <div>
-                                <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Brevo API Key (v3)</label>
-                                <div class="relative">
-                                    <input type="password" name="brevo_api_key" value="<?php echo htmlspecialchars($sys_settings['brevo_api_key'] ?? ''); ?>" placeholder="xkeysib-..." class="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
-                                    <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
+                            <div class="md:col-span-2 space-y-4">
+                                <div class="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20">
+                                    <p class="flex items-start gap-2 text-xs text-blue-800 dark:text-blue-300">
+                                        <span class="material-symbols-outlined mt-0.5 text-sm">info</span>
+                                        <span>Save your Brevo credentials here or configure <code>BREVO_API_KEY</code> and <code>BREVO_SENDER_EMAIL</code> as environment secrets. Saved settings take priority. The API key is never displayed after saving.</span>
+                                    </p>
                                 </div>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Verified Sender Email</label>
-                                <input type="email" name="brevo_sender_email" value="<?php echo htmlspecialchars($sys_settings['brevo_sender_email'] ?? ''); ?>" placeholder="sender@yourdomain.com" class="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                                <div>
+                                    <label for="brevo-api-key" class="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">Brevo API Key (v3)</label>
+                                    <input id="brevo-api-key" type="password" name="brevo_api_key" autocomplete="new-password" placeholder="<?php echo (!empty($sys_settings['brevo_api_key']) || $brevoEnvironmentApiKey !== '') ? 'Configured — enter a new key to replace it' : 'Enter Brevo API key'; ?>" class="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-900 focus:ring-2 focus:ring-blue-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white" />
+                                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Leave blank to keep the current key.</p>
+                                    <?php if (!empty($sys_settings['brevo_api_key'])): ?>
+                                        <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                                            <input type="checkbox" name="clear_brevo_api_key" value="1" class="rounded border-slate-300">
+                                            Clear saved Brevo API key
+                                        </label>
+                                    <?php endif; ?>
+                                </div>
+                                <div>
+                                    <label for="brevo-sender-email" class="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">Verified Sender Email</label>
+                                    <input id="brevo-sender-email" type="email" name="brevo_sender_email" value="<?php echo htmlspecialchars($sys_settings['brevo_sender_email'] ?? $brevoEnvironmentSenderEmail); ?>" placeholder="sender@yourdomain.com" class="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-900 focus:ring-2 focus:ring-blue-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white" />
+                                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Leave blank to keep the saved sender email.</p>
+                                    <?php if (!empty($sys_settings['brevo_sender_email'])): ?>
+                                        <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                                            <input type="checkbox" name="clear_brevo_sender_email" value="1" class="rounded border-slate-300">
+                                            Clear saved sender email
+                                        </label>
+                                    <?php endif; ?>
+                                </div>
+                                <p class="text-sm font-semibold <?php echo $brevoConfigured ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'; ?>">
+                                    <?php echo $brevoConfigured ? 'Brevo API key and sender email are configured.' : 'Brevo API key and/or verified sender email are not configured.'; ?>
+                                </p>
                             </div>
                         </div>
                     </div>

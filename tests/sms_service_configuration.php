@@ -5,16 +5,21 @@ require_once __DIR__ . '/../Classes/SmsService.php';
 class SmsSettingsTestDatabase extends Database
 {
     private ?string $apiKey;
+    private ?string $senderName;
 
-    public function __construct(?string $apiKey)
+    public function __construct(?string $apiKey, ?string $senderName = null)
     {
         $this->apiKey = $apiKey;
+        $this->senderName = $senderName;
     }
 
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
         if (str_contains($query, "setting_key = 'semaphore_api_key'") && $this->apiKey !== null) {
             return ['setting_value' => $this->apiKey];
+        }
+        if (str_contains($query, "setting_key = 'semaphore_sender_name'") && $this->senderName !== null) {
+            return ['setting_value' => $this->senderName];
         }
         return null;
     }
@@ -41,6 +46,25 @@ assertSmsConfiguration(
     'SmsService should use the environment key when no database key is provided.'
 );
 
+putenv('SEMAPHORE_SENDER_NAME=');
+$databaseSenderService = new SmsService(new SmsSettingsTestDatabase('stored-key', 'TestSender'));
+$requestParameters = (new ReflectionMethod(SmsService::class, 'getRequestParameters'))
+    ->invoke($databaseSenderService, '639123456789', 'Hello');
+assertSmsConfiguration(
+    ($requestParameters['sendername'] ?? '') === 'TestSender',
+    'SmsService should pass a configured sender name to Semaphore.'
+);
+
+putenv('SEMAPHORE_SENDER_NAME=EnvSender');
+$environmentSenderService = new SmsService();
+$requestParameters = (new ReflectionMethod(SmsService::class, 'getRequestParameters'))
+    ->invoke($environmentSenderService, '639123456789', 'Hello');
+assertSmsConfiguration(
+    ($requestParameters['sendername'] ?? '') === 'EnvSender',
+    'SmsService should support an environment-configured sender name.'
+);
+putenv('SEMAPHORE_SENDER_NAME=');
+
 putenv('SEMAPHORE_API_KEY=');
 $notConfigured = (new SmsService(new SmsSettingsTestDatabase(null)))->send('09123456789', 'test');
 assertSmsConfiguration(
@@ -60,5 +84,23 @@ assertSmsConfiguration(
         && !str_contains($validationError, 'environment-key'),
     'Semaphore error details should be actionable without exposing API credentials.'
 );
+
+$interpretApiResponse = new ReflectionMethod(SmsService::class, 'interpretApiResponse');
+$smsService = new SmsService();
+foreach (['Queued', 'Pending', 'Sent'] as $status) {
+    $result = $interpretApiResponse->invoke($smsService, json_encode([['status' => $status]]));
+    assertSmsConfiguration(
+        $result['success'],
+        "Semaphore {$status} status should be treated as an accepted message."
+    );
+}
+
+foreach (['Failed', 'Refunded'] as $status) {
+    $result = $interpretApiResponse->invoke($smsService, json_encode([['status' => $status]]));
+    assertSmsConfiguration(
+        !$result['success'] && str_contains($result['message'], $status),
+        "Semaphore {$status} status should be reported clearly as a failure."
+    );
+}
 
 echo "SMS configuration checks passed without sending requests.\n";
