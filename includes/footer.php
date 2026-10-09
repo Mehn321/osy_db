@@ -4,7 +4,7 @@
     <?php endif; ?>
 
     <!-- Global Custom Confirm Modal -->
-    <div id="globalConfirmModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[9999]">
+    <div id="globalConfirmModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[9999]" role="dialog" aria-modal="true" aria-labelledby="globalConfirmTitle" aria-describedby="globalConfirmMessage">
         <div class="flex items-center justify-center min-h-screen p-4">
             <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full shadow-2xl transform transition-all">
                 <div class="p-6">
@@ -48,7 +48,7 @@
 
     <script>
         // Global utility for Custom Confirm
-        window.customConfirm = function(message, callback, title = 'Confirm Action', icon = 'warning', confirmBtnClass = 'bg-red-600 hover:bg-red-700') {
+        window.customConfirm = function(message, callback, title = 'Confirm Action', icon = 'warning', confirmBtnClass = 'bg-red-600 hover:bg-red-700', confirmBtnLabel = 'Confirm') {
             const modal = document.getElementById('globalConfirmModal');
             document.getElementById('globalConfirmMessage').textContent = message;
             document.getElementById('globalConfirmTitle').textContent = title;
@@ -56,6 +56,7 @@
             
             const okBtn = document.getElementById('globalConfirmOkBtn');
             okBtn.className = 'flex-1 px-4 py-2 text-white rounded-lg font-bold text-sm transition ' + confirmBtnClass;
+            okBtn.textContent = confirmBtnLabel;
             
             const cancelBtn = document.getElementById('globalConfirmCancelBtn');
             
@@ -63,15 +64,26 @@
                 modal.classList.add('hidden');
                 okBtn.removeEventListener('click', onOk);
                 cancelBtn.removeEventListener('click', onCancel);
+                modal.removeEventListener('click', onBackdropClick);
+                document.removeEventListener('keydown', onKeyDown);
             };
 
             const onOk = () => { cleanup(); if (callback) callback(true); };
             const onCancel = () => { cleanup(); if (callback) callback(false); };
+            const onBackdropClick = (event) => {
+                if (event.target === modal) onCancel();
+            };
+            const onKeyDown = (event) => {
+                if (event.key === 'Escape') onCancel();
+            };
 
             okBtn.addEventListener('click', onOk);
             cancelBtn.addEventListener('click', onCancel);
+            modal.addEventListener('click', onBackdropClick);
+            document.addEventListener('keydown', onKeyDown);
 
             modal.classList.remove('hidden');
+            cancelBtn.focus();
         };
 
         // Global utility for Custom Alert
@@ -91,28 +103,54 @@
             modal.classList.remove('hidden');
         };
 
-        // Intercept all forms that use onsubmit="return confirm('...')"
+        // Route confirmations through the shared modal for forms and links.
         document.addEventListener('DOMContentLoaded', () => {
-            const forms = document.querySelectorAll('form');
-            forms.forEach(form => {
-                const onsubmitAttr = form.getAttribute('onsubmit');
-                if (onsubmitAttr && onsubmitAttr.includes('confirm(')) {
-                    // Extract the message from confirm('...')
-                    const match = onsubmitAttr.match(/confirm\(['"](.*?)['"]\)/);
-                    if (match) {
-                        const message = match[1];
-                        form.removeAttribute('onsubmit');
-                        form.addEventListener('submit', function(e) {
-                            e.preventDefault();
-                            window.customConfirm(message, (confirmed) => {
-                                if (confirmed) {
-                                    // Submit programmatically
-                                    form.submit();
-                                }
-                            });
-                        });
-                    }
+            document.addEventListener('submit', (event) => {
+                const form = event.target.closest('form[data-confirm]');
+                if (!form) return;
+
+                if (form.dataset.confirmed === 'true') {
+                    delete form.dataset.confirmed;
+                    return;
                 }
+
+                event.preventDefault();
+                const submitter = event.submitter;
+                window.customConfirm(form.dataset.confirm, (confirmed) => {
+                    if (!confirmed) return;
+                    form.dataset.confirmed = 'true';
+                    if (typeof form.requestSubmit === 'function') {
+                        submitter ? form.requestSubmit(submitter) : form.requestSubmit();
+                    } else {
+                        form.submit();
+                    }
+                }, form.dataset.confirmTitle || 'Confirm Action');
+            }, true);
+
+            document.addEventListener('click', (event) => {
+                const link = event.target.closest('a[data-confirm]');
+                if (!link) return;
+
+                event.preventDefault();
+                window.customConfirm(link.dataset.confirm, (confirmed) => {
+                    if (!confirmed) return;
+
+                    if (link.hasAttribute('data-confirm-logout')) {
+                        const form = document.createElement('form');
+                        form.method = 'POST';
+                        form.action = link.href;
+                        const csrf = document.createElement('input');
+                        csrf.type = 'hidden';
+                        csrf.name = 'csrf_token';
+                        csrf.value = link.dataset.csrfToken || '';
+                        form.appendChild(csrf);
+                        document.body.appendChild(form);
+                        form.submit();
+                        return;
+                    }
+
+                    window.location.assign(link.href);
+                }, link.dataset.confirmTitle || 'Confirm Action', 'warning', 'bg-red-600 hover:bg-red-700', link.dataset.confirmOk || 'Confirm');
             });
         });
     </script>

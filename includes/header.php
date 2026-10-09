@@ -362,7 +362,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         <span class="text-sm">Settings</span>
                     </a>
                 <?php endif; ?>
-                <a href="<?php echo $basePath; ?>/pages/logout.php" class="flex items-center gap-3 px-3 py-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg hover:translate-x-1 transition-transform duration-200">
+                <a href="<?php echo $basePath; ?>/pages/logout.php" data-confirm="Are you sure you want to sign out of Panaon KK?" data-confirm-title="Sign out?" data-confirm-ok="Sign Out" data-confirm-logout data-csrf-token="<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>" class="flex items-center gap-3 px-3 py-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg hover:translate-x-1 transition-transform duration-200">
                     <span class="material-symbols-outlined text-[20px]">logout</span>
                     <span class="text-sm">Logout</span>
                 </a>

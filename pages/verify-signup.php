@@ -7,22 +7,37 @@ if (empty($pending['user_id'])) {
     header('Location: youth-signup.php');
     exit;
 }
+$account = $database->fetchOne("SELECT role FROM users WHERE id = ?", [(int) $pending['user_id']], 'i');
+$isProvider = in_array($account['role'] ?? '', User::PROVIDER_ROLES, true);
+$backToSignup = $isProvider ? 'provider-registration.php' : 'youth-signup.php';
 
 $error = '';
 $success = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $channel = isset($_POST['verify_email']) ? 'email' : 'phone';
-    $result = $user->verifySignupOtp($channel, $_POST[$channel === 'email' ? 'email_code' : 'phone_code'] ?? '');
-    if (!$result['success']) {
-        $error = $result['message'];
-    } elseif ($result['complete']) {
-        $account = $database->fetchOne("SELECT role FROM users WHERE id = ?", [(int) $pending['user_id']], 'i');
-        header('Location: ' . (($account['role'] ?? '') === 'youth' ? 'youth-login.php' : 'provider-login.php') . '?verified=1');
-        exit;
+    if (isset($_POST['resend_email']) || isset($_POST['resend_phone'])) {
+        $channel = isset($_POST['resend_email']) ? 'email' : 'phone';
+        $result = $user->resendSignupOtp($channel);
+        if ($result['success']) {
+            $success = $result['message'];
+        } else {
+            $error = $result['message'];
+        }
     } else {
-        $success = 'Code verified. Enter the code from your other channel.';
+        $channel = isset($_POST['verify_email']) ? 'email' : 'phone';
+        $result = $user->verifySignupOtp($channel, $_POST[$channel === 'email' ? 'email_code' : 'phone_code'] ?? '');
+        if (!$result['success']) {
+            $error = $result['message'];
+        } elseif ($result['complete']) {
+            header('Location: ' . (($account['role'] ?? '') === 'youth' ? 'youth-login.php' : 'provider-login.php') . '?verified=1');
+            exit;
+        } else {
+            $success = 'Code verified. Enter the code from your other channel.';
+        }
     }
 }
+$pending = $_SESSION['pending_signup_verification'] ?? $pending;
+$emailSecondsLeft = max(0, (int) ($pending['resend_available_at']['email'] ?? 0) - time());
+$phoneSecondsLeft = max(0, (int) ($pending['resend_available_at']['phone'] ?? 0) - time());
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -42,14 +57,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php if ($error): ?><div class="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm"><?php echo htmlspecialchars($error); ?></div><?php endif; ?>
         <?php if ($success): ?><div class="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm"><?php echo htmlspecialchars($success); ?></div><?php endif; ?>
         <form method="POST" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
             <input name="email_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Email code" class="w-full border border-slate-300 rounded-lg px-4 py-3">
-            <button name="verify_email" value="1" class="w-full bg-blue-900 text-white rounded-lg py-3 font-semibold">Verify Email Code</button>
+            <button type="submit" name="verify_email" value="1" class="w-full bg-blue-900 text-white rounded-lg py-3 font-semibold">Verify Email Code</button>
+            <button type="submit" name="resend_email" value="1" formnovalidate <?php echo $emailSecondsLeft > 0 ? 'disabled' : ''; ?> class="w-full border border-slate-300 text-slate-700 rounded-lg py-3 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+                Resend Email Code<?php if ($emailSecondsLeft > 0): ?> (wait <span id="email-countdown"><?php echo $emailSecondsLeft; ?></span>s)<?php endif; ?>
+            </button>
         </form>
         <form method="POST" class="space-y-4 mt-4">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
             <input name="phone_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Mobile code" class="w-full border border-slate-300 rounded-lg px-4 py-3">
-            <button name="verify_phone" value="1" class="w-full bg-slate-800 text-white rounded-lg py-3 font-semibold">Verify Mobile Code</button>
+            <button type="submit" name="verify_phone" value="1" class="w-full bg-slate-800 text-white rounded-lg py-3 font-semibold">Verify Mobile Code</button>
+            <button type="submit" name="resend_phone" value="1" formnovalidate <?php echo $phoneSecondsLeft > 0 ? 'disabled' : ''; ?> class="w-full border border-slate-300 text-slate-700 rounded-lg py-3 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+                Resend Mobile Code<?php if ($phoneSecondsLeft > 0): ?> (wait <span id="phone-countdown"><?php echo $phoneSecondsLeft; ?></span>s)<?php endif; ?>
+            </button>
         </form>
+        <a href="<?php echo htmlspecialchars($backToSignup); ?>" class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-blue-900">
+            <span aria-hidden="true">&larr;</span> Back to sign up
+        </a>
     </main>
+    <script>
+        function startResendCountdown(channel) {
+            const button = document.querySelector(`button[name="resend_${channel}"]`);
+            const countdown = document.getElementById(`${channel}-countdown`);
+            if (!button || !countdown) return;
+
+            let secondsLeft = Number(countdown.textContent);
+            const timer = window.setInterval(() => {
+                secondsLeft -= 1;
+                countdown.textContent = String(Math.max(0, secondsLeft));
+                if (secondsLeft <= 0) {
+                    window.clearInterval(timer);
+                    button.disabled = false;
+                    button.textContent = channel === 'email' ? 'Resend Email Code' : 'Resend Mobile Code';
+                }
+            }, 1000);
+        }
+
+        startResendCountdown('email');
+        startResendCountdown('phone');
+    </script>
 </body>
 
 </html>

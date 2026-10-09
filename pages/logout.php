@@ -48,18 +48,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script src="../assets/js/tailwind.js"></script>
 </head>
 
-<body class="min-h-screen bg-slate-100 flex items-center justify-center p-6 text-slate-900">
-    <main class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
-        <h1 class="text-2xl font-bold">Sign out?</h1>
-        <p class="mt-3 text-sm text-slate-600">Are you sure you want to sign out of Panaon KK?</p>
-        <div class="mt-6 flex gap-3">
-            <a href="<?php echo htmlspecialchars($redirectUrl); ?>" class="flex-1 rounded-lg border border-slate-300 px-4 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</a>
-            <form method="POST" class="flex-1">
-                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
-                <button type="submit" class="w-full rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700">Sign Out</button>
-            </form>
-        </div>
-    </main>
+<body class="min-h-screen bg-slate-100 text-slate-900">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-sm" role="presentation">
+        <main class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="signoutTitle" aria-describedby="signoutMessage">
+            <h1 id="signoutTitle" class="text-2xl font-bold">Sign out?</h1>
+            <p id="signoutMessage" class="mt-3 text-sm text-slate-600">Are you sure you want to sign out of Panaon KK?</p>
+            <div class="mt-6 flex gap-3">
+                <a href="<?php echo htmlspecialchars($redirectUrl); ?>" class="flex-1 rounded-lg border border-slate-300 px-4 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</a>
+                <form method="POST" class="flex-1">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+                    <button type="submit" class="w-full rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700">Sign Out</button>
+                </form>
+            </div>
+        </main>
+    </div>
 </body>
 
 </html>

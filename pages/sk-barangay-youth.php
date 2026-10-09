@@ -170,10 +170,6 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="text-slate-500 dark:text-slate-400 mt-1 font-medium">Approve new youth registrations and view all registered members in your barangay.</p>
         </div>
         <div class="flex items-center gap-3 flex-wrap">
-            <a href="create-profile.php?type=OSY" class="bg-blue-900 text-white px-4 py-2 rounded-xl flex items-center gap-2 hover:bg-blue-800 transition-all shadow-sm text-sm font-bold">
-                <span class="material-symbols-outlined text-base">person_add</span>
-                Register Youth
-            </a>
             <?php if (!empty($pendingYouth)): ?>
                 <span class="bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 px-4 py-2 rounded-xl flex items-center gap-2 text-sm font-bold border border-amber-200 dark:border-amber-800">
                     <span class="material-symbols-outlined text-base">hourglass_empty</span>

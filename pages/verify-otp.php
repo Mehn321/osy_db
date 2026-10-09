@@ -3,7 +3,7 @@ $pageTitle = 'Email Verification';
 require_once __DIR__ . '/../init.php';
 
 if ($user->isLoggedIn()) {
-    if (!empty($_SESSION['temp_password_required'])) {
+    if (($_SESSION['role'] ?? '') !== 'youth' && !empty($_SESSION['temp_password_required'])) {
         header('Location: password-reset.php');
     } else {
         header('Location: dashboard.php');
@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result = $user->verifyEmailOtpForPendingLogin($otp);
 
         if ($result['success']) {
-            if (!empty($_SESSION['temp_password_required'])) {
+            if (($_SESSION['role'] ?? '') !== 'youth' && !empty($_SESSION['temp_password_required'])) {
                 header('Location: password-reset.php');
             } else {
                 header('Location: dashboard.php');
@@ -46,6 +46,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $identityLabel = $user->getPendingOtpIdentityLabel();
+$resendAvailableAt = (int) ($_SESSION['pending_auth']['resend_available_at'] ?? time());
+$resendSecondsLeft = max(0, $resendAvailableAt - time());
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -112,13 +114,31 @@ $identityLabel = $user->getPendingOtpIdentityLabel();
                 class="w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-3 text-center text-lg tracking-[0.35em] font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
 
             <button type="submit" name="verify_otp" class="w-full bg-gradient-to-r from-blue-900 to-blue-800 text-white py-3 rounded-lg font-semibold hover:opacity-95 transition">Verify and Continue</button>
-            <button type="submit" name="resend_otp" formnovalidate class="w-full border border-slate-300 text-slate-700 py-3 rounded-lg font-semibold hover:bg-slate-100 transition">Resend Code</button>
+            <button type="submit" name="resend_otp" formnovalidate <?php echo $resendSecondsLeft > 0 ? 'disabled' : ''; ?> class="w-full border border-slate-300 text-slate-700 py-3 rounded-lg font-semibold hover:bg-slate-100 transition disabled:cursor-not-allowed disabled:opacity-50">
+                Resend Code<?php if ($resendSecondsLeft > 0): ?> (wait <span id="resend-countdown"><?php echo $resendSecondsLeft; ?></span>s)<?php endif; ?>
+            </button>
         </form>
 
         <div class="text-center mt-6">
             <a href="logout.php" class="text-xs font-semibold text-slate-500 hover:text-slate-700">Cancel and return to login</a>
         </div>
     </div>
+    <script>
+        const resendButton = document.querySelector('button[name="resend_otp"]');
+        const resendCountdown = document.getElementById('resend-countdown');
+        if (resendButton && resendCountdown) {
+            let secondsLeft = Number(resendCountdown.textContent);
+            const timer = window.setInterval(() => {
+                secondsLeft -= 1;
+                resendCountdown.textContent = String(Math.max(0, secondsLeft));
+                if (secondsLeft <= 0) {
+                    window.clearInterval(timer);
+                    resendButton.disabled = false;
+                    resendButton.textContent = 'Resend Code';
+                }
+            }, 1000);
+        }
+    </script>
 </body>
 
 </html>

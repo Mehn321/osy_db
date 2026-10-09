@@ -235,7 +235,7 @@ $matches = [];
                             </span>
                         </a>
                     <?php endif; ?>
-                    <form method="POST" onsubmit="return confirm('Are you sure you want to delete this profile? This cannot be undone.')">
+                    <form method="POST" data-confirm="Are you sure you want to delete this profile? This cannot be undone.">
                         <input type="hidden" name="profile_id" id="form-profile-id" value="<?php echo $profile_id; ?>">
                         <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
                         <button type="submit" name="delete_profile" value="1" class="w-full px-4 py-2 bg-red-100 dark:bg-red-900/20 hover:bg-red-200 dark:hover:bg-red-900/30 text-red-700 dark:text-red-400 rounded-lg font-semibold text-sm transition-colors">

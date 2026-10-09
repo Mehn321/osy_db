@@ -1,0 +1,2 @@
+[     951ms] [WARNING] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation @ https://panaonyouthportal.online/assets/js/tailwind.js:63
+[    1299ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ https://panaonyouthportal.online/pages/lydo-login.php:0

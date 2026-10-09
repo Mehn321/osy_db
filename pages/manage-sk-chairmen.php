@@ -359,7 +359,7 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
                         <td class="px-4 py-4">${chairman.created_at || '-'}</td>
                         <td class="px-4 py-4 text-right whitespace-nowrap">
                             <button type="button" onclick="openEditChairman(${chairman.id}, '${chairman.fullname.replace(/'/g, "\'")}', '${chairman.username.replace(/'/g, "\'")}', '${(chairman.email || '').replace(/'/g, "\'")}', '${(chairman.barangay || '').replace(/'/g, "\'")}')" class="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 font-semibold transition"><span class="material-symbols-outlined text-base">edit</span>Edit</button>
-                            <form method="POST" class="inline-block ml-2" onsubmit="return confirm('Permanently delete this SK Chairman account? This cannot be undone.');">
+                            <form method="POST" class="inline-block ml-2" data-confirm="Permanently delete this SK Chairman account? This cannot be undone.">
                                 <input type="hidden" name="form_nonce" value="${nonce}">
                                 <input type="hidden" name="delete_chairman" value="1">
                                 <input type="hidden" name="chairman_id" value="${chairman.id}">

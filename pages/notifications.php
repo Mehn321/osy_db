@@ -725,7 +725,7 @@ if (isset($_GET['deleted'])) {
                                         <span class="material-symbols-outlined text-base">visibility</span>
                                         View Full
                                     </button>
-                                    <form method="POST" onsubmit="return confirm('Delete this notification?')">
+                                    <form method="POST" data-confirm="Delete this notification?">
                                         <input type="hidden" name="notification_id" value="${notif.id}">
                                         <input type="hidden" name="form_nonce" value="${nonce}">
                                         <button type="submit" name="delete_notification" value="1" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">

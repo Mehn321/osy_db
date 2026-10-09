@@ -60,6 +60,14 @@ $reasonNotInSchool = '';
 $engagementStatus = '';
 $govtIdType = '';
 $govtIdNumber = '';
+$govtIdNumberLimits = [
+    'National ID' => 16,
+    'Passport' => 9,
+    "Driver's License" => 15,
+    'Voter ID' => 20,
+    'PRC License' => 20,
+    'Senior Citizen ID' => 20,
+];
 $govtIdImage = '';
 $profileImage = '';
 $consentAccepted = 0;
@@ -221,6 +229,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             }
         } else {
             $errors[] = 'At least one document (Government ID, Certificate of Residency/Profile Image, or Certification Document) must be uploaded for verification.';
+        }
+
+        if ($govtIdNumber !== '' || $idUploadFile !== null) {
+            if (!array_key_exists($govtIdType, $govtIdNumberLimits)) {
+                $errors[] = 'Please select a valid government ID type.';
+            } elseif (strlen($govtIdNumber) > $govtIdNumberLimits[$govtIdType]) {
+                $errors[] = $govtIdType . ' number must not exceed ' . $govtIdNumberLimits[$govtIdType] . ' characters.';
+            }
         }
 
         // Consent Validation
@@ -732,7 +748,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">ID
                                                     Type</label>
-                                                <select name="govt_id_type"
+                                                <select name="govt_id_type" id="govt_id_type"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                     <option value="">Select ID type</option>
                                                     <option value="National ID"
@@ -758,10 +774,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">ID
                                                     Number</label>
-                                                <input type="text" name="govt_id_number"
+                                                <input type="text" name="govt_id_number" id="govt_id_number" maxlength="20"
                                                     value="<?php echo htmlspecialchars($govtIdNumber); ?>"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                     placeholder="Enter your government ID number">
+                                                <p id="govt_id_number_limit" class="mt-1 text-xs text-slate-500">Select an ID type to see its character limit.</p>
                                             </div>
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">ID
@@ -901,7 +918,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <span class="material-symbols-outlined">check_circle</span>
                                     Submit Registration
                                 </button>
-                                <a href="login.php" onclick="return confirm('Leave registration? Any information you entered will be lost.');"
+                                <a href="login.php" data-confirm="Leave registration? Any information you entered will be lost."
                                     class="flex-1 rounded-2xl border border-slate-200 text-slate-700 px-6 py-3 text-sm font-semibold hover:bg-slate-50 transition flex items-center justify-center gap-2">
                                     <span class="material-symbols-outlined">arrow_back</span>
                                     Back to Login
@@ -965,6 +982,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
         document.addEventListener('DOMContentLoaded', function() {
             updateAge();
+            const govtIdTypeInput = document.getElementById('govt_id_type');
+            const govtIdNumberInput = document.getElementById('govt_id_number');
+            const govtIdNumberLimit = document.getElementById('govt_id_number_limit');
+            const govtIdLimits = {
+                'National ID': 16,
+                'Passport': 9,
+                "Driver's License": 15,
+                'Voter ID': 20,
+                'PRC License': 20,
+                'Senior Citizen ID': 20
+            };
+            const updateGovtIdLimit = () => {
+                const limit = govtIdLimits[govtIdTypeInput.value] || 20;
+                govtIdNumberInput.maxLength = limit;
+                govtIdNumberLimit.textContent = govtIdTypeInput.value
+                    ? `Maximum ${limit} characters for ${govtIdTypeInput.value}.`
+                    : 'Select an ID type to see its character limit.';
+            };
+            govtIdTypeInput.addEventListener('change', updateGovtIdLimit);
+            updateGovtIdLimit();
             const dobInput = document.querySelector('[name="date_of_birth"]');
             if (dobInput) {
                 dobInput.addEventListener('change', updateAge);
@@ -984,6 +1021,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                         btn.innerHTML = '<span class="material-symbols-outlined">visibility</span>';
                     }
                 });
+            });
+        });
+    </script>
+    <div id="signupConfirmModal" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="signupConfirmTitle" aria-describedby="signupConfirmMessage">
+        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 id="signupConfirmTitle" class="text-lg font-bold text-slate-900">Leave registration?</h2>
+            <p id="signupConfirmMessage" class="mt-3 text-sm text-slate-600"></p>
+            <div class="mt-6 flex gap-3">
+                <button type="button" id="signupConfirmCancel" class="flex-1 rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200">Stay here</button>
+                <button type="button" id="signupConfirmOk" class="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700">Leave</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const modal = document.getElementById('signupConfirmModal');
+            let pendingLink = null;
+            document.addEventListener('click', (event) => {
+                const link = event.target.closest('a[data-confirm]');
+                if (!link) return;
+                event.preventDefault();
+                pendingLink = link;
+                document.getElementById('signupConfirmMessage').textContent = link.dataset.confirm;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.getElementById('signupConfirmCancel').focus();
+            });
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                pendingLink = null;
+            };
+            document.getElementById('signupConfirmCancel').addEventListener('click', close);
+            document.getElementById('signupConfirmOk').addEventListener('click', () => {
+                const link = pendingLink;
+                close();
+                if (link) window.location.assign(link.href);
+            });
+            modal.addEventListener('click', (event) => {
+                if (event.target === modal) close();
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && !modal.classList.contains('hidden')) close();
             });
         });
     </script>

@@ -270,7 +270,7 @@ if (isset($_GET['success'])) {
                                     <button onclick="openEditModal(${template.id})" class="p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900">
                                         <span class="material-symbols-outlined text-xl">edit</span>
                                     </button>
-                                    <form method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this template?')">
+                                    <form method="POST" class="inline" data-confirm="Are you sure you want to delete this template?">
                                         <input type="hidden" name="template_id" value="${template.id}">
                                         <input type="hidden" name="form_nonce" value="${nonce}">
                                         <button type="submit" name="delete_template" class="p-2 hover:bg-red-50 rounded-lg text-red-600 hover:text-red-700">

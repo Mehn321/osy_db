@@ -171,7 +171,7 @@ if (!in_array($statusFilter, $statuses, true)) $statusFilter = 'All';
                             </span>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <form method="POST" class="inline" onsubmit="return confirm('Change this member status to ${nextStatus}?');">
+                            <form method="POST" class="inline" data-confirm="Change this member status to ${nextStatus}?">
                                 <input type="hidden" name="form_nonce" value="${nonce}">
                                 <input type="hidden" name="update_status" value="1">
                                 <input type="hidden" name="user_id" value="${member.id}">

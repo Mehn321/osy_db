@@ -207,7 +207,11 @@ if ($serverRequestMethod === 'POST' && !$isPublicPage) {
 }
 
 // Check for forced password reset redirect
-if (isset($_SESSION['user_id']) && !empty($_SESSION['temp_password_required'])) {
+if (
+    isset($_SESSION['user_id'])
+    && ($_SESSION['role'] ?? '') !== 'youth'
+    && !empty($_SESSION['temp_password_required'])
+) {
     $isApi = (strpos($serverRequestUri, '/api/') !== false || strpos($serverPhpSelf, '/api/') !== false);
 
     if ($currentPage !== 'password-reset.php' && $currentPage !== 'logout.php' && !$isApi) {

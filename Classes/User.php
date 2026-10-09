@@ -159,8 +159,84 @@ class User
                 }
             }
 
-            $_SESSION['pending_signup_verification'] = ['user_id' => $userId, 'created_at' => time()];
+            $resendAvailableAt = time() + self::OTP_RESEND_COOLDOWN_SECONDS;
+            $_SESSION['pending_signup_verification'] = [
+                'user_id' => $userId,
+                'created_at' => time(),
+                'resend_available_at' => [
+                    'email' => $resendAvailableAt,
+                    'phone' => $resendAvailableAt,
+                ],
+            ];
             return ['success' => true];
+        } catch (Exception $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    public function resendSignupOtp(string $channel): array
+    {
+        try {
+            $pending = $_SESSION['pending_signup_verification'] ?? [];
+            $userId = (int) ($pending['user_id'] ?? 0);
+            if ($userId <= 0 || !in_array($channel, ['email', 'phone'], true)) {
+                throw new Exception('Your signup verification session has expired. Please register again.');
+            }
+
+            $now = time();
+            $availableAt = (int) ($pending['resend_available_at'][$channel] ?? 0);
+            if ($now < $availableAt) {
+                throw new Exception('Please wait ' . ($availableAt - $now) . ' second(s) before requesting another code.');
+            }
+
+            $account = $this->db->fetchOne(
+                'SELECT email, phone FROM users WHERE id = ? LIMIT 1',
+                [$userId],
+                'i'
+            );
+            $destination = trim((string) ($account[$channel] ?? ''));
+            if (!$account || ($channel === 'email' && !filter_var($destination, FILTER_VALIDATE_EMAIL)) || ($channel === 'phone' && $destination === '')) {
+                throw new Exception('A valid ' . $channel . ' destination is required to resend the verification code.');
+            }
+
+            $code = (string) random_int(100000, 999999);
+            $this->db->execute(
+                "INSERT INTO user_2fa_codes (user_id, channel, purpose, otp_hash, expires_at, attempts, created_at) VALUES (?, ?, 'signup', ?, DATE_ADD(NOW(), INTERVAL ? SECOND), 0, NOW())",
+                [$userId, $channel, password_hash($code, PASSWORD_BCRYPT), self::OTP_EXPIRY_SECONDS],
+                'issi'
+            );
+            $otpId = (int) $this->db->lastInsertId();
+
+            if ($channel === 'email') {
+                require_once __DIR__ . '/EmailService.php';
+                $emailService = new EmailService($this->db);
+                $body = $emailService->buildStyledEmail(
+                    'Complete Your Registration',
+                    '<p>Your email verification code is:</p><p style="font-size:30px;font-weight:800;letter-spacing:4px;color:#1d4ed8;">' . htmlspecialchars($code) . '</p><p>This code expires in 10 minutes.</p>'
+                );
+                $result = $emailService->send($destination, 'Your Registration Verification Code', $body);
+            } else {
+                require_once __DIR__ . '/SmsService.php';
+                $sms = new SmsService($this->db);
+                $result = $sms->send($destination, 'Your registration verification code is ' . $code . '. It expires in 10 minutes.');
+            }
+
+            if (empty($result['success'])) {
+                $this->db->execute(
+                    "UPDATE user_2fa_codes SET consumed_at = NOW() WHERE id = ? AND user_id = ? AND consumed_at IS NULL",
+                    [$otpId, $userId],
+                    'ii'
+                );
+                throw new Exception('Unable to resend the ' . $channel . ' verification code. Please try again later.');
+            }
+
+            $this->db->execute(
+                "UPDATE user_2fa_codes SET consumed_at = NOW() WHERE user_id = ? AND purpose = 'signup' AND channel = ? AND id <> ? AND consumed_at IS NULL",
+                [$userId, $channel, $otpId],
+                'isi'
+            );
+            $_SESSION['pending_signup_verification']['resend_available_at'][$channel] = $now + self::OTP_RESEND_COOLDOWN_SECONDS;
+            return ['success' => true, 'message' => 'A new ' . $channel . ' verification code has been sent.'];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
         }
@@ -264,6 +340,8 @@ class User
                 $this->db->execute("UPDATE users SET role = 'lydo' WHERE id = ?", [$user['id']], "i");
             }
             $status = $user['status'] ?? 'Active';
+            $tempPasswordRequired = $role !== self::ROLE_YOUTH
+                && (int) ($user['temp_password_required'] ?? 0) === 1;
 
             if ($allowedRoles !== null) {
                 if (is_string($allowedRoles)) {
@@ -317,7 +395,7 @@ class User
                 $_SESSION['email'] = $user['email'];
                 $_SESSION['status'] = $status;
                 $_SESSION['barangay'] = $user['barangay'] ?? null;
-                $_SESSION['temp_password_required'] = (int) ($user['temp_password_required'] ?? 0);
+                $_SESSION['temp_password_required'] = $tempPasswordRequired ? 1 : 0;
 
                 $this->user_id = (int) $user['id'];
                 $this->username = $user['username'];
@@ -348,7 +426,7 @@ class User
                 'role' => $role,
                 'status' => $status,
                 'barangay' => $user['barangay'] ?? null,
-                'temp_password_required' => (int) ($user['temp_password_required'] ?? 0),
+                'temp_password_required' => $tempPasswordRequired ? 1 : 0,
                 'is_new_device' => $isNewDevice,
             ];
 
@@ -621,7 +699,7 @@ class User
                     $data['barangay'] ?? null,
                     $data['provider_type'] ?? null,
                     $data['provider_document_path'] ?? null,
-                    $data['temp_password_required'] ?? ($isProvider ? 0 : 1),
+                    $data['temp_password_required'] ?? (($role === self::ROLE_YOUTH || $isProvider) ? 0 : 1),
                     $data['approval_remark'] ?? null,
                     $data['created_by'] ?? null,
                 ], 'ssssssissssiis');
@@ -1032,7 +1110,9 @@ class User
         $_SESSION['email'] = $pendingUser['email'];
         $_SESSION['status'] = $pendingUser['status'];
         $_SESSION['barangay'] = $pendingUser['barangay'] ?? null;
-        $_SESSION['temp_password_required'] = (int) ($pendingUser['temp_password_required'] ?? 0);
+        $_SESSION['temp_password_required'] = ($pendingUser['role'] ?? '') !== self::ROLE_YOUTH
+            ? (int) ($pendingUser['temp_password_required'] ?? 0)
+            : 0;
 
         $this->user_id = (int) $pendingUser['id'];
         $this->username = $pendingUser['username'];
