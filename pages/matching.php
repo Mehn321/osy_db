@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 require_once __DIR__ . '/../Classes/SmsService.php';
                 require_once __DIR__ . '/../Classes/EmailService.php';
-                $sms = new SmsService($database);
+                $sms = new SmsService();
                 $email = new EmailService($database);
 
                 $sentCount = 0;
@@ -287,7 +287,7 @@ $minScore = $filters['min_score'];
                         <input type="checkbox" name="send_sms"
                             class="w-4 h-4 text-blue-900 bg-slate-100 border-slate-300 rounded focus:ring-blue-900"
                             checked>
-                        <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">Auto-send via Traccar
+                        <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">Auto-send via Semaphore
                             SMS</span>
                     </label>
                     <label class="flex items-center gap-2 cursor-pointer">

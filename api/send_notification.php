@@ -246,7 +246,7 @@ $errors = [];
 if ($smsEnabled || $emailEnabled) {
   if ($smsEnabled) {
     require_once __DIR__ . '/../Classes/SmsService.php';
-    $sms = new SmsService($database);
+    $sms = new SmsService();
   }
   if ($emailEnabled) {
     require_once __DIR__ . '/../Classes/EmailService.php';
@@ -269,40 +269,6 @@ if ($smsEnabled || $emailEnabled) {
       $r = $emailSvc->send($rec['email'], $title, $htmlBody);
       $r['success'] ? $email_sent++ : $email_failed++;
       if (!$r['success']) $errors[] = $rec['email'] . ': ' . $r['message'];
-    }
-  }
-}
-
-// ── Send to Traccar App (for LYDO, SK, and Providers) ────────────────────────
-$traccar_sent = 0;
-$traccar_failed = 0;
-
-if ($inAppEnabled && in_array($_SESSION['role'] ?? '', ['lydo', 'sk_chairman', 'provider'])) {
-  require_once __DIR__ . '/../Classes/TraccarNotificationService.php';
-  $traccarNotif = new TraccarNotificationService($database);
-
-  // Collect recipient IDs
-  $recipientIds = [];
-  foreach ($recipients as $rec) {
-    if (!empty($rec['id'])) {
-      $recipientIds[] = $rec['id'];
-    }
-  }
-
-  if (!empty($recipientIds)) {
-    $personalMsg = replaceTemplateVars($message_text, ['first_name' => '', 'last_name' => ''], $broadcastVars);
-
-    if ($_SESSION['role'] === 'lydo') {
-      $r = $traccarNotif->sendFromLydo($_SESSION['user_id'], $recipientIds, $title, $personalMsg, $type);
-    } elseif ($_SESSION['role'] === 'sk_chairman') {
-      $r = $traccarNotif->sendFromSK($_SESSION['user_id'], $recipientIds, $title, $personalMsg, $type);
-    } elseif ($_SESSION['role'] === 'provider') {
-      $r = $traccarNotif->sendFromProvider($_SESSION['user_id'], $recipientIds, $title, $personalMsg, $type);
-    }
-
-    if (!empty($r)) {
-      $traccar_sent = $r['sent'] ?? 0;
-      $traccar_failed = $r['failed'] ?? 0;
     }
   }
 }
@@ -383,11 +349,10 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
 }
 
 $summary = 'Notification broadcast successfully to ' . count($recipients) . ' recipient(s).';
-if ($smsEnabled || $emailEnabled || $traccar_sent > 0) {
+if ($smsEnabled || $emailEnabled) {
   $parts = [];
   if ($smsEnabled)   $parts[] = "SMS: {$sms_sent} sent, {$sms_failed} failed";
   if ($emailEnabled) $parts[] = "Email: {$email_sent} sent, {$email_failed} failed";
-  if ($traccar_sent > 0 || $traccar_failed > 0) $parts[] = "Traccar App: {$traccar_sent} sent, {$traccar_failed} failed";
   $summary .= ' | ' . implode(' | ', $parts);
 }
 
@@ -403,8 +368,6 @@ echo json_encode([
   'sms_failed'   => $sms_failed,
   'email_sent'   => $email_sent,
   'email_failed' => $email_failed,
-  'traccar_sent' => $traccar_sent,
-  'traccar_failed' => $traccar_failed,
   'errors'       => array_slice($errors, 0, 5),
   'notification' => $result['success'] ? [
     'id'             => $result['id'],

@@ -24,3 +24,5 @@ services:
         value: "false"
       - key: GEMINI_API_KEY
         sync: false
+      - key: SEMAPHORE_API_KEY
+        sync: false

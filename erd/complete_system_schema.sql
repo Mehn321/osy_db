@@ -1,4 +1,4 @@
--- ============================================================
+﻿-- ============================================================
 -- Municipal KK Profiling System — Final & Complete Database Schema
 -- Represents the finished state of the application with all features:
 -- RBAC, AI Matching, Notifications, Auditing, Messaging, etc.
@@ -384,7 +384,7 @@ CREATE TABLE `ai_usage_log` (
 -- ============================================================
 
 INSERT INTO `system_settings` (`setting_key`, `setting_value`) VALUES
-('traccar_token', ''),
+
 ('gmail_user', ''),
 ('gmail_app_password', ''),
 ('system_name', 'Municipal KK Profiling System'),

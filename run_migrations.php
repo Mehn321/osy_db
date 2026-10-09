@@ -78,7 +78,6 @@ try {
 
 // Seed default rows for system_settings
 $defaultSettings = [
-    'traccar_token'      => '',
     'brevo_api_key'      => '',
     'brevo_sender_email' => '',
     'system_name'      => 'Youth Profiling System',

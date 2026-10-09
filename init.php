@@ -92,6 +92,20 @@ function validateCsrfToken(string $token): bool
     return isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token);
 }
 
+function validateFormNonce(string $nonce): bool
+{
+    if ($nonce === '') {
+        return false;
+    }
+
+    $noncePool = $_SESSION['form_nonce_pool'] ?? [];
+    if (is_array($noncePool) && isset($noncePool[$nonce])) {
+        return true;
+    }
+
+    return isset($_SESSION['form_nonce']) && hash_equals((string) $_SESSION['form_nonce'], $nonce);
+}
+
 // FORM NONCE: keep a single nonce per page render, but store it in a pool so the same page
 // can render header/meta values and hidden form values without accidentally invalidating the
 // submission token on unrelated page renders. This prevents duplicate submissions without false
@@ -177,28 +191,42 @@ $currentPage = basename($serverPhpSelf);
 $requestPage = basename($uriPath);
 
 if ($serverRequestMethod === 'POST' && !$isPublicPage) {
-    $token = '';
+    $csrfCandidates = [];
     if (isset($_SERVER['HTTP_X_CSRF_TOKEN'])) {
-        $token = $_SERVER['HTTP_X_CSRF_TOKEN'];
-    } elseif (function_exists('getallheaders')) {
+        $csrfCandidates[] = $_SERVER['HTTP_X_CSRF_TOKEN'];
+    }
+    if (function_exists('getallheaders')) {
         $headers = getallheaders();
-        $token = $headers['X-CSRF-Token'] ?? $headers['x-csrf-token'] ?? '';
-    }
-
-    if (empty($token)) {
-        $token = $_POST['csrf_token'] ?? '';
-    }
-
-    // In case of JSON requests, try parsing input if token still empty
-    if (empty($token)) {
-        $contentType = $_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '';
-        if (stripos($contentType, 'application/json') !== false) {
-            $input = json_decode(file_get_contents('php://input'), true);
-            $token = $input['csrf_token'] ?? '';
+        foreach ($headers as $name => $value) {
+            if (strtolower((string) $name) === 'x-csrf-token' && is_string($value)) {
+                $csrfCandidates[] = $value;
+            }
         }
     }
 
-    if (!validateCsrfToken($token)) {
+    if (isset($_POST['csrf_token']) && is_string($_POST['csrf_token'])) {
+        $csrfCandidates[] = $_POST['csrf_token'];
+    }
+
+    $contentType = $_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '';
+    if (stripos($contentType, 'application/json') !== false) {
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (is_array($input) && isset($input['csrf_token']) && is_string($input['csrf_token'])) {
+            $csrfCandidates[] = $input['csrf_token'];
+        }
+    }
+
+    $formNonce = $_POST['form_nonce'] ?? '';
+    $hasValidCsrfToken = false;
+    foreach ($csrfCandidates as $candidate) {
+        if (is_string($candidate) && validateCsrfToken($candidate)) {
+            $hasValidCsrfToken = true;
+            break;
+        }
+    }
+    $hasValidFormNonce = is_string($formNonce) && validateFormNonce($formNonce);
+
+    if (!$hasValidCsrfToken && !$hasValidFormNonce) {
         http_response_code(403);
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'CSRF validation failed.']);

@@ -119,6 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $errors[] = 'Email is required.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'Invalid email format.';
+        } elseif (!$user->isYouthSignupContactVerified('email', $email)) {
+            $errors[] = 'Verify your email address before submitting your registration.';
         }
 
         if (empty($password)) {
@@ -174,6 +176,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
         if (empty($phone)) {
             $errors[] = 'Phone number is required.';
+        } elseif (!$user->isYouthSignupContactVerified('phone', $phone)) {
+            $errors[] = 'Verify your mobile number before submitting your registration.';
         }
 
         // Step 2: Profile Information Validation
@@ -266,7 +270,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                 // 1b. Also save the barangay on the users table for SK lookup
                 $database->execute(
-                    "UPDATE users SET barangay = ?, phone = ? WHERE id = ?",
+                    "UPDATE users SET barangay = ?, phone = ?, email_verified_at = NOW(), phone_verified_at = NOW() WHERE id = ?",
                     [$barangay, $phone, $userId],
                     "ssi"
                 );
@@ -325,13 +329,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                 $database->commit();
 
-                $verificationResult = $user->beginSignupVerification($userId, $email, $phone);
-                if (!$verificationResult['success']) {
-                    $errors[] = $verificationResult['message'];
-                } else {
-                    header('Location: verify-signup.php');
-                    exit;
-                }
+                unset($_SESSION['youth_signup_verification']);
 
                 // 4. Send notification to the active SK Chairman of this barangay
                 $skChairman = $database->fetchOne(
@@ -475,10 +473,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Email
                                             Address <span class="text-red-600" aria-hidden="true">*</span></label>
-                                        <input type="email" name="email" value="<?php echo htmlspecialchars($email); ?>"
+                                        <input id="signup-email" type="email" name="email" value="<?php echo htmlspecialchars($email); ?>"
                                             required
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                             placeholder="Enter email address">
+                                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                                            <button type="button" data-send-signup-code="email" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50">Send email code</button>
+                                            <input id="signup-email-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-label="Email verification code" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="6-digit code">
+                                            <button type="button" data-verify-signup-code="email" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-600">Verify email</button>
+                                        </div>
+                                        <p id="signup-email-status" class="mt-1 text-xs <?php echo $user->isYouthSignupContactVerified('email', $email) ? 'text-green-700' : 'text-slate-500'; ?>" role="status" aria-live="polite">
+                                            <?php echo $user->isYouthSignupContactVerified('email', $email) ? 'Email verified.' : 'Verify this email before submitting registration.'; ?>
+                                        </p>
                                     </div>
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
@@ -618,10 +624,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Phone Number
                                                 <span class="text-red-600" aria-hidden="true">*</span></label>
-                                            <input type="tel" name="phone"
+                                            <input id="signup-phone" type="tel" name="phone"
                                                 value="<?php echo htmlspecialchars($phone); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 placeholder="09XXXXXXXXX">
+                                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                                <button type="button" data-send-signup-code="phone" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50">Send SMS code</button>
+                                                <input id="signup-phone-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-label="Mobile verification code" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="6-digit code">
+                                                <button type="button" data-verify-signup-code="phone" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-600">Verify mobile</button>
+                                            </div>
+                                            <p id="signup-phone-status" class="mt-1 text-xs <?php echo $user->isYouthSignupContactVerified('phone', $phone) ? 'text-green-700' : 'text-slate-500'; ?>" role="status" aria-live="polite">
+                                                <?php echo $user->isYouthSignupContactVerified('phone', $phone) ? 'Mobile number verified.' : 'Verify this mobile number before submitting registration.'; ?>
+                                            </p>
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Occupation</label>
@@ -931,7 +945,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                             <div class="p-4 bg-blue-50 rounded-2xl border border-blue-200">
                                 <p class="text-sm text-blue-900 flex items-start gap-2">
                                     <span class="material-symbols-outlined text-base flex-shrink-0 mt-0.5">info</span>
-                                    <span><strong>Verification Process:</strong> Your SK Chairman will review your
+                                    <span><strong>Verification Process:</strong> Verify your email and mobile number
+                                        beside their fields before submitting. Your SK Chairman will then review your
                                         profile and documents. Once approved, you'll receive a notification and can
                                         start accessing job opportunities and training programs.</span>
                                 </p>
@@ -982,6 +997,139 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
         document.addEventListener('DOMContentLoaded', function() {
             updateAge();
+            const signupForm = document.querySelector('form[enctype="multipart/form-data"]');
+            const csrfToken = signupForm?.querySelector('[name="csrf_token"]')?.value || '';
+            const contactInputs = {
+                email: document.getElementById('signup-email'),
+                phone: document.getElementById('signup-phone')
+            };
+            const codeInputs = {
+                email: document.getElementById('signup-email-code'),
+                phone: document.getElementById('signup-phone-code')
+            };
+            const statusLabels = {
+                email: document.getElementById('signup-email-status'),
+                phone: document.getElementById('signup-phone-status')
+            };
+            const verified = {
+                email: <?php echo $user->isYouthSignupContactVerified('email', $email) ? 'true' : 'false'; ?>,
+                phone: <?php echo $user->isYouthSignupContactVerified('phone', $phone) ? 'true' : 'false'; ?>
+            };
+            const credentialStorageKey = 'youth-signup-credentials';
+            const signupHadErrors = <?php echo !empty($errors) ? 'true' : 'false'; ?>;
+            if (!signupHadErrors) {
+                sessionStorage.removeItem(credentialStorageKey);
+            } else {
+                try {
+                    const savedCredentials = JSON.parse(sessionStorage.getItem(credentialStorageKey) || '{}');
+                    if (savedCredentials.password) signupForm.elements.password.value = savedCredentials.password;
+                    if (savedCredentials.confirm_password) signupForm.elements.confirm_password.value = savedCredentials.confirm_password;
+                } finally {
+                    sessionStorage.removeItem(credentialStorageKey);
+                }
+            }
+
+            const showVerificationStatus = (channel, message, isVerified = false, isError = false) => {
+                const status = statusLabels[channel];
+                status.textContent = message;
+                status.className = `mt-1 text-xs ${isError ? 'text-red-700' : (isVerified ? 'text-green-700' : 'text-slate-500')}`;
+            };
+
+            const startSignupResendCountdown = (channel, seconds = 60) => {
+                const button = document.querySelector(`[data-send-signup-code="${channel}"]`);
+                if (!button) return;
+                button.disabled = true;
+                let secondsLeft = seconds;
+                button.textContent = `Resend code (${secondsLeft}s)`;
+                const timer = window.setInterval(() => {
+                    secondsLeft -= 1;
+                    if (secondsLeft <= 0) {
+                        window.clearInterval(timer);
+                        button.disabled = false;
+                        button.textContent = channel === 'email' ? 'Resend email code' : 'Resend SMS code';
+                    } else {
+                        button.textContent = `Resend code (${secondsLeft}s)`;
+                    }
+                }, 1000);
+            };
+
+            const requestSignupVerification = async (channel, action) => {
+                const destination = contactInputs[channel].value.trim();
+                if (!destination || !contactInputs[channel].checkValidity()) {
+                    contactInputs[channel].reportValidity();
+                    return;
+                }
+                const button = document.querySelector(`[data-${action === 'send' ? 'send' : 'verify'}-signup-code="${channel}"]`);
+                button.disabled = true;
+                const payload = new FormData();
+                payload.set('csrf_token', csrfToken);
+                payload.set('action', action);
+                payload.set('channel', channel);
+                payload.set('destination', destination);
+                if (action === 'verify') {
+                    payload.set('code', codeInputs[channel].value.trim());
+                }
+
+                let cooldownStarted = false;
+                try {
+                    const response = await fetch('../api/youth_signup_verification.php', {
+                        method: 'POST',
+                        body: payload,
+                        credentials: 'same-origin'
+                    });
+                    const result = await response.json();
+                    const isVerified = result.success && (action === 'verify' || result.verified);
+                    showVerificationStatus(channel, result.message || 'Verification request failed.', isVerified, !result.success);
+                    if (isVerified) verified[channel] = true;
+                    if (action === 'send' && result.success && !result.verified) {
+                        codeInputs[channel].focus();
+                        startSignupResendCountdown(channel);
+                        cooldownStarted = true;
+                    }
+                    if (action === 'verify' && result.success) {
+                        codeInputs[channel].value = '';
+                    }
+                } catch (error) {
+                    showVerificationStatus(channel, 'Unable to contact the verification service. Please try again.', false, true);
+                } finally {
+                    if (!cooldownStarted) button.disabled = false;
+                }
+            };
+
+            Object.entries(contactInputs).forEach(([channel, input]) => {
+                input.addEventListener('input', () => {
+                    if (verified[channel]) {
+                        verified[channel] = false;
+                        showVerificationStatus(channel, `Verify this ${channel === 'phone' ? 'mobile number' : 'email'} before submitting registration.`);
+                    }
+                });
+            });
+            document.querySelectorAll('[data-send-signup-code]').forEach(button => {
+                button.addEventListener('click', () => requestSignupVerification(button.dataset.sendSignupCode, 'send'));
+            });
+            document.querySelectorAll('[data-verify-signup-code]').forEach(button => {
+                button.addEventListener('click', () => requestSignupVerification(button.dataset.verifySignupCode, 'verify'));
+            });
+            signupForm?.addEventListener('submit', event => {
+                const unverifiedChannel = Object.keys(verified).find(channel => !verified[channel]);
+                if (unverifiedChannel) {
+                    event.preventDefault();
+                    showVerificationStatus(
+                        unverifiedChannel,
+                        `Verify your ${unverifiedChannel === 'phone' ? 'mobile number' : 'email address'} before submitting registration.`,
+                        false,
+                        true
+                    );
+                    contactInputs[unverifiedChannel].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    contactInputs[unverifiedChannel].focus({ preventScroll: true });
+                    return;
+                }
+                sessionStorage.setItem(credentialStorageKey, JSON.stringify({
+                    password: signupForm.elements.password.value,
+                    confirm_password: signupForm.elements.confirm_password.value
+                }));
+            });
+
             const govtIdTypeInput = document.getElementById('govt_id_type');
             const govtIdNumberInput = document.getElementById('govt_id_number');
             const govtIdNumberLimit = document.getElementById('govt_id_number_limit');

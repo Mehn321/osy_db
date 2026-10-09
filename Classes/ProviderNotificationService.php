@@ -87,12 +87,12 @@ class ProviderNotificationService
             return ['success' => false, 'message' => 'One or more selected recipients are not eligible for this opportunity or audience. No notifications were sent.'];
         }
 
-        if (empty($channels['in_app']) && empty($channels['push']) && empty($channels['email']) && empty($channels['sms'])) {
+        if (empty($channels['in_app']) && empty($channels['email']) && empty($channels['sms'])) {
             return ['success' => false, 'message' => 'Select at least one delivery channel.'];
         }
 
         $counts = [];
-        foreach (['in_app', 'push', 'email', 'sms'] as $channel) {
+        foreach (['in_app', 'email', 'sms'] as $channel) {
             $counts[$channel] = ['sent' => 0, 'failed' => 0, 'skipped' => 0];
         }
 
@@ -100,21 +100,14 @@ class ProviderNotificationService
         $notification = new Notification($this->db);
         $emailService = null;
         $smsService = null;
-        $traccarService = null;
-
         if (!empty($channels['email'])) {
             require_once __DIR__ . '/EmailService.php';
             $emailService = new EmailService($this->db);
         }
         if (!empty($channels['sms'])) {
             require_once __DIR__ . '/SmsService.php';
-            $smsService = new SmsService($this->db);
+            $smsService = new SmsService();
         }
-        if (!empty($channels['push'])) {
-            require_once __DIR__ . '/TraccarNotificationService.php';
-            $traccarService = new TraccarNotificationService($this->db);
-        }
-
         $deliveryErrors = [];
         foreach ($recipients as $recipient) {
             $name = trim(($recipient['first_name'] ?? '') . ' ' . ($recipient['last_name'] ?? ''));
@@ -135,18 +128,6 @@ class ProviderNotificationService
                 ]);
                 $counts['in_app'][$saved['success'] ? 'sent' : 'failed']++;
                 if (!$saved['success']) $deliveryErrors[] = $saved['message'];
-            }
-
-            if (!empty($channels['push'])) {
-                $result = $traccarService->sendFromProvider(
-                    $providerId,
-                    (int) $recipient['osy_id'],
-                    $title,
-                    $personalMessage,
-                    $audience === 'applicants' ? 'application' : 'opportunity'
-                );
-                $counts['push'][!empty($result['success']) ? 'sent' : 'failed']++;
-                if (empty($result['success'])) $deliveryErrors[] = $result['message'] ?? 'App notification failed.';
             }
 
             if (!empty($channels['email'])) {

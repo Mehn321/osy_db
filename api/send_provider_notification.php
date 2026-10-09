@@ -20,14 +20,18 @@ if (!in_array($_SESSION['role'] ?? '', ['employer', 'training_provider'], true))
     exit;
 }
 
-if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+$csrfToken = $_POST['csrf_token'] ?? '';
+if (!is_string($csrfToken) || !validateCsrfToken($csrfToken)) {
+    $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+}
+if (!is_string($csrfToken) || !validateCsrfToken($csrfToken)) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Invalid security token. Refresh the page and try again.']);
     exit;
 }
 
 $formNonce = $_POST['form_nonce'] ?? '';
-if ($formNonce === '' || empty($_SESSION['form_nonce']) || !hash_equals($_SESSION['form_nonce'], $formNonce)) {
+if (!is_string($formNonce) || !validateFormNonce($formNonce)) {
     http_response_code(409);
     echo json_encode(['success' => false, 'message' => 'This form has expired. Refresh the page and try again.']);
     exit;
@@ -66,7 +70,6 @@ if (!$opportunityId || mb_strlen($title) > 255 || mb_strlen($message) > 5000 || 
 
 $channels = [
     'in_app' => !empty($_POST['send_in_app']),
-    'push' => !empty($_POST['send_push']),
     'email' => !empty($_POST['send_email']),
     'sms' => !empty($_POST['send_sms']),
 ];

@@ -55,6 +55,132 @@ class User
         $this->db = $database;
     }
 
+    public function isYouthSignupContactVerified(string $channel, string $destination): bool
+    {
+        if (!in_array($channel, ['email', 'phone'], true)) {
+            return false;
+        }
+
+        $verification = $_SESSION['youth_signup_verification'][$channel] ?? [];
+        $normalizedDestination = $this->normalizeYouthSignupDestination($channel, $destination);
+        return !empty($verification['verified'])
+            && !empty($verification['destination'])
+            && $normalizedDestination !== ''
+            && hash_equals((string) $verification['destination'], $normalizedDestination);
+    }
+
+    public function sendYouthSignupVerificationCode(string $channel, string $destination): array
+    {
+        try {
+            if (!in_array($channel, ['email', 'phone'], true)) {
+                throw new Exception('Choose a valid verification method.');
+            }
+
+            $destination = trim($destination);
+            $normalizedDestination = $this->normalizeYouthSignupDestination($channel, $destination);
+            if ($normalizedDestination === '') {
+                throw new Exception($channel === 'email' ? 'Enter a valid email address first.' : 'Enter a valid mobile number first.');
+            }
+
+            $verification = $_SESSION['youth_signup_verification'][$channel] ?? [];
+            if (
+                ($verification['destination'] ?? '') === $normalizedDestination
+                && !empty($verification['verified'])
+            ) {
+                return ['success' => true, 'verified' => true, 'message' => 'This ' . $channel . ' address is already verified.'];
+            }
+            $availableAt = (int) ($verification['resend_available_at'] ?? 0);
+            if (time() < $availableAt) {
+                throw new Exception('Please wait ' . ($availableAt - time()) . ' second(s) before requesting another code.');
+            }
+
+            $code = (string) random_int(100000, 999999);
+            if ($channel === 'email') {
+                require_once __DIR__ . '/EmailService.php';
+                $emailService = new EmailService($this->db);
+                $body = $emailService->buildStyledEmail(
+                    'Verify Your Email Address',
+                    '<p>Your email verification code is:</p><p style="font-size:30px;font-weight:800;letter-spacing:4px;color:#1d4ed8;">' . htmlspecialchars($code, ENT_QUOTES, 'UTF-8') . '</p><p>This code expires in 10 minutes.</p>'
+                );
+                $result = $emailService->send($destination, 'Your Email Verification Code', $body);
+            } else {
+                require_once __DIR__ . '/SmsService.php';
+                $sms = new SmsService();
+                $result = $sms->send($destination, 'Your youth registration verification code is ' . $code . '. It expires in 10 minutes.');
+            }
+
+            if (empty($result['success'])) {
+                throw new Exception('Unable to send the ' . $channel . ' verification code. ' . ($result['message'] ?? 'Please try again later.'));
+            }
+
+            $_SESSION['youth_signup_verification'][$channel] = [
+                'destination' => $normalizedDestination,
+                'otp_hash' => password_hash($code, PASSWORD_BCRYPT),
+                'expires_at' => time() + self::OTP_EXPIRY_SECONDS,
+                'attempts' => 0,
+                'resend_available_at' => time() + self::OTP_RESEND_COOLDOWN_SECONDS,
+                'verified' => false,
+            ];
+
+            return ['success' => true, 'message' => 'A verification code was sent to your ' . $channel . '.'];
+        } catch (Exception $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    public function verifyYouthSignupCode(string $channel, string $destination, string $code): array
+    {
+        if (!in_array($channel, ['email', 'phone'], true)) {
+            return ['success' => false, 'message' => 'Choose a valid verification method.'];
+        }
+
+        $normalizedDestination = $this->normalizeYouthSignupDestination($channel, $destination);
+        $verification = $_SESSION['youth_signup_verification'][$channel] ?? [];
+        if (
+            $normalizedDestination === ''
+            || empty($verification['destination'])
+            || !hash_equals((string) $verification['destination'], $normalizedDestination)
+        ) {
+            unset($_SESSION['youth_signup_verification'][$channel]);
+            return ['success' => false, 'message' => 'Send a new code for this ' . $channel . ' address first.'];
+        }
+        if (!empty($verification['verified'])) {
+            return ['success' => true, 'message' => 'This ' . $channel . ' address is already verified.'];
+        }
+        if ((int) ($verification['expires_at'] ?? 0) < time()) {
+            unset($_SESSION['youth_signup_verification'][$channel]);
+            return ['success' => false, 'message' => 'That verification code has expired. Send a new code.'];
+        }
+        if ((int) ($verification['attempts'] ?? 0) >= self::OTP_MAX_ATTEMPTS) {
+            return ['success' => false, 'message' => 'Too many incorrect attempts. Send a new verification code.'];
+        }
+        if (!preg_match('/^\d{6}$/', trim($code)) || !password_verify(trim($code), (string) ($verification['otp_hash'] ?? ''))) {
+            $_SESSION['youth_signup_verification'][$channel]['attempts'] = (int) ($verification['attempts'] ?? 0) + 1;
+            return ['success' => false, 'message' => 'Enter the correct 6-digit verification code.'];
+        }
+
+        $_SESSION['youth_signup_verification'][$channel]['verified'] = true;
+        unset($_SESSION['youth_signup_verification'][$channel]['otp_hash']);
+        return ['success' => true, 'message' => 'Your ' . $channel . ' has been verified.'];
+    }
+
+    private function normalizeYouthSignupDestination(string $channel, string $destination): string
+    {
+        $destination = trim($destination);
+        if ($channel === 'email') {
+            return filter_var($destination, FILTER_VALIDATE_EMAIL) ? strtolower($destination) : '';
+        }
+
+        $digits = preg_replace('/\D+/', '', $destination) ?? '';
+        if (strlen($digits) < 10 || strlen($digits) > 13) {
+            return '';
+        }
+        if (str_starts_with($digits, '0')) {
+            return '63' . substr($digits, 1);
+        }
+        return str_starts_with($digits, '63') ? $digits : '63' . $digits;
+    }
+
     /**
      * Register a new user
      */
@@ -151,7 +277,7 @@ class User
                     $result = $emailService->send($email, 'Your Registration Verification Code', $body);
                 } else {
                     require_once __DIR__ . '/SmsService.php';
-                    $sms = new SmsService($this->db);
+                    $sms = new SmsService();
                     $result = $sms->send($phone, 'Your registration verification code is ' . $code . '. It expires in 10 minutes.');
                 }
                 if (empty($result['success'])) {
@@ -217,7 +343,7 @@ class User
                 $result = $emailService->send($destination, 'Your Registration Verification Code', $body);
             } else {
                 require_once __DIR__ . '/SmsService.php';
-                $sms = new SmsService($this->db);
+                $sms = new SmsService();
                 $result = $sms->send($destination, 'Your registration verification code is ' . $code . '. It expires in 10 minutes.');
             }
 

@@ -46,8 +46,7 @@ This document captures the implementation plan for the requested system enhancem
 
 ### SMS
 - Update [Classes/SmsService.php](Classes/SmsService.php) to support the Semaphore SMS API.
-- If `semaphore_api_key` is configured in settings/environment, prioritize Semaphore.
-- Otherwise, fall back to Traccar.
+- Send SMS through Semaphore only, using `SEMAPHORE_API_KEY` from the deployment environment.
 - Improve timeout handling and connection cleanup.
 
 ### Email Templates
@@ -72,5 +71,5 @@ This document captures the implementation plan for the requested system enhancem
 - Verify that a `youth` user only sees open training opportunities and accepted/chosen jobs.
 - Test job posting with preferred age constraints and confirm the match score changes for different youth profiles.
 - Validate that Gemini-based scores align closely with candidate profiles and opportunity requirements.
-- Send test SMS messages using both Traccar and Semaphore setups.
+- Verify Semaphore configuration without sending a real SMS unless explicitly authorized.
 - Review the redesigned email notifications in an inbox client or log output.

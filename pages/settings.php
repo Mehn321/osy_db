@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = 'Enter a valid general Contact Support email address.';
                 $messageType = 'error';
             } else {
-                $fields = ['traccar_token', 'brevo_api_key', 'brevo_sender_email'];
+                $fields = ['brevo_api_key', 'brevo_sender_email'];
                 foreach ($fields as $f) {
                     // Use INSERT ... ON DUPLICATE KEY UPDATE so new keys are created automatically
                     $database->execute(
@@ -88,9 +88,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $activeTab = 'notifications';
         } elseif (isset($_POST['test_sms'])) {
             require_once __DIR__ . '/../Classes/SmsService.php';
-            $sms = new SmsService($database);
+            $sms = new SmsService();
             // We'll test with the admin's own phone if available, or just a dummy
-            $testResult = $sms->send($_POST['test_phone'] ?? '', "Profiling System: This is a test SMS message via Traccar.");
+            $testResult = $sms->send($_POST['test_phone'] ?? '', "Profiling System: This is a test SMS message via Semaphore.");
             $message = $testResult['message'];
             $messageType = $testResult['success'] ? 'success' : 'error';
             $activeTab = 'notifications';
@@ -295,29 +295,24 @@ $scoringPct = $syncStats['total_possible'] > 0
 
                 <form method="POST" class="space-y-10">
                     <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
-                    <!-- Traccar SMS Section -->
+                    <!-- Semaphore SMS Section -->
                     <div class="space-y-4">
                         <div class="flex items-center gap-2 text-blue-900 dark:text-blue-400 mb-4">
                             <span class="material-symbols-outlined text-xl">sms</span>
-                            <h4 class="font-bold uppercase tracking-widest text-xs">Traccar SMS Gateway</h4>
+                            <h4 class="font-bold uppercase tracking-widest text-xs">Semaphore SMS Gateway</h4>
                         </div>
 
                         <div class="p-5 bg-slate-50 dark:bg-slate-700/30 rounded-xl border border-slate-200 dark:border-slate-700 space-y-4">
-                            <div class="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
-                                <p class="text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                            <div class="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                                <p class="text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2">
                                     <span class="material-symbols-outlined text-sm mt-0.5">info</span>
-                                    <span><strong>Cloud Mode:</strong> SMS is routed through Traccar's cloud relay. Requires a Cloud Token from the Traccar Android App &gt; Cloud &gt; Cloud Token.</span>
+                                    <span>SMS is sent through Semaphore. Configure <code>SEMAPHORE_API_KEY</code> as an environment secret in the hosting dashboard or local <code>.env</code> file. The secret is not stored in the database.</span>
                                 </p>
                             </div>
 
-                            <div>
-                                <label id="traccar-token-label" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Traccar Cloud Token</label>
-                                <div class="relative">
-                                    <input type="password" name="traccar_token" value="<?php echo htmlspecialchars($sys_settings['traccar_token'] ?? ''); ?>" placeholder="Enter Traccar Cloud Token" class="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
-                                    <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
-                                </div>
-                                <p class="text-[10px] text-slate-500 mt-2 italic">Found in Traccar Android App &gt; Cloud &gt; Cloud Token.</p>
-                            </div>
+                            <p class="text-sm font-semibold <?php echo getenv('SEMAPHORE_API_KEY') ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'; ?>">
+                                <?php echo getenv('SEMAPHORE_API_KEY') ? 'Semaphore API key is configured.' : 'Semaphore API key is not configured.'; ?>
+                            </p>
                         </div>
                     </div>
 

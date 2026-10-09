@@ -7,13 +7,13 @@ requireRole('lydo');
 
 // LYDO may only update a member's account status.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status']) && isset($_POST['user_id'])) {
-    if (!validateFormNonce($_POST['form_nonce'] ?? '')) {
+    if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
         die('Invalid CSRF token');
     }
     $userId = (int)$_POST['user_id'];
     $status = $_POST['status'] ?? '';
     if (!in_array($status, ['Active', 'Inactive'], true)) die('Invalid member status');
-    $database->query("UPDATE users SET status = ? WHERE id = ? AND role != 'lydo'", [$status, $userId], 'si');
+    $database->query("UPDATE users SET status = ? WHERE id = ? AND role NOT IN ('lydo', 'youth')", [$status, $userId], 'si');
     header('Location: ' . $_SERVER['REQUEST_URI']);
     exit;
 }
@@ -28,7 +28,7 @@ $roleFilter = $_GET['role'] ?? 'All';
 $statusFilter = $_GET['status'] ?? 'All';
 $searchFilter = trim($_GET['search'] ?? '');
 $areaFilter = trim($_GET['area'] ?? '');
-$roles = ['All', 'sk_chairman', 'employer', 'training_provider', 'youth'];
+$roles = ['All', 'sk_chairman', 'employer', 'training_provider'];
 $statuses = ['All', 'Active', 'Inactive'];
 if (!in_array($roleFilter, $roles, true)) $roleFilter = 'All';
 if (!in_array($statusFilter, $statuses, true)) $statusFilter = 'All';
@@ -171,7 +171,7 @@ if (!in_array($statusFilter, $statuses, true)) $statusFilter = 'All';
                             </span>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <form method="POST" class="inline" data-confirm="Change this member status to ${nextStatus}?">
+                            <form method="POST" class="inline">
                                 <input type="hidden" name="form_nonce" value="${nonce}">
                                 <input type="hidden" name="update_status" value="1">
                                 <input type="hidden" name="user_id" value="${member.id}">

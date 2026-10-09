@@ -6,6 +6,7 @@ require_once __DIR__ . '/../Classes/AuditLog.php';
 require_once __DIR__ . '/../Classes/Notification.php';
 require_once __DIR__ . '/../Classes/User.php';
 require_once __DIR__ . '/../Classes/Reference.php';
+require_once __DIR__ . '/../Classes/Cache.php';
 
 // Bug 8 fix: Youth verification is SK Chairman only — LYDO uses the full profiles admin panel
 requireLogin();
@@ -102,6 +103,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                 $profileId,
                 json_encode(['action' => $action, 'remark' => $remark])
             );
+
+            (new Cache(30))->forgetPrefix('verify_youth_');
         } else {
             $message = $result['message'];
             $messageType = 'error';
@@ -175,7 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                         return;
                     }
 
-                    const nonce = document.querySelector('input[name="form_nonce"]')?.value || '<?php echo htmlspecialchars(getFormNonce()); ?>';
+                    const csrfToken = '<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>';
 
                     container.innerHTML = res.profiles.map(profile => {
                         const profImg = profile.image_path ? `../${profile.image_path.replace(/^\//, '')}` : '';
@@ -236,7 +239,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                         <div class="mt-6">
                             <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Reviewer Note (optional &mdash; required for Reject or Return for Correction)</p>
                             <form method="POST" class="space-y-4 mt-4">
-                                <input type="hidden" name="form_nonce" value="${nonce}">
+                                <input type="hidden" name="csrf_token" value="${csrfToken}">
                                 <input type="hidden" name="verify_youth" value="1">
                                 <input type="hidden" name="profile_id" value="${profile.id}">
                                 <textarea name="remark" rows="3" class="w-full rounded-3xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="Add a note for the youth (required when returning or rejecting)..."></textarea>

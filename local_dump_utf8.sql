@@ -1,4 +1,4 @@
--- MySQL dump 10.13  Distrib 8.0.41, for Linux (x86_64)
+﻿-- MySQL dump 10.13  Distrib 8.0.41, for Linux (x86_64)
 --
 -- Host: host.docker.internal    Database: municipal_kk_profiling
 -- ------------------------------------------------------
@@ -546,46 +546,10 @@ CREATE TABLE `system_settings` (
 
 LOCK TABLES `system_settings` WRITE;
 /*!40000 ALTER TABLE `system_settings` DISABLE KEYS */;
-INSERT INTO `system_settings` VALUES (1,'traccar_token','e-pBwcCzQB2rAEMGJ4tOBG:APA91bE1IydlYT8tukOUGYA5iRN1V-ojcRJVsag0R8W78I6gvOYrpFosNoYkkL1zYgDQNvwrCttCxC-X0j9UOBG1nvhPaI7g0UZHGgrevk0F1yDTSB74ZP4','2026-09-01 03:34:07'),(2,'gmail_user','aclonhemday@gmail.com','2026-05-06 10:11:59'),(3,'gmail_app_password','jsit bytp oppd jcxo','2026-05-06 10:11:59'),(2288,'traccar_api_url','http://192.168.100.41:8082','2026-08-02 12:12:14'),(3761,'traccar_mode','cloud','2026-08-02 14:14:03'),(4218,'traccar_username','nhemday','2026-08-02 13:54:00'),(4219,'traccar_password','nhemday123','2026-08-02 13:54:00');
+INSERT INTO `system_settings` VALUES (2,'gmail_user','aclonhemday@gmail.com','2026-05-06 10:11:59'),(3,'gmail_app_password','','2026-05-06 10:11:59');
 /*!40000 ALTER TABLE `system_settings` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `traccar_notifications`
---
-
-DROP TABLE IF EXISTS `traccar_notifications`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `traccar_notifications` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `sender_id` int NOT NULL,
-  `sender_role` varchar(50) NOT NULL,
-  `sender_name` varchar(255) DEFAULT NULL,
-  `recipient_id` int NOT NULL,
-  `title` varchar(255) NOT NULL,
-  `message` longtext NOT NULL,
-  `notification_type` varchar(50) DEFAULT 'general',
-  `is_read` tinyint(1) DEFAULT '0',
-  `read_at` datetime DEFAULT NULL,
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_recipient` (`recipient_id`),
-  KEY `idx_created` (`created_at`),
-  KEY `idx_read_status` (`is_read`),
-  CONSTRAINT `traccar_notifications_ibfk_1` FOREIGN KEY (`recipient_id`) REFERENCES `osy_profiles` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `traccar_notifications`
---
-
-LOCK TABLES `traccar_notifications` WRITE;
-/*!40000 ALTER TABLE `traccar_notifications` DISABLE KEYS */;
-INSERT INTO `traccar_notifications` VALUES (1,1,'lydo','Senior Administrator',16,'basta','Hello, this is a new update.','System',0,NULL,'2026-09-01 05:22:11'),(2,1,'lydo','Senior Administrator',16,'basta gud','Hello, this is a new update.','System',0,NULL,'2026-09-01 05:22:48');
-/*!40000 ALTER TABLE `traccar_notifications` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `user_2fa_codes`

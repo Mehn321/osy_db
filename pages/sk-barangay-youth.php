@@ -218,7 +218,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <form method="POST" class="w-full lg:w-96 space-y-3">
                             <input type="hidden" name="review_transfer" value="1">
                             <input type="hidden" name="transfer_id" value="<?= (int) $transfer['id'] ?>">
-                            <input type="hidden" name="form_nonce" value="<?= htmlspecialchars(getFormNonce()) ?>">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken()) ?>">
                             <textarea name="remark" rows="2" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" placeholder="Review note (optional)"></textarea>
                             <div class="flex gap-2">
                                 <button name="action" value="approve" class="flex-1 rounded-xl bg-violet-700 hover:bg-violet-800 text-white px-3 py-2 text-sm font-bold">Verify &amp; Transfer</button>
@@ -335,7 +335,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <!-- Approve / Reject Form -->
                     <div class="p-6 border-t border-slate-100 dark:border-slate-700">
                         <form method="POST" class="space-y-3">
-                            <input type="hidden" name="form_nonce" value="<?= htmlspecialchars(getFormNonce()) ?>">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken()) ?>">
                             <input type="hidden" name="verify_youth" value="1">
                             <input type="hidden" name="profile_id" value="<?= intval($p['id']) ?>">
                             <div>

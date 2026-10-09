@@ -107,7 +107,7 @@ try {
         $searchFilter = trim($_GET['search'] ?? '');
         $areaFilter = trim($_GET['area'] ?? '');
 
-        $query = "SELECT * FROM users WHERE role != 'lydo'";
+        $query = "SELECT * FROM users WHERE role NOT IN ('lydo', 'youth')";
         $params = [];
         $types = "";
 

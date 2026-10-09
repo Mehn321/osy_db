@@ -1,4 +1,4 @@
--- ============================================================
+﻿-- ============================================================
 -- Municipal KK Profiling System — Normalized Database Schema
 -- Normalized: 1NF → 2NF → 3NF → BCNF → 4NF → 5NF
 -- ============================================================
@@ -393,7 +393,7 @@ INSERT INTO `govt_id_types` (`name`) VALUES
 -- ============================================================
 
 INSERT INTO `system_settings` (`setting_key`, `setting_value`) VALUES
-('traccar_token', ''),
+
 ('gmail_user', ''),
 ('gmail_app_password', ''),
 ('system_name', 'Municipal KK Profiling System'),

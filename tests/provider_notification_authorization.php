@@ -62,7 +62,7 @@ function assertNotificationRejected(array $result, string $expected): void
 
 $database = new ProviderNotificationTestDatabase();
 $service = new ProviderNotificationService($database);
-$channels = ['in_app' => true, 'push' => false, 'email' => false, 'sms' => false];
+$channels = ['in_app' => true, 'email' => false, 'sms' => false];
 
 $database->approvedProvider = false;
 assertNotificationRejected($service->send(12, 44, 'applicants', [1], 'Update', 'Hello', $channels, 'application_update'), 'approved provider');

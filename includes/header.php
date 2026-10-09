@@ -13,7 +13,6 @@ $basePath = $basePath === '/' ? '' : $basePath;
     <link rel="icon" type="image/svg+xml" href="<?php echo $basePath; ?>/assets/images/logo.svg">
     <link rel="apple-touch-icon" href="<?php echo $basePath; ?>/assets/images/logo.svg">
     <meta name="csrf-token" content="<?php echo htmlspecialchars(getCsrfToken()); ?>">
-    <meta name="form-nonce" content="<?php echo htmlspecialchars(getFormNonce()); ?>">
     <script src="<?php echo $basePath; ?>/assets/js/tailwind.js"></script>
     <script>
         tailwind.config = {
@@ -424,25 +423,16 @@ $basePath = $basePath === '/' ? '' : $basePath;
                 // CSRF Protection Helpers
                 function injectCsrfTokens() {
                     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                    const formNonce = document.querySelector('meta[name="form-nonce"]')?.getAttribute('content');
                     if (!csrfToken) return;
                     document.querySelectorAll('form[method="post"], form[method="POST"]').forEach(form => {
-                        if (!form.querySelector('input[name="csrf_token"]')) {
-                            const input = document.createElement('input');
+                        let input = form.querySelector('input[name="csrf_token"]');
+                        if (!input) {
+                            input = document.createElement('input');
                             input.type = 'hidden';
                             input.name = 'csrf_token';
-                            input.value = csrfToken;
                             form.appendChild(input);
                         }
-
-                        // Inject a server-generated form nonce to help prevent duplicates
-                        if (formNonce && !form.querySelector('input[name="form_nonce"]')) {
-                            const nonceInput = document.createElement('input');
-                            nonceInput.type = 'hidden';
-                            nonceInput.name = 'form_nonce';
-                            nonceInput.value = formNonce;
-                            form.appendChild(nonceInput);
-                        }
+                        input.value = csrfToken;
                     });
                 }
 
@@ -590,20 +580,24 @@ $basePath = $basePath === '/' ? '' : $basePath;
                             if (csrfToken) {
                                 options.headers = options.headers || {};
                                 if (options.headers instanceof Headers) {
-                                    if (!options.headers.has('X-CSRF-Token')) {
-                                        options.headers.append('X-CSRF-Token', csrfToken);
-                                    }
+                                    options.headers.set('X-CSRF-Token', csrfToken);
                                 } else if (Array.isArray(options.headers)) {
-                                    if (!options.headers.some(h => h[0].toLowerCase() === 'x-csrf-token')) {
+                                    const csrfHeader = options.headers.find(h => h[0].toLowerCase() === 'x-csrf-token');
+                                    if (csrfHeader) {
+                                        csrfHeader[1] = csrfToken;
+                                    } else {
                                         options.headers.push(['X-CSRF-Token', csrfToken]);
                                     }
                                 } else {
-                                    if (!options.headers['X-CSRF-Token'] && !options.headers['x-csrf-token']) {
+                                    const csrfHeader = Object.keys(options.headers).find(key => key.toLowerCase() === 'x-csrf-token');
+                                    if (csrfHeader) {
+                                        options.headers[csrfHeader] = csrfToken;
+                                    } else {
                                         options.headers['X-CSRF-Token'] = csrfToken;
                                     }
                                 }
-                                if (options.body instanceof FormData && !options.body.has('csrf_token')) {
-                                    options.body.append('csrf_token', csrfToken);
+                                if (options.body instanceof FormData) {
+                                    options.body.set('csrf_token', csrfToken);
                                 }
                             }
                         }
@@ -614,6 +608,14 @@ $basePath = $basePath === '/' ? '' : $basePath;
                 // Run on initial load
                 document.addEventListener('DOMContentLoaded', () => {
                     injectCsrfTokens();
+                    document.addEventListener('submit', (event) => {
+                        const form = event.target.closest('form');
+                        if (form && form.method.toLowerCase() === 'post') {
+                            injectCsrfTokens();
+                        }
+                    }, true);
+                    const csrfFormObserver = new MutationObserver(() => injectCsrfTokens());
+                    csrfFormObserver.observe(document.body, { childList: true, subtree: true });
 
                     // Initialize password toggles on initial page load
                     try {

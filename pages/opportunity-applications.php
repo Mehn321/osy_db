@@ -122,7 +122,6 @@ require_once __DIR__ . '/../includes/header.php';
                 <fieldset class="flex flex-wrap gap-5 text-sm text-slate-700 dark:text-slate-200">
                     <legend class="mb-2 font-semibold">Delivery channels</legend>
                     <label class="flex items-center gap-2"><input type="checkbox" name="send_in_app" value="1" checked> In-system inbox</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" name="send_push" value="1" checked> App notification</label>
                     <label class="flex items-center gap-2"><input type="checkbox" name="send_email" value="1"> Email</label>
                     <label class="flex items-center gap-2"><input type="checkbox" name="send_sms" value="1"> SMS</label>
                 </fieldset>
@@ -373,7 +372,7 @@ require_once __DIR__ . '/../includes/header.php';
                     const result = await response.json();
                     resultLabel.textContent = result.message || 'Notification request completed.';
                     if (result.channels) {
-                        const labels = { in_app: 'Inbox', push: 'App', email: 'Email', sms: 'SMS' };
+                        const labels = { in_app: 'Inbox', email: 'Email', sms: 'SMS' };
                         const summaries = Object.entries(result.channels).map(([name, stats]) => `${labels[name]} ${stats.sent} sent, ${stats.failed} failed, ${stats.skipped} skipped`);
                         resultLabel.textContent += ` ${summaries.join(' | ')}`;
                     }

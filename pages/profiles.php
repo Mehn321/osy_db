@@ -134,10 +134,6 @@ require_once __DIR__ . '/../includes/header.php';
         <h2 class="text-3xl font-extrabold text-slate-900 tracking-tight">KK Profile Management</h2>
         <p class="text-slate-600 mt-1">Manage and track all youth profiles (15-30) in your jurisdiction.</p>
     </div>
-    <a href="member-registry.php" class="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-900 to-blue-800 text-white px-6 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all active:scale-[0.98]">
-        <span class="material-symbols-outlined">person_add</span>
-        Add New Profile
-    </a>
 </div>
 
 <?php if ($message): ?>

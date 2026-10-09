@@ -34,9 +34,9 @@ $conversation = $current_osy_id > 0 ? $messagesObj->getConversation($current_osy
 
 // Check if SMS/Email is configured (to show warnings)
 $settings = [];
-$raw = $database->fetchAll("SELECT setting_key, setting_value FROM system_settings WHERE setting_key IN ('traccar_token','brevo_api_key','brevo_sender_email')");
+$raw = $database->fetchAll("SELECT setting_key, setting_value FROM system_settings WHERE setting_key IN ('brevo_api_key','brevo_sender_email')");
 foreach ($raw as $s) $settings[$s['setting_key']] = $s['setting_value'];
-$smsConfigured   = !empty($settings['traccar_token']);
+$smsConfigured   = !empty(getenv('SEMAPHORE_API_KEY'));
 $emailConfigured = !empty($settings['brevo_api_key']) && !empty($settings['brevo_sender_email']);
 ?>
 <?php require_once __DIR__ . '/../includes/header.php'; ?>
@@ -215,7 +215,7 @@ $emailConfigured = !empty($settings['brevo_api_key']) && !empty($settings['brevo
                             <label class="flex items-center gap-1.5 cursor-pointer select-none">
                                 <input type="checkbox" id="chkSms"
                                     class="rounded border-slate-300 text-blue-900 focus:ring-blue-900 w-3.5 h-3.5"
-                                    <?php echo !$smsConfigured ? 'disabled title="Configure Traccar SMS in Settings"' : ''; ?>>
+                                    <?php echo !$smsConfigured ? 'disabled title="Configure SEMAPHORE_API_KEY in the hosting environment"' : ''; ?>>
                                 <span
                                     class="text-[11px] font-semibold text-slate-500 flex items-center gap-1 <?php echo !$smsConfigured ? 'opacity-40' : ''; ?>">
                                     <span class="material-symbols-outlined text-[13px]">sms</span>Also send SMS
