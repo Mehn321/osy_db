@@ -48,4 +48,17 @@ assertSmsConfiguration(
     'SmsService should clearly report missing credentials.'
 );
 
+$getProviderError = new ReflectionMethod(SmsService::class, 'getProviderError');
+$validationError = $getProviderError->invoke(
+    new SmsService(),
+    '{"apikey":["The apikey field is invalid."],"sendername":["No sender name is registered."]}'
+);
+assertSmsConfiguration(
+    str_contains($validationError, 'API key was rejected or is missing.')
+        && str_contains($validationError, 'No sender name is registered.')
+        && !str_contains($validationError, 'stored-key')
+        && !str_contains($validationError, 'environment-key'),
+    'Semaphore error details should be actionable without exposing API credentials.'
+);
+
 echo "SMS configuration checks passed without sending requests.\n";
