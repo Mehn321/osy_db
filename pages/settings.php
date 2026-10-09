@@ -60,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $activeTab = 'security';
         } elseif (isset($_POST['update_notifications'])) {
             $supportEmail = trim((string) ($_POST['contact_support_email'] ?? ''));
+            $semaphoreApiKey = trim((string) ($_POST['semaphore_api_key'] ?? ''));
             if (!filter_var($supportEmail, FILTER_VALIDATE_EMAIL)) {
                 $message = 'Enter a valid general Contact Support email address.';
                 $messageType = 'error';
@@ -72,6 +73,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         [$f, $_POST[$f] ?? ''],
                         "ss"
                     );
+                }
+                if ($semaphoreApiKey !== '') {
+                    $database->execute(
+                        "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
+                        ['semaphore_api_key', $semaphoreApiKey],
+                        "ss"
+                    );
+                    $sys_settings['semaphore_api_key'] = $semaphoreApiKey;
+                } elseif (isset($_POST['clear_semaphore_api_key'])) {
+                    $database->execute(
+                        "DELETE FROM system_settings WHERE setting_key = ?",
+                        ['semaphore_api_key'],
+                        "s"
+                    );
+                    unset($sys_settings['semaphore_api_key']);
                 }
                 $database->execute(
                     "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
@@ -88,7 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $activeTab = 'notifications';
         } elseif (isset($_POST['test_sms'])) {
             require_once __DIR__ . '/../Classes/SmsService.php';
-            $sms = new SmsService();
+            $sms = new SmsService($database);
             // We'll test with the admin's own phone if available, or just a dummy
             $testResult = $sms->send($_POST['test_phone'] ?? '', "Profiling System: This is a test SMS message via Semaphore.");
             $message = $testResult['message'];
@@ -172,9 +188,9 @@ $scoringPct = $syncStats['total_possible'] > 0
     </div>
 <?php endif; ?>
 
-<div class="settings-layout grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] gap-6 lg:gap-8 items-start">
+<div class="settings-layout grid w-full min-w-0 grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 items-start">
     <!-- Sidebar Navigation -->
-    <div class="lg:col-span-1">
+    <div class="settings-sidebar min-w-0 lg:col-span-1">
         <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
             <nav class="settings-tabs space-y-1 p-4" aria-label="Settings sections">
                 <button onclick="switchTab('profile')" id="tab-profile" class="w-full text-left px-4 py-3 <?php echo $activeTab === 'profile' ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-900 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'; ?> rounded-lg font-semibold flex items-center gap-3 transition-colors">
@@ -213,7 +229,7 @@ $scoringPct = $syncStats['total_possible'] > 0
     </div>
 
     <!-- Main Settings Content -->
-    <div class="settings-content lg:col-span-2 space-y-8">
+    <div class="settings-content min-w-0 lg:col-span-1 space-y-8">
         <!-- Profile Settings -->
         <div id="section-profile" class="<?php echo $activeTab !== 'profile' ? 'hidden' : ''; ?>">
             <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6 lg:p-8">
@@ -306,12 +322,23 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <div class="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
                                 <p class="text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2">
                                     <span class="material-symbols-outlined text-sm mt-0.5">info</span>
-                                    <span>SMS is sent through Semaphore. Configure <code>SEMAPHORE_API_KEY</code> as an environment secret in the hosting dashboard or local <code>.env</code> file. The secret is not stored in the database.</span>
+                                    <span>SMS is sent through Semaphore. LYDO can save the API key here, or configure <code>SEMAPHORE_API_KEY</code> as an environment secret. A saved LYDO setting takes priority over the environment key. The saved key is never shown after saving.</span>
                                 </p>
                             </div>
 
-                            <p class="text-sm font-semibold <?php echo getenv('SEMAPHORE_API_KEY') ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'; ?>">
-                                <?php echo getenv('SEMAPHORE_API_KEY') ? 'Semaphore API key is configured.' : 'Semaphore API key is not configured.'; ?>
+                            <div>
+                                <label for="semaphore-api-key" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Semaphore API Key</label>
+                                <input id="semaphore-api-key" type="password" name="semaphore_api_key" autocomplete="new-password" placeholder="<?php echo !empty($sys_settings['semaphore_api_key']) ? 'Saved — enter a new key to replace it' : 'Enter Semaphore API key'; ?>" class="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Leave blank to keep the current key. Only select clear if you want to remove the saved key.</p>
+                                <?php if (!empty($sys_settings['semaphore_api_key'])): ?>
+                                    <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                                        <input type="checkbox" name="clear_semaphore_api_key" value="1" class="rounded border-slate-300">
+                                        Clear saved Semaphore API key
+                                    </label>
+                                <?php endif; ?>
+                            </div>
+                            <p class="text-sm font-semibold <?php echo !empty($sys_settings['semaphore_api_key']) || !empty(getenv('SEMAPHORE_API_KEY')) ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'; ?>">
+                                <?php echo !empty($sys_settings['semaphore_api_key']) || !empty(getenv('SEMAPHORE_API_KEY')) ? 'Semaphore API key is configured.' : 'Semaphore API key is not configured.'; ?>
                             </p>
                         </div>
                     </div>
@@ -773,6 +800,26 @@ $scoringPct = $syncStats['total_possible'] > 0
 </div>
 </div>
 
+<style>
+    .settings-page,
+    .settings-layout,
+    .settings-sidebar,
+    .settings-content {
+        min-width: 0;
+    }
+
+    .settings-content [id^="section-"] {
+        width: 100%;
+        min-width: 0;
+        grid-column: auto;
+    }
+
+    @media (min-width: 1024px) {
+        .settings-layout {
+            grid-template-columns: minmax(13rem, 15rem) minmax(0, 1fr);
+        }
+    }
+</style>
 <script>
     function switchTab(tab) {
         // Hide all sections

@@ -46,7 +46,7 @@ if ($action === 'test_email') {
         exit;
     }
     require_once __DIR__ . '/../Classes/SmsService.php';
-    $sms    = new SmsService();
+    $sms    = new SmsService($database);
     $result = $sms->send($phone, 'Profiling System: This is a test SMS message via Semaphore.');
     echo json_encode($result);
 } else {

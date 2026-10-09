@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 require_once __DIR__ . '/../Classes/SmsService.php';
                 require_once __DIR__ . '/../Classes/EmailService.php';
-                $sms = new SmsService();
+                $sms = new SmsService($database);
                 $email = new EmailService($database);
 
                 $sentCount = 0;

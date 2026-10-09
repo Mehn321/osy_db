@@ -105,7 +105,7 @@ class User
                 $result = $emailService->send($destination, 'Your Email Verification Code', $body);
             } else {
                 require_once __DIR__ . '/SmsService.php';
-                $sms = new SmsService();
+                $sms = new SmsService($this->db);
                 $result = $sms->send($destination, 'Your youth registration verification code is ' . $code . '. It expires in 10 minutes.');
             }
 
@@ -277,7 +277,7 @@ class User
                     $result = $emailService->send($email, 'Your Registration Verification Code', $body);
                 } else {
                     require_once __DIR__ . '/SmsService.php';
-                    $sms = new SmsService();
+                    $sms = new SmsService($this->db);
                     $result = $sms->send($phone, 'Your registration verification code is ' . $code . '. It expires in 10 minutes.');
                 }
                 if (empty($result['success'])) {
@@ -343,7 +343,7 @@ class User
                 $result = $emailService->send($destination, 'Your Registration Verification Code', $body);
             } else {
                 require_once __DIR__ . '/SmsService.php';
-                $sms = new SmsService();
+                $sms = new SmsService($this->db);
                 $result = $sms->send($destination, 'Your registration verification code is ' . $code . '. It expires in 10 minutes.');
             }
 

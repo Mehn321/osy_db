@@ -246,7 +246,7 @@ $errors = [];
 if ($smsEnabled || $emailEnabled) {
   if ($smsEnabled) {
     require_once __DIR__ . '/../Classes/SmsService.php';
-    $sms = new SmsService();
+    $sms = new SmsService($database);
   }
   if ($emailEnabled) {
     require_once __DIR__ . '/../Classes/EmailService.php';

@@ -7,9 +7,18 @@ class SmsService
 {
     private $semaphoreApiKey;
 
-    public function __construct()
+    public function __construct(?Database $database = null)
     {
-        $this->semaphoreApiKey = trim(getenv('SEMAPHORE_API_KEY') ?: '');
+        $this->semaphoreApiKey = '';
+        if ($database) {
+            $setting = $database->fetchOne(
+                "SELECT setting_value FROM system_settings WHERE setting_key = 'semaphore_api_key' LIMIT 1"
+            );
+            $this->semaphoreApiKey = trim((string) ($setting['setting_value'] ?? ''));
+        }
+        if ($this->semaphoreApiKey === '') {
+            $this->semaphoreApiKey = trim(getenv('SEMAPHORE_API_KEY') ?: '');
+        }
     }
 
     /**
@@ -27,7 +36,7 @@ class SmsService
         }
 
         if ($this->semaphoreApiKey === '') {
-            return ['success' => false, 'message' => 'Semaphore SMS is not configured. Set the SEMAPHORE_API_KEY environment variable.'];
+            return ['success' => false, 'message' => 'Semaphore SMS is not configured. Enter the API key in LYDO Settings or set SEMAPHORE_API_KEY in the hosting environment.'];
         }
 
         $cleanPhone = preg_replace('/\D+/', '', $to) ?? '';

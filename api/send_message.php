@@ -55,7 +55,7 @@ $notifications = [];
 // ── SMS ──────────────────────────────────────────────────────────────────────
 if ($trigger_sms) {
     require_once __DIR__ . '/../Classes/SmsService.php';
-    $sms = new SmsService();
+    $sms = new SmsService($database);
     $phone = $chatUser['phone'] ?? '';
     $smsResp = $sms->send($phone, $message_text);
     $sms_status = $smsResp['success'] ? 'success' : 'failed';

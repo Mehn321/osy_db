@@ -106,7 +106,7 @@ class ProviderNotificationService
         }
         if (!empty($channels['sms'])) {
             require_once __DIR__ . '/SmsService.php';
-            $smsService = new SmsService();
+            $smsService = new SmsService($this->db);
         }
         $deliveryErrors = [];
         foreach ($recipients as $recipient) {
