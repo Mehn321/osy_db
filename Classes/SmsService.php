@@ -5,12 +5,11 @@
  */
 class SmsService
 {
-    private $semaphoreApiKey;
+    private string $semaphoreApiKey = '';
     private string $semaphoreSenderName = '';
 
     public function __construct(?Database $database = null)
     {
-        $this->semaphoreApiKey = '';
         if ($database) {
             $setting = $database->fetchOne(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'semaphore_api_key' LIMIT 1"
@@ -77,7 +76,7 @@ class SmsService
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
-        curl_close($ch);
+        $ch = null;
 
         if ($response !== false && $httpCode >= 200 && $httpCode < 300) {
             return $this->interpretApiResponse($response);
