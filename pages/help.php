@@ -40,9 +40,9 @@ $helpByRole = [
     'employer' => [
         'intro' => 'Create job openings, review applicants, and connect with youth whose skills match your needs.',
         'guides' => [
-            ['icon' => 'work', 'title' => 'Manage job openings', 'steps' => ['Open My Job Openings from the side menu.', 'Select Post New Job and complete the job details, then submit the form.', 'Use the Edit Job action to update a posting or View Applicants to open its candidate pipeline.']],
+            ['icon' => 'work', 'title' => 'Manage job openings', 'steps' => ['Open Job Openings from the side menu.', 'Select Post New Job and complete the job details, then submit the form.', 'Use the Edit Job action to update a posting or View Applicants to open its candidate pipeline.']],
             ['icon' => 'psychology', 'title' => 'Review job matches', 'steps' => ['Open Skills Matching from the side menu or select View Applicants for a job.', 'Choose the job under Target Opportunity and review candidates in the Employment Pipeline.', 'Use Details to inspect a candidate, Accept or Reject pending candidates, or Disapprove an accepted candidate.']],
-            ['icon' => 'groups', 'title' => 'Track applicants', 'steps' => ['Open My Job Openings and select View Applicants beside a job.', 'Review candidates in the Shortlisted, Rejected, and Accepted sections.', 'Open candidate details before making a decision.']],
+            ['icon' => 'groups', 'title' => 'Track applicants', 'steps' => ['Open Job Openings and select View Applicants beside a job.', 'Review candidates in the Shortlisted, Rejected, and Accepted sections.', 'Open candidate details before making a decision.']],
             ['icon' => 'notifications', 'title' => 'Follow updates', 'steps' => ['Open My Notifications from the side menu or notification bell.', 'Use the top-right profile icon labeled View profile to open My Profile.', 'Select Edit Profile to update your name or email; change your password from the same page.']],
         ],
         'faqs' => [
@@ -54,9 +54,9 @@ $helpByRole = [
     'training_provider' => [
         'intro' => 'Publish training programs, review applicants, and keep program information current.',
         'guides' => [
-            ['icon' => 'school', 'title' => 'Manage training programs', 'steps' => ['Open My Programs from the side menu.', 'Select Add New Program and complete the program details, then submit the form.', 'Use Edit Program beside a listing to update it.']],
-            ['icon' => 'groups', 'title' => 'Review applicants', 'steps' => ['Open Program Applicants from the side menu, or select View Applicants beside a program in My Programs.', 'Choose a training program from the selector if needed.', 'Review each application and use its Accept or Reject action.']],
-            ['icon' => 'notifications', 'title' => 'Check application updates', 'steps' => ['Open My Notifications from the side menu or notification bell.', 'Open Program Applicants to see applicants for each program.', 'Use Edit Program from My Programs when program information needs updating.']],
+            ['icon' => 'school', 'title' => 'Manage training programs', 'steps' => ['Open Training Programs from the side menu.', 'Select Add New Program and complete the program details, then submit the form.', 'Use Edit Program beside a listing to update it.']],
+            ['icon' => 'groups', 'title' => 'Review applicants', 'steps' => ['Open Program Applicants from the side menu, or select View Applicants beside a program in Training Programs.', 'Choose a training program from the selector if needed.', 'Review each application and use its Accept or Reject action.']],
+            ['icon' => 'notifications', 'title' => 'Check application updates', 'steps' => ['Open My Notifications from the side menu or notification bell.', 'Open Program Applicants to see applicants for each program.', 'Use Edit Program from Training Programs when program information needs updating.']],
             ['icon' => 'manage_accounts', 'title' => 'Manage your account', 'steps' => ['Select the top-right profile icon labeled View profile.', 'Choose Edit Profile to update your name or email, then select Save personal details.', 'In the Change Password section, enter your current and new passwords, then select Change password.']],
         ],
         'faqs' => [

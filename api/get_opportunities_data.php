@@ -5,8 +5,8 @@
  *   - opportunities.php (LYDO — all)
  *   - job-openings.php (Youth — jobs only)
  *   - training-programs.php (Youth — training only)
- *   - my-job-openings.php (Employer — their own)
- *   - my-training-programs.php (Training Provider — their own)
+ *   - job-openings.php (Employer — their own)
+ *   - training-programs.php (Training Provider — their own)
  */
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/Cache.php';

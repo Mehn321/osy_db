@@ -265,15 +265,17 @@ $basePath = $basePath === '/' ? '' : $basePath;
                 } elseif ($userRole === 'employer') {
                     $navItems = [
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
-                        ['name' => 'My Job Openings',    'icon' => 'work',               'path' => 'my-job-openings.php'],
+                        ['name' => 'Job Openings',        'icon' => 'work',               'path' => 'job-openings.php'],
                         ['name' => 'Skills Matching',    'icon' => 'psychology',         'path' => 'matching.php'],
+                        ['name' => 'Reports',             'icon' => 'assessment',         'path' => 'provider-reports.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'training_provider') {
                     $navItems = [
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
-                        ['name' => 'My Programs',        'icon' => 'school',             'path' => 'my-training-programs.php'],
+                        ['name' => 'Training Programs',  'icon' => 'school',             'path' => 'training-programs.php'],
                         ['name' => 'Program Applicants', 'icon' => 'groups',             'path' => 'opportunity-applications.php'],
+                        ['name' => 'Reports',             'icon' => 'assessment',          'path' => 'provider-reports.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'youth') {

@@ -415,7 +415,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                                 <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Total Posted</p>
                                 <h3 class="text-4xl font-black text-blue-900 dark:text-blue-200">${s.total_posted}</h3>
                                 <p class="text-xs text-slate-500 mt-2">Active and closed opportunities</p>
-                                <a href="${isEmployer?'my-job-openings.php':'my-training-programs.php'}" class="inline-flex items-center text-xs font-bold text-blue-900 hover:underline mt-4">Manage Postings <span class="material-symbols-outlined text-xs">arrow_forward</span></a>
+                                <a href="${isEmployer?'job-openings.php':'training-programs.php'}" class="inline-flex items-center text-xs font-bold text-blue-900 hover:underline mt-4">Manage Postings <span class="material-symbols-outlined text-xs">arrow_forward</span></a>
                             </div>
                             <div class="p-3 bg-blue-100 text-blue-900 rounded-lg"><span class="material-symbols-outlined text-3xl">${isEmployer?'work':'school'}</span></div>
                         </div>

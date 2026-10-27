@@ -35,7 +35,7 @@ require_once __DIR__ . '/../includes/header.php';
             </p>
         </div>
         <div class="flex flex-wrap gap-3">
-            <a href="<?= $isEmployer ? 'my-job-openings.php' : 'my-training-programs.php' ?>"
+            <a href="<?= $isEmployer ? 'job-openings.php' : 'training-programs.php' ?>"
                class="inline-flex items-center gap-2 px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
                 <span class="material-symbols-outlined text-base"><?= $isEmployer ? 'work' : 'school' ?></span>
                 My <?= $isEmployer ? 'Job Openings' : 'Programs' ?>
