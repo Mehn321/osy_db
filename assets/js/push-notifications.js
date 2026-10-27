@@ -23,9 +23,11 @@
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
             throw new Error('This browser does not support push notifications.');
         }
-        return navigator.serviceWorker.register((window.PANAON_PUSH_BASE || '') + '/sw.js', {
+        const registration = await navigator.serviceWorker.register((window.PANAON_PUSH_BASE || '') + '/sw.js', {
             scope: (window.PANAON_PUSH_BASE || '') + '/'
         });
+        await registration.update();
+        return navigator.serviceWorker.ready;
     }
 
     async function enablePush() {
