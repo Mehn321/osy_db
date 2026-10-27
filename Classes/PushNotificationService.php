@@ -15,14 +15,14 @@ class PushNotificationService
     public function isConfigured(): bool
     {
         return class_exists(WebPush::class)
-            && trim((string) getenv('VAPID_SUBJECT')) !== ''
-            && trim((string) getenv('VAPID_PUBLIC_KEY')) !== ''
-            && trim((string) getenv('VAPID_PRIVATE_KEY')) !== '';
+            && $this->configurationValue('VAPID_SUBJECT') !== ''
+            && $this->configurationValue('VAPID_PUBLIC_KEY') !== ''
+            && $this->configurationValue('VAPID_PRIVATE_KEY') !== '';
     }
 
     public function getPublicKey(): ?string
     {
-        return $this->isConfigured() ? trim((string) getenv('VAPID_PUBLIC_KEY')) : null;
+        return $this->isConfigured() ? $this->configurationValue('VAPID_PUBLIC_KEY') : null;
     }
 
     public function saveSubscription(int $userId, array $data): array
@@ -98,9 +98,9 @@ class PushNotificationService
         try {
             $webPush = new WebPush([
                 'VAPID' => [
-                    'subject' => trim((string) getenv('VAPID_SUBJECT')),
-                    'publicKey' => trim((string) getenv('VAPID_PUBLIC_KEY')),
-                    'privateKey' => trim((string) getenv('VAPID_PRIVATE_KEY')),
+                    'subject' => $this->configurationValue('VAPID_SUBJECT'),
+                    'publicKey' => $this->configurationValue('VAPID_PUBLIC_KEY'),
+                    'privateKey' => $this->configurationValue('VAPID_PRIVATE_KEY'),
                 ],
             ]);
             foreach ($subscriptions as $subscription) {
@@ -145,5 +145,15 @@ class PushNotificationService
         $path = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
         $base = preg_replace('#/(api|pages)$#', '', $path);
         return ($base ?: '') . '/pages/my-notifications.php';
+    }
+
+    private function configurationValue(string $key): string
+    {
+        if (function_exists('getConfiguredValue')) {
+            return trim((string) getConfiguredValue($key, ''));
+        }
+
+        $value = getenv($key);
+        return $value === false ? '' : trim((string) $value);
     }
 }
