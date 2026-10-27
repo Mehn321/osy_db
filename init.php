@@ -21,6 +21,10 @@ require_once __DIR__ . '/Classes/Report.php';
 require_once __DIR__ . '/Classes/PanaonYouthProfilingExport.php';
 require_once __DIR__ . '/Classes/Location.php';
 require_once __DIR__ . '/Classes/Dashboard.php';
+if (is_file(__DIR__ . '/vendor/autoload.php')) {
+    require_once __DIR__ . '/vendor/autoload.php';
+}
+require_once __DIR__ . '/Classes/PushNotificationService.php';
 
 function renderDatabaseStartupError(string $message, array $context = []): void
 {

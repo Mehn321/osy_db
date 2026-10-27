@@ -53,8 +53,7 @@ try {
             $opportunities = $opportunity->getForYouth($filters);
             
             $profile = $database->fetchOne(
-                "SELECT id, primary_skill, skills, interests, education_level, age, date_of_birth, barangay, municipality, province
-                 FROM osy_profiles WHERE created_by = ? LIMIT 1",
+                "SELECT * FROM osy_profiles WHERE created_by = ? LIMIT 1",
                 [$userId],
                 'i'
             );

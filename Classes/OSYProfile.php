@@ -286,7 +286,7 @@ class OSYProfile
      */
     public function getFilteredCount(array $filters = []): int
     {
-        $query = "SELECT COUNT(*) as total FROM {$this->table} WHERE 1=1";
+        $query = "SELECT COUNT(*) as total FROM {$this->table} p LEFT JOIN users u ON u.id = p.created_by WHERE 1=1";
         $this->applyFilters($filters, $query);
         $result = $this->db->fetchOne($query);
         return (int) ($result['total'] ?? 0);
@@ -317,6 +317,10 @@ class OSYProfile
                 'gender',
                 'civil_status',
                 'education_level',
+                'course',
+                'experience_years',
+                'preferred_employment_type',
+                'certificates',
                 'address',
                 'purok',
                 'province',
@@ -339,8 +343,8 @@ class OSYProfile
             foreach ($data as $key => $value) {
                 if (in_array($key, $allowedFields)) {
                     $updates[] = "{$key} = ?";
-                    $params[] = $value;
-                    $types .= (is_int($value) || $key == 'age') ? 'i' : 's';
+                    $params[] = $value === '' ? null : $value;
+                    $types .= (is_int($value) || $key == 'age' || $key == 'experience_years') ? 'i' : 's';
                 }
             }
 
@@ -350,6 +354,13 @@ class OSYProfile
                 $updates[] = "image_path = ?";
                 $params[] = $profileImagePath;
                 $types .= 's';
+                if (!empty($currentProfile['created_by'])) {
+                    try {
+                        $this->db->execute("UPDATE users SET image_path = ? WHERE id = ?", [$profileImagePath, (int)$currentProfile['created_by']], 'si');
+                    } catch (Throwable $e) {
+                        // ignore if user record update fails
+                    }
+                }
             }
 
             // Handle government ID image upload if provided

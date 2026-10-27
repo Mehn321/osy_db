@@ -3,14 +3,14 @@ error_reporting(E_ALL);
 ini_set('display_errors', 0);
 require_once __DIR__ . '/../init.php';
 
+// Prevent caching so back-button never shows stale login page
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('Pragma: no-cache');
+
 // Bug 2 fix: check already-logged-in BEFORE processing POST
 if ($user->isLoggedIn()) {
-    if (isset($_SESSION['role']) && $_SESSION['role'] === 'youth') {
-        header('Location: dashboard.php');
-        exit;
-    } else {
-        $user->logout();
-    }
+    header('Location: dashboard.php');
+    exit;
 }
 
 // Bug 1 fix: compute $basePath for standalone pages (not included via header.php)
@@ -135,7 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <!-- Right Side: Login Form -->
                 <div class="p-8 md:p-16 flex flex-col justify-center">
-                    <a href="../index.php" class="inline-flex items-center gap-2 self-start mb-6 text-sm font-semibold text-slate-600 hover:text-blue-900 transition">
+                    <a href="../index.php" class="inline-flex items-center gap-2 self-start mb-6 text-sm font-semibold text-slate-600 hover:text-blue-900 transition" onclick="if (history.length > 1) { history.back(); return false; }">
                         <span class="material-symbols-outlined text-lg">arrow_back</span>
                         Back
                     </a>

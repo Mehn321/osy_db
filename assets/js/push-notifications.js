@@ -1,0 +1,89 @@
+(function () {
+    'use strict';
+
+    function apiUrl(path) {
+        return (window.PANAON_PUSH_BASE || '') + '/api/' + path;
+    }
+
+    function setStatus(message, isError) {
+        const status = document.getElementById('pushNotificationStatus');
+        if (!status) return;
+        status.textContent = message;
+        status.className = 'mt-2 text-xs ' + (isError ? 'text-red-600' : 'text-slate-500');
+    }
+
+    function base64ToBytes(value) {
+        const padding = '='.repeat((4 - value.length % 4) % 4);
+        const normalized = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(normalized);
+        return Uint8Array.from(raw, character => character.charCodeAt(0));
+    }
+
+    async function getRegistration() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+            throw new Error('This browser does not support push notifications.');
+        }
+        return navigator.serviceWorker.register((window.PANAON_PUSH_BASE || '') + '/sw.js', {
+            scope: (window.PANAON_PUSH_BASE || '') + '/'
+        });
+    }
+
+    async function enablePush() {
+        try {
+            const configResponse = await fetch(apiUrl('push_config.php'));
+            const config = await configResponse.json();
+            if (!config.enabled || !config.public_key) {
+                throw new Error('Push notifications are not configured on the server yet.');
+            }
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                throw new Error('Browser notification permission was not granted.');
+            }
+            const registration = await getRegistration();
+            let subscription = await registration.pushManager.getSubscription();
+            if (!subscription) {
+                subscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: base64ToBytes(config.public_key)
+                });
+            }
+            const response = await fetch(apiUrl('save_push_subscription.php'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(subscription.toJSON())
+            });
+            const result = await response.json();
+            if (!result.success) throw new Error(result.message || 'Unable to save push subscription.');
+            setStatus('Browser notifications are enabled.');
+        } catch (error) {
+            console.error('Push notification setup failed:', error);
+            setStatus(error.message || 'Unable to enable browser notifications.', true);
+        }
+    }
+
+    async function disablePush() {
+        try {
+            const registration = await navigator.serviceWorker.ready;
+            const subscription = await registration.pushManager.getSubscription();
+            if (!subscription) {
+                setStatus('Browser notifications are already disabled.');
+                return;
+            }
+            const response = await fetch(apiUrl('remove_push_subscription.php'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ endpoint: subscription.endpoint })
+            });
+            const result = await response.json();
+            if (!result.success) throw new Error(result.message || 'Unable to disable notifications.');
+            await subscription.unsubscribe();
+            setStatus('Browser notifications are disabled.');
+        } catch (error) {
+            console.error('Push notification removal failed:', error);
+            setStatus(error.message || 'Unable to disable browser notifications.', true);
+        }
+    }
+
+    window.enablePushNotifications = enablePush;
+    window.disablePushNotifications = disablePush;
+})();

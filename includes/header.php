@@ -55,6 +55,12 @@ $basePath = $basePath === '/' ? '' : $basePath;
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script src="<?php echo $basePath; ?>/assets/js/auto-filter.js"></script>
     <script src="<?php echo $basePath; ?>/assets/js/profile-modal.js"></script>
+    <?php if ($user->isLoggedIn()): ?>
+        <script>
+            window.PANAON_PUSH_BASE = <?php echo json_encode($basePath); ?>;
+        </script>
+        <script src="<?php echo $basePath; ?>/assets/js/push-notifications.js" defer></script>
+    <?php endif; ?>
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -198,10 +204,17 @@ $basePath = $basePath === '/' ? '' : $basePath;
                     return $notification->getUnreadCount($uid);
                 })();
                 $profileImage = $database->fetchOne(
-                    "SELECT image_path FROM osy_profiles WHERE created_by = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
+                    "SELECT image_path FROM users WHERE id = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
                     [$uid],
                     'i'
                 );
+                if (!$profileImage) {
+                    $profileImage = $database->fetchOne(
+                        "SELECT image_path FROM osy_profiles WHERE created_by = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
+                        [$uid],
+                        'i'
+                    );
+                }
                 $headerProfileImage = (string) ($profileImage['image_path'] ?? '');
             }
 
@@ -380,7 +393,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
 
                 <a href="<?php echo $basePath; ?>/pages/my-notifications.php" class="relative inline-flex items-center text-slate-600 dark:text-slate-400 hover:text-blue-900 transition-colors">
                     <span class="material-symbols-outlined">notifications</span>
-                    <?php if (isset($notifCount) && $notifCount > 0): ?>
+                    <?php if (!empty($notifCount) && $notifCount > 0): ?>
                         <span class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full w-5 h-5 flex items-center justify-center font-bold shadow-sm border-2 border-white dark:border-slate-900"><?php echo $notifCount > 99 ? '99+' : $notifCount; ?></span>
                     <?php endif; ?>
                 </a>
@@ -608,6 +621,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                 // Run on initial load
                 document.addEventListener('DOMContentLoaded', () => {
                     injectCsrfTokens();
+                    initializeResponsiveTables();
 
                     // Initialize password toggles on initial page load
                     try {
@@ -744,13 +758,21 @@ $basePath = $basePath === '/' ? '' : $basePath;
 
                 // Script Execution Engine: Manually runs scripts in AJAX-loaded content
                 function executeScripts(container) {
-                    window.__spaExecutedScripts = window.__spaExecutedScripts || new Set();
+                    // Remove any scripts previously injected by the SPA engine so
+                    // they don't accumulate across navigations (prevents stale loaders
+                    // and duplicate event-listener registration that causes stuck loading).
+                    document.querySelectorAll('script[data-spa-injected]').forEach(s => s.remove());
+
+                    // Reset the external-script dedup set on every navigation so that
+                    // external helpers re-execute cleanly on the fresh page content.
+                    window.__spaExecutedScripts = new Set();
+
                     const scripts = container.querySelectorAll('script');
                     scripts.forEach(oldScript => {
                         const isExternal = !!oldScript.src;
                         const scriptKey = isExternal ? 'src:' + oldScript.src : null;
 
-                        // Only deduplicate external src scripts
+                        // Only deduplicate external src scripts within the same navigation
                         if (isExternal && window.__spaExecutedScripts.has(scriptKey)) {
                             return;
                         }
@@ -760,8 +782,12 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         }
 
                         const newScript = document.createElement('script');
+                        // Mark so we can remove it on the next navigation
+                        newScript.setAttribute('data-spa-injected', '1');
                         Array.from(oldScript.attributes).forEach(attr => {
-                            newScript.setAttribute(attr.name, attr.value);
+                            if (attr.name !== 'data-spa-injected') {
+                                newScript.setAttribute(attr.name, attr.value);
+                            }
                         });
 
                         if (oldScript.src) {
@@ -779,6 +805,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
 
                     // Inject CSRF tokens to any newly loaded forms
                     injectCsrfTokens();
+                    initializeResponsiveTables();
 
                     // Check for page-specific inits
                     if (typeof filterProfiles === 'function') filterProfiles();
@@ -789,6 +816,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                     } catch (e) {
                         console.warn('Password toggles init failed', e);
                     }
+
                     try {
                         initFormSubmitGuards();
                     } catch (e) {
@@ -811,6 +839,20 @@ $basePath = $basePath === '/' ? '' : $basePath;
                     } catch (e) {
                         console.warn('Row actions init failed', e);
                     }
+                }
+
+                function initializeResponsiveTables() {
+                    document.querySelectorAll('main table').forEach(table => {
+                        const labels = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+                        table.classList.add('responsive-table');
+                        table.querySelectorAll('tbody tr').forEach(row => {
+                            row.querySelectorAll('td').forEach((cell, index) => {
+                                if (labels[index] && !cell.dataset.label) {
+                                    cell.dataset.label = labels[index];
+                                }
+                            });
+                        });
+                    });
                 }
 
                 function updateSidebarHighlight(url) {

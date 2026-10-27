@@ -666,6 +666,63 @@ class User
     }
 
     /**
+     * Upload and update user profile image
+     */
+    public function updateProfileImage(int $user_id, array $file): array
+    {
+        try {
+            if (!isset($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                throw new Exception('No image file selected.');
+            }
+            if ($file['error'] !== UPLOAD_ERR_OK) {
+                throw new Exception('File upload failed (error ' . $file['error'] . ').');
+            }
+            if ($file['size'] > 5242880) {
+                throw new Exception('Image size exceeds 5MB limit.');
+            }
+
+            $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+                throw new Exception('Invalid image format. Allowed formats: JPG, PNG, GIF, WEBP.');
+            }
+
+            $uploadDir = __DIR__ . '/../uploads/profiles';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+
+            $filename = 'profile_user_' . $user_id . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+            $targetPath = $uploadDir . '/' . $filename;
+
+            if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+                throw new Exception('Failed to save uploaded image.');
+            }
+
+            $relativePath = 'uploads/profiles/' . $filename;
+            $this->db->execute("UPDATE users SET image_path = ? WHERE id = ?", [$relativePath, $user_id], 'si');
+            $_SESSION['image_path'] = $relativePath;
+
+            // If user has an osy_profiles record, also update that
+            try {
+                $this->db->execute("UPDATE osy_profiles SET image_path = ? WHERE created_by = ?", [$relativePath, $user_id], 'si');
+            } catch (Throwable $e) {
+                // ignore
+            }
+
+            return [
+                'success' => true,
+                'message' => 'Profile photo updated successfully',
+                'image_path' => $relativePath
+            ];
+        } catch (Exception $e) {
+            return [
+                'success' => false,
+                'message' => $e->getMessage()
+            ];
+        }
+    }
+
+    /**
      * Get all users
      */
     public function getAllUsers()

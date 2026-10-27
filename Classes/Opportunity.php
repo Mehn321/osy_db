@@ -30,8 +30,8 @@ class Opportunity
             }
             $this->assertRoleCanManageOpportunityType($data['type'] ?? '');
             $query = "INSERT INTO {$this->table} 
-                     (title, type, employment_type, work_schedule, experience_req, training_provider, duration, modality, location, compensation, benefits, certification, description, total_slots, deadline, age_min, age_max, status, provider_id, created_by, created_at) 
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', ?, ?, NOW())";
+                     (title, type, employment_type, work_schedule, experience_req, training_provider, duration, modality, location, compensation, benefits, certification, education_level, course, experience_years, description, total_slots, deadline, age_min, age_max, status, provider_id, created_by, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', ?, ?, NOW())";
             $this->db->execute($query, [
                 $data['title'],
                 $data['type'],
@@ -45,6 +45,9 @@ class Opportunity
                 $data['compensation'] ?? null,
                 $data['benefits'] ?? null,
                 $data['certification'] ?? null,
+                $data['education_level'] ?? null,
+                $data['course'] ?? null,
+                isset($data['experience_years']) && $data['experience_years'] !== '' ? (int)$data['experience_years'] : null,
                 $data['description'] ?? null,
                 $data['total_slots'],
                 $data['deadline'],
@@ -132,10 +135,10 @@ class Opportunity
             $params = [];
             $types = '';
             foreach ($data as $key => $value) {
-                if (in_array($key, ['title', 'type', 'employment_type', 'work_schedule', 'experience_req', 'training_provider', 'duration', 'modality', 'location', 'compensation', 'benefits', 'certification', 'description', 'total_slots', 'deadline', 'age_min', 'age_max', 'status'])) {
+                if (in_array($key, ['title', 'type', 'employment_type', 'work_schedule', 'experience_req', 'training_provider', 'duration', 'modality', 'location', 'compensation', 'benefits', 'certification', 'education_level', 'course', 'experience_years', 'description', 'total_slots', 'deadline', 'age_min', 'age_max', 'status'])) {
                     $updates[] = "{$key} = ?";
-                    $params[] = $value;
-                    $types .= ($key == 'total_slots' || $key == 'age_min' || $key == 'age_max') ? 'i' : 's';
+                    $params[] = $value === '' ? null : $value;
+                    $types .= ($key == 'total_slots' || $key == 'age_min' || $key == 'age_max' || $key == 'experience_years') ? 'i' : 's';
                 }
             }
             if (empty($updates)) {

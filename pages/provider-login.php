@@ -3,6 +3,20 @@ error_reporting(E_ALL);
 ini_set('display_errors', 0);
 require_once __DIR__ . '/../init.php';
 
+// Prevent caching so back-button never shows stale login page
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('Pragma: no-cache');
+
+// Redirect if already logged in — checked BEFORE POST processing
+if ($user->isLoggedIn()) {
+    header('Location: dashboard.php');
+    exit;
+}
+
+// Bug 1 fix: compute $basePath for standalone pages (not included via header.php)
+$basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
+$basePath = $basePath === '/' ? '' : $basePath;
+
 $login_error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -21,17 +35,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } else {
         $login_error = $result['message'] ?? 'Login failed.';
-    }
-}
-
-// Redirect if already logged in
-if ($user->isLoggedIn()) {
-    if (isset($_SESSION['role']) && in_array($_SESSION['role'], ['employer', 'training_provider'])) {
-        header('Location: dashboard.php');
-        exit;
-    } else {
-        $user->logout();
-        session_start();
     }
 }
 ?>
@@ -105,7 +108,7 @@ if ($user->isLoggedIn()) {
 
             <!-- Right Side: Login Form -->
             <div class="p-8 md:p-16 flex flex-col justify-center">
-                <a href="../index.php" class="inline-flex items-center gap-2 self-start mb-6 text-sm font-semibold text-slate-600 hover:text-blue-900 transition">
+                <a href="../index.php" class="inline-flex items-center gap-2 self-start mb-6 text-sm font-semibold text-slate-600 hover:text-blue-900 transition" onclick="if (history.length > 1) { history.back(); return false; }">
                     <span class="material-symbols-outlined text-lg">arrow_back</span>
                     Back
                 </a>

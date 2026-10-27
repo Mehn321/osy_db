@@ -49,8 +49,8 @@ function requireRole($roles)
     $currentRole = $_SESSION['role'] ?? null;
 
     if (!in_array($currentRole, $roles, true)) {
-        header('HTTP/1.1 403 Forbidden');
-        echo 'Access denied.';
+        $dashboardPath = 'dashboard.php';
+        header('Location: ' . $dashboardPath);
         exit;
     }
 }
@@ -96,8 +96,7 @@ function authorizeBarangay($barangay)
     if (isSKChairman()) {
         $assigned = $_SESSION['barangay'] ?? null;
         if (!$assigned || strcasecmp(trim($barangay), trim($assigned)) !== 0) {
-            header('HTTP/1.1 403 Forbidden');
-            echo 'Access denied.';
+            header('Location: dashboard.php');
             exit;
         }
     }

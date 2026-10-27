@@ -272,31 +272,28 @@ class Matching
 
     public function calculateBreakdown(array $profile, array $opportunity, array $requiredSkills, array $semanticMatches = []): array
     {
-        $profileSkills = $this->splitTerms((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? ''));
-        $listingText = strtolower(
-            (string) ($opportunity['title'] ?? '') . ' '
-            . (string) ($opportunity['description'] ?? '') . ' '
-            . (string) ($opportunity['certification'] ?? '')
-        );
-        $requirements = array_values(array_filter(array_map(
-            static fn($item) => trim((string) ($item['skill'] ?? '')),
-            $requiredSkills
-        )));
         $factors = [];
 
-        if ($requirements) {
+        // 1. SKILLS (only if employer set required skills, or if opportunity specifically lists skills)
+        $requirements = array_values(array_filter(array_map(
+            static fn($item) => trim((string) ($item['skill'] ?? (is_string($item) ? $item : ''))),
+            $requiredSkills
+        )));
+        $profileSkills = $this->splitTerms((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? ''));
+
+        if (!empty($requirements)) {
             $matched = [];
             $unmatched = [];
             $usedSemantic = false;
             foreach ($requirements as $index => $requirement) {
                 $found = false;
                 foreach ($profileSkills as $profileSkill) {
-                    if (strtolower($profileSkill) === strtolower($requirement)) {
+                    if (strcasecmp($profileSkill, $requirement) === 0 || stripos($profileSkill, $requirement) !== false || stripos($requirement, $profileSkill) !== false) {
                         $found = true;
                         break;
                     }
                 }
-                if (in_array($index, $semanticMatches['required_skill_indices'] ?? [], true)) {
+                if (!$found && in_array($index, $semanticMatches['required_skill_indices'] ?? [], true)) {
                     $found = true;
                     $usedSemantic = true;
                 }
@@ -306,97 +303,171 @@ class Matching
                     $unmatched[] = $requirement;
                 }
             }
+            $score = (count($matched) / count($requirements)) * 100;
             $this->appendScoreFactor(
                 $factors,
-                'Skills',
-                count($matched) / count($requirements) * 100,
-                count($matched) . ' of ' . count($requirements) . ' employer-listed skills match the combined primary and other youth skills'
+                'Required Skills',
+                $score,
+                count($matched) . ' of ' . count($requirements) . ' required skills match profile'
                     . ($matched ? ': ' . implode(', ', $matched) : '')
-                    . ($unmatched ? '; not matched: ' . implode(', ', $unmatched) : ''),
+                    . ($unmatched ? '; missing: ' . implode(', ', $unmatched) : ''),
                 $usedSemantic
             );
-        } elseif ($profileSkills) {
-            $matched = [];
-            $usedSemantic = false;
-            foreach ($profileSkills as $index => $skill) {
-                $semanticMatch = in_array($index, $semanticMatches['profile_skill_indices'] ?? [], true);
-                if (strpos($listingText, strtolower($skill)) !== false || $semanticMatch) {
-                    $matched[] = $skill;
-                    $usedSemantic = $usedSemantic || $semanticMatch;
-                }
+        }
+
+        // 2. EDUCATION LEVEL (only if employer set an education requirement)
+        $reqEdu = trim((string) ($opportunity['education_level'] ?? ''));
+        if ($reqEdu === '') {
+            $requirementsText = strtolower(
+                (string) ($opportunity['title'] ?? '') . ' '
+                . (string) ($opportunity['certification'] ?? '') . ' '
+                . (string) ($opportunity['description'] ?? '')
+            );
+            $detected = $this->educationRequirement($requirementsText);
+            if ($detected !== null) {
+                $reqEdu = $detected['label'];
+            }
+        }
+        if ($reqEdu !== '' && strtolower($reqEdu) !== 'any' && strtolower($reqEdu) !== 'none') {
+            $profileEdu = trim((string) ($profile['education_level'] ?? ''));
+            $matched = false;
+            if ($profileEdu !== '') {
+                $reqVal = $this->educationLevelValue($reqEdu);
+                $profileVal = $this->educationLevelValue($profileEdu);
+                $matched = ($reqVal > 0 && $profileVal >= $reqVal);
             }
             $this->appendScoreFactor(
                 $factors,
-                'Skills',
-                count($matched) / count($profileSkills) * 100,
-                count($matched) . ' of ' . count($profileSkills) . ' profile skills relate to the job title, description, or certification'
-                    . ($matched ? ': ' . implode(', ', $matched) : ''),
-                $usedSemantic
-            );
-        }
-
-        $interests = $this->splitTerms((string) ($profile['interests'] ?? ''));
-        if ($interests) {
-            $matched = [];
-            $usedSemantic = false;
-            foreach ($interests as $index => $interest) {
-                $semanticMatch = in_array($index, $semanticMatches['interest_indices'] ?? [], true);
-                if (strpos($listingText, strtolower($interest)) !== false || $semanticMatch) {
-                    $matched[] = $interest;
-                    $usedSemantic = $usedSemantic || $semanticMatch;
-                }
-            }
-            $this->appendScoreFactor(
-                $factors,
-                'Interests',
-                count($matched) / count($interests) * 100,
-                count($matched) . ' of ' . count($interests) . ' profile interests relate to the job listing'
-                    . ($matched ? ': ' . implode(', ', $matched) : ''),
-                $usedSemantic
-            );
-        }
-
-        $profileCertification = trim((string) ($profile['identity_document_path'] ?? ''));
-        $certificationRequirement = trim((string) ($opportunity['certification'] ?? ''));
-        if ($certificationRequirement !== '' && array_key_exists('identity_document_path', $profile)) {
-            $hasQualificationDocument = $profileCertification !== '';
-            $this->appendScoreFactor(
-                $factors,
-                'Certificates and qualifications',
-                $hasQualificationDocument ? 100 : 0,
-                $profileCertification === ''
-                    ? 'This opportunity requires: ' . $certificationRequirement . '; no certificate or qualification is listed in the profile'
-                    : 'A qualification document is attached to the profile for the requirement: ' . $certificationRequirement,
-                false,
-                $profileCertification === '' ? 'not_specified' : null
-            );
-        }
-
-        $education = trim((string) ($profile['education_level'] ?? ''));
-        $requirementsText = strtolower(
-            (string) ($opportunity['title'] ?? '') . ' '
-            . (string) ($opportunity['certification'] ?? '') . ' '
-            . (string) ($opportunity['description'] ?? '')
-        );
-        $educationRequirement = $this->educationRequirement($requirementsText);
-        if ($educationRequirement !== null) {
-            $matched = $education !== '' && in_array($education, $educationRequirement['levels'], true);
-            $this->appendScoreFactor(
-                $factors,
-                'Education',
+                'Education Level',
                 $matched ? 100 : 0,
-                $education === ''
-                    ? 'Education level is not provided; listing requires ' . $educationRequirement['label']
-                    : $education . ($matched ? ' meets ' : ' does not meet ') . $educationRequirement['label'] . ' wording in the listing',
+                $profileEdu === ''
+                    ? 'Education level is not provided; required: ' . $reqEdu
+                    : $profileEdu . ($matched ? ' meets or exceeds required: ' : ' does not meet required: ') . $reqEdu,
                 false,
-                $education === '' ? 'not_specified' : null
+                $profileEdu === '' ? 'not_specified' : null
             );
         }
 
-        $age = $this->profileAge($profile);
+        // 3. COURSE / FIELD OF STUDY (only if employer set course requirement)
+        $reqCourse = trim((string) ($opportunity['course'] ?? ''));
+        if ($reqCourse !== '' && strtolower($reqCourse) !== 'any' && strtolower($reqCourse) !== 'none') {
+            $profileCourse = trim((string) ($profile['course'] ?? ''));
+            $allSkillsText = (string) ($profile['primary_skill'] ?? '') . ' ' . (string) ($profile['skills'] ?? '') . ' ' . (string) ($profile['interests'] ?? '');
+            $matched = false;
+            if ($profileCourse !== '' && (stripos($profileCourse, $reqCourse) !== false || stripos($reqCourse, $profileCourse) !== false)) {
+                $matched = true;
+            } elseif (stripos($allSkillsText, $reqCourse) !== false) {
+                $matched = true;
+            }
+            $this->appendScoreFactor(
+                $factors,
+                'Course / Field of Study',
+                $matched ? 100 : 0,
+                $profileCourse === ''
+                    ? 'Field of study not specified in profile; required: ' . $reqCourse
+                    : ($matched ? 'Course matches required: ' . $reqCourse : 'Profile course (' . $profileCourse . ') does not match required: ' . $reqCourse),
+                false,
+                $profileCourse === '' ? 'not_specified' : null
+            );
+        }
+
+        // 4. CERTIFICATES / LICENSES (only if employer set certification requirement)
+        $reqCert = trim((string) ($opportunity['certification'] ?? ''));
+        if ($reqCert !== '' && strtolower($reqCert) !== 'none' && strtolower($reqCert) !== 'any') {
+            $profileCerts = trim((string) ($profile['certificates'] ?? ''));
+            $profileDocs = trim((string) ($profile['identity_document_path'] ?? ''));
+            $profileSkillsText = (string) ($profile['primary_skill'] ?? '') . ' ' . (string) ($profile['skills'] ?? '');
+            $matched = false;
+            if ($profileCerts !== '' && (stripos($profileCerts, $reqCert) !== false || stripos($reqCert, $profileCerts) !== false)) {
+                $matched = true;
+            } elseif (stripos($profileSkillsText, $reqCert) !== false || !empty($profileDocs)) {
+                $matched = true;
+            }
+            $this->appendScoreFactor(
+                $factors,
+                'Certificates / Licenses',
+                $matched ? 100 : 0,
+                $matched
+                    ? 'Profile qualifications or documents meet certification requirement: ' . $reqCert
+                    : 'Required certificate: ' . $reqCert . '; none listed or attached to profile',
+                false,
+                (!$matched && $profileCerts === '' && $profileDocs === '') ? 'not_specified' : null
+            );
+        }
+
+        // 5. YEARS OF EXPERIENCE (only if employer set experience requirement)
+        $reqExpYears = isset($opportunity['experience_years']) && $opportunity['experience_years'] !== null && $opportunity['experience_years'] !== ''
+            ? (int) $opportunity['experience_years']
+            : 0;
+        if ($reqExpYears <= 0 && !empty($opportunity['experience_req'])) {
+            if (preg_match('/(\d+)\s*(?:year|yr)/i', (string) $opportunity['experience_req'], $m)) {
+                $reqExpYears = (int) $m[1];
+            }
+        }
+        if ($reqExpYears > 0) {
+            $profileExpYears = isset($profile['experience_years']) && $profile['experience_years'] !== null && $profile['experience_years'] !== ''
+                ? (int) $profile['experience_years']
+                : 0;
+            $score = $profileExpYears >= $reqExpYears ? 100 : ($profileExpYears > 0 ? round(($profileExpYears / $reqExpYears) * 100) : 0);
+            $this->appendScoreFactor(
+                $factors,
+                'Years of Experience',
+                $score,
+                'Required: ' . $reqExpYears . ' year(s); profile has: ' . $profileExpYears . ' year(s)',
+                false,
+                $profileExpYears === 0 ? 'not_specified' : null
+            );
+        }
+
+        // 6. LOCATION (only if employer set a specific location, not "Any" or "Remote")
+        $listingLocation = trim((string) ($opportunity['location'] ?? ''));
+        if ($listingLocation !== '' && strtolower($listingLocation) !== 'any' && strtolower($listingLocation) !== 'remote') {
+            $profileAreas = array_values(array_filter([
+                trim((string) ($profile['barangay'] ?? '')),
+                trim((string) ($profile['municipality'] ?? '')),
+                trim((string) ($profile['province'] ?? '')),
+            ]));
+            $locationMatches = false;
+            foreach ($profileAreas as $area) {
+                if ($area !== '' && (stripos($listingLocation, $area) !== false || stripos($area, $listingLocation) !== false)) {
+                    $locationMatches = true;
+                    break;
+                }
+            }
+            $this->appendScoreFactor(
+                $factors,
+                'Location',
+                $locationMatches ? 100 : 0,
+                $profileAreas
+                    ? ($locationMatches ? 'Profile location (' . implode(', ', $profileAreas) . ') matches ' . $listingLocation : 'Profile location does not match required: ' . $listingLocation)
+                    : 'Location not specified in profile; required: ' . $listingLocation,
+                false,
+                empty($profileAreas) ? 'not_specified' : null
+            );
+        }
+
+        // 7. EMPLOYMENT TYPE (only if employer specified employment type)
+        $reqEmpType = trim((string) ($opportunity['employment_type'] ?? ''));
+        if ($reqEmpType !== '' && strtolower($reqEmpType) !== 'any') {
+            $profileEmpType = trim((string) ($profile['preferred_employment_type'] ?? $profile['engagement_status'] ?? ''));
+            $matched = $profileEmpType !== '' && (stripos($profileEmpType, $reqEmpType) !== false || stripos($reqEmpType, $profileEmpType) !== false);
+            $this->appendScoreFactor(
+                $factors,
+                'Employment Type',
+                $matched ? 100 : 0,
+                $profileEmpType !== ''
+                    ? ($matched ? 'Preferred employment type matches: ' . $reqEmpType : 'Profile preference (' . $profileEmpType . ') differs from: ' . $reqEmpType)
+                    : 'Employment type preference not specified; required: ' . $reqEmpType,
+                false,
+                $profileEmpType === '' ? 'not_specified' : null
+            );
+        }
+
+        // 8. AGE RANGE (only if employer set an age requirement)
         $minimumAge = (int) ($opportunity['age_min'] ?? 0);
         $maximumAge = (int) ($opportunity['age_max'] ?? 0);
         if ($minimumAge > 0 || $maximumAge > 0) {
+            $age = $this->profileAge($profile);
             $matched = $age > 0
                 && ($minimumAge === 0 || $age >= $minimumAge)
                 && ($maximumAge === 0 || $age <= $maximumAge);
@@ -405,60 +476,74 @@ class Matching
                 : ($minimumAge > 0 ? $minimumAge . '+' : 'up to ' . $maximumAge);
             $this->appendScoreFactor(
                 $factors,
-                'Age',
+                'Age Range',
                 $matched ? 100 : 0,
-                $age > 0 ? 'Profile age ' . $age . '; listing range: ' . $range : 'Age is not provided; listing range: ' . $range,
+                $age > 0 ? 'Profile age: ' . $age . '; required range: ' . $range : 'Age not provided in profile; required range: ' . $range,
                 false,
                 $age > 0 ? null : 'not_specified'
             );
         }
 
-        $listingLocation = trim((string) ($opportunity['location'] ?? ''));
-        $profileAreas = array_values(array_filter([
-            trim((string) ($profile['barangay'] ?? '')),
-            trim((string) ($profile['municipality'] ?? '')),
-            trim((string) ($profile['province'] ?? '')),
-        ]));
-        if ($listingLocation !== '') {
-            $locationMatches = false;
-            foreach ($profileAreas as $area) {
-                if (strpos(strtolower($listingLocation), strtolower($area)) !== false) {
-                    $locationMatches = true;
-                    break;
-                }
-            }
-            $locationFlexible = strpos(strtolower($listingLocation), 'any') !== false
-                || strpos(strtolower($listingLocation), 'remote') !== false;
-            $matched = $locationMatches || $locationFlexible;
-            $this->appendScoreFactor(
-                $factors,
-                'Location',
-                $matched ? 100 : 0,
-                !$profileAreas && !$locationFlexible
-                    ? 'Profile location is not provided; listing location: ' . $listingLocation
-                    : ($matched
-                    ? ($locationFlexible && !$locationMatches ? 'Listing accepts any location or remote work' : 'Profile location matches: ' . implode(', ', $profileAreas))
-                    : 'Profile location (' . implode(', ', $profileAreas) . ') does not appear in listing location: ' . $listingLocation),
-                false,
-                !$profileAreas && !$locationFlexible ? 'not_specified' : null
-            );
+        // Fallback: if employer set ZERO specific requirements (open to all), return 100% match
+        if (empty($factors)) {
+            $factors[] = [
+                'label' => 'General Eligibility',
+                'score' => 100,
+                'status' => 'matched',
+                'detail' => 'No specific restrictions set by employer; listing is open to all applicants.',
+                'semantic_used' => false,
+                'weight' => 100,
+                'contribution' => 100
+            ];
+            return [
+                'score' => 100,
+                'factors' => $factors,
+                'semantic_available' => !empty($semanticMatches['available']),
+            ];
         }
 
+        // DYNAMIC RE-BALANCING of weights so total is ALWAYS 100%
         $factorCount = count($factors);
-        $weight = $factorCount > 0 ? 100 / $factorCount : 0;
+        $weight = 100 / $factorCount;
         $total = 0;
         foreach ($factors as &$factor) {
-            $factor['weight'] = $weight;
-            $factor['contribution'] = $factor['score'] * $weight / 100;
+            $factor['weight'] = round($weight, 1);
+            $factor['contribution'] = round($factor['score'] * $weight / 100, 1);
             $total += $factor['contribution'];
         }
         unset($factor);
 
         return [
-            'score' => $factorCount > 0 ? (int) round($total) : 0,
+            'score' => (int) round($total),
             'factors' => $factors,
             'semantic_available' => !empty($semanticMatches['available']),
         ];
+    }
+
+    private function educationLevelValue(?string $level): int
+    {
+        $map = [
+            'elementary undergraduate' => 1,
+            'elementary graduate' => 2,
+            'high school undergraduate' => 3,
+            'high school graduate' => 4,
+            'junior high school graduate' => 4,
+            'senior high school undergraduate' => 5,
+            'senior high school graduate' => 6,
+            'vocational' => 6,
+            'college undergraduate' => 7,
+            'college graduate' => 8,
+            'bachelor' => 8,
+            'master' => 9,
+            'doctorate' => 10,
+        ];
+        $norm = strtolower(trim((string)$level));
+        foreach ($map as $key => $val) {
+            if (strpos($norm, $key) !== false) {
+                return $val;
+            }
+        }
+        return 0;
     }
 
     private function splitTerms(string $value): array
@@ -504,16 +589,16 @@ class Matching
     private function educationRequirement(string $text): ?array
     {
         if (preg_match('/\\b(bachelor|college graduate|university degree|degree required)\\b/i', $text)) {
-            return ['label' => 'college graduate or degree', 'levels' => ['College Graduate']];
+            return ['label' => 'College Graduate', 'levels' => ['College Graduate']];
         }
         if (preg_match('/\\b(college undergraduate|college level|undergraduate)\\b/i', $text)) {
-            return ['label' => 'college level', 'levels' => ['College Undergraduate', 'College Graduate']];
+            return ['label' => 'College Undergraduate', 'levels' => ['College Undergraduate', 'College Graduate']];
         }
         if (preg_match('/\\b(senior high school|senior high|shs)\\b/i', $text)) {
-            return ['label' => 'senior high school', 'levels' => ['Senior High School Graduate', 'College Undergraduate', 'College Graduate']];
+            return ['label' => 'Senior High School Graduate', 'levels' => ['Senior High School Graduate', 'College Undergraduate', 'College Graduate']];
         }
         if (preg_match('/\\b(high school graduate|high school diploma|secondary school)\\b/i', $text)) {
-            return ['label' => 'high school graduate', 'levels' => ['High School Graduate', 'Senior High School Graduate', 'College Undergraduate', 'College Graduate']];
+            return ['label' => 'High School Graduate', 'levels' => ['High School Graduate', 'Senior High School Graduate', 'College Undergraduate', 'College Graduate']];
         }
         return null;
     }
@@ -567,14 +652,12 @@ class Matching
     {
         try {
             $profile = $this->db->fetchOne(
-                "SELECT primary_skill, skills, interests, identity_document_path, education_level, age, date_of_birth, barangay, municipality, province
-                 FROM osy_profiles WHERE id = ? LIMIT 1",
+                "SELECT * FROM osy_profiles WHERE id = ? LIMIT 1",
                 [$osy_id],
                 "i"
             );
             $opportunity = $this->db->fetchOne(
-                "SELECT title, description, location, certification, age_min, age_max, type
-                 FROM opportunities WHERE id = ? LIMIT 1",
+                "SELECT * FROM opportunities WHERE id = ? LIMIT 1",
                 [$opportunity_id],
                 "i"
             );
@@ -783,9 +866,8 @@ class Matching
      */
     public function getMatchesForOpportunity($opportunity_id, $min_score = 0, $limit = null, $offset = null)
     {
-        $query = "SELECT m.*, 
-                 p.first_name, p.last_name, p.age, u.email, u.phone, p.primary_skill,
-                 p.gender, p.education_level, p.skills, p.interests, p.date_of_birth, p.barangay, p.municipality, p.province, p.created_by,
+        $query = "SELECT m.*, p.*,
+                 COALESCE(u.email, p.email) AS email, COALESCE(u.phone, p.phone) AS phone,
                  o.title, o.type
                  FROM {$this->table} m
                  JOIN osy_profiles p ON m.osy_id = p.id
@@ -919,8 +1001,7 @@ class Matching
     {
         try {
             $opp = $this->db->fetchOne(
-                "SELECT id, type, title, description, certification, location, age_min, age_max
-                 FROM opportunities WHERE id = ? LIMIT 1",
+                "SELECT * FROM opportunities WHERE id = ? LIMIT 1",
                 [$opportunity_id],
                 "i"
             );
@@ -934,8 +1015,7 @@ class Matching
                 'i'
             );
             $osy_list = $this->db->fetchAll(
-                "SELECT id, primary_skill, skills, interests, education_level, age, date_of_birth, barangay, municipality, province
-                 FROM osy_profiles WHERE verification_status = 'Verified'"
+                "SELECT * FROM osy_profiles WHERE verification_status = 'Verified'"
             );
             $created = 0;
             $updated = 0;
@@ -982,16 +1062,14 @@ class Matching
     {
         try {
             $osy = $this->db->fetchOne(
-                "SELECT id, primary_skill, skills, interests, education_level, age, date_of_birth, barangay, municipality, province
-                 FROM osy_profiles WHERE id = ?",
+                "SELECT * FROM osy_profiles WHERE id = ?",
                 [$osy_id],
                 "i"
             );
             if (!$osy) return false;
 
             $opportunities = $this->db->fetchAll(
-                "SELECT id, type, title, description, certification, location, age_min, age_max
-                 FROM opportunities WHERE status = 'Open' AND type = 'Job Opening'"
+                "SELECT * FROM opportunities WHERE status = 'Open' AND type = 'Job Opening'"
             );
 
             foreach ($opportunities as $opp) {

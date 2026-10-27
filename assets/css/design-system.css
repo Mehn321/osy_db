@@ -89,6 +89,55 @@ main table tbody tr:hover { background-color: #f8fbff; }
 .dark main table thead { background: rgba(30, 41, 59, .8); }
 .dark main table tbody tr:hover { background-color: rgba(30, 41, 59, .65); }
 
+@media (max-width: 767px) {
+    main table.responsive-table {
+        display: block;
+        width: 100%;
+        border: 0;
+        background: transparent;
+    }
+    main table.responsive-table thead {
+        display: none;
+    }
+    main table.responsive-table tbody,
+    main table.responsive-table tr,
+    main table.responsive-table td {
+        display: block;
+        width: 100%;
+    }
+    main table.responsive-table tbody tr {
+        margin-bottom: 1rem;
+        padding: .75rem;
+        border: 1px solid var(--line);
+        border-radius: .75rem;
+        background: var(--surface);
+        box-shadow: var(--shadow-card);
+    }
+    main table.responsive-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: .65rem .25rem;
+        text-align: right;
+        border: 0;
+        white-space: normal;
+    }
+    main table.responsive-table td::before {
+        content: attr(data-label);
+        flex: 0 0 42%;
+        color: var(--muted);
+        font-size: .7rem;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-align: left;
+        text-transform: uppercase;
+    }
+    .dark main table.responsive-table tbody tr {
+        background: #1e293b;
+        border-color: rgba(71, 85, 105, .7);
+    }
+}
+
 /* Settings pilot: editorial heading and responsive section navigation */
 .settings-page__heading {
     display: flex;

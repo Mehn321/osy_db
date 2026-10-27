@@ -48,6 +48,14 @@ class Notification
                 $createdBy
             ], "sssssi");
 
+            if (($data['recipient_type'] ?? 'All') === 'Specific' && $recipientId) {
+                (new PushNotificationService($this->db))->sendToUser(
+                    (int) $recipientId,
+                    (string) $data['title'],
+                    (string) $data['message']
+                );
+            }
+
             return [
                 'success' => true,
                 'message' => 'Notification sent successfully',
@@ -309,6 +317,7 @@ class Notification
                      SELECT 1 FROM notification_reads nr
                      WHERE nr.notification_id = n.id AND nr.user_id = ?
                  )
+                   AND n.status = 'Sent'
                    AND ((n.recipient_type = 'Specific' AND n.recipient_id = ?)";
         $params = [$user_id, $user_id];
         $types = 'ii';
