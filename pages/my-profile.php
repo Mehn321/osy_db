@@ -664,17 +664,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                 </div>
             </div>
         </div>
-        <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-            <div>
-                <p class="font-bold text-slate-900 dark:text-white">Browser notifications</p>
-                <p id="pushNotificationStatus" class="mt-1 text-xs text-slate-500">Receive alerts even when the app is not open.</p>
-            </div>
-            <div class="flex gap-2">
-                <button type="button" onclick="enablePushNotifications()" class="rounded-xl bg-blue-900 px-4 py-2 text-sm font-bold text-white">Enable</button>
-                <button type="button" onclick="disablePushNotifications()" class="rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700">Disable</button>
-            </div>
-        </div>
-
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
                 <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Registration</p>

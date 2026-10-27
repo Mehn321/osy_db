@@ -1,0 +1,16 @@
+<section class="mb-6 rounded-2xl border border-blue-100 bg-blue-50 p-4 dark:border-blue-900/50 dark:bg-blue-950/30" aria-labelledby="push-notification-title">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h2 id="push-notification-title" class="font-bold text-slate-900 dark:text-white">Browser notifications</h2>
+            <p id="pushNotificationStatus" class="mt-1 text-xs text-slate-600 dark:text-slate-300">Receive alerts even when the app is not open.</p>
+        </div>
+        <div class="flex shrink-0 gap-2">
+            <button type="button" onclick="enablePushNotifications()" class="rounded-xl bg-blue-900 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800">
+                Enable
+            </button>
+            <button type="button" onclick="disablePushNotifications()" class="rounded-xl bg-white px-4 py-2 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+                Disable
+            </button>
+        </div>
+    </div>
+</section>

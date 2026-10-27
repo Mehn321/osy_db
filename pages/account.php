@@ -97,21 +97,6 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if (!$isEditing): ?>
         <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
             <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-5">Profile Information</h2>
-            <div class="mb-5 flex items-center gap-4">
-                <div class="h-16 w-16 overflow-hidden rounded-full bg-blue-100 flex items-center justify-center">
-                    <?php if (!empty($account['image_path'])): ?>
-                        <img src="../<?php echo htmlspecialchars(ltrim($account['image_path'], '/')); ?>" alt="Profile photo" class="h-full w-full object-cover">
-                    <?php else: ?>
-                        <span class="material-symbols-outlined text-3xl text-blue-900">account_circle</span>
-                    <?php endif; ?>
-                </div>
-                <div>
-                    <p class="font-semibold text-slate-900 dark:text-white">Browser notifications</p>
-                    <button type="button" onclick="enablePushNotifications()" class="mt-1 text-sm font-bold text-blue-700 hover:text-blue-900">Enable notifications</button>
-                    <button type="button" onclick="disablePushNotifications()" class="ml-3 mt-1 text-sm font-bold text-slate-600 hover:text-slate-900">Disable</button>
-                    <p id="pushNotificationStatus" class="mt-2 text-xs text-slate-500">Enable notifications to receive alerts when the app is not open.</p>
-                </div>
-            </div>
             <dl class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Full name</dt>
