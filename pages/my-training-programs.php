@@ -48,7 +48,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full text-left">
+        <table class="w-full text-left responsive-list">
             <thead>
                 <tr class="bg-slate-50 dark:bg-slate-700/50">
                     <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Program Title</th>
@@ -115,11 +115,22 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('programsTableBody').innerHTML = html;
             document.getElementById('statTotal').textContent = programs.length;
             document.getElementById('statActive').textContent = active;
+        })
+        .catch(() => {
+            document.getElementById('programsTableBody').innerHTML = '<tr><td colspan="4" class="px-6 py-12 text-center text-red-600">Unable to load programs. Please try again.</td></tr>';
         });
 })();
 </script>
 
 <style>
+.responsive-list { min-width: 0; }
+@media (max-width: 767px) {
+    .responsive-list thead { display: none; }
+    .responsive-list tbody, .responsive-list tr, .responsive-list td { display: block; width: 100%; }
+    .responsive-list tr { padding: 1rem; }
+    .responsive-list td { padding: .35rem 0; text-align: left; }
+    .responsive-list td:last-child { padding-top: .75rem; }
+}
 .skeleton-pulse { background: linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; display: block; }
 .dark .skeleton-pulse { background: linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%); background-size: 200% 100%; }
 @keyframes skeleton-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}

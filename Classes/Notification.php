@@ -305,8 +305,10 @@ class Notification
         $role = $this->getUserRole($user_id);
         $query = "SELECT COUNT(*) as count
                  FROM {$this->table} n
-                 LEFT JOIN notification_reads nr ON n.id = nr.notification_id AND nr.user_id = ?
-                 WHERE nr.id IS NULL
+                 WHERE NOT EXISTS (
+                     SELECT 1 FROM notification_reads nr
+                     WHERE nr.notification_id = n.id AND nr.user_id = ?
+                 )
                    AND ((n.recipient_type = 'Specific' AND n.recipient_id = ?)";
         $params = [$user_id, $user_id];
         $types = 'ii';

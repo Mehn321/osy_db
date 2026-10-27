@@ -9,7 +9,7 @@ require_once __DIR__ . '/../Classes/Cache.php';
 
 header('Content-Type: application/json');
 
-if (!$user->isLoggedIn() || ($_SESSION['role'] ?? '') !== 'lydo') {
+if (!$user->isLoggedIn() || !in_array($_SESSION['role'] ?? '', ['lydo', 'sk_chairman'], true)) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
@@ -30,6 +30,9 @@ try {
         'start_date'          => $_GET['start_date']          ?? '',
         'end_date'            => $_GET['end_date']            ?? '',
     ];
+    if (($_SESSION['role'] ?? '') === 'sk_chairman') {
+        $filters['barangay'] = $_SESSION['barangay'] ?? '';
+    }
 
     $cacheKey = 'reports_' . md5(serialize($filters));
 

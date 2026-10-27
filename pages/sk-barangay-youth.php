@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                     $newStatus === 'Verified'
                         ? "Your registration in Barangay {$userBarangay} has been approved by your SK Chairman. You can now log in to your account."
                         : "Your registration was reviewed. Reason: " . ($remark ?: 'Please update your submitted documents.'),
-                    'SK Chairman'
+                    'System'
                 );
             }
 
@@ -130,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_transfer'])) {
                 $result['transfer']['requested_by'],
                 $approved ? 'Barangay Transfer Approved' : 'Barangay Transfer Declined',
                 $approved ? "Your profile has been verified and transferred to Barangay {$userBarangay}." : "Your transfer request to Barangay {$userBarangay} was declined. " . (trim($_POST['remark'] ?? '') ?: ''),
-                'SK Chairman'
+                'System'
             );
         }
     }
@@ -150,7 +150,7 @@ $pendingTransfers = $osyProfile->getPendingTransfersToBarangay($userBarangay);
 
 
 $countRes   = $database->fetchOne(
-    "SELECT COUNT(*) as total FROM osy_profiles WHERE barangay = ? AND verification_status != 'Pending'",
+    "SELECT COUNT(*) as total FROM osy_profiles WHERE barangay = ? AND verification_status = 'Verified'",
     [$userBarangay],
     "s"
 );
@@ -170,12 +170,6 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="text-slate-500 dark:text-slate-400 mt-1 font-medium">Approve new youth registrations and view all registered members in your barangay.</p>
         </div>
         <div class="flex items-center gap-3 flex-wrap">
-            <?php if (!empty($pendingYouth)): ?>
-                <span class="bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 px-4 py-2 rounded-xl flex items-center gap-2 text-sm font-bold border border-amber-200 dark:border-amber-800">
-                    <span class="material-symbols-outlined text-base">hourglass_empty</span>
-                    <?= count($pendingYouth) ?> Awaiting Approval
-                </span>
-            <?php endif; ?>
             <?php if (!empty($pendingTransfers)): ?>
                 <span class="bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200 px-4 py-2 rounded-xl flex items-center gap-2 text-sm font-bold border border-violet-200 dark:border-violet-800">
                     <span class="material-symbols-outlined text-base">swap_horiz</span>
@@ -232,9 +226,9 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 <?php endif; ?>
 
-<?php if (!empty($pendingYouth)): ?>
+<?php if (false && !empty($pendingYouth)): ?>
     <!-- ══ PENDING APPROVALS SECTION ══════════════════════════════════════════ -->
-    <div class="mb-10">
+    <div class="mb-10 hidden">
         <div class="flex items-center gap-3 mb-5">
             <span class="material-symbols-outlined text-amber-600 text-2xl">pending_actions</span>
             <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Pending Approval <span class="ml-2 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-sm font-bold px-2 py-0.5 rounded-full"><?= count($pendingYouth) ?></span></h2>

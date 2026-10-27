@@ -54,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message_text = $_POST['custom_message'] ?? 'You have been matched with the opportunity "' . $opp['title'] . '".';
                 $send_sms = isset($_POST['send_sms']);
                 $send_email = isset($_POST['send_email']);
+                $send_in_app = isset($_POST['send_in_app']);
 
                 $matched = $matching->getMatchesForOpportunity($opp_id, 0);
 
@@ -66,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($matched as $m) {
                     if ($m['status'] !== 'Accepted') continue;
 
-                    $personalMsg = str_replace(['{{name}}', '{{opportunity}}'], [$m['first_name'], $opp['title']], $message_text);
+                    $personalMsg = trim($message_text);
 
                     if ($send_sms && !empty($m['phone'])) {
                         $sms->send($m['phone'], $personalMsg);
@@ -74,15 +75,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($send_email && !empty($m['email'])) {
                         $email->send($m['email'], 'Match Alert: ' . $opp['title'], "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");
                     }
+                    if ($send_in_app && !empty($m['created_by'])) {
+                        $notification->sendToUser(
+                            (int) $m['created_by'],
+                            'Match Alert: ' . $opp['title'],
+                            $personalMsg,
+                            'Match'
+                        );
+                    }
                     $sentCount++;
                 }
 
-                $result = $notification->create([
-                    'title' => 'Mass Match Alert: ' . $opp['title'],
-                    'message' => $message_text,
-                    'type' => 'Match',
-                    'recipient_type' => 'OSY' // Track it as an OSY notification broadly
-                ]);
                 $message = "Broadcast deployed to $sentCount accepted candidates successfully!";
                 $messageType = 'success';
             } elseif (!$opp) {
@@ -264,11 +267,11 @@ $minScore = $filters['min_score'];
                 <div>
                     <div class="flex justify-between mb-2">
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 block">Message Body</label>
-                        <span class="text-xs text-slate-500">Variables: {{name}}, {{opportunity}}</span>
+                        <span class="text-xs text-slate-500">Write the message exactly as recipients should receive it.</span>
                     </div>
                     <textarea id="customMessageArea" name="custom_message" rows="5" required
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white font-mono"
-                        onkeyup="updateLivePreview()">You have been shortlisted for the opportunity "{{opportunity}}". Please prepare for next steps.</textarea>
+                        onkeyup="updateLivePreview()">You have been shortlisted for this opportunity. Please prepare for next steps.</textarea>
                 </div>
             </div>
 
@@ -297,6 +300,12 @@ $minScore = $filters['min_score'];
                         <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">Auto-send via SMTP
                             Email</span>
                     </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="send_in_app"
+                            class="w-4 h-4 text-blue-900 bg-slate-100 border-slate-300 rounded focus:ring-blue-900"
+                            checked>
+                        <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">In-system inbox</span>
+                    </label>
                 </div>
             </div>
 
@@ -317,10 +326,6 @@ $minScore = $filters['min_score'];
 <script>
 (function() {
     // Preview Logic Script
-    window.sampleName =
-        "<?php echo !empty($acceptedMatches) ? addslashes($acceptedMatches[0]['first_name']) : 'John'; ?>";
-    window.oppName = "<?php echo addslashes($selectedOpportunity['title'] ?? 'Sample Job'); ?>";
-
     window.applyTemplate = function() {
         const sel = document.getElementById('templateSelect');
         if (sel.value) {
@@ -330,10 +335,8 @@ $minScore = $filters['min_score'];
     }
 
     window.updateLivePreview = function() {
-        let text = document.getElementById('customMessageArea').value;
-        text = text.replace(/{{name}}/g, sampleName);
-        text = text.replace(/{{opportunity}}/g, oppName);
-        document.getElementById('livePreviewBox').textContent = text;
+        document.getElementById('livePreviewBox').textContent =
+            document.getElementById('customMessageArea').value;
     }
 
     // Initial run

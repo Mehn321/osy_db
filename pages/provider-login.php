@@ -80,7 +80,7 @@ if ($user->isLoggedIn()) {
                         <div class="p-2 bg-white/10 rounded-xl backdrop-blur-sm border border-white/20">
                             <span class="material-symbols-outlined text-3xl">storefront</span>
                         </div>
-                        <span class="text-xl font-bold tracking-wider uppercase text-blue-100">Provider Portal</span>
+                        <span class="text-xl font-bold tracking-wider uppercase text-blue-100">Partner Portal</span>
                     </div>
                     <h1 class="text-5xl font-extrabold leading-[1.1] tracking-tight mb-6 text-transparent bg-clip-text bg-gradient-to-r from-white to-blue-200">
                         Find Top Talent.<br />Shape the Future.

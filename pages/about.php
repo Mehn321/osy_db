@@ -197,114 +197,54 @@ $pageTitle = 'About Us';
 
             <div class="relative z-10 max-w-4xl mx-auto px-6 text-center">
                 <p class="mb-4 text-sm font-label font-bold uppercase tracking-[0.2em] text-primary" data-aos="fade-up">About the platform</p>
-                <h1 class="mb-6 text-4xl lg:text-6xl lg:leading-tight font-display font-extrabold tracking-tight text-on-surface" data-aos="fade-up" data-aos-delay="100">
-                    Youth Profiling <span class="grad-text">System</span>
+                <h1 class="mb-6 text-4xl lg:text-5xl lg:leading-tight font-display font-extrabold tracking-tight text-on-surface" data-aos="fade-up" data-aos-delay="100">
+                    Connecting young people with a <span class="grad-text">clearer next step.</span>
                 </h1>
                 <p class="text-xl leading-relaxed text-on-surface-variant max-w-2xl mx-auto font-medium" data-aos="fade-up" data-aos-delay="200">
-                    A community platform for recording youth profiles and organizing local pathways to learning and work.
+                    The Youth Profiling System helps local communities understand the skills, interests, and goals of out-of-school youth in the Philippines.
                 </p>
             </div>
         </section>
 
         <main class="w-full bg-surface pb-24">
-            <div class="max-w-7xl mx-auto px-6 lg:px-12 relative -mt-12 z-20">
-                <section class="grid lg:grid-cols-[1.1fr_.9fr] gap-8 items-stretch" aria-labelledby="about-purpose">
-                    <div class="bg-surface-container-lowest p-8 lg:p-12 rounded-2xl shadow-xl border border-outline-variant/15" data-aos="fade-up" data-aos-delay="300">
-                        <p class="text-sm font-label font-bold uppercase tracking-[0.18em] text-primary mb-3">The purpose</p>
-                        <h2 id="about-purpose" class="text-2xl lg:text-3xl font-headline font-bold text-on-surface mb-5">Make local information easier to use.</h2>
-                        <div class="space-y-4 text-base leading-relaxed text-on-surface-variant">
-                            <p>
-                                Young people can create a profile with information such as their education, skills, interests, and location. They can browse opportunities listed in the system, including job openings, vocational training, and scholarships.
-                            </p>
-                            <p>
-                                Employers and training providers can manage relevant listings and review applications. Local administrators can use profile and opportunity tools to support their community work.
-                            </p>
-                        </div>
-                    </div>
-                    <div class="relative overflow-hidden rounded-2xl p-8 lg:p-10 text-white shadow-xl" style="background:linear-gradient(145deg,#00288e 0%,#344fa8 62%,#6b538c 100%);" data-aos="fade-up" data-aos-delay="400">
-                        <div class="absolute -right-16 -top-16 w-56 h-56 rounded-full pointer-events-none" style="background:radial-gradient(circle,rgba(255,255,255,.2) 0%,transparent 70%);"></div>
-                        <div class="relative">
-                            <span class="material-symbols-outlined text-4xl mb-5">lightbulb</span>
-                            <h2 class="text-2xl font-headline font-bold mb-4">A tool for exploring next steps</h2>
-                            <p class="text-sm leading-relaxed text-blue-100">
-                                Profile details and opportunity requirements can help surface options to explore. The system supports discovery and coordination; it does not promise a job, training placement, scholarship, or application outcome.
-                            </p>
-                            <a href="../index.php#paths-section" class="inline-flex items-center gap-2 mt-7 rounded-lg bg-white px-5 py-3 text-sm font-bold text-primary hover:bg-blue-50 transition">
-                                Explore the platform
-                                <span class="material-symbols-outlined text-lg">arrow_forward</span>
-                            </a>
-                        </div>
-                    </div>
-                </section>
-
-                <section class="mt-20" aria-labelledby="about-roles">
-                    <div class="max-w-3xl mx-auto text-center mb-10" data-aos="fade-up">
-                        <p class="text-sm font-label font-bold uppercase tracking-[0.18em] text-primary mb-3">Who it serves</p>
-                        <h2 id="about-roles" class="text-3xl md:text-4xl font-headline font-bold text-on-surface">Different tools for community roles</h2>
-                        <p class="mt-4 text-on-surface-variant leading-relaxed">The available features depend on the account role and its permissions.</p>
-                    </div>
-                    <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-                        <article class="tilt-card bg-surface-container-lowest p-7 rounded-xl border border-outline-variant/15 shadow-sm" data-aos="fade-up">
-                            <div class="w-12 h-12 rounded-full flex items-center justify-center text-primary mb-5" style="background:linear-gradient(135deg,#eef1ff,#dce1ff);">
-                                <span class="material-symbols-outlined">school</span>
-                            </div>
-                            <h3 class="font-headline font-bold text-lg text-on-surface mb-2">Young people</h3>
-                            <p class="text-sm leading-relaxed text-on-surface-variant">Create and maintain a profile, explore listed opportunities, and follow applications through the available account tools.</p>
-                        </article>
-                        <article class="tilt-card bg-surface-container-lowest p-7 rounded-xl border border-outline-variant/15 shadow-sm" data-aos="fade-up" data-aos-delay="80">
-                            <div class="w-12 h-12 rounded-full flex items-center justify-center text-tertiary mb-5" style="background:linear-gradient(135deg,#f3eeff,#e9d8ff);">
-                                <span class="material-symbols-outlined">domain</span>
-                            </div>
-                            <h3 class="font-headline font-bold text-lg text-on-surface mb-2">Employers &amp; providers</h3>
-                            <p class="text-sm leading-relaxed text-on-surface-variant">Eligible provider accounts can publish the types of job, training, or scholarship opportunities their role supports and manage incoming applications.</p>
-                        </article>
-                        <article class="tilt-card bg-surface-container-lowest p-7 rounded-xl border border-outline-variant/15 shadow-sm" data-aos="fade-up" data-aos-delay="160">
-                            <div class="w-12 h-12 rounded-full flex items-center justify-center text-secondary mb-5" style="background:linear-gradient(135deg,#e8eaf6,#c5cae9);">
-                                <span class="material-symbols-outlined">groups</span>
-                            </div>
-                            <h3 class="font-headline font-bold text-lg text-on-surface mb-2">Local administrators</h3>
-                            <p class="text-sm leading-relaxed text-on-surface-variant">LYDO and SK Chairman accounts have role-specific tools for working with youth profiles and local program information.</p>
-                        </article>
-                        <article class="tilt-card bg-surface-container-lowest p-7 rounded-xl border border-outline-variant/15 shadow-sm" data-aos="fade-up" data-aos-delay="240">
-                            <div class="w-12 h-12 rounded-full flex items-center justify-center text-primary mb-5" style="background:linear-gradient(135deg,#e8f7f4,#c9eee5);">
-                                <span class="material-symbols-outlined">manage_search</span>
-                            </div>
-                            <h3 class="font-headline font-bold text-lg text-on-surface mb-2">Opportunity discovery</h3>
-                            <p class="text-sm leading-relaxed text-on-surface-variant">Browse listings and review their descriptions, location, requirements, deadlines, and other details provided by the listing account.</p>
-                        </article>
-                    </div>
-                </section>
-
-                <section class="mt-20 rounded-2xl p-8 lg:p-12 grad-section-blue border border-outline-variant/15" aria-labelledby="about-how">
-                    <div class="text-center max-w-3xl mx-auto mb-10" data-aos="fade-up">
-                        <p class="text-sm font-label font-bold uppercase tracking-[0.18em] text-primary mb-3">A simple flow</p>
-                        <h2 id="about-how" class="text-3xl md:text-4xl font-headline font-bold text-on-surface">From profile to possibility</h2>
-                    </div>
-                    <div class="grid gap-6 md:grid-cols-3">
-                        <div class="bg-white/80 backdrop-blur p-6 rounded-xl border border-white" data-aos="fade-up">
-                            <span class="inline-flex w-10 h-10 items-center justify-center rounded-full bg-primary text-white font-bold">01</span>
-                            <h3 class="mt-4 font-headline font-bold text-lg text-on-surface">Build a profile</h3>
-                            <p class="mt-2 text-sm leading-relaxed text-on-surface-variant">Add the profile information requested by the system, such as skills, education, interests, and location.</p>
-                        </div>
-                        <div class="bg-white/80 backdrop-blur p-6 rounded-xl border border-white" data-aos="fade-up" data-aos-delay="100">
-                            <span class="inline-flex w-10 h-10 items-center justify-center rounded-full bg-tertiary text-white font-bold">02</span>
-                            <h3 class="mt-4 font-headline font-bold text-lg text-on-surface">Explore listings</h3>
-                            <p class="mt-2 text-sm leading-relaxed text-on-surface-variant">Review current job, training, and scholarship listings and check each provider’s stated criteria and details.</p>
-                        </div>
-                        <div class="bg-white/80 backdrop-blur p-6 rounded-xl border border-white" data-aos="fade-up" data-aos-delay="200">
-                            <span class="inline-flex w-10 h-10 items-center justify-center rounded-full bg-secondary text-white font-bold">03</span>
-                            <h3 class="mt-4 font-headline font-bold text-lg text-on-surface">Take the next step</h3>
-                            <p class="mt-2 text-sm leading-relaxed text-on-surface-variant">Apply through the available system features and follow up with the listing provider when you need to confirm information.</p>
-                        </div>
-                    </div>
-                </section>
-
-                <aside class="mt-8 flex gap-4 rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-950" aria-label="Important opportunity information" data-aos="fade-up">
-                    <span class="material-symbols-outlined shrink-0 text-amber-700">info</span>
-                    <p class="text-sm leading-relaxed">
-                        <strong>Please check listing details directly.</strong> Opportunity information is supplied by the account that posts it and may change. Confirm requirements, availability, deadlines, and any costs with the provider. A profile or suggested match does not guarantee eligibility, acceptance, employment, or placement.
+            <div class="max-w-4xl mx-auto px-6 relative -mt-12 z-20">
+                <!-- Content Block -->
+                <div class="bg-surface-container-lowest p-8 lg:p-12 rounded-2xl shadow-xl border border-outline-variant/15 space-y-6 text-lg leading-relaxed text-on-surface-variant" data-aos="fade-up" data-aos-delay="300">
+                    <p>
+                        Young people can build a profile and discover relevant training (like TESDA), internships, and community opportunities tailored specifically to their location and career aspirations.
                     </p>
-                </aside>
+                    <p>
+                        Local providers, businesses, and organizations can share programs and connect directly with motivated local talent, ensuring that opportunities reach those who need them most.
+                    </p>
+                    <p class="font-headline font-semibold text-primary">
+                        Our goal is simple: make support easier to find, make skills more visible, and help communities create better pathways into learning and work.
+                    </p>
+                </div>
+
+                <!-- Value Prop Cards -->
+                <section class="mt-16 grid gap-8 md:grid-cols-3">
+                    <div class="tilt-card border-t-4 border-primary bg-surface-container-lowest p-8 shadow-sm rounded-xl" data-aos="fade-up">
+                        <div class="w-12 h-12 rounded-full flex items-center justify-center text-primary mb-4" style="background:linear-gradient(135deg,#eef1ff,#dce1ff);">
+                            <span class="material-symbols-outlined">person</span>
+                        </div>
+                        <h2 class="mb-2 font-headline font-bold text-xl text-on-surface">Youth first</h2>
+                        <p class="text-sm leading-relaxed text-on-surface-variant">Profiles and pathways designed around real goals, prioritizing the needs of young job-seekers.</p>
+                    </div>
+                    <div class="tilt-card border-t-4 border-tertiary bg-surface-container-lowest p-8 shadow-sm rounded-xl" data-aos="fade-up" data-aos-delay="100">
+                        <div class="w-12 h-12 rounded-full flex items-center justify-center text-tertiary mb-4" style="background:linear-gradient(135deg,#f3eeff,#e9d8ff);">
+                            <span class="material-symbols-outlined">map</span>
+                        </div>
+                        <h2 class="mb-2 font-headline font-bold text-xl text-on-surface">Local connection</h2>
+                        <p class="text-sm leading-relaxed text-on-surface-variant">Community providers and localized training programs aggregated in one accessible place.</p>
+                    </div>
+                    <div class="tilt-card border-t-4 border-secondary bg-surface-container-lowest p-8 shadow-sm rounded-xl" data-aos="fade-up" data-aos-delay="200">
+                        <div class="w-12 h-12 rounded-full flex items-center justify-center text-secondary mb-4" style="background:linear-gradient(135deg,#e8eaf6,#c5cae9);">
+                            <span class="material-symbols-outlined">trending_up</span>
+                        </div>
+                        <h2 class="mb-2 font-headline font-bold text-xl text-on-surface">Practical progress</h2>
+                        <p class="text-sm leading-relaxed text-on-surface-variant">Smart skills matching that turns user information into concrete, actionable next steps.</p>
+                    </div>
+                </section>
             </div>
         </main>
 
@@ -317,7 +257,7 @@ $pageTitle = 'About Us';
                             <span class="text-lg font-headline font-bold tracking-tight text-primary">Youth Profiling System</span>
                         </div>
                         <p class="text-sm text-on-surface-variant leading-relaxed max-w-xs">
-                            A platform for youth profiles and local job, training, and scholarship opportunities.
+                            Empowering the next generation through digital transformation and community engagement.
                         </p>
                     </div>
 

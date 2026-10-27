@@ -356,6 +356,22 @@ class Matching
             );
         }
 
+        $profileCertification = trim((string) ($profile['identity_document_path'] ?? ''));
+        $certificationRequirement = trim((string) ($opportunity['certification'] ?? ''));
+        if ($certificationRequirement !== '' && array_key_exists('identity_document_path', $profile)) {
+            $hasQualificationDocument = $profileCertification !== '';
+            $this->appendScoreFactor(
+                $factors,
+                'Certificates and qualifications',
+                $hasQualificationDocument ? 100 : 0,
+                $profileCertification === ''
+                    ? 'This opportunity requires: ' . $certificationRequirement . '; no certificate or qualification is listed in the profile'
+                    : 'A qualification document is attached to the profile for the requirement: ' . $certificationRequirement,
+                false,
+                $profileCertification === '' ? 'not_specified' : null
+            );
+        }
+
         $education = trim((string) ($profile['education_level'] ?? ''));
         $requirementsText = strtolower(
             (string) ($opportunity['title'] ?? '') . ' '
@@ -551,7 +567,7 @@ class Matching
     {
         try {
             $profile = $this->db->fetchOne(
-                "SELECT primary_skill, skills, interests, education_level, age, date_of_birth, barangay, municipality, province
+                "SELECT primary_skill, skills, interests, identity_document_path, education_level, age, date_of_birth, barangay, municipality, province
                  FROM osy_profiles WHERE id = ? LIMIT 1",
                 [$osy_id],
                 "i"
@@ -769,7 +785,7 @@ class Matching
     {
         $query = "SELECT m.*, 
                  p.first_name, p.last_name, p.age, u.email, u.phone, p.primary_skill,
-                 p.gender, p.education_level, p.skills, p.interests, p.date_of_birth, p.barangay, p.municipality, p.province,
+                 p.gender, p.education_level, p.skills, p.interests, p.date_of_birth, p.barangay, p.municipality, p.province, p.created_by,
                  o.title, o.type
                  FROM {$this->table} m
                  JOIN osy_profiles p ON m.osy_id = p.id

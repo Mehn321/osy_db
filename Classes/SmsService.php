@@ -1,4 +1,4 @@
-<?php
+ <?php
 
 /**
  * Sends SMS through the Semaphore API.

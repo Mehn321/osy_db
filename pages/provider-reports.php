@@ -45,11 +45,6 @@ require_once __DIR__ . '/../includes/header.php';
                 <span class="material-symbols-outlined text-base">group</span>
                 View Applicants
             </a>
-            <a href="export-provider-report.php?type=summary" id="btnDlSummaryHeader"
-               class="inline-flex items-center gap-2 px-5 py-3 bg-emerald-700 text-white rounded-xl font-semibold text-sm hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-700/20">
-                <span class="material-symbols-outlined text-base">download</span>
-                Download Report
-            </a>
         </div>
     </div>
 </div>

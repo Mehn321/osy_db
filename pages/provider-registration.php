@@ -43,8 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
             if (empty($password)) {
                 throw new Exception('Password is required.');
             }
-            if (strlen($password) < 12 || !preg_match('/[A-Z]/', $password) || !preg_match('/[a-z]/', $password) || !preg_match('/[0-9]/', $password) || !preg_match('/[^A-Za-z0-9]/', $password)) {
-                throw new Exception('Password must be at least 12 characters and include uppercase and lowercase letters, a number, and a symbol.');
+            if (strlen($password) < 12) {
+                throw new Exception('Password must be at least 12 characters and include letters, numbers, and symbols.');
             }
             if ($password !== $confirmPassword) {
                 throw new Exception('Passwords do not match.');
@@ -60,11 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
             if (!empty($_FILES['provider_document']['name'])) {
                 $allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
                 if ($_FILES['provider_document']['error'] !== UPLOAD_ERR_OK) {
-                    $uploadError = (int) $_FILES['provider_document']['error'];
-                    $uploadMessage = $uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE
-                        ? 'The uploaded document exceeds the server upload limit. Please choose a smaller file.'
-                        : 'Error uploading proof of legitimacy document.';
-                    throw new Exception($uploadMessage);
+                    throw new Exception('Error uploading proof of legitimacy document.');
                 }
                 $fileInfo = new finfo(FILEINFO_MIME_TYPE);
                 $detectedType = $fileInfo->file($_FILES['provider_document']['tmp_name']);
@@ -228,58 +224,58 @@ if ($user->isLoggedIn()) {
 
                     <!-- Provider Type Selection -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Provider Type <span class="text-red-600" aria-hidden="true">*</span></label>
+                        <label class="block text-sm font-bold text-slate-700">Provider Type</label>
                         <div class="space-y-2">
                             <label class="flex items-center gap-3 cursor-pointer">
-                                <input type="radio" name="provider_type" value="employer" required <?php echo $providerType === 'employer' ? 'checked' : ''; ?> class="w-4 h-4 text-blue-900">
+                                <input type="radio" name="provider_type" value="employer" <?php echo $providerType === 'employer' ? 'checked' : ''; ?> class="w-4 h-4 text-blue-900">
                                 <span class="text-sm font-semibold text-slate-900">Employer</span>
                                 <span class="text-xs text-slate-500 ml-auto">Post job openings</span>
                             </label>
                             <label class="flex items-center gap-3 cursor-pointer">
-                                <input type="radio" name="provider_type" value="training_provider" required <?php echo $providerType === 'training_provider' ? 'checked' : ''; ?> class="w-4 h-4 text-blue-900">
+                                <input type="radio" name="provider_type" value="training_provider" <?php echo $providerType === 'training_provider' ? 'checked' : ''; ?> class="w-4 h-4 text-blue-900">
                                 <span class="text-sm font-semibold text-slate-900">Training Provider</span>
                                 <span class="text-xs text-slate-500 ml-auto">Offer training programs</span>
                             </label>
                         </div>
                     </div>
 
-                    <!-- Company Name -->
+                    <!-- Full Name -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Company Name <span class="text-red-600" aria-hidden="true">*</span></label>
-                        <input type="text" name="fullname" value="<?php echo htmlspecialchars($fullname); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Enter your company name">
+                        <label class="block text-sm font-bold text-slate-700">Full Name / Company Name</label>
+                        <input type="text" name="fullname" value="<?php echo htmlspecialchars($fullname); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Enter your full name or company name">
                     </div>
 
                     <!-- Username -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Username <span class="text-red-600" aria-hidden="true">*</span></label>
+                        <label class="block text-sm font-bold text-slate-700">Username</label>
                         <input type="text" name="username" value="<?php echo htmlspecialchars($username); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Choose a username">
                     </div>
 
                     <!-- Email -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Email Address <span class="text-red-600" aria-hidden="true">*</span></label>
+                        <label class="block text-sm font-bold text-slate-700">Email Address</label>
                         <input type="email" name="email" value="<?php echo htmlspecialchars($email); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="your@email.com">
                     </div>
 
                     <!-- Phone -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Mobile Number <span class="text-red-600" aria-hidden="true">*</span></label>
+                        <label class="block text-sm font-bold text-slate-700">Mobile Number</label>
                         <input type="tel" name="phone" value="<?php echo htmlspecialchars($phone); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="09XXXXXXXXX">
                     </div>
 
                     <!-- Password -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Password <span class="text-red-600" aria-hidden="true">*</span></label>
+                        <label class="block text-sm font-bold text-slate-700">Password</label>
                         <div class="relative">
                             <input type="password" name="password" id="password" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Choose a secure password">
                             <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                         </div>
-                        <p class="text-xs text-slate-500">Required: at least 12 characters, with uppercase and lowercase letters, a number, and a symbol.</p>
+                        <p class="text-xs text-slate-500">Use at least 12 characters with uppercase, lowercase, numbers, and symbols.</p>
                     </div>
 
                     <!-- Confirm Password -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Confirm Password <span class="text-red-600" aria-hidden="true">*</span></label>
+                        <label class="block text-sm font-bold text-slate-700">Confirm Password</label>
                         <div class="relative">
                             <input type="password" name="confirm_password" id="confirm_password" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Confirm your password">
                             <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
@@ -289,15 +285,15 @@ if ($user->isLoggedIn()) {
 
                     <!-- Address -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Address <span class="text-red-600" aria-hidden="true">*</span></label>
+                        <label class="block text-sm font-bold text-slate-700">Address</label>
                         <input type="text" name="address" value="<?php echo htmlspecialchars($address); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Enter your address">
                     </div>
 
                     <!-- Proof of Legitimacy Document -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Proof of Legitimacy <span class="text-red-600" aria-hidden="true">*</span></label>
+                        <label class="block text-sm font-bold text-slate-700">Proof of Legitimacy</label>
                         <input type="file" name="provider_document" accept="application/pdf,image/png,image/jpeg" required class="w-full text-sm text-slate-900">
-                        <p class="text-xs text-slate-500">Upload a business permit, training certification, or other valid document (PDF, JPEG, PNG). Maximum file size: 5 MB.</p>
+                        <p class="text-xs text-slate-500">Upload a business permit, training certification, or other valid document (PDF, JPEG, PNG).</p>
                     </div>
 
                     <!-- Submit Button -->
@@ -309,7 +305,7 @@ if ($user->isLoggedIn()) {
                     <div class="text-center">
                         <p class="text-sm text-slate-600">
                             Already have an account?
-                            <a href="provider-login.php" class="text-blue-900 font-semibold hover:underline">Sign in here</a>
+                            <a href="login.php" class="text-blue-900 font-semibold hover:underline">Sign in here</a>
                         </p>
                     </div>
                 </form>

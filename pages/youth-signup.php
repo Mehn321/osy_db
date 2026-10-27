@@ -60,14 +60,6 @@ $reasonNotInSchool = '';
 $engagementStatus = '';
 $govtIdType = '';
 $govtIdNumber = '';
-$govtIdNumberLimits = [
-    'National ID' => 16,
-    'Passport' => 9,
-    "Driver's License" => 15,
-    'Voter ID' => 20,
-    'PRC License' => 20,
-    'Senior Citizen ID' => 20,
-];
 $govtIdImage = '';
 $profileImage = '';
 $consentAccepted = 0;
@@ -119,14 +111,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $errors[] = 'Email is required.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'Invalid email format.';
-        } elseif (!$user->isYouthSignupContactVerified('email', $email)) {
-            $errors[] = 'Verify your email address before submitting your registration.';
         }
 
         if (empty($password)) {
             $errors[] = 'Password is required.';
-        } elseif (strlen($password) < 12 || !preg_match('/[A-Z]/', $password) || !preg_match('/[a-z]/', $password) || !preg_match('/[0-9]/', $password) || !preg_match('/[^A-Za-z0-9]/', $password)) {
-            $errors[] = 'Password must be at least 12 characters and include uppercase and lowercase letters, a number, and a symbol.';
+        } elseif (strlen($password) < 12) {
+            $errors[] = 'Password must be at least 12 characters and include letters, numbers, and symbols.';
         }
 
         if ($password !== $confirmPassword) {
@@ -176,8 +166,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
         if (empty($phone)) {
             $errors[] = 'Phone number is required.';
-        } elseif (!$user->isYouthSignupContactVerified('phone', $phone)) {
-            $errors[] = 'Verify your mobile number before submitting your registration.';
         }
 
         // Step 2: Profile Information Validation
@@ -193,12 +181,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         $idUploadFile = null;
         $profileImageUploadFile = null;
         $certificationUploadFile = null;
-        $uploadErrorMessage = static function (string $document, int $uploadError): string {
-            if ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE) {
-                return $document . ' exceeds the server upload limit. Please choose a smaller file.';
-            }
-            return 'Error uploading ' . $document . '.';
-        };
 
         if (!empty($_FILES['govt_id_image']['name']) || !empty($_FILES['profile_image']['name']) || !empty($_FILES['certification_file']['name'])) {
             // At least one document must be uploaded
@@ -212,7 +194,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                         $errors[] = 'Government ID number is required when uploading ID.';
                     }
                 } elseif ($_FILES['govt_id_image']['error'] !== UPLOAD_ERR_NO_FILE) {
-                    $errors[] = $uploadErrorMessage('government ID image', (int) $_FILES['govt_id_image']['error']);
+                    $errors[] = 'Error uploading government ID image.';
                 }
             }
 
@@ -220,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 if ($_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
                     $profileImageUploadFile = $_FILES['profile_image'];
                 } elseif ($_FILES['profile_image']['error'] !== UPLOAD_ERR_NO_FILE) {
-                    $errors[] = $uploadErrorMessage('profile image', (int) $_FILES['profile_image']['error']);
+                    $errors[] = 'Error uploading profile image.';
                 }
             }
 
@@ -228,19 +210,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 if ($_FILES['certification_file']['error'] === UPLOAD_ERR_OK) {
                     $certificationUploadFile = $_FILES['certification_file'];
                 } elseif ($_FILES['certification_file']['error'] !== UPLOAD_ERR_NO_FILE) {
-                    $errors[] = $uploadErrorMessage('certification document', (int) $_FILES['certification_file']['error']);
+                    $errors[] = 'Error uploading certification document.';
                 }
             }
         } else {
             $errors[] = 'At least one document (Government ID, Certificate of Residency/Profile Image, or Certification Document) must be uploaded for verification.';
-        }
-
-        if ($govtIdNumber !== '' || $idUploadFile !== null) {
-            if (!array_key_exists($govtIdType, $govtIdNumberLimits)) {
-                $errors[] = 'Please select a valid government ID type.';
-            } elseif (strlen($govtIdNumber) > $govtIdNumberLimits[$govtIdType]) {
-                $errors[] = $govtIdType . ' number must not exceed ' . $govtIdNumberLimits[$govtIdType] . ' characters.';
-            }
         }
 
         // Consent Validation
@@ -270,7 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                 // 1b. Also save the barangay on the users table for SK lookup
                 $database->execute(
-                    "UPDATE users SET barangay = ?, phone = ?, email_verified_at = NOW(), phone_verified_at = NOW() WHERE id = ?",
+                    "UPDATE users SET barangay = ?, phone = ? WHERE id = ?",
                     [$barangay, $phone, $userId],
                     "ssi"
                 );
@@ -329,7 +303,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                 $database->commit();
 
-                unset($_SESSION['youth_signup_verification']);
+                $verificationResult = $user->beginSignupVerification($userId, $email, $phone);
+                if (!$verificationResult['success']) {
+                    $errors[] = $verificationResult['message'];
+                } else {
+                    header('Location: verify-signup.php');
+                    exit;
+                }
 
                 // 4. Send notification to the active SK Chairman of this barangay
                 $skChairman = $database->fetchOne(
@@ -464,7 +444,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                 </h3>
                                 <div class="space-y-4">
                                     <div>
-                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Username <span class="text-red-600" aria-hidden="true">*</span></label>
+                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Username</label>
                                         <input type="text" name="username"
                                             value="<?php echo htmlspecialchars($username); ?>" required
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -472,33 +452,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     </div>
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Email
-                                            Address <span class="text-red-600" aria-hidden="true">*</span></label>
-                                        <input id="signup-email" type="email" name="email" value="<?php echo htmlspecialchars($email); ?>"
+                                            Address</label>
+                                        <input type="email" name="email" value="<?php echo htmlspecialchars($email); ?>"
                                             required
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                             placeholder="Enter email address">
-                                        <div class="mt-2 flex flex-wrap items-center gap-2">
-                                            <button type="button" data-send-signup-code="email" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50">Send email code</button>
-                                            <input id="signup-email-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-label="Email verification code" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="6-digit code">
-                                            <button type="button" data-verify-signup-code="email" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-600">Verify email</button>
-                                        </div>
-                                        <p id="signup-email-status" class="mt-1 text-xs <?php echo $user->isYouthSignupContactVerified('email', $email) ? 'text-green-700' : 'text-slate-500'; ?>" role="status" aria-live="polite">
-                                            <?php echo $user->isYouthSignupContactVerified('email', $email) ? 'Email verified.' : 'Verify this email before submitting registration.'; ?>
-                                        </p>
                                     </div>
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Password <span class="text-red-600" aria-hidden="true">*</span></label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Password</label>
                                             <div class="relative">
                                                 <input type="password" name="password" required
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                    placeholder="12+ characters">
+                                                    placeholder="6+ characters">
                                                 <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                                             </div>
-                                            <p class="text-xs text-slate-500 mt-1">Required: at least 12 characters, with uppercase and lowercase letters, a number, and a symbol.</p>
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Confirm Password <span class="text-red-600" aria-hidden="true">*</span></label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Confirm Password</label>
                                             <div class="relative">
                                                 <input type="password" name="confirm_password" required
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -520,7 +491,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">First Name
-                                                <span class="text-red-600" aria-hidden="true">*</span></label>
+                                                *</label>
                                             <input type="text" name="first_name"
                                                 value="<?php echo htmlspecialchars($firstName); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -534,7 +505,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Last Name
-                                                <span class="text-red-600" aria-hidden="true">*</span></label>
+                                                *</label>
                                             <input type="text" name="last_name"
                                                 value="<?php echo htmlspecialchars($lastName); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -554,7 +525,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div class="grid grid-cols-3 gap-4">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Gender
-                                                <span class="text-red-600" aria-hidden="true">*</span></label>
+                                                *</label>
                                             <select name="gender" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <option value="">Select gender</option>
@@ -569,14 +540,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Date of Birth
-                                                <span class="text-red-600" aria-hidden="true">*</span></label>
+                                                *</label>
                                             <input type="date" name="date_of_birth"
                                                 value="<?php echo htmlspecialchars($dateOfBirth); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 onchange="updateAge()">
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Age <span class="text-red-600" aria-hidden="true">*</span></label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Age *</label>
                                             <input type="number" name="age"
                                                 value="<?php echo htmlspecialchars($age); ?>" readonly
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -586,7 +557,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Civil Status
-                                                <span class="text-red-600" aria-hidden="true">*</span></label>
+                                                *</label>
                                             <select name="civil_status" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <option value="">Select status</option>
@@ -606,7 +577,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Educational
-                                                Attainment <span class="text-red-600" aria-hidden="true">*</span></label>
+                                                Attainment *</label>
                                             <?php $educationLevels = $ref->getByCategory('education_level'); ?>
                                             <select name="education_level" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -623,19 +594,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Phone Number
-                                                <span class="text-red-600" aria-hidden="true">*</span></label>
-                                            <input id="signup-phone" type="tel" name="phone"
+                                                *</label>
+                                            <input type="tel" name="phone"
                                                 value="<?php echo htmlspecialchars($phone); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 placeholder="09XXXXXXXXX">
-                                            <div class="mt-2 flex flex-wrap items-center gap-2">
-                                                <button type="button" data-send-signup-code="phone" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50">Send SMS code</button>
-                                                <input id="signup-phone-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-label="Mobile verification code" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="6-digit code">
-                                                <button type="button" data-verify-signup-code="phone" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-600">Verify mobile</button>
-                                            </div>
-                                            <p id="signup-phone-status" class="mt-1 text-xs <?php echo $user->isYouthSignupContactVerified('phone', $phone) ? 'text-green-700' : 'text-slate-500'; ?>" role="status" aria-live="polite">
-                                                <?php echo $user->isYouthSignupContactVerified('phone', $phone) ? 'Mobile number verified.' : 'Verify this mobile number before submitting registration.'; ?>
-                                            </p>
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Occupation</label>
@@ -705,7 +668,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                             accept="image/jpeg,image/png,image/gif,application/pdf"
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                         <p class="text-xs text-slate-500 mt-1">Upload your certification file if
-                                            available. Accepted: JPG, PNG, GIF, PDF (maximum 5 MB).</p>
+                                            available. Accepted: JPG, PNG, GIF, PDF (Max 5MB).</p>
                                     </div>
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Reason Not in
@@ -744,7 +707,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                             <div class="border-t border-slate-200 pt-6">
                                 <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                                     <span class="material-symbols-outlined text-blue-700">id_card</span>
-                                    Document Verification <span class="text-red-600" aria-hidden="true">*</span>
+                                    Document Verification (Required)
                                 </h3>
                                 <p class="text-sm text-slate-600 mb-4">Upload at least one document for identity
                                     verification. You can upload a government ID or certificate of residency.</p>
@@ -762,7 +725,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">ID
                                                     Type</label>
-                                                <select name="govt_id_type" id="govt_id_type"
+                                                <select name="govt_id_type"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                     <option value="">Select ID type</option>
                                                     <option value="National ID"
@@ -788,11 +751,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">ID
                                                     Number</label>
-                                                <input type="text" name="govt_id_number" id="govt_id_number" maxlength="20"
+                                                <input type="text" name="govt_id_number"
                                                     value="<?php echo htmlspecialchars($govtIdNumber); ?>"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                     placeholder="Enter your government ID number">
-                                                <p id="govt_id_number_limit" class="mt-1 text-xs text-slate-500">Select an ID type to see its character limit.</p>
                                             </div>
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">ID
@@ -801,7 +763,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                                     accept="image/jpeg,image/png,image/gif"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <p class="text-xs text-slate-500 mt-1">Accepted: JPEG, PNG, GIF (Max
-                                                    5 MB)</p>
+                                                    5MB)</p>
                                             </div>
                                         </div>
                                     </div>
@@ -830,7 +792,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                                     accept="image/jpeg,image/png,image/gif"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <p class="text-xs text-slate-500 mt-1">Clear photo of Certificate of
-                                                    Residency or recent portrait photo. Maximum file size: 5 MB.</p>
+                                                    Residency or recent portrait photo</p>
                                             </div>
                                         </div>
                                     </div>
@@ -899,10 +861,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
                                         <input type="checkbox" name="data_privacy_accepted"
                                             <?php echo $dataPrivacyAccepted ? 'checked' : ''; ?>
-                                            required
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
-                                            <strong>I acknowledge and consent <span class="text-red-600" aria-hidden="true">*</span></strong> to the collection, processing,
+                                            <strong>I acknowledge and consent</strong> to the collection, processing,
                                             and sharing of my personal data as described in the Data Privacy Notice
                                             above. I understand that my data will be used for youth profiling,
                                             opportunity matching, and employment services in accordance with RA 10173.
@@ -913,10 +874,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
                                         <input type="checkbox" name="consent_accepted"
                                             <?php echo $consentAccepted ? 'checked' : ''; ?>
-                                            required
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
-                                            <strong>I understand and accept <span class="text-red-600" aria-hidden="true">*</span></strong> the terms and conditions of the
+                                            <strong>I understand and accept</strong> the terms and conditions of the
                                             Youth Profiling System. I confirm that the information I provided is
                                             accurate and complete. I will not be able to access the system until my SK
                                             Chairman verifies and approves my registration.
@@ -932,7 +892,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <span class="material-symbols-outlined">check_circle</span>
                                     Submit Registration
                                 </button>
-                                <a href="login.php" data-confirm="Leave registration? Any information you entered will be lost."
+                                <a href="login.php"
                                     class="flex-1 rounded-2xl border border-slate-200 text-slate-700 px-6 py-3 text-sm font-semibold hover:bg-slate-50 transition flex items-center justify-center gap-2">
                                     <span class="material-symbols-outlined">arrow_back</span>
                                     Back to Login
@@ -945,8 +905,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                             <div class="p-4 bg-blue-50 rounded-2xl border border-blue-200">
                                 <p class="text-sm text-blue-900 flex items-start gap-2">
                                     <span class="material-symbols-outlined text-base flex-shrink-0 mt-0.5">info</span>
-                                    <span><strong>Verification Process:</strong> Verify your email and mobile number
-                                        beside their fields before submitting. Your SK Chairman will then review your
+                                    <span><strong>Verification Process:</strong> Your SK Chairman will review your
                                         profile and documents. Once approved, you'll receive a notification and can
                                         start accessing job opportunities and training programs.</span>
                                 </p>
@@ -997,159 +956,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
         document.addEventListener('DOMContentLoaded', function() {
             updateAge();
-            const signupForm = document.querySelector('form[enctype="multipart/form-data"]');
-            const csrfToken = signupForm?.querySelector('[name="csrf_token"]')?.value || '';
-            const contactInputs = {
-                email: document.getElementById('signup-email'),
-                phone: document.getElementById('signup-phone')
-            };
-            const codeInputs = {
-                email: document.getElementById('signup-email-code'),
-                phone: document.getElementById('signup-phone-code')
-            };
-            const statusLabels = {
-                email: document.getElementById('signup-email-status'),
-                phone: document.getElementById('signup-phone-status')
-            };
-            const verified = {
-                email: <?php echo $user->isYouthSignupContactVerified('email', $email) ? 'true' : 'false'; ?>,
-                phone: <?php echo $user->isYouthSignupContactVerified('phone', $phone) ? 'true' : 'false'; ?>
-            };
-            const credentialStorageKey = 'youth-signup-credentials';
-            const signupHadErrors = <?php echo !empty($errors) ? 'true' : 'false'; ?>;
-            if (!signupHadErrors) {
-                sessionStorage.removeItem(credentialStorageKey);
-            } else {
-                try {
-                    const savedCredentials = JSON.parse(sessionStorage.getItem(credentialStorageKey) || '{}');
-                    if (savedCredentials.password) signupForm.elements.password.value = savedCredentials.password;
-                    if (savedCredentials.confirm_password) signupForm.elements.confirm_password.value = savedCredentials.confirm_password;
-                } finally {
-                    sessionStorage.removeItem(credentialStorageKey);
-                }
-            }
-
-            const showVerificationStatus = (channel, message, isVerified = false, isError = false) => {
-                const status = statusLabels[channel];
-                status.textContent = message;
-                status.className = `mt-1 text-xs ${isError ? 'text-red-700' : (isVerified ? 'text-green-700' : 'text-slate-500')}`;
-            };
-
-            const startSignupResendCountdown = (channel, seconds = 60) => {
-                const button = document.querySelector(`[data-send-signup-code="${channel}"]`);
-                if (!button) return;
-                button.disabled = true;
-                let secondsLeft = seconds;
-                button.textContent = `Resend code (${secondsLeft}s)`;
-                const timer = window.setInterval(() => {
-                    secondsLeft -= 1;
-                    if (secondsLeft <= 0) {
-                        window.clearInterval(timer);
-                        button.disabled = false;
-                        button.textContent = channel === 'email' ? 'Resend email code' : 'Resend SMS code';
-                    } else {
-                        button.textContent = `Resend code (${secondsLeft}s)`;
-                    }
-                }, 1000);
-            };
-
-            const requestSignupVerification = async (channel, action) => {
-                const destination = contactInputs[channel].value.trim();
-                if (!destination || !contactInputs[channel].checkValidity()) {
-                    contactInputs[channel].reportValidity();
-                    return;
-                }
-                const button = document.querySelector(`[data-${action === 'send' ? 'send' : 'verify'}-signup-code="${channel}"]`);
-                button.disabled = true;
-                const payload = new FormData();
-                payload.set('csrf_token', csrfToken);
-                payload.set('action', action);
-                payload.set('channel', channel);
-                payload.set('destination', destination);
-                if (action === 'verify') {
-                    payload.set('code', codeInputs[channel].value.trim());
-                }
-
-                let cooldownStarted = false;
-                try {
-                    const response = await fetch('../api/youth_signup_verification.php', {
-                        method: 'POST',
-                        body: payload,
-                        credentials: 'same-origin'
-                    });
-                    const result = await response.json();
-                    const isVerified = result.success && (action === 'verify' || result.verified);
-                    showVerificationStatus(channel, result.message || 'Verification request failed.', isVerified, !result.success);
-                    if (isVerified) verified[channel] = true;
-                    if (action === 'send' && result.success && !result.verified) {
-                        codeInputs[channel].focus();
-                        startSignupResendCountdown(channel);
-                        cooldownStarted = true;
-                    }
-                    if (action === 'verify' && result.success) {
-                        codeInputs[channel].value = '';
-                    }
-                } catch (error) {
-                    showVerificationStatus(channel, 'Unable to contact the verification service. Please try again.', false, true);
-                } finally {
-                    if (!cooldownStarted) button.disabled = false;
-                }
-            };
-
-            Object.entries(contactInputs).forEach(([channel, input]) => {
-                input.addEventListener('input', () => {
-                    if (verified[channel]) {
-                        verified[channel] = false;
-                        showVerificationStatus(channel, `Verify this ${channel === 'phone' ? 'mobile number' : 'email'} before submitting registration.`);
-                    }
-                });
-            });
-            document.querySelectorAll('[data-send-signup-code]').forEach(button => {
-                button.addEventListener('click', () => requestSignupVerification(button.dataset.sendSignupCode, 'send'));
-            });
-            document.querySelectorAll('[data-verify-signup-code]').forEach(button => {
-                button.addEventListener('click', () => requestSignupVerification(button.dataset.verifySignupCode, 'verify'));
-            });
-            signupForm?.addEventListener('submit', event => {
-                const unverifiedChannel = Object.keys(verified).find(channel => !verified[channel]);
-                if (unverifiedChannel) {
-                    event.preventDefault();
-                    showVerificationStatus(
-                        unverifiedChannel,
-                        `Verify your ${unverifiedChannel === 'phone' ? 'mobile number' : 'email address'} before submitting registration.`,
-                        false,
-                        true
-                    );
-                    contactInputs[unverifiedChannel].scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    contactInputs[unverifiedChannel].focus({ preventScroll: true });
-                    return;
-                }
-                sessionStorage.setItem(credentialStorageKey, JSON.stringify({
-                    password: signupForm.elements.password.value,
-                    confirm_password: signupForm.elements.confirm_password.value
-                }));
-            });
-
-            const govtIdTypeInput = document.getElementById('govt_id_type');
-            const govtIdNumberInput = document.getElementById('govt_id_number');
-            const govtIdNumberLimit = document.getElementById('govt_id_number_limit');
-            const govtIdLimits = {
-                'National ID': 16,
-                'Passport': 9,
-                "Driver's License": 15,
-                'Voter ID': 20,
-                'PRC License': 20,
-                'Senior Citizen ID': 20
-            };
-            const updateGovtIdLimit = () => {
-                const limit = govtIdLimits[govtIdTypeInput.value] || 20;
-                govtIdNumberInput.maxLength = limit;
-                govtIdNumberLimit.textContent = govtIdTypeInput.value
-                    ? `Maximum ${limit} characters for ${govtIdTypeInput.value}.`
-                    : 'Select an ID type to see its character limit.';
-            };
-            govtIdTypeInput.addEventListener('change', updateGovtIdLimit);
-            updateGovtIdLimit();
             const dobInput = document.querySelector('[name="date_of_birth"]');
             if (dobInput) {
                 dobInput.addEventListener('change', updateAge);
@@ -1169,49 +975,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                         btn.innerHTML = '<span class="material-symbols-outlined">visibility</span>';
                     }
                 });
-            });
-        });
-    </script>
-    <div id="signupConfirmModal" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="signupConfirmTitle" aria-describedby="signupConfirmMessage">
-        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 id="signupConfirmTitle" class="text-lg font-bold text-slate-900">Leave registration?</h2>
-            <p id="signupConfirmMessage" class="mt-3 text-sm text-slate-600"></p>
-            <div class="mt-6 flex gap-3">
-                <button type="button" id="signupConfirmCancel" class="flex-1 rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200">Stay here</button>
-                <button type="button" id="signupConfirmOk" class="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700">Leave</button>
-            </div>
-        </div>
-    </div>
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const modal = document.getElementById('signupConfirmModal');
-            let pendingLink = null;
-            document.addEventListener('click', (event) => {
-                const link = event.target.closest('a[data-confirm]');
-                if (!link) return;
-                event.preventDefault();
-                pendingLink = link;
-                document.getElementById('signupConfirmMessage').textContent = link.dataset.confirm;
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                document.getElementById('signupConfirmCancel').focus();
-            });
-            const close = () => {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-                pendingLink = null;
-            };
-            document.getElementById('signupConfirmCancel').addEventListener('click', close);
-            document.getElementById('signupConfirmOk').addEventListener('click', () => {
-                const link = pendingLink;
-                close();
-                if (link) window.location.assign(link.href);
-            });
-            modal.addEventListener('click', (event) => {
-                if (event.target === modal) close();
-            });
-            document.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape' && !modal.classList.contains('hidden')) close();
             });
         });
     </script>

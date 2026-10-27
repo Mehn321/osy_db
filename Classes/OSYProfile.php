@@ -58,8 +58,15 @@ class OSYProfile
 
         $originalName = basename($file['name'] ?? '');
         $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
-        if (!in_array($ext, $this->allowedExtensions, true)) {
-            throw new Exception("Invalid file extension. Only JPG, PNG, GIF, and PDF are allowed.");
+        $allowedExtensions = $type === 'certification'
+            ? $this->allowedExtensions
+            : ['jpg', 'jpeg', 'png', 'gif'];
+        $allowedTypes = $type === 'certification'
+            ? $this->allowedTypes
+            : ['image/jpeg', 'image/png', 'image/gif'];
+        if (!in_array($ext, $allowedExtensions, true)) {
+            $allowedFormats = $type === 'certification' ? 'JPG, PNG, GIF, and PDF' : 'JPG, PNG, and GIF';
+            throw new Exception("Invalid file extension. Only {$allowedFormats} are allowed.");
         }
 
         $detectedMime = null;
@@ -75,8 +82,9 @@ class OSYProfile
         }
 
         // Validate file type based on server-detected content when possible
-        if (!in_array($detectedMime, $this->allowedTypes, true)) {
-            throw new Exception("Invalid file type. Only JPEG, PNG, GIF, and PDF are allowed.");
+        if (!in_array($detectedMime, $allowedTypes, true)) {
+            $allowedFormats = $type === 'certification' ? 'JPEG, PNG, GIF, and PDF' : 'JPEG, PNG, and GIF';
+            throw new Exception("Invalid file type. Only {$allowedFormats} are allowed.");
         }
 
         // Determine upload directory
@@ -242,6 +250,13 @@ class OSYProfile
 
         if (isset($filters['status']) && $filters['status'] != 'All Status') {
             $query .= " AND TRIM(p.status) = '" . $this->db->escape(trim($filters['status'])) . "'";
+        }
+
+        if (!empty($filters['verification_status'])) {
+            $verificationStatus = strtolower(trim((string) $filters['verification_status']));
+            if ($verificationStatus !== 'all verification') {
+                $query .= " AND LOWER(TRIM(p.verification_status)) = '" . $this->db->escape($verificationStatus) . "'";
+            }
         }
 
         if (isset($filters['search']) && !empty($filters['search'])) {

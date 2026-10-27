@@ -7,6 +7,8 @@ require_once __DIR__ . '/../Classes/Notification.php';
 require_once __DIR__ . '/../Classes/User.php';
 require_once __DIR__ . '/../Classes/Reference.php';
 require_once __DIR__ . '/../Classes/Cache.php';
+require_once __DIR__ . '/../Classes/SmsService.php';
+require_once __DIR__ . '/../Classes/EmailService.php';
 
 // Bug 8 fix: Youth verification is SK Chairman only — LYDO uses the full profiles admin panel
 requireLogin();
@@ -87,7 +89,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                             . ($remark ? ' Reason: ' . $remark : ' Please review and update your profile.');
                     }
 
-                    $notification->sendToUser($userId, $notifTitle, $notifBody, 'SK Chairman');
+                    $notification->sendToUser($userId, $notifTitle, $notifBody, 'System');
+                    if ($remark !== '') {
+                        $smsService = new SmsService($database);
+                        $emailService = new EmailService($database);
+                        if (!empty($profile['phone'])) {
+                            $smsResult = $smsService->send($profile['phone'], $notifTitle . ': ' . $remark);
+                            if (empty($smsResult['success'])) {
+                                error_log('Youth verification SMS failed: ' . ($smsResult['message'] ?? 'unknown error'));
+                            }
+                        }
+                        if (!empty($profile['email'])) {
+                            $emailResult = $emailService->send(
+                                $profile['email'],
+                                $notifTitle,
+                                '<p>' . htmlspecialchars($notifBody) . '</p>'
+                            );
+                            if (empty($emailResult['success'])) {
+                                error_log('Youth verification email failed: ' . ($emailResult['message'] ?? 'unknown error'));
+                            }
+                        }
+                    }
+
+                    if ($action === 'Rejected') {
+                        $database->execute("DELETE FROM osy_matches WHERE osy_id = ?", [$profileId], 'i');
+                        $database->execute("DELETE FROM osy_profiles WHERE id = ?", [$profileId], 'i');
+                        $database->execute("DELETE FROM users WHERE id = ?", [$userId], 'i');
+                    }
 
                     $actionLabel = $action === 'Verified' ? 'approved' : ($action === 'Rejected' ? 'rejected' : 'returned for correction');
                     $message = 'Youth profile has been ' . $actionLabel . '.';

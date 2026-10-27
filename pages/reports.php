@@ -7,7 +7,7 @@ if (!$user->isLoggedIn()) {
     header('Location: login.php');
     exit;
 }
-requireRole('lydo');
+requireRole(['lydo', 'sk_chairman']);
 
 $dateMode = $_GET['date_mode'] ?? ($_POST['date_mode'] ?? 'all_time');
 $dateMode = $dateMode === 'date_range' ? 'date_range' : 'all_time';

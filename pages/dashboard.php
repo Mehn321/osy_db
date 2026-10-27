@@ -7,6 +7,11 @@ if (!$user->isLoggedIn()) {
     exit;
 }
 
+if (($_SESSION['role'] ?? '') === 'youth' && ($_SESSION['status'] ?? '') === 'Action Required') {
+    header('Location: my-profile.php?edit=1');
+    exit;
+}
+
 require_once __DIR__ . '/../includes/header.php';
 
 $userRole     = $_SESSION['role'] ?? 'staff';
@@ -153,7 +158,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 <!-- ═══════════════ PROVIDER DASHBOARD SKELETON ═══════════════ -->
 <?php $isEmployer = ($userRole === 'employer'); ?>
 <div class="mb-10">
-    <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">Provider Dashboard</h2>
+    <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2"><?= $isEmployer ? 'Employer' : 'Training Provider' ?> Dashboard</h2>
     <p class="text-slate-600 dark:text-slate-400 font-medium">Manage your posted <?= $isEmployer ? 'job openings' : 'training programs' ?> and review applications.</p>
 </div>
 

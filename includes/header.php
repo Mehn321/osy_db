@@ -13,6 +13,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
     <link rel="icon" type="image/svg+xml" href="<?php echo $basePath; ?>/assets/images/logo.svg">
     <link rel="apple-touch-icon" href="<?php echo $basePath; ?>/assets/images/logo.svg">
     <meta name="csrf-token" content="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+    <meta name="form-nonce" content="<?php echo htmlspecialchars(getFormNonce()); ?>">
     <script src="<?php echo $basePath; ?>/assets/js/tailwind.js"></script>
     <script>
         tailwind.config = {
@@ -27,34 +28,18 @@ $basePath = $basePath === '/' ? '' : $basePath;
                     },
                     keyframes: {
                         blob: {
-                            '0%': {
-                                transform: 'translate(0px, 0px) scale(1)'
-                            },
-                            '33%': {
-                                transform: 'translate(30px, -50px) scale(1.1)'
-                            },
-                            '66%': {
-                                transform: 'translate(-20px, 20px) scale(0.9)'
-                            },
-                            '100%': {
-                                transform: 'translate(0px, 0px) scale(1)'
-                            },
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
                         },
                         shimmer: {
-                            from: {
-                                backgroundPosition: '200% 0'
-                            },
-                            to: {
-                                backgroundPosition: '-200% 0'
-                            },
+                            from: { backgroundPosition: '200% 0' },
+                            to: { backgroundPosition: '-200% 0' },
                         },
                         float: {
-                            '0%, 100%': {
-                                transform: 'translateY(0)'
-                            },
-                            '50%': {
-                                transform: 'translateY(-20px)'
-                            },
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
                         }
                     }
                 }
@@ -202,23 +187,28 @@ $basePath = $basePath === '/' ? '' : $basePath;
 
         <?php
         // Get dynamic user notification count
-        require_once __DIR__ . '/../Classes/Cache.php';
-        $headerCache = new Cache(30);
         $notifCount = 0;
         $messageCount = 0;
+        $headerProfileImage = '';
         try {
             if (isset($_SESSION['user_id'])) {
                 $uid = (int) $_SESSION['user_id'];
-                $notifCount = (int) $headerCache->remember("unread_notifs_user_$uid", function () use ($database, $uid) {
+                $notifCount = (int) (function () use ($database, $uid) {
                     $notification = new Notification($database);
                     return $notification->getUnreadCount($uid);
-                }, 30);
+                })();
+                $profileImage = $database->fetchOne(
+                    "SELECT image_path FROM osy_profiles WHERE created_by = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
+                    [$uid],
+                    'i'
+                );
+                $headerProfileImage = (string) ($profileImage['image_path'] ?? '');
             }
 
-            $messageCount = (int) $headerCache->remember("unread_msgs_admin", function () use ($database) {
+            $messageCount = (int) (function () use ($database) {
                 $msgResult = $database->fetchOne("SELECT COUNT(*) as cnt FROM messages WHERE recipient_type = 'admin' AND is_read = 0");
                 return $msgResult['cnt'] ?? 0;
-            }, 30);
+            })();
         } catch (Exception $e) {
             $notifCount = 0;
             $messageCount = 0;
@@ -232,7 +222,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
             <div class="flex items-center gap-3 px-2 py-4 mb-6">
                 <img src="<?php echo $basePath; ?>/assets/images/logo.svg" alt="Panaon KK logo" class="w-10 h-10 rounded-lg object-contain shadow-lg">
                 <div>
-                    <h1 class="font-bold text-white leading-tight text-lg">Panaon KK</h1>
+                    <h1 class="font-bold text-white leading-tight text-sm">Panaon KK</h1>
                     <p class="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-widest mt-1">Youth Registry</p>
                 </div>
             </div>
@@ -269,6 +259,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'My Barangay Youth',  'icon' => 'groups',             'path' => 'sk-barangay-youth.php'],
                         ['name' => 'Verify Youth',       'icon' => 'verified_user',      'path' => 'verify-youth.php'],
+                        ['name' => 'Reports',             'icon' => 'assessment',          'path' => 'reports.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'employer') {
@@ -276,7 +267,6 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'My Job Openings',    'icon' => 'work',               'path' => 'my-job-openings.php'],
                         ['name' => 'Skills Matching',    'icon' => 'psychology',         'path' => 'matching.php'],
-                        ['name' => 'Reports',            'icon' => 'bar_chart',          'path' => 'provider-reports.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'training_provider') {
@@ -284,7 +274,6 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'My Programs',        'icon' => 'school',             'path' => 'my-training-programs.php'],
                         ['name' => 'Program Applicants', 'icon' => 'groups',             'path' => 'opportunity-applications.php'],
-                        ['name' => 'Reports',            'icon' => 'bar_chart',          'path' => 'provider-reports.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'youth') {
@@ -361,7 +350,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         <span class="text-sm">Settings</span>
                     </a>
                 <?php endif; ?>
-                <a href="<?php echo $basePath; ?>/pages/logout.php" data-confirm="Are you sure you want to sign out of Panaon KK?" data-confirm-title="Sign out?" data-confirm-ok="Sign Out" data-confirm-logout data-csrf-token="<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>" class="flex items-center gap-3 px-3 py-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg hover:translate-x-1 transition-transform duration-200">
+                <a href="<?php echo $basePath; ?>/pages/logout.php" class="flex items-center gap-3 px-3 py-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg hover:translate-x-1 transition-transform duration-200">
                     <span class="material-symbols-outlined text-[20px]">logout</span>
                     <span class="text-sm">Logout</span>
                 </a>
@@ -394,8 +383,12 @@ $basePath = $basePath === '/' ? '' : $basePath;
                     <?php endif; ?>
                 </a>
                 <div class="flex items-center gap-3 border-l border-slate-200 dark:border-slate-700 pl-4">
-                    <a href="<?php echo $basePath; ?>/pages/<?php echo $profileHref; ?>" title="View profile" aria-label="View profile" class="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors">
-                        <span class="material-symbols-outlined text-blue-900 dark:text-blue-200">account_circle</span>
+                    <a href="<?php echo $basePath; ?>/pages/<?php echo $profileHref; ?>" title="View profile" aria-label="View profile" class="w-10 h-10 rounded-full overflow-hidden bg-blue-100 dark:bg-blue-900 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors">
+                        <?php if ($headerProfileImage): ?>
+                            <img src="<?php echo $basePath; ?>/<?php echo ltrim(htmlspecialchars($headerProfileImage), '/'); ?>" alt="Profile photo" class="w-full h-full object-cover">
+                        <?php else: ?>
+                            <span class="material-symbols-outlined text-blue-900 dark:text-blue-200">account_circle</span>
+                        <?php endif; ?>
                     </a>
                     <div class="text-sm hidden sm:block">
                         <p class="font-semibold text-slate-900 dark:text-white"><?php echo htmlspecialchars($_SESSION['fullname'] ?? 'User'); ?></p>
@@ -423,16 +416,25 @@ $basePath = $basePath === '/' ? '' : $basePath;
                 // CSRF Protection Helpers
                 function injectCsrfTokens() {
                     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                    const formNonce = document.querySelector('meta[name="form-nonce"]')?.getAttribute('content');
                     if (!csrfToken) return;
                     document.querySelectorAll('form[method="post"], form[method="POST"]').forEach(form => {
-                        let input = form.querySelector('input[name="csrf_token"]');
-                        if (!input) {
-                            input = document.createElement('input');
+                        if (!form.querySelector('input[name="csrf_token"]')) {
+                            const input = document.createElement('input');
                             input.type = 'hidden';
                             input.name = 'csrf_token';
+                            input.value = csrfToken;
                             form.appendChild(input);
                         }
-                        input.value = csrfToken;
+
+                        // Inject a server-generated form nonce to help prevent duplicates
+                        if (formNonce && !form.querySelector('input[name="form_nonce"]')) {
+                            const nonceInput = document.createElement('input');
+                            nonceInput.type = 'hidden';
+                            nonceInput.name = 'form_nonce';
+                            nonceInput.value = formNonce;
+                            form.appendChild(nonceInput);
+                        }
                     });
                 }
 
@@ -580,24 +582,20 @@ $basePath = $basePath === '/' ? '' : $basePath;
                             if (csrfToken) {
                                 options.headers = options.headers || {};
                                 if (options.headers instanceof Headers) {
-                                    options.headers.set('X-CSRF-Token', csrfToken);
+                                    if (!options.headers.has('X-CSRF-Token')) {
+                                        options.headers.append('X-CSRF-Token', csrfToken);
+                                    }
                                 } else if (Array.isArray(options.headers)) {
-                                    const csrfHeader = options.headers.find(h => h[0].toLowerCase() === 'x-csrf-token');
-                                    if (csrfHeader) {
-                                        csrfHeader[1] = csrfToken;
-                                    } else {
+                                    if (!options.headers.some(h => h[0].toLowerCase() === 'x-csrf-token')) {
                                         options.headers.push(['X-CSRF-Token', csrfToken]);
                                     }
                                 } else {
-                                    const csrfHeader = Object.keys(options.headers).find(key => key.toLowerCase() === 'x-csrf-token');
-                                    if (csrfHeader) {
-                                        options.headers[csrfHeader] = csrfToken;
-                                    } else {
+                                    if (!options.headers['X-CSRF-Token'] && !options.headers['x-csrf-token']) {
                                         options.headers['X-CSRF-Token'] = csrfToken;
                                     }
                                 }
-                                if (options.body instanceof FormData) {
-                                    options.body.set('csrf_token', csrfToken);
+                                if (options.body instanceof FormData && !options.body.has('csrf_token')) {
+                                    options.body.append('csrf_token', csrfToken);
                                 }
                             }
                         }
@@ -608,14 +606,6 @@ $basePath = $basePath === '/' ? '' : $basePath;
                 // Run on initial load
                 document.addEventListener('DOMContentLoaded', () => {
                     injectCsrfTokens();
-                    document.addEventListener('submit', (event) => {
-                        const form = event.target.closest('form');
-                        if (form && form.method.toLowerCase() === 'post') {
-                            injectCsrfTokens();
-                        }
-                    }, true);
-                    const csrfFormObserver = new MutationObserver(() => injectCsrfTokens());
-                    csrfFormObserver.observe(document.body, { childList: true, subtree: true });
 
                     // Initialize password toggles on initial page load
                     try {
@@ -859,12 +849,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                 });
 
                 window.addEventListener('popstate', (e) => {
-                    if (e.state && e.state.url) {
-                        navigateTo(e.state.url, false);
-                    } else {
-                        // Fallback for initial page load or non-SPA states
-                        location.reload();
-                    }
+                    navigateTo(window.location.href, false);
                 });
 
                 // Intercept Form Submissions

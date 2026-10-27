@@ -116,7 +116,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200">
                 Message
-                <textarea name="message" maxlength="5000" rows="3" required class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white" placeholder="Use {{name}}, {{opportunity}}, or {{provider}} for personalization."></textarea>
+                <textarea name="message" maxlength="5000" rows="3" required class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white" placeholder="Write the message exactly as recipients should receive it."></textarea>
             </label>
             <div class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-4 dark:border-slate-700">
                 <fieldset class="flex flex-wrap gap-5 text-sm text-slate-700 dark:text-slate-200">

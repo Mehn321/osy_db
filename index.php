@@ -385,15 +385,17 @@
                 <span
                     class="hero-title inline-block mb-4 px-4 py-1.5 rounded-full text-xs font-label font-bold uppercase tracking-widest glow-badge"
                     style="background:rgba(255,255,255,.12);color:#dce1ff;border:1px solid rgba(255,255,255,.2);">🇵🇭
-                    Panaon KK · Youth &amp; Skills</span>
+                    Youth &amp; Skills — Philippines</span>
                 <h1
-                    class="hero-title font-display font-black text-5xl sm:text-6xl md:text-7xl lg:text-8xl text-white tracking-tight mb-6 max-w-5xl drop-shadow-lg leading-tight">
-                    Youth Profiling<br><span
-                        style="background:linear-gradient(90deg,#a8b4ff,#d4aaff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">System</span>
+                    class="hero-title font-display font-black text-5xl md:text-6xl lg:text-7xl text-white tracking-tight mb-6 max-w-4xl drop-shadow-lg leading-tight">
+                    Bridge the Gap<br><span
+                        style="background:linear-gradient(90deg,#a8b4ff,#d4aaff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">to
+                        Your Future</span>
                 </h1>
                 <p class="hero-sub font-body text-lg md:text-xl max-w-2xl mb-12 font-medium drop-shadow"
                     style="color:rgba(220,225,255,.9);">
-                    Explore youth profiles and local pathways to job openings, vocational training, scholarships, and community opportunities.
+                    Connect Filipino youth with verified training, internships, and local job opportunities. Build
+                    skills. Find work. Grow together.
                 </p>
 
                 <div
@@ -429,25 +431,25 @@
             </div>
         </section>
 
-        <!-- COMMUNITY ROLES SECTION -->
+        <!-- TRUSTED BY SECTION -->
         <section class="w-full py-12 bg-surface border-b border-outline-variant/15">
             <div class="max-w-7xl mx-auto px-6 lg:px-12 text-center">
                 <p class="font-label font-bold uppercase tracking-widest text-on-surface-variant text-sm mb-8">
-                    Designed for local opportunity discovery
+                    Trusted by Community Partners
                 </p>
                 <div
                     class="flex flex-wrap justify-center items-center gap-8 md:gap-16 opacity-60 grayscale hover:grayscale-0 transition-all duration-500">
                     <div class="flex items-center gap-2 text-on-surface font-headline font-bold text-xl">
-                        <span class="material-symbols-outlined text-3xl">school</span> Young people
+                        <span class="material-symbols-outlined text-3xl">account_balance</span> Barangay Council
                     </div>
                     <div class="flex items-center gap-2 text-on-surface font-headline font-bold text-xl">
-                        <span class="material-symbols-outlined text-3xl">handshake</span> Employers
+                        <span class="material-symbols-outlined text-3xl">school</span> TESDA
                     </div>
                     <div class="flex items-center gap-2 text-on-surface font-headline font-bold text-xl">
-                        <span class="material-symbols-outlined text-3xl">menu_book</span> Training providers
+                        <span class="material-symbols-outlined text-3xl">storefront</span> Local Businesses
                     </div>
                     <div class="flex items-center gap-2 text-on-surface font-headline font-bold text-xl">
-                        <span class="material-symbols-outlined text-3xl">groups</span> Local administrators
+                        <span class="material-symbols-outlined text-3xl">groups</span> Youth Council
                     </div>
                 </div>
             </div>
