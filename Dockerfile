@@ -1,5 +1,8 @@
 FROM php:8.4-apache-bookworm
 
+# Use the official Composer binary to install PHP dependencies during the image build.
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
 # Install required system packages and PHP extensions
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -23,6 +26,9 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # Copy application files (we'll rely on volume mount for development, but good practice to copy)
 COPY . /var/www/html/
+
+# Install production dependencies, including minishlink/web-push.
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 
 # Expose port 80
 EXPOSE 80
