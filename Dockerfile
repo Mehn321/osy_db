@@ -2,6 +2,7 @@ FROM php:8.4-apache-bookworm
 
 # Install required system packages and PHP extensions
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
+    ca-certificates \
     libonig-dev \
     libzip-dev \
     zip \

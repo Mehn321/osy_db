@@ -21,7 +21,7 @@ services:
       - key: DB_SSL_CA
         value: config/ca.pem
       - key: DB_SSL_VERIFY_SERVER_CERT
-        value: "false"
+        value: "true"
       - key: GEMINI_API_KEY
         sync: false
       - key: SEMAPHORE_API_KEY
