@@ -12,6 +12,14 @@
         status.className = 'mt-2 text-xs ' + (isError ? 'text-red-600' : 'text-slate-500');
     }
 
+    function setButtonState(enabled) {
+        const enableButton = document.getElementById('pushEnableButton');
+        const disableButton = document.getElementById('pushDisableButton');
+        if (!enableButton || !disableButton) return;
+        enableButton.classList.toggle('hidden', enabled);
+        disableButton.classList.toggle('hidden', !enabled);
+    }
+
     function base64ToBytes(value) {
         const padding = '='.repeat((4 - value.length % 4) % 4);
         const normalized = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -56,6 +64,7 @@
             });
             const result = await response.json();
             if (!result.success) throw new Error(result.message || 'Unable to save push subscription.');
+            setButtonState(true);
             setStatus('Browser notifications are enabled.');
         } catch (error) {
             console.error('Push notification setup failed:', error);
@@ -68,6 +77,7 @@
             const registration = await navigator.serviceWorker.ready;
             const subscription = await registration.pushManager.getSubscription();
             if (!subscription) {
+                setButtonState(false);
                 setStatus('Browser notifications are already disabled.');
                 return;
             }
@@ -79,6 +89,7 @@
             const result = await response.json();
             if (!result.success) throw new Error(result.message || 'Unable to disable notifications.');
             await subscription.unsubscribe();
+            setButtonState(false);
             setStatus('Browser notifications are disabled.');
         } catch (error) {
             console.error('Push notification removal failed:', error);
@@ -88,4 +99,20 @@
 
     window.enablePushNotifications = enablePush;
     window.disablePushNotifications = disablePush;
+
+    async function initializePushControls() {
+        try {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+                setButtonState(false);
+                return;
+            }
+            const registration = await navigator.serviceWorker.ready;
+            setButtonState(Boolean(await registration.pushManager.getSubscription()));
+        } catch (error) {
+            console.warn('Unable to determine push notification state:', error);
+            setButtonState(false);
+        }
+    }
+
+    initializePushControls();
 })();

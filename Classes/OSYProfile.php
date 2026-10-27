@@ -26,7 +26,8 @@ class OSYProfile
 
     private function profileSelect(string $where = ''): string
     {
-        return "SELECT p.*, u.email AS email, u.phone AS phone
+        return "SELECT p.*, u.email AS email, u.phone AS phone,
+                       COALESCE(NULLIF(u.image_path, ''), NULLIF(p.image_path, '')) AS image_path
                 FROM {$this->table} p
                 LEFT JOIN users u ON u.id = p.created_by" . ($where !== '' ? " WHERE {$where}" : '');
     }

@@ -5,10 +5,10 @@
             <p id="pushNotificationStatus" class="mt-1 text-xs text-slate-600 dark:text-slate-300">Receive alerts even when the app is not open.</p>
         </div>
         <div class="flex shrink-0 gap-2">
-            <button type="button" onclick="enablePushNotifications()" class="rounded-xl bg-blue-900 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800">
+            <button id="pushEnableButton" type="button" onclick="enablePushNotifications()" class="rounded-xl bg-blue-900 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800">
                 Enable
             </button>
-            <button type="button" onclick="disablePushNotifications()" class="rounded-xl bg-white px-4 py-2 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+            <button id="pushDisableButton" type="button" onclick="disablePushNotifications()" class="hidden rounded-xl bg-white px-4 py-2 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                 Disable
             </button>
         </div>
