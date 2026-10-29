@@ -2,6 +2,9 @@
 $pageTitle = 'Reset Password';
 require_once __DIR__ . '/../init.php';
 
+$basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
+$basePath = $basePath === '/' ? '' : $basePath;
+
 // Ensure user is logged in
 if (!$user->isLoggedIn()) {
     $loginPage = function_exists('getLoginPageForRole') ? getLoginPageForRole() : 'youth-login.php';

@@ -246,7 +246,10 @@ if (
 ) {
     $isApi = (strpos($serverRequestUri, '/api/') !== false || strpos($serverPhpSelf, '/api/') !== false);
 
-    if ($currentPage !== 'password-reset.php' && $currentPage !== 'logout.php' && !$isApi) {
+    $isPasswordResetPage = $currentPage === 'password-reset.php' || $requestPage === 'password-reset.php';
+    $isLogoutPage = $currentPage === 'logout.php' || $requestPage === 'logout.php';
+
+    if (!$isPasswordResetPage && !$isLogoutPage && !$isApi) {
         $inPagesDir = (strpos($serverPhpSelf, '/pages/') !== false);
         if ($inPagesDir) {
             header('Location: password-reset.php');
