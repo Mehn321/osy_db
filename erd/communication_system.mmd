@@ -1,0 +1,207 @@
+%% Standalone Mermaid ER diagram: Communication And System
+%% Portrait layout. A, B, and C are grouped cross-file connectors.
+%% Cross-file connectors are grouped last to keep the portrait layout compact.
+erDiagram
+    direction LR
+
+    %% TABLES IN THIS SECTION
+    roles {
+        int id "PK"
+        varchar name "NOT NULL"
+    }
+    user_statuses {
+        int id "PK"
+        varchar name "NOT NULL"
+    }
+    provider_types {
+        int id "PK"
+        varchar name "NOT NULL"
+    }
+    users {
+        int id "PK"
+        varchar username "NOT NULL"
+        varchar email "NOT NULL"
+        varchar password "NOT NULL"
+        varchar fullname "NOT NULL"
+        int role_id "NOT NULL"
+        int status_id "NOT NULL"
+        int provider_type_id
+        int barangay_id
+        varchar provider_document_path
+        boolean temp_password_required "NOT NULL"
+        text approval_remark
+        varchar phone
+        varchar image_path
+        int created_by
+        datetime last_login
+        datetime created_at
+        datetime updated_at
+    }
+
+    messages {
+        int id "PK"
+        text message_body "NOT NULL"
+        boolean is_read "NOT NULL"
+        datetime created_at
+    }
+    message_participants {
+        int id "PK"
+        int message_id "NOT NULL"
+        varchar participant_type "NOT NULL"
+        int user_id
+        int youth_id
+        boolean is_sender "NOT NULL"
+    }
+    notification_types {
+        int id "PK"
+        varchar name "NOT NULL"
+    }
+    notification_statuses {
+        int id "PK"
+        varchar name "NOT NULL"
+    }
+    notifications {
+        int id "PK"
+        varchar title "NOT NULL"
+        text message "NOT NULL"
+        int notification_type_id "NOT NULL"
+        int notification_status_id "NOT NULL"
+        int created_by
+        datetime created_at
+    }
+    notification_users {
+        int notification_id "NOT NULL"
+        int user_id "NOT NULL"
+        boolean is_read "NOT NULL"
+        datetime read_at
+    }
+    notification_youth {
+        int notification_id "NOT NULL"
+        int youth_id "NOT NULL"
+        boolean is_read "NOT NULL"
+        datetime read_at
+    }
+    notification_templates {
+        int id "PK"
+        varchar name "NOT NULL"
+        varchar subject
+        text body "NOT NULL"
+        varchar delivery_type "NOT NULL"
+        boolean is_active "NOT NULL"
+        int created_by
+        datetime created_at
+        datetime updated_at
+    }
+    notification_groups {
+        int id "PK"
+        varchar name "NOT NULL"
+        int created_by "NOT NULL"
+        datetime created_at
+    }
+    notification_group_members {
+        int group_id "NOT NULL"
+        int youth_id "NOT NULL"
+    }
+    user_security_settings {
+        int user_id "PK"
+        boolean two_factor_enabled "NOT NULL"
+        boolean alert_email_enabled "NOT NULL"
+        datetime updated_at
+    }
+    user_password_history {
+        int id "PK"
+        int user_id "NOT NULL"
+        varchar password_hash "NOT NULL"
+        datetime created_at
+    }
+    user_2fa_codes {
+        int id "PK"
+        int user_id "NOT NULL"
+        varchar channel "NOT NULL"
+        varchar purpose "NOT NULL"
+        varchar otp_hash "NOT NULL"
+        datetime expires_at "NOT NULL"
+        int attempts "NOT NULL"
+        datetime consumed_at
+        datetime created_at
+    }
+    user_login_events {
+        int id "PK"
+        int user_id
+        varchar email
+        varchar login_result "NOT NULL"
+        varchar ip_address
+        text user_agent
+        datetime created_at
+    }
+    push_subscriptions {
+        int id "PK"
+        int user_id
+        int youth_id
+        text endpoint "NOT NULL"
+        text public_key
+        text auth_token
+        datetime created_at
+    }
+    system_settings {
+        int id "PK"
+        varchar setting_key "NOT NULL"
+        text setting_value
+        datetime updated_at
+    }
+    ai_usage_log {
+        int id "PK"
+        varchar endpoint "NOT NULL"
+        varchar model
+        int prompt_tokens
+        int response_tokens
+        int total_tokens
+        int http_status
+        boolean success
+        datetime created_at
+    }
+    audit_logs {
+        int id "PK"
+        int actor_id
+        varchar actor_role
+        varchar action "NOT NULL"
+        varchar target_type
+        int target_id
+        text metadata
+        datetime created_at
+    }
+
+    %% Relationships within this file
+    roles ||--o{ users : "assigns account role"
+    user_statuses ||--o{ users : "sets account status"
+    provider_types o|--o{ users : "classifies provider"
+    barangays o|--o{ users : "locates user"
+    messages ||--o{ message_participants : "has participants"
+    notification_types ||--o{ notifications : "classifies notification"
+    notification_statuses ||--o{ notifications : "sets notification status"
+    notifications ||--o{ notification_users : "targets users"
+    notifications ||--o{ notification_youth : "targets youth"
+    notification_groups ||--o{ notification_group_members : "contains youth members"
+
+    %% Grouped cross-file connector boxes
+    message_participants ||--o{ B : "youth communication"
+    messages ||--o{ C : "user communication"
+
+    %% Connector index: matching letter and relationship group in the other file
+    %% B continues in youth_users.mmd:
+    %% youth_profiles.id -> notification_youth.youth_id (youth relationship)
+    %% youth_profiles.id -> notification_group_members.youth_id (youth relationship)
+    %% youth_profiles.id -> message_participants.youth_id (youth relationship)
+    %% youth_profiles.id -> push_subscriptions.youth_id (youth relationship)
+    %% C continues in youth_users.mmd:
+    %% users.id -> notification_users.user_id (user relationship)
+    %% users.id -> user_security_settings.user_id (user relationship)
+    %% users.id -> user_password_history.user_id (user relationship)
+    %% users.id -> user_2fa_codes.user_id (user relationship)
+    %% users.id -> message_participants.user_id (user relationship)
+    %% users.id -> notifications.created_by (record creator)
+    %% users.id -> notification_templates.created_by (record creator)
+    %% users.id -> user_login_events.user_id (user relationship)
+    %% users.id -> push_subscriptions.user_id (user relationship)
+    %% users.id -> audit_logs.actor_id (audit actor)
+

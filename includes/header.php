@@ -255,7 +255,6 @@ $basePath = $basePath === '/' ? '' : $basePath;
                             'icon' => 'work',
                             'path' => '#',
                             'sub_items' => [
-                                ['name' => 'All Opportunities',  'path' => 'opportunities.php'],
                                 ['name' => 'Job Openings',       'path' => 'job-openings.php'],
                                 ['name' => 'Training Programs',  'path' => 'training-programs.php'],
                             ]

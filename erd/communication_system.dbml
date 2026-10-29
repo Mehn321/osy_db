@@ -1,0 +1,264 @@
+Project municipal_kk_profiling_communication_system {
+  database_type: "MySQL"
+  Note: "Communication and System Support. This is a standalone diagram section."
+}
+
+// Communication and System Support
+
+Table messages {
+  id int [pk, increment]
+  message_body text [not null]
+  is_read boolean [not null, default: false]
+  created_at datetime
+}
+
+Table message_participants {
+  id int [pk, increment]
+  message_id int [not null]
+  participant_type varchar(30) [not null]
+  user_id int
+  youth_id int
+  is_sender boolean [not null, default: false]
+
+  Indexes {
+    (message_id, participant_type, user_id, youth_id) [unique]
+    user_id
+    youth_id
+  }
+}
+
+Table notification_types {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table notification_statuses {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table notifications {
+  id int [pk, increment]
+  title varchar(255) [not null]
+  message text [not null]
+  notification_type_id int [not null]
+  notification_status_id int [not null]
+  created_by int
+  created_at datetime
+}
+
+Table notification_users {
+  notification_id int [not null]
+  user_id int [not null]
+  is_read boolean [not null, default: false]
+  read_at datetime
+
+  Indexes {
+    (notification_id, user_id) [pk]
+  }
+}
+
+Table notification_youth {
+  notification_id int [not null]
+  youth_id int [not null]
+  is_read boolean [not null, default: false]
+  read_at datetime
+
+  Indexes {
+    (notification_id, youth_id) [pk]
+  }
+}
+
+Table notification_templates {
+  id int [pk, increment]
+  name varchar(255) [not null, unique]
+  subject varchar(255)
+  body text [not null]
+  delivery_type varchar(30) [not null]
+  is_active boolean [not null, default: true]
+  created_by int
+  created_at datetime
+  updated_at datetime
+}
+
+Table notification_groups {
+  id int [pk, increment]
+  name varchar(255) [not null]
+  created_by int [not null]
+  created_at datetime
+}
+
+Table notification_group_members {
+  group_id int [not null]
+  youth_id int [not null]
+
+  Indexes {
+    (group_id, youth_id) [pk]
+  }
+}
+
+Table user_security_settings {
+  user_id int [pk]
+  two_factor_enabled boolean [not null, default: false]
+  alert_email_enabled boolean [not null, default: true]
+  updated_at datetime
+}
+
+Table user_password_history {
+  id int [pk, increment]
+  user_id int [not null]
+  password_hash varchar(255) [not null]
+  created_at datetime
+}
+
+Table user_2fa_codes {
+  id int [pk, increment]
+  user_id int [not null]
+  channel varchar(20) [not null]
+  purpose varchar(20) [not null]
+  otp_hash varchar(255) [not null]
+  expires_at datetime [not null]
+  attempts int [not null, default: 0]
+  consumed_at datetime
+  created_at datetime
+}
+
+Table user_login_events {
+  id int [pk, increment]
+  user_id int
+  email varchar(100)
+  login_result varchar(30) [not null]
+  ip_address varchar(45)
+  user_agent text
+  created_at datetime
+}
+
+Table push_subscriptions {
+  id int [pk, increment]
+  user_id int
+  youth_id int
+  endpoint text [not null]
+  public_key text
+  auth_token text
+  created_at datetime
+}
+
+Table system_settings {
+  id int [pk, increment]
+  setting_key varchar(100) [not null, unique]
+  setting_value text
+  updated_at datetime
+}
+
+Table ai_usage_log {
+  id int [pk, increment]
+  endpoint varchar(100) [not null]
+  model varchar(100)
+  prompt_tokens int
+  response_tokens int
+  total_tokens int
+  http_status int
+  success boolean
+  created_at datetime
+}
+
+Table audit_logs {
+  id int [pk, increment]
+  actor_id int
+  actor_role varchar(50)
+  action varchar(255) [not null]
+  target_type varchar(100)
+  target_id int
+  metadata text
+  created_at datetime
+}
+
+Table users {
+  id int [pk, increment]
+  username varchar(50) [not null, unique]
+  email varchar(100) [not null, unique]
+  password varchar(255) [not null]
+  fullname varchar(100) [not null]
+  role_id int [not null]
+  status_id int [not null]
+  provider_type_id int
+  barangay_id int
+  provider_document_path varchar(255)
+  temp_password_required boolean [not null, default: false]
+  approval_remark text
+  phone varchar(20)
+  image_path varchar(255)
+  created_by int
+  last_login datetime
+  created_at datetime
+  updated_at datetime
+
+  Indexes {
+    role_id
+    status_id
+    provider_type_id
+    barangay_id
+    created_by
+  }
+}
+
+Table youth_profiles {
+  id int [pk, increment]
+  profile_type_id int [not null]
+  first_name varchar(50) [not null]
+  middle_name varchar(50)
+  last_name varchar(50) [not null]
+  gender_id int
+  civil_status_id int
+  date_of_birth date
+  barangay_id int
+  education_level_id int
+  reason_for_not_in_school text
+  engagement_status varchar(100)
+  profile_status_id int [not null]
+  registration_status_id int [not null]
+  verification_status_id int [not null]
+  verification_remark text
+  consent_accepted boolean [not null, default: false]
+  approved_by int
+  approved_at datetime
+  created_by int
+  created_at datetime
+  updated_at datetime
+
+  Indexes {
+    profile_type_id
+    gender_id
+    civil_status_id
+    barangay_id
+    education_level_id
+    profile_status_id
+    registration_status_id
+    verification_status_id
+    approved_by
+    created_by
+  }
+}
+
+// Relationships within this section
+
+Ref: messages.id < message_participants.message_id
+Ref: notification_types.id < notifications.notification_type_id
+Ref: notification_statuses.id < notifications.notification_status_id
+Ref: notifications.id < notification_users.notification_id
+Ref: users.id < notification_users.user_id
+Ref: notifications.id < notification_youth.notification_id
+Ref: youth_profiles.id < notification_youth.youth_id
+Ref: notification_groups.id < notification_group_members.group_id
+Ref: youth_profiles.id < notification_group_members.youth_id
+Ref: users.id - user_security_settings.user_id
+Ref: users.id < user_password_history.user_id
+Ref: users.id < user_2fa_codes.user_id
+Ref: users.id ?< message_participants.user_id
+Ref: youth_profiles.id ?< message_participants.youth_id
+Ref: users.id ?< notifications.created_by
+Ref: users.id ?< notification_templates.created_by
+Ref: users.id ?< user_login_events.user_id
+Ref: users.id ?< push_subscriptions.user_id
+Ref: youth_profiles.id ?< push_subscriptions.youth_id
+Ref: users.id ?< audit_logs.actor_id

@@ -1,0 +1,432 @@
+﻿%% Mermaid ER diagram for the normalized Youth profiling system
+%% No background colors are used. Relationships use Mermaid crow's-foot notation.
+%% || = one, o| = zero-or-one, o{ = zero-or-many.
+erDiagram
+
+    %% YOUTH AND USERS
+    roles {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    user_statuses {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    provider_types {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    barangays {
+        int id PK
+        varchar name "NOT NULL"
+        boolean is_active "NOT NULL"
+        datetime created_at
+    }
+    profile_types {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    genders {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    civil_statuses {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    education_levels {
+        int id PK
+        varchar name "NOT NULL"
+        int sort_order "NOT NULL"
+        boolean is_active "NOT NULL"
+    }
+    profile_statuses {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    registration_statuses {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    verification_statuses {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    skills {
+        int id PK
+        varchar name "NOT NULL"
+        varchar category
+        boolean is_active "NOT NULL"
+    }
+    interests {
+        int id PK
+        varchar name "NOT NULL"
+        boolean is_active "NOT NULL"
+    }
+    government_id_types {
+        int id PK
+        varchar name "NOT NULL"
+        boolean is_active "NOT NULL"
+    }
+    users {
+        int id PK
+        varchar username "NOT NULL"
+        varchar email "NOT NULL"
+        varchar password "NOT NULL"
+        varchar fullname "NOT NULL"
+        int role_id "NOT NULL"
+        int status_id "NOT NULL"
+        int provider_type_id
+        int barangay_id
+        varchar provider_document_path
+        boolean temp_password_required "NOT NULL"
+        text approval_remark
+        varchar phone
+        varchar image_path
+        int created_by
+        datetime last_login
+        datetime created_at
+        datetime updated_at
+    }
+    youth_profiles {
+        int id PK
+        int profile_type_id "NOT NULL"
+        varchar first_name "NOT NULL"
+        varchar middle_name
+        varchar last_name "NOT NULL"
+        int gender_id
+        int civil_status_id
+        date date_of_birth
+        int barangay_id
+        int education_level_id
+        text reason_for_not_in_school
+        varchar engagement_status
+        int profile_status_id "NOT NULL"
+        int registration_status_id "NOT NULL"
+        int verification_status_id "NOT NULL"
+        text verification_remark
+        boolean consent_accepted "NOT NULL"
+        int approved_by
+        datetime approved_at
+        int created_by
+        datetime created_at
+        datetime updated_at
+    }
+    youth_contacts {
+        int youth_id PK
+        varchar email
+        varchar phone
+    }
+    youth_profile_images {
+        int id PK
+        int youth_id "NOT NULL"
+        varchar image_path "NOT NULL"
+        boolean is_primary "NOT NULL"
+        datetime created_at
+    }
+    youth_skills {
+        int youth_id "NOT NULL"
+        int skill_id "NOT NULL"
+        boolean is_primary "NOT NULL"
+        datetime created_at
+    }
+    youth_interests {
+        int youth_id "NOT NULL"
+        int interest_id "NOT NULL"
+        datetime created_at
+    }
+    youth_government_ids {
+        int id PK
+        int youth_id "NOT NULL"
+        int government_id_type_id "NOT NULL"
+        varchar id_number "NOT NULL"
+        varchar image_path
+        datetime verified_at
+        datetime created_at
+    }
+    youth_documents {
+        int id PK
+        int youth_id "NOT NULL"
+        varchar document_type "NOT NULL"
+        varchar document_path "NOT NULL"
+        datetime created_at
+    }
+    youth_barangay_transfers {
+        int id PK
+        int youth_id "NOT NULL"
+        int from_barangay_id
+        int to_barangay_id "NOT NULL"
+        varchar status "NOT NULL"
+        int requested_by
+        int approved_by
+        datetime created_at
+        datetime approved_at
+    }
+
+    %% OPPORTUNITIES AND MATCHING
+    opportunity_types {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    opportunity_statuses {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    opportunities {
+        int id PK
+        varchar title "NOT NULL"
+        int opportunity_type_id "NOT NULL"
+        varchar location
+        text description
+        int total_slots "NOT NULL"
+        date deadline
+        int opportunity_status_id "NOT NULL"
+        int provider_id
+        int created_by
+        datetime created_at
+        datetime updated_at
+    }
+    job_opportunity_details {
+        int opportunity_id PK
+        varchar compensation
+        varchar employment_type
+        varchar work_schedule
+        varchar experience_requirement
+        int experience_years
+    }
+    training_opportunity_details {
+        int opportunity_id PK
+        varchar training_provider
+        varchar duration
+        varchar modality
+        varchar certification
+        varchar course
+    }
+    scholarship_opportunity_details {
+        int opportunity_id PK
+        varchar coverage
+        text eligibility_criteria
+        varchar sponsoring_organization
+    }
+    opportunity_benefits {
+        int opportunity_id "NOT NULL"
+        varchar benefit "NOT NULL"
+    }
+    opportunity_skills {
+        int opportunity_id "NOT NULL"
+        int skill_id "NOT NULL"
+        int importance_level_id "NOT NULL"
+    }
+    skill_importance_levels {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    match_statuses {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    youth_matches {
+        int id PK
+        int youth_id "NOT NULL"
+        int opportunity_id "NOT NULL"
+        decimal match_score "NOT NULL"
+        boolean is_application "NOT NULL"
+        int match_status_id "NOT NULL"
+        text notes
+        text ai_insight
+        datetime created_at
+        datetime updated_at
+    }
+
+    %% COMMUNICATION AND SYSTEM
+    messages {
+        int id PK
+        text message_body "NOT NULL"
+        boolean is_read "NOT NULL"
+        datetime created_at
+    }
+    message_participants {
+        int id PK
+        int message_id "NOT NULL"
+        varchar participant_type "NOT NULL"
+        int user_id
+        int youth_id
+        boolean is_sender "NOT NULL"
+    }
+    notification_types {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    notification_statuses {
+        int id PK
+        varchar name "NOT NULL"
+    }
+    notifications {
+        int id PK
+        varchar title "NOT NULL"
+        text message "NOT NULL"
+        int notification_type_id "NOT NULL"
+        int notification_status_id "NOT NULL"
+        int created_by
+        datetime created_at
+    }
+    notification_users {
+        int notification_id "NOT NULL"
+        int user_id "NOT NULL"
+        boolean is_read "NOT NULL"
+        datetime read_at
+    }
+    notification_youth {
+        int notification_id "NOT NULL"
+        int youth_id "NOT NULL"
+        boolean is_read "NOT NULL"
+        datetime read_at
+    }
+    notification_templates {
+        int id PK
+        varchar name "NOT NULL"
+        varchar subject
+        text body "NOT NULL"
+        varchar delivery_type "NOT NULL"
+        boolean is_active "NOT NULL"
+        int created_by
+        datetime created_at
+        datetime updated_at
+    }
+    notification_groups {
+        int id PK
+        varchar name "NOT NULL"
+        int created_by "NOT NULL"
+        datetime created_at
+    }
+    notification_group_members {
+        int group_id "NOT NULL"
+        int youth_id "NOT NULL"
+    }
+    user_security_settings {
+        int user_id PK
+        boolean two_factor_enabled "NOT NULL"
+        boolean alert_email_enabled "NOT NULL"
+        datetime updated_at
+    }
+    user_password_history {
+        int id PK
+        int user_id "NOT NULL"
+        varchar password_hash "NOT NULL"
+        datetime created_at
+    }
+    user_2fa_codes {
+        int id PK
+        int user_id "NOT NULL"
+        varchar channel "NOT NULL"
+        varchar purpose "NOT NULL"
+        varchar otp_hash "NOT NULL"
+        datetime expires_at "NOT NULL"
+        int attempts "NOT NULL"
+        datetime consumed_at
+        datetime created_at
+    }
+    user_login_events {
+        int id PK
+        int user_id
+        varchar email
+        varchar login_result "NOT NULL"
+        varchar ip_address
+        text user_agent
+        datetime created_at
+    }
+    push_subscriptions {
+        int id PK
+        int user_id
+        int youth_id
+        text endpoint "NOT NULL"
+        text public_key
+        text auth_token
+        datetime created_at
+    }
+    system_settings {
+        int id PK
+        varchar setting_key "NOT NULL"
+        text setting_value
+        datetime updated_at
+    }
+    ai_usage_log {
+        int id PK
+        varchar endpoint "NOT NULL"
+        varchar model
+        int prompt_tokens
+        int response_tokens
+        int total_tokens
+        int http_status
+        boolean success
+        datetime created_at
+    }
+    audit_logs {
+        int id PK
+        int actor_id
+        varchar actor_role
+        varchar action "NOT NULL"
+        varchar target_type
+        int target_id
+        text metadata
+        datetime created_at
+    }
+    roles ||--o{ users : "id to role_id"
+    user_statuses ||--o{ users : "id to status_id"
+    profile_types ||--o{ youth_profiles : "id to profile_type_id"
+    profile_statuses ||--o{ youth_profiles : "id to profile_status_id"
+    registration_statuses ||--o{ youth_profiles : "id to registration_status_id"
+    verification_statuses ||--o{ youth_profiles : "id to verification_status_id"
+    youth_profiles ||--o| youth_contacts : "id to youth_id"
+    youth_profiles ||--o{ youth_profile_images : "id to youth_id"
+    youth_profiles ||--o{ youth_skills : "id to youth_id"
+    skills ||--o{ youth_skills : "id to skill_id"
+    youth_profiles ||--o{ youth_interests : "id to youth_id"
+    interests ||--o{ youth_interests : "id to interest_id"
+    youth_profiles ||--o{ youth_government_ids : "id to youth_id"
+    government_id_types ||--o{ youth_government_ids : "id to government_id_type_id"
+    youth_profiles ||--o{ youth_documents : "id to youth_id"
+    youth_profiles ||--o{ youth_barangay_transfers : "id to youth_id"
+    barangays ||--o{ youth_barangay_transfers : "id to to_barangay_id"
+    opportunity_types ||--o{ opportunities : "id to opportunity_type_id"
+    opportunity_statuses ||--o{ opportunities : "id to opportunity_status_id"
+    opportunities ||--o| job_opportunity_details : "id to opportunity_id"
+    opportunities ||--o| training_opportunity_details : "id to opportunity_id"
+    opportunities ||--o| scholarship_opportunity_details : "id to opportunity_id"
+    opportunities ||--o{ opportunity_benefits : "id to opportunity_id"
+    opportunities ||--o{ opportunity_skills : "id to opportunity_id"
+    skills ||--o{ opportunity_skills : "id to skill_id"
+    skill_importance_levels ||--o{ opportunity_skills : "id to importance_level_id"
+    youth_profiles ||--o{ youth_matches : "id to youth_id"
+    opportunities ||--o{ youth_matches : "id to opportunity_id"
+    match_statuses ||--o{ youth_matches : "id to match_status_id"
+    messages ||--o{ message_participants : "id to message_id"
+    notification_types ||--o{ notifications : "id to notification_type_id"
+    notification_statuses ||--o{ notifications : "id to notification_status_id"
+    notifications ||--o{ notification_users : "id to notification_id"
+    users ||--o{ notification_users : "id to user_id"
+    notifications ||--o{ notification_youth : "id to notification_id"
+    youth_profiles ||--o{ notification_youth : "id to youth_id"
+    notification_groups ||--o{ notification_group_members : "id to group_id"
+    youth_profiles ||--o{ notification_group_members : "id to youth_id"
+    users ||--o| user_security_settings : "id to user_id"
+    users ||--o{ user_password_history : "id to user_id"
+    users ||--o{ user_2fa_codes : "id to user_id"
+    provider_types o|--o{ users : "id to provider_type_id"
+    barangays o|--o{ users : "id to barangay_id"
+    genders o|--o{ youth_profiles : "id to gender_id"
+    civil_statuses o|--o{ youth_profiles : "id to civil_status_id"
+    barangays o|--o{ youth_profiles : "id to barangay_id"
+    education_levels o|--o{ youth_profiles : "id to education_level_id"
+    barangays o|--o{ youth_barangay_transfers : "id to from_barangay_id"
+    users o|--o{ opportunities : "id to provider_id"
+    users o|--o{ opportunities : "id to created_by"
+    users o|--o{ message_participants : "id to user_id"
+    youth_profiles o|--o{ message_participants : "id to youth_id"
+    users o|--o{ notifications : "id to created_by"
+    users o|--o{ notification_templates : "id to created_by"
+    users o|--o{ user_login_events : "id to user_id"
+    users o|--o{ push_subscriptions : "id to user_id"
+    youth_profiles o|--o{ push_subscriptions : "id to youth_id"
+    users o|--o{ audit_logs : "id to actor_id"
+

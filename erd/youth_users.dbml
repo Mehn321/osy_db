@@ -1,0 +1,250 @@
+Project municipal_kk_profiling_youth_users {
+  database_type: "MySQL"
+  Note: "Youth and User Management. This is a standalone diagram section."
+}
+
+// Youth and User Management
+
+Table roles {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table user_statuses {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table provider_types {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table barangays {
+  id int [pk, increment]
+  name varchar(100) [not null, unique]
+  is_active boolean [not null, default: true]
+  created_at datetime
+}
+
+Table profile_types {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table genders {
+  id int [pk, increment]
+  name varchar(30) [not null, unique]
+}
+
+Table civil_statuses {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table education_levels {
+  id int [pk, increment]
+  name varchar(100) [not null, unique]
+  sort_order int [not null, default: 0]
+  is_active boolean [not null, default: true]
+}
+
+Table profile_statuses {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table registration_statuses {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table verification_statuses {
+  id int [pk, increment]
+  name varchar(50) [not null, unique]
+}
+
+Table skills {
+  id int [pk, increment]
+  name varchar(100) [not null, unique]
+  category varchar(100)
+  is_active boolean [not null, default: true]
+}
+
+Table interests {
+  id int [pk, increment]
+  name varchar(100) [not null, unique]
+  is_active boolean [not null, default: true]
+}
+
+Table government_id_types {
+  id int [pk, increment]
+  name varchar(100) [not null, unique]
+  is_active boolean [not null, default: true]
+}
+
+Table users {
+  id int [pk, increment]
+  username varchar(50) [not null, unique]
+  email varchar(100) [not null, unique]
+  password varchar(255) [not null]
+  fullname varchar(100) [not null]
+  role_id int [not null]
+  status_id int [not null]
+  provider_type_id int
+  barangay_id int
+  provider_document_path varchar(255)
+  temp_password_required boolean [not null, default: false]
+  approval_remark text
+  phone varchar(20)
+  image_path varchar(255)
+  created_by int
+  last_login datetime
+  created_at datetime
+  updated_at datetime
+
+  Indexes {
+    role_id
+    status_id
+    provider_type_id
+    barangay_id
+    created_by
+  }
+}
+
+Table youth_profiles {
+  id int [pk, increment]
+  profile_type_id int [not null]
+  first_name varchar(50) [not null]
+  middle_name varchar(50)
+  last_name varchar(50) [not null]
+  gender_id int
+  civil_status_id int
+  date_of_birth date
+  barangay_id int
+  education_level_id int
+  reason_for_not_in_school text
+  engagement_status varchar(100)
+  profile_status_id int [not null]
+  registration_status_id int [not null]
+  verification_status_id int [not null]
+  verification_remark text
+  consent_accepted boolean [not null, default: false]
+  approved_by int
+  approved_at datetime
+  created_by int
+  created_at datetime
+  updated_at datetime
+
+  Indexes {
+    profile_type_id
+    gender_id
+    civil_status_id
+    barangay_id
+    education_level_id
+    profile_status_id
+    registration_status_id
+    verification_status_id
+    approved_by
+    created_by
+  }
+}
+
+Table youth_contacts {
+  youth_id int [pk]
+  email varchar(100)
+  phone varchar(20)
+}
+
+Table youth_profile_images {
+  id int [pk, increment]
+  youth_id int [not null]
+  image_path varchar(255) [not null]
+  is_primary boolean [not null, default: true]
+  created_at datetime
+}
+
+Table youth_skills {
+  youth_id int [not null]
+  skill_id int [not null]
+  is_primary boolean [not null, default: false]
+  created_at datetime
+
+  Indexes {
+    (youth_id, skill_id) [pk]
+    skill_id
+  }
+}
+
+Table youth_interests {
+  youth_id int [not null]
+  interest_id int [not null]
+  created_at datetime
+
+  Indexes {
+    (youth_id, interest_id) [pk]
+    interest_id
+  }
+}
+
+Table youth_government_ids {
+  id int [pk, increment]
+  youth_id int [not null]
+  government_id_type_id int [not null]
+  id_number varchar(100) [not null]
+  image_path varchar(255)
+  verified_at datetime
+  created_at datetime
+
+  Indexes {
+    (youth_id, government_id_type_id) [unique]
+    government_id_type_id
+  }
+}
+
+Table youth_documents {
+  id int [pk, increment]
+  youth_id int [not null]
+  document_type varchar(50) [not null]
+  document_path varchar(255) [not null]
+  created_at datetime
+}
+
+Table youth_barangay_transfers {
+  id int [pk, increment]
+  youth_id int [not null]
+  from_barangay_id int
+  to_barangay_id int [not null]
+  status varchar(30) [not null]
+  requested_by int
+  approved_by int
+  created_at datetime
+  approved_at datetime
+}
+
+// Relationships within this section
+
+Ref: roles.id < users.role_id
+Ref: user_statuses.id < users.status_id
+Ref: profile_types.id < youth_profiles.profile_type_id
+Ref: profile_statuses.id < youth_profiles.profile_status_id
+Ref: registration_statuses.id < youth_profiles.registration_status_id
+Ref: verification_statuses.id < youth_profiles.verification_status_id
+Ref: youth_profiles.id - youth_contacts.youth_id
+Ref: youth_profiles.id < youth_profile_images.youth_id
+Ref: youth_profiles.id < youth_skills.youth_id
+Ref: skills.id < youth_skills.skill_id
+Ref: youth_profiles.id < youth_interests.youth_id
+Ref: interests.id < youth_interests.interest_id
+Ref: youth_profiles.id < youth_government_ids.youth_id
+Ref: government_id_types.id < youth_government_ids.government_id_type_id
+Ref: youth_profiles.id < youth_documents.youth_id
+Ref: youth_profiles.id < youth_barangay_transfers.youth_id
+Ref: barangays.id < youth_barangay_transfers.to_barangay_id
+Ref: provider_types.id ?< users.provider_type_id
+Ref: barangays.id ?< users.barangay_id
+Ref: genders.id ?< youth_profiles.gender_id
+Ref: civil_statuses.id ?< youth_profiles.civil_status_id
+Ref: barangays.id ?< youth_profiles.barangay_id
+Ref: education_levels.id ?< youth_profiles.education_level_id
+Ref: barangays.id ?< youth_barangay_transfers.from_barangay_id

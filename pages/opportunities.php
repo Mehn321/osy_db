@@ -8,7 +8,7 @@ if (!$user->isLoggedIn()) {
     header('Location: login.php');
     exit;
 }
-requireRole(['lydo', 'employer', 'training_provider', 'youth']);
+requireRole(['employer', 'training_provider', 'youth']);
 
 require_once __DIR__ . '/../includes/header.php';
 

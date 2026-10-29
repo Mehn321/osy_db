@@ -1,0 +1,103 @@
+%% Standalone Mermaid ER diagram: Opportunities And Matching
+%% Portrait layout. A, B, and C are boxed visual connectors for grouped cross-file relationships.
+%% Cross-file connectors are grouped last to keep the portrait layout compact.
+erDiagram
+    direction LR
+
+    %% TABLES IN THIS SECTION
+    opportunity_types {
+        int id "PK"
+        varchar name "NOT NULL"
+    }
+    opportunity_statuses {
+        int id "PK"
+        varchar name "NOT NULL"
+    }
+    opportunities {
+        int id "PK"
+        varchar title "NOT NULL"
+        int opportunity_type_id "NOT NULL"
+        varchar location
+        text description
+        int total_slots "NOT NULL"
+        date deadline
+        int opportunity_status_id "NOT NULL"
+        int provider_id
+        int created_by
+        datetime created_at
+        datetime updated_at
+    }
+    job_opportunity_details {
+        int opportunity_id "PK"
+        varchar compensation
+        varchar employment_type
+        varchar work_schedule
+        varchar experience_requirement
+        int experience_years
+    }
+    training_opportunity_details {
+        int opportunity_id "PK"
+        varchar training_provider
+        varchar duration
+        varchar modality
+        varchar certification
+        varchar course
+    }
+    scholarship_opportunity_details {
+        int opportunity_id "PK"
+        varchar coverage
+        text eligibility_criteria
+        varchar sponsoring_organization
+    }
+    opportunity_benefits {
+        int opportunity_id "NOT NULL"
+        varchar benefit "NOT NULL"
+    }
+    opportunity_skills {
+        int opportunity_id "NOT NULL"
+        int skill_id "NOT NULL"
+        int importance_level_id "NOT NULL"
+    }
+    skill_importance_levels {
+        int id "PK"
+        varchar name "NOT NULL"
+    }
+    match_statuses {
+        int id "PK"
+        varchar name "NOT NULL"
+    }
+    youth_matches {
+        int id "PK"
+        int youth_id "NOT NULL"
+        int opportunity_id "NOT NULL"
+        decimal match_score "NOT NULL"
+        boolean is_application "NOT NULL"
+        int match_status_id "NOT NULL"
+        text notes
+        text ai_insight
+        datetime created_at
+        datetime updated_at
+    }
+
+    %% Relationships within this file
+    opportunity_types ||--o{ opportunities : "classifies opportunity"
+    opportunity_statuses ||--o{ opportunities : "sets opportunity status"
+    opportunities ||--o{ job_opportunity_details : "has job details"
+    opportunities ||--o{ training_opportunity_details : "has training details"
+    opportunities ||--o{ scholarship_opportunity_details : "has scholarship details"
+    opportunities ||--o{ opportunity_benefits : "offers benefits"
+    opportunities ||--o{ opportunity_skills : "requires skills"
+    skill_importance_levels ||--o{ opportunity_skills : "sets skill importance"
+    opportunities ||--o{ youth_matches : "has youth matches"
+    match_statuses ||--o{ youth_matches : "sets match status"
+
+    %% Grouped cross-file connector boxes
+    youth_matches ||--o{ A : "youth and opportunities"
+
+    %% Connector index: matching letter and relationship group in the other file
+    %% A continues in youth_users.mmd:
+    %% skills.id -> opportunity_skills.skill_id (required skill)
+    %% youth_profiles.id -> youth_matches.youth_id (youth relationship)
+    %% users.id -> opportunities.provider_id (opportunity provider) [communication_system.users]
+    %% users.id -> opportunities.created_by (record creator) [communication_system.users]
+
