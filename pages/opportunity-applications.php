@@ -298,7 +298,8 @@ require_once __DIR__ . '/../includes/header.php';
                     allApps = res.matches;
                     renderApps();
                 } else {
-                    document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-red-500">Failed to load data.</td></tr>`;
+                    const message = res.message || 'Failed to load data.';
+                    document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-red-500">${escapeHtml(message)}</td></tr>`;
                 }
             })
             .catch(() => {

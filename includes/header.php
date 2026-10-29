@@ -261,6 +261,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ],
                         ['name' => 'Notifications',      'icon' => 'campaign',           'path' => 'notifications.php'],
                         ['name' => 'Reports',            'icon' => 'assessment',         'path' => 'reports.php'],
+                        ['name' => 'Activity Logs',      'icon' => 'history',            'path' => 'logs.php'],
                         ['name' => 'SK Chairmen',        'icon' => 'supervisor_account', 'path' => 'manage-sk-chairmen.php'],
                         ['name' => 'Provider Approvals', 'icon' => 'how_to_reg',         'path' => 'provider-approvals.php'],
 

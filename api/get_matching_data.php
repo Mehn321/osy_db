@@ -38,8 +38,8 @@ try {
             $authorized = $database->fetchOne("SELECT id FROM opportunities WHERE id = ? LIMIT 1", [$oppId], 'i');
         } elseif (in_array($role, ['employer', 'training_provider'], true)) {
             $authorized = $database->fetchOne(
-                "SELECT o.id FROM opportunities o JOIN users u ON u.id = o.provider_id
-                 WHERE o.id = ? AND o.provider_id = ? AND u.status = 'Active' AND u.is_active = 1 LIMIT 1",
+                "SELECT id FROM opportunities
+                 WHERE id = ? AND provider_id = ? LIMIT 1",
                 [$oppId, (int) $userId],
                 'ii'
             );
@@ -147,5 +147,6 @@ try {
     echo json_encode(['success' => false, 'message' => 'Unauthorized role']);
 
 } catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => 'Error fetching matching data']);
+    error_log('Matching data request failed: ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'Error fetching matching data. Please try again.']);
 }

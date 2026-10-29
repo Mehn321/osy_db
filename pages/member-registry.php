@@ -13,7 +13,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status']) && i
     $userId = (int)$_POST['user_id'];
     $status = $_POST['status'] ?? '';
     if (!in_array($status, ['Active', 'Inactive'], true)) die('Invalid member status');
-    $database->query("UPDATE users SET status = ? WHERE id = ? AND role NOT IN ('lydo', 'youth')", [$status, $userId], 'si');
+    $database->execute(
+        "UPDATE users SET status = ? WHERE id = ? AND role NOT IN ('lydo', 'youth')",
+        [$status, $userId],
+        'si'
+    );
+    $auditLog->logAction(
+        (int) $_SESSION['user_id'],
+        (string) $_SESSION['role'],
+        'Updated member status to ' . $status,
+        'user',
+        $userId
+    );
     header('Location: ' . $_SERVER['REQUEST_URI']);
     exit;
 }
