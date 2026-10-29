@@ -117,8 +117,9 @@ try {
             $types .= "s";
         }
         if ($statusFilter !== 'All') {
+            $databaseStatus = $statusFilter === 'Inactive' ? 'Suspended' : $statusFilter;
             $query .= " AND status = ?";
-            $params[] = $statusFilter;
+            $params[] = $databaseStatus;
             $types .= 's';
         }
         if ($searchFilter !== '') {
@@ -153,6 +154,12 @@ try {
         $types .= "ii";
         
         $members = $database->fetchAll($query, $params, $types);
+        foreach ($members as &$member) {
+            if (($member['status'] ?? '') === 'Suspended') {
+                $member['status'] = 'Inactive';
+            }
+        }
+        unset($member);
         
         echo json_encode([
             'success' => true,

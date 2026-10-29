@@ -11,17 +11,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status']) && i
         die('Invalid CSRF token');
     }
     $userId = (int)$_POST['user_id'];
-    $status = $_POST['status'] ?? '';
-    if (!in_array($status, ['Active', 'Inactive'], true)) die('Invalid member status');
+    $requestedStatus = $_POST['status'] ?? '';
+    if (!in_array($requestedStatus, ['Active', 'Inactive'], true)) {
+        die('Invalid member status');
+    }
+    $status = $requestedStatus === 'Inactive' ? 'Suspended' : 'Active';
+    $isActive = $status === 'Active' ? 1 : 0;
     $database->execute(
-        "UPDATE users SET status = ? WHERE id = ? AND role NOT IN ('lydo', 'youth')",
-        [$status, $userId],
-        'si'
+        "UPDATE users SET status = ?, is_active = ? WHERE id = ? AND role NOT IN ('lydo', 'youth')",
+        [$status, $isActive, $userId],
+        'sii'
     );
     $auditLog->logAction(
         (int) $_SESSION['user_id'],
         (string) $_SESSION['role'],
-        'Updated member status to ' . $status,
+        'Updated member status to ' . $requestedStatus,
         'user',
         $userId
     );

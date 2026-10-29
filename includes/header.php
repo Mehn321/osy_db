@@ -250,15 +250,6 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'Youth Profiles',     'icon' => 'people',             'path' => 'profiles.php'],
                         ['name' => 'Member Registry',    'icon' => 'list_alt',           'path' => 'member-registry.php'],
-                        [
-                            'name' => 'Opportunities',
-                            'icon' => 'work',
-                            'path' => '#',
-                            'sub_items' => [
-                                ['name' => 'Job Openings',       'path' => 'job-openings.php'],
-                                ['name' => 'Training Programs',  'path' => 'training-programs.php'],
-                            ]
-                        ],
                         ['name' => 'Notifications',      'icon' => 'campaign',           'path' => 'notifications.php'],
                         ['name' => 'Reports',            'icon' => 'assessment',         'path' => 'reports.php'],
                         ['name' => 'Activity Logs',      'icon' => 'history',            'path' => 'logs.php'],

@@ -863,7 +863,7 @@ class User
 
             // Wrap the insert + password-history in a transaction so a failure
             // in either step does not leave the DB in a partial state.
-            $this->db->execute('START TRANSACTION');
+            $this->db->beginTransaction();
             try {
                 $query = "INSERT INTO users
                     (username, email, phone, password, fullname, role, is_active, status,
@@ -890,9 +890,9 @@ class User
                 $createdId = $this->db->lastInsertId();
                 $this->rememberPassword((int) $createdId, $hashedPassword);
 
-                $this->db->execute('COMMIT');
+                $this->db->commit();
             } catch (Exception $inner) {
-                $this->db->execute('ROLLBACK');
+                $this->db->rollback();
                 throw $inner;
             }
 
