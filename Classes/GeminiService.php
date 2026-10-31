@@ -56,6 +56,8 @@ class GeminiService
 
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 25);
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
         curl_setopt($ch, CURLOPT_HTTPHEADER, [
@@ -69,6 +71,7 @@ class GeminiService
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
+        $errorCode = curl_errno($ch);
 
         // Log usage regardless of outcome
         $promptTokens = 0;
@@ -109,7 +112,9 @@ class GeminiService
 
         if ($error) {
             error_log('Gemini API cURL Error: ' . $error);
-            $this->lastError = 'Unable to reach the Gemini API. Please try again later.';
+            $this->lastError = $errorCode === CURLE_OPERATION_TIMEDOUT
+                ? 'Gemini analysis timed out. Please try again.'
+                : 'Unable to reach the Gemini API. Please try again later.';
             return false;
         }
 

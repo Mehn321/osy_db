@@ -1,4 +1,4 @@
-FROM php:8.4-apache-bookworm
+FROM php:8.5-apache-trixie
 
 # Use the official Composer binary to install PHP dependencies during the image build.
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

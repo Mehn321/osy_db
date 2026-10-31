@@ -985,6 +985,8 @@ $minScore = $filters['min_score'];
             }
 
             const originalHtml = btn.innerHTML;
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 30000);
             btn.disabled = true;
             btn.innerHTML =
                 '<span class="material-symbols-outlined text-[18px] animate-spin">sync</span> Analyzing...';
@@ -995,6 +997,7 @@ $minScore = $filters['min_score'];
                     headers: {
                         'Content-Type': 'application/json'
                     },
+                    signal: controller.signal,
                     body: JSON.stringify({
                         match_id: matchId
                     })
@@ -1011,9 +1014,13 @@ $minScore = $filters['min_score'];
                     btn.innerHTML = originalHtml;
                 }
             } catch (e) {
-                customAlert('Network error. Could not reach AI service.', "Error", "error");
+                const message = e.name === 'AbortError' ?
+                    'AI analysis timed out. Please try again.' :
+                    'Network error. Could not reach AI service.';
+                customAlert(message, "Error", "error");
                 btn.innerHTML = originalHtml;
             } finally {
+                clearTimeout(timeoutId);
                 btn.disabled = false;
             }
         }
