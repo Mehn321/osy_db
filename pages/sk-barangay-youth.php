@@ -488,6 +488,11 @@ require_once __DIR__ . '/../includes/header.php';
                 } else {
                     pag.classList.add('hidden');
                 }
+            })
+            .catch(err => {
+                console.error('Failed to load registry:', err);
+                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-rose-500"><p class="font-medium">Unable to load youth registry. Please refresh.</p></td></tr>`;
+                document.getElementById('paginationContainer')?.classList.add('hidden');
             });
     }
     

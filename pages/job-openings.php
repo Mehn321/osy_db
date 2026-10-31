@@ -330,7 +330,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <script>
     var opportunitiesData = {};
-    const userRole = <?php echo json_encode($_SESSION['role']); ?>;
+    var userRole = <?php echo json_encode($_SESSION['role']); ?>;
 
     function renderJobCard(opp) {
         const statusCls = opp.status === 'Open' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
@@ -413,6 +413,15 @@ require_once __DIR__ . '/../includes/header.php';
                 }
                 
                 container.innerHTML = res.opportunities.map(renderJobCard).join('');
+            })
+            .catch(err => {
+                console.error('Failed to load job openings:', err);
+                loader.classList.add('hidden');
+                container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <span class="material-symbols-outlined text-5xl text-rose-400 mb-3">error</span>
+                    <p class="text-slate-600 font-semibold text-lg">Unable to load job openings</p>
+                    <button onclick="loadJobs()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition">Try Again</button>
+                </div>`;
             });
     }
 
@@ -427,7 +436,7 @@ require_once __DIR__ . '/../includes/header.php';
         var statusEl = document.getElementById('job_status');
         if (statusEl) statusEl.addEventListener('change', loadJobs);
         
-        const urlParams = new URLSearchParams(window.location.search);
+        var urlParams = new URLSearchParams(window.location.search);
         if (urlParams.get('create')) setTimeout(() => openCreateModal('Job Opening'), 500);
         if (urlParams.get('edit_id')) setTimeout(() => openEditModal(parseInt(urlParams.get('edit_id'))), 500);
         if (urlParams.get('view_id')) setTimeout(() => viewOpportunityDetail(parseInt(urlParams.get('view_id'))), 500);

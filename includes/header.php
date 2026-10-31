@@ -784,10 +784,18 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         if (oldScript.src) {
                             newScript.src = oldScript.src;
                         } else {
-                            newScript.textContent = oldScript.textContent;
+                            // Convert top-level const and let to var so SPA re-navigation
+                            // never triggers "Identifier 'xyz' has already been declared" SyntaxErrors.
+                            let code = oldScript.textContent;
+                            code = code.replace(/^(\s*)(const|let)\s+/gm, '$1var ');
+                            newScript.textContent = code;
                         }
 
-                        document.body.appendChild(newScript);
+                        try {
+                            document.body.appendChild(newScript);
+                        } catch (err) {
+                            console.error('SPA script execution error:', err);
+                        }
                     });
                 }
 
