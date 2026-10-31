@@ -665,6 +665,12 @@ $filters = [
             } else if (opp.application_status === 'Pending') {
                 buttons +=
                     `<button id="cancel-btn-${opp.id}" onclick="cancelApplication(${opp.id})" class="py-2 px-3 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base">cancel</span> Cancel Application</button>`;
+            } else if (opp.application_status === 'Hired') {
+                buttons +=
+                    `<div class="py-2 px-3 bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 rounded-lg text-sm font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-base">work</span> Hired</div>`;
+            } else if (opp.application_status === 'Fired') {
+                buttons +=
+                    `<div class="py-2 px-3 bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 rounded-lg text-sm font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-base">person_off</span> Fired</div>`;
             } else if (opp.application_status) {
                 buttons +=
                     `<div class="py-2 px-3 bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-not-allowed"><span class="material-symbols-outlined text-base">check_circle</span> Applied (${opp.application_status})</div>`;

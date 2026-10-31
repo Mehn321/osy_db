@@ -20,6 +20,19 @@
         disableButton.classList.toggle('hidden', !enabled);
     }
 
+    function setButtonsVisible(enable, disable) {
+        const enableButton = document.getElementById('pushEnableButton');
+        const disableButton = document.getElementById('pushDisableButton');
+        if (!enableButton || !disableButton) return;
+        enableButton.classList.toggle('hidden', !enable);
+        disableButton.classList.toggle('hidden', !disable);
+    }
+
+    function setControlsVisible(visible) {
+        const controls = document.getElementById('pushNotificationControls');
+        if (controls) controls.classList.toggle('hidden', !visible);
+    }
+
     function base64ToBytes(value) {
         const padding = '='.repeat((4 - value.length % 4) % 4);
         const normalized = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -40,12 +53,23 @@
 
     async function enablePush() {
         try {
+            if (!('Notification' in window)) {
+                throw new Error('This browser does not support notifications.');
+            }
+            if (Notification.permission === 'denied') {
+                setButtonsVisible(false, false);
+                setStatus('Notifications are blocked. Allow them for this site in your browser settings, then reload.', true);
+                return;
+            }
+
             const configResponse = await fetch(apiUrl('push_config.php'));
             const config = await configResponse.json();
             if (!config.enabled || !config.public_key) {
                 throw new Error('Push notifications are not configured on the server yet.');
             }
-            const permission = await Notification.requestPermission();
+            const permission = Notification.permission === 'granted'
+                ? 'granted'
+                : await Notification.requestPermission();
             if (permission !== 'granted') {
                 throw new Error('Browser notification permission was not granted.');
             }
@@ -101,15 +125,40 @@
     window.disablePushNotifications = disablePush;
 
     async function initializePushControls() {
+        const controls = document.getElementById('pushNotificationControls');
+        if (!controls) return;
+
         try {
-            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-                setButtonState(false);
+            if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+                setControlsVisible(false);
                 return;
             }
-            const registration = await navigator.serviceWorker.ready;
-            setButtonState(Boolean(await registration.pushManager.getSubscription()));
+
+            let subscription = null;
+            const registration = await navigator.serviceWorker.getRegistration((window.PANAON_PUSH_BASE || '') + '/');
+            if (registration) subscription = await registration.pushManager.getSubscription();
+
+            const permission = Notification.permission;
+            if (permission === 'granted' && !subscription) {
+                setControlsVisible(false);
+                return;
+            }
+
+            setControlsVisible(true);
+            if (permission === 'denied') {
+                setButtonsVisible(false, Boolean(subscription));
+                setStatus('Notifications are blocked. Allow them for this site in your browser settings, then reload.', true);
+            } else {
+                setButtonState(Boolean(subscription));
+                if (permission === 'granted' && subscription) {
+                    setStatus('Browser notifications are enabled.');
+                } else if (permission === 'granted') {
+                    setStatus('Browser permission is allowed. Enable alerts for this account.');
+                }
+            }
         } catch (error) {
             console.warn('Unable to determine push notification state:', error);
+            setControlsVisible(true);
             setButtonState(false);
         }
     }

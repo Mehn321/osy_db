@@ -59,12 +59,12 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div class="flex flex-wrap gap-3">
             <a href="<?= $isEmployer ? 'job-openings.php' : 'training-programs.php' ?>"
-               class="inline-flex items-center gap-2 px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                class="inline-flex items-center gap-2 px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
                 <span class="material-symbols-outlined text-base"><?= $isEmployer ? 'work' : 'school' ?></span>
                 My <?= $isEmployer ? 'Job Openings' : 'Programs' ?>
             </a>
             <a href="opportunity-applications.php"
-               class="inline-flex items-center gap-2 px-5 py-3 bg-blue-900 text-white rounded-xl font-semibold text-sm hover:bg-blue-800 transition-all shadow-lg shadow-blue-900/20">
+                class="inline-flex items-center gap-2 px-5 py-3 bg-blue-900 text-white rounded-xl font-semibold text-sm hover:bg-blue-800 transition-all shadow-lg shadow-blue-900/20">
                 <span class="material-symbols-outlined text-base">group</span>
                 View Applicants
             </a>
@@ -79,7 +79,7 @@ require_once __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <form method="GET" action="provider-reports.php" id="provider-report-filter-form"
-      class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 mb-8">
+    class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 mb-8">
     <div class="flex flex-col lg:flex-row lg:items-end gap-4">
         <div>
             <label for="provider-date-mode" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Date scope</label>
@@ -91,12 +91,12 @@ require_once __DIR__ . '/../includes/header.php';
         <div>
             <label for="provider-start-date" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Start date</label>
             <input type="date" name="start_date" id="provider-start-date" value="<?= htmlspecialchars($startDate) ?>"
-                   class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+                class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
         </div>
         <div>
             <label for="provider-end-date" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">End date</label>
             <input type="date" name="end_date" id="provider-end-date" value="<?= htmlspecialchars($endDate) ?>"
-                   class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+                class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
         </div>
         <div>
             <label for="provider-posting-status" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Posting status</label>
@@ -111,6 +111,8 @@ require_once __DIR__ . '/../includes/header.php';
             <select name="application_status" id="provider-application-status" class="w-full lg:w-48 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
                 <option value="All Applications" <?= $applicationStatus === 'All Applications' ? 'selected' : '' ?>>All applications</option>
                 <option value="Accepted" <?= $applicationStatus === 'Accepted' ? 'selected' : '' ?>>Accepted</option>
+                <option value="Hired" <?= $applicationStatus === 'Hired' ? 'selected' : '' ?>>Hired</option>
+                <option value="Fired" <?= $applicationStatus === 'Fired' ? 'selected' : '' ?>>Fired</option>
                 <option value="Pending" <?= $applicationStatus === 'Pending' ? 'selected' : '' ?>>Pending</option>
                 <option value="Rejected" <?= $applicationStatus === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
             </select>
@@ -131,7 +133,7 @@ require_once __DIR__ . '/../includes/header.php';
 <div id="reportsContent" class="hidden">
 
     <!-- ── Summary Cards ─────────────────────────────────────────────────────── -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-5 mb-10" id="summaryCards"></div>
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-5 mb-10" id="summaryCards"></div>
 
     <!-- ── Charts Row ────────────────────────────────────────────────────────── -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
@@ -184,6 +186,8 @@ require_once __DIR__ . '/../includes/header.php';
                             </th>
                             <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Total</th>
                             <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Accepted</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Hired</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Fired</th>
                             <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Pending</th>
                             <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Status</th>
                         </tr>
@@ -202,7 +206,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Latest 10 applications received across all your postings</p>
             </div>
             <a href="opportunity-applications.php"
-               class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline flex items-center gap-1">
+                class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline flex items-center gap-1">
                 View All <span class="material-symbols-outlined text-sm">arrow_forward</span>
             </a>
         </div>
@@ -264,7 +268,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Grand totals row at the bottom</li>
                 </ul>
                 <a id="downloadSummaryCsv" href="export-provider-report.php?type=summary"
-                   class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-400 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-amber-500/30">
+                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-400 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-amber-500/30">
                     <span class="material-symbols-outlined text-base">download</span>
                     Download Summary CSV
                 </a>
@@ -293,7 +297,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Application status, match score &amp; date applied</li>
                 </ul>
                 <a id="downloadApplicantsCsv" href="export-provider-report.php?type=applicants"
-                   class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-purple-600/30">
+                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-purple-600/30">
                     <span class="material-symbols-outlined text-base">download</span>
                     Download <?= $isEmployer ? 'Applicant' : 'Enrollee' ?> List CSV
                 </a>
@@ -316,75 +320,96 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <script>
-(function () {
-    const isEmployer = <?= $isEmployer ? 'true' : 'false' ?>;
-    const isDark     = () => document.documentElement.classList.contains('dark');
-    const textColor  = () => isDark() ? '#94a3b8' : '#64748b';
-    let charts = {};
-    const filterForm = document.getElementById('provider-report-filter-form');
-    const filterQuery = filterForm ? new URLSearchParams(new FormData(filterForm)).toString() : '';
-    const exportQuery = filterQuery ? '&' + filterQuery : '';
-    document.getElementById('downloadSummaryCsv').href = 'export-provider-report.php?type=summary' + exportQuery;
-    document.getElementById('downloadApplicantsCsv').href = 'export-provider-report.php?type=applicants' + exportQuery;
+    (function() {
+        const isEmployer = <?= $isEmployer ? 'true' : 'false' ?>;
+        const isDark = () => document.documentElement.classList.contains('dark');
+        const textColor = () => isDark() ? '#94a3b8' : '#64748b';
+        let charts = {};
+        const filterForm = document.getElementById('provider-report-filter-form');
+        const filterQuery = filterForm ? new URLSearchParams(new FormData(filterForm)).toString() : '';
+        const exportQuery = filterQuery ? '&' + filterQuery : '';
+        document.getElementById('downloadSummaryCsv').href = 'export-provider-report.php?type=summary' + exportQuery;
+        document.getElementById('downloadApplicantsCsv').href = 'export-provider-report.php?type=applicants' + exportQuery;
 
-    function fmt(d) {
-        return d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: '2-digit', year: 'numeric' }) : '—';
-    }
+        function fmt(d) {
+            return d ? new Date(d).toLocaleDateString('en-PH', {
+                month: 'short',
+                day: '2-digit',
+                year: 'numeric'
+            }) : '—';
+        }
 
-    function statusBadge(status) {
-        const map = {
-            'Accepted': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
-            'Rejected': 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400',
-            'Pending' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-        };
-        const cls = map[status] || 'bg-slate-100 text-slate-600';
-        return `<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold ${cls}">${status}</span>`;
-    }
+        function statusBadge(status) {
+            const map = {
+                'Accepted': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
+                'Hired': 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+                'Fired': 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400',
+                'Rejected': 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400',
+                'Pending': 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+            };
+            const cls = map[status] || 'bg-slate-100 text-slate-600';
+            return `<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold ${cls}">${status}</span>`;
+        }
 
-    function postingStatusBadge(status) {
-        return status === 'Open'
-            ? '<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">Open</span>'
-            : '<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400">Closed</span>';
-    }
+        function postingStatusBadge(status) {
+            return status === 'Open' ?
+                '<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">Open</span>' :
+                '<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400">Closed</span>';
+        }
 
-    function renderSummaryCards(s) {
-        const type = isEmployer ? 'Job Openings' : 'Programs';
-        const cards = [
-            {
-                label : 'Total Posted',
-                value : s.total_posted,
-                sub   : `${s.total_open} open · ${s.total_closed} closed`,
-                icon  : isEmployer ? 'work' : 'school',
-                color : 'bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-200',
-                valcls: 'text-blue-900 dark:text-blue-200',
-            },
-            {
-                label : 'Total Applications',
-                value : s.total_applications,
-                sub   : 'Received through the system',
-                icon  : 'how_to_reg',
-                color : 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
-                valcls: 'text-purple-700 dark:text-purple-300',
-            },
-            {
-                label : 'Accepted',
-                value : s.total_accepted,
-                sub   : `${s.acceptance_rate}% acceptance rate`,
-                icon  : 'check_circle',
-                color : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
-                valcls: 'text-emerald-700 dark:text-emerald-300',
-            },
-            {
-                label : 'Pending Review',
-                value : s.total_pending,
-                sub   : 'Awaiting your decision',
-                icon  : 'pending',
-                color : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
-                valcls: 'text-amber-600 dark:text-amber-300',
-            },
-        ];
+        function renderSummaryCards(s) {
+            const type = isEmployer ? 'Job Openings' : 'Programs';
+            const cards = [{
+                    label: 'Total Posted',
+                    value: s.total_posted,
+                    sub: `${s.total_open} open · ${s.total_closed} closed`,
+                    icon: isEmployer ? 'work' : 'school',
+                    color: 'bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-200',
+                    valcls: 'text-blue-900 dark:text-blue-200',
+                },
+                {
+                    label: 'Total Applications',
+                    value: s.total_applications,
+                    sub: 'Received through the system',
+                    icon: 'how_to_reg',
+                    color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
+                    valcls: 'text-purple-700 dark:text-purple-300',
+                },
+                {
+                    label: 'Accepted',
+                    value: s.total_accepted,
+                    sub: `${s.acceptance_rate}% acceptance rate`,
+                    icon: 'check_circle',
+                    color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+                    valcls: 'text-emerald-700 dark:text-emerald-300',
+                },
+                {
+                    label: 'Hired',
+                    value: s.total_hired,
+                    sub: 'Applicants hired',
+                    icon: 'work',
+                    color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+                    valcls: 'text-blue-700 dark:text-blue-300',
+                },
+                {
+                    label: 'Fired',
+                    value: s.total_fired,
+                    sub: 'Former hires',
+                    icon: 'person_off',
+                    color: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
+                    valcls: 'text-rose-700 dark:text-rose-300',
+                },
+                {
+                    label: 'Pending Review',
+                    value: s.total_pending,
+                    sub: 'Awaiting your decision',
+                    icon: 'pending',
+                    color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+                    valcls: 'text-amber-600 dark:text-amber-300',
+                },
+            ];
 
-        document.getElementById('summaryCards').innerHTML = cards.map(c => `
+            document.getElementById('summaryCards').innerHTML = cards.map(c => `
             <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start gap-4">
                 <div class="p-3 rounded-xl ${c.color} shrink-0">
                     <span class="material-symbols-outlined text-2xl">${c.icon}</span>
@@ -395,111 +420,243 @@ require_once __DIR__ . '/../includes/header.php';
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">${c.sub}</p>
                 </div>
             </div>`).join('');
-    }
-
-    function renderStatusDonut(statusDist) {
-        const el = document.getElementById('chartStatusDonut');
-        if (!el) return;
-        el.innerHTML = '';
-
-        if (!statusDist || statusDist.length === 0) {
-            el.innerHTML = '<div class="text-center text-slate-400 text-sm py-10">No application data yet</div>';
-            return;
         }
 
-        if (charts.statusDonut) charts.statusDonut.destroy();
+        function renderStatusDonut(statusDist) {
+            const el = document.getElementById('chartStatusDonut');
+            if (!el) return;
+            el.innerHTML = '';
 
-        const labels = statusDist.map(d => d.status);
-        const counts = statusDist.map(d => parseInt(d.count));
-        const colors = statusDist.map(d =>
-            d.status === 'Accepted' ? '#10b981' :
-            d.status === 'Rejected' ? '#f43f5e' :
-            '#f59e0b'
-        );
+            if (!statusDist || statusDist.length === 0) {
+                el.innerHTML = '<div class="text-center text-slate-400 text-sm py-10">No application data yet</div>';
+                return;
+            }
 
-        charts.statusDonut = new ApexCharts(el, {
-            series      : counts,
-            labels      : labels,
-            chart       : { type: 'donut', height: 220, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-            colors      : colors,
-            plotOptions : { pie: { donut: { size: '65%', labels: { show: true, name: { show: true, fontSize: '13px' }, value: { show: true, fontSize: '18px', fontWeight: 700 } } } } },
-            dataLabels  : { enabled: false },
-            legend      : { position: 'bottom', fontSize: '12px', markers: { radius: 10 }, itemMargin: { horizontal: 8, vertical: 4 } },
-            stroke      : { show: false },
-            theme       : { mode: isDark() ? 'dark' : 'light' },
-        });
-        charts.statusDonut.render();
-    }
+            if (charts.statusDonut) charts.statusDonut.destroy();
 
-    function renderMonthlyChart(monthly) {
-        const el = document.getElementById('chartMonthly');
-        if (!el) return;
-        el.innerHTML = '';
+            const labels = statusDist.map(d => d.status);
+            const counts = statusDist.map(d => parseInt(d.count));
+            const colors = statusDist.map(d =>
+                d.status === 'Accepted' ? '#10b981' :
+                d.status === 'Hired' ? '#2563eb' :
+                d.status === 'Fired' ? '#e11d48' :
+                d.status === 'Rejected' ? '#f43f5e' :
+                '#f59e0b'
+            );
 
-        if (!monthly || monthly.length === 0) {
-            el.innerHTML = '<div class="text-center text-slate-400 text-sm py-10">No monthly data yet</div>';
-            return;
+            charts.statusDonut = new ApexCharts(el, {
+                series: counts,
+                labels: labels,
+                chart: {
+                    type: 'donut',
+                    height: 220,
+                    fontFamily: 'Inter, sans-serif',
+                    background: 'transparent'
+                },
+                colors: colors,
+                plotOptions: {
+                    pie: {
+                        donut: {
+                            size: '65%',
+                            labels: {
+                                show: true,
+                                name: {
+                                    show: true,
+                                    fontSize: '13px'
+                                },
+                                value: {
+                                    show: true,
+                                    fontSize: '18px',
+                                    fontWeight: 700
+                                }
+                            }
+                        }
+                    }
+                },
+                dataLabels: {
+                    enabled: false
+                },
+                legend: {
+                    position: 'bottom',
+                    fontSize: '12px',
+                    markers: {
+                        radius: 10
+                    },
+                    itemMargin: {
+                        horizontal: 8,
+                        vertical: 4
+                    }
+                },
+                stroke: {
+                    show: false
+                },
+                theme: {
+                    mode: isDark() ? 'dark' : 'light'
+                },
+            });
+            charts.statusDonut.render();
         }
 
-        if (charts.monthly) charts.monthly.destroy();
+        function renderMonthlyChart(monthly) {
+            const el = document.getElementById('chartMonthly');
+            if (!el) return;
+            el.innerHTML = '';
 
-        charts.monthly = new ApexCharts(el, {
-            series     : [{ name: 'Applications', data: monthly.map(m => parseInt(m.count)) }],
-            chart      : { type: 'area', height: 230, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-            colors     : ['#1e3a8a'],
-            fill       : { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.02, stops: [0, 90, 100] } },
-            dataLabels : { enabled: false },
-            stroke     : { curve: 'smooth', width: 3 },
-            xaxis      : { categories: monthly.map(m => m.month), labels: { style: { colors: textColor(), fontSize: '11px', fontWeight: 600 } } },
-            yaxis      : { labels: { style: { colors: textColor(), fontSize: '11px' } }, tickAmount: 4, min: 0 },
-            grid       : { borderColor: isDark() ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
-            tooltip    : { theme: isDark() ? 'dark' : 'light' },
-            theme      : { mode: isDark() ? 'dark' : 'light' },
-        });
-        charts.monthly.render();
-    }
+            if (!monthly || monthly.length === 0) {
+                el.innerHTML = '<div class="text-center text-slate-400 text-sm py-10">No monthly data yet</div>';
+                return;
+            }
 
-    function renderSkillsChart(topSkills) {
-        const el = document.getElementById('chartSkills');
-        if (!el) return;
-        el.innerHTML = '';
+            if (charts.monthly) charts.monthly.destroy();
 
-        if (!topSkills || topSkills.length === 0) {
-            el.innerHTML = '<div class="text-center text-slate-400 text-sm py-10">No skill data yet</div>';
-            return;
+            charts.monthly = new ApexCharts(el, {
+                series: [{
+                    name: 'Applications',
+                    data: monthly.map(m => parseInt(m.count))
+                }],
+                chart: {
+                    type: 'area',
+                    height: 230,
+                    toolbar: {
+                        show: false
+                    },
+                    fontFamily: 'Inter, sans-serif',
+                    background: 'transparent'
+                },
+                colors: ['#1e3a8a'],
+                fill: {
+                    type: 'gradient',
+                    gradient: {
+                        shadeIntensity: 1,
+                        opacityFrom: 0.35,
+                        opacityTo: 0.02,
+                        stops: [0, 90, 100]
+                    }
+                },
+                dataLabels: {
+                    enabled: false
+                },
+                stroke: {
+                    curve: 'smooth',
+                    width: 3
+                },
+                xaxis: {
+                    categories: monthly.map(m => m.month),
+                    labels: {
+                        style: {
+                            colors: textColor(),
+                            fontSize: '11px',
+                            fontWeight: 600
+                        }
+                    }
+                },
+                yaxis: {
+                    labels: {
+                        style: {
+                            colors: textColor(),
+                            fontSize: '11px'
+                        }
+                    },
+                    tickAmount: 4,
+                    min: 0
+                },
+                grid: {
+                    borderColor: isDark() ? '#334155' : '#e2e8f0',
+                    strokeDashArray: 4
+                },
+                tooltip: {
+                    theme: isDark() ? 'dark' : 'light'
+                },
+                theme: {
+                    mode: isDark() ? 'dark' : 'light'
+                },
+            });
+            charts.monthly.render();
         }
 
-        if (charts.skills) charts.skills.destroy();
+        function renderSkillsChart(topSkills) {
+            const el = document.getElementById('chartSkills');
+            if (!el) return;
+            el.innerHTML = '';
 
-        const labels = topSkills.map(s => s.skill.length > 18 ? s.skill.slice(0, 16) + '…' : s.skill);
-        const counts = topSkills.map(s => parseInt(s.count));
+            if (!topSkills || topSkills.length === 0) {
+                el.innerHTML = '<div class="text-center text-slate-400 text-sm py-10">No skill data yet</div>';
+                return;
+            }
 
-        charts.skills = new ApexCharts(el, {
-            series       : [{ name: 'Applicants', data: counts }],
-            chart        : { type: 'bar', height: 230, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-            colors       : ['#7c3aed'],
-            plotOptions  : { bar: { borderRadius: 5, horizontal: true, barHeight: '55%' } },
-            dataLabels   : { enabled: false },
-            xaxis        : { labels: { style: { colors: textColor(), fontSize: '11px' } } },
-            yaxis        : { categories: labels, labels: { style: { colors: textColor(), fontSize: '11px', fontWeight: 600 } } },
-            grid         : { borderColor: isDark() ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
-            tooltip      : { theme: isDark() ? 'dark' : 'light' },
-            theme        : { mode: isDark() ? 'dark' : 'light' },
-        });
-        charts.skills.render();
-    }
+            if (charts.skills) charts.skills.destroy();
 
-    function renderPerPosting(perPosting) {
-        const tbody = document.getElementById('perPostingBody');
-        if (!perPosting || perPosting.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" class="px-5 py-12 text-center text-slate-500 dark:text-slate-400">
+            const labels = topSkills.map(s => s.skill.length > 18 ? s.skill.slice(0, 16) + '…' : s.skill);
+            const counts = topSkills.map(s => parseInt(s.count));
+
+            charts.skills = new ApexCharts(el, {
+                series: [{
+                    name: 'Applicants',
+                    data: counts
+                }],
+                chart: {
+                    type: 'bar',
+                    height: 230,
+                    toolbar: {
+                        show: false
+                    },
+                    fontFamily: 'Inter, sans-serif',
+                    background: 'transparent'
+                },
+                colors: ['#7c3aed'],
+                plotOptions: {
+                    bar: {
+                        borderRadius: 5,
+                        horizontal: true,
+                        barHeight: '55%'
+                    }
+                },
+                dataLabels: {
+                    enabled: false
+                },
+                xaxis: {
+                    labels: {
+                        style: {
+                            colors: textColor(),
+                            fontSize: '11px'
+                        }
+                    }
+                },
+                yaxis: {
+                    categories: labels,
+                    labels: {
+                        style: {
+                            colors: textColor(),
+                            fontSize: '11px',
+                            fontWeight: 600
+                        }
+                    }
+                },
+                grid: {
+                    borderColor: isDark() ? '#334155' : '#e2e8f0',
+                    strokeDashArray: 4
+                },
+                tooltip: {
+                    theme: isDark() ? 'dark' : 'light'
+                },
+                theme: {
+                    mode: isDark() ? 'dark' : 'light'
+                },
+            });
+            charts.skills.render();
+        }
+
+        function renderPerPosting(perPosting) {
+            const tbody = document.getElementById('perPostingBody');
+            if (!perPosting || perPosting.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-12 text-center text-slate-500 dark:text-slate-400">
                 <span class="material-symbols-outlined text-4xl opacity-20 block mb-2">${isEmployer ? 'work_off' : 'school'}</span>
                 No postings found yet.
             </td></tr>`;
-            return;
-        }
+                return;
+            }
 
-        tbody.innerHTML = perPosting.map(p => `
+            tbody.innerHTML = perPosting.map(p => `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors">
                 <td class="px-5 py-3">
                     <p class="font-semibold text-slate-900 dark:text-white text-sm leading-snug line-clamp-2">${p.title}</p>
@@ -512,20 +669,26 @@ require_once __DIR__ . '/../includes/header.php';
                     <span class="font-bold text-emerald-600 dark:text-emerald-400">${p.accepted}</span>
                 </td>
                 <td class="px-4 py-3 text-center">
+                    <span class="font-bold text-blue-600 dark:text-blue-400">${p.hired}</span>
+                </td>
+                <td class="px-4 py-3 text-center">
+                    <span class="font-bold text-rose-600 dark:text-rose-400">${p.fired}</span>
+                </td>
+                <td class="px-4 py-3 text-center">
                     <span class="font-bold text-amber-600 dark:text-amber-400">${p.pending}</span>
                 </td>
                 <td class="px-4 py-3 text-center">${postingStatusBadge(p.status)}</td>
             </tr>`).join('');
-    }
-
-    function renderRecentApps(recentApps) {
-        const tbody = document.getElementById('recentAppsBody');
-        if (!recentApps || recentApps.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500 dark:text-slate-400">No applications received yet.</td></tr>';
-            return;
         }
 
-        tbody.innerHTML = recentApps.map(a => `
+        function renderRecentApps(recentApps) {
+            const tbody = document.getElementById('recentAppsBody');
+            if (!recentApps || recentApps.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500 dark:text-slate-400">No applications received yet.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = recentApps.map(a => `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors">
                 <td class="px-6 py-4">
                     <p class="font-semibold text-slate-900 dark:text-white text-sm">${a.applicant_name}</p>
@@ -537,52 +700,59 @@ require_once __DIR__ . '/../includes/header.php';
                 <td class="px-6 py-4">${statusBadge(a.status)}</td>
                 <td class="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">${fmt(a.created_at)}</td>
             </tr>`).join('');
-    }
+        }
 
-    // ── Fetch ─────────────────────────────────────────────────────────────────
-    fetch('../api/get_provider_reports_data.php' + (filterQuery ? '?' + filterQuery : ''))
-        .then(r => r.json())
-        .then(res => {
-            document.getElementById('reportsLoading').classList.add('hidden');
+        // ── Fetch ─────────────────────────────────────────────────────────────────
+        fetch('../api/get_provider_reports_data.php' + (filterQuery ? '?' + filterQuery : ''))
+            .then(r => r.json())
+            .then(res => {
+                document.getElementById('reportsLoading').classList.add('hidden');
 
-            if (!res.success || !res.data) {
+                if (!res.success || !res.data) {
+                    document.getElementById('reportsError').classList.remove('hidden');
+                    return;
+                }
+
+                const d = res.data;
+                document.getElementById('reportsContent').classList.remove('hidden');
+
+                renderSummaryCards(d.summary);
+                renderStatusDonut(d.status_dist);
+                renderMonthlyChart(d.monthly);
+                renderSkillsChart(d.top_skills);
+                renderPerPosting(d.per_posting);
+                renderRecentApps(d.recent_apps);
+            })
+            .catch(error => {
+                console.error('Unable to load provider reports.', error);
+                document.getElementById('reportsLoading').classList.add('hidden');
                 document.getElementById('reportsError').classList.remove('hidden');
-                return;
-            }
-
-            const d = res.data;
-            document.getElementById('reportsContent').classList.remove('hidden');
-
-            renderSummaryCards(d.summary);
-            renderStatusDonut(d.status_dist);
-            renderMonthlyChart(d.monthly);
-            renderSkillsChart(d.top_skills);
-            renderPerPosting(d.per_posting);
-            renderRecentApps(d.recent_apps);
-        })
-        .catch(error => {
-            console.error('Unable to load provider reports.', error);
-            document.getElementById('reportsLoading').classList.add('hidden');
-            document.getElementById('reportsError').classList.remove('hidden');
-        });
-})();
+            });
+    })();
 </script>
 
 <style>
-.skeleton-pulse {
-    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
-    background-size: 200% 100%;
-    animation: skeleton-shimmer 1.4s ease-in-out infinite;
-    display: block;
-}
-.dark .skeleton-pulse {
-    background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
-    background-size: 200% 100%;
-}
-@keyframes skeleton-shimmer {
-    0%   { background-position: 200% 0 }
-    100% { background-position: -200% 0 }
-}
+    .skeleton-pulse {
+        background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+        background-size: 200% 100%;
+        animation: skeleton-shimmer 1.4s ease-in-out infinite;
+        display: block;
+    }
+
+    .dark .skeleton-pulse {
+        background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+        background-size: 200% 100%;
+    }
+
+    @keyframes skeleton-shimmer {
+        0% {
+            background-position: 200% 0
+        }
+
+        100% {
+            background-position: -200% 0
+        }
+    }
 </style>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -167,7 +167,7 @@
               `osy_id` int(11) NOT NULL,
               `opportunity_id` int(11) NOT NULL,
               `match_score` int(3) DEFAULT 0,
-              `status` enum('Pending','Accepted','Rejected','In Progress','Completed') DEFAULT 'Pending',
+              `status` enum('Pending','Accepted','Rejected','In Progress','Completed','Hired','Fired') DEFAULT 'Pending',
               `notes` text DEFAULT NULL,
               `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
               `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

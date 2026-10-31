@@ -18,13 +18,30 @@ $messageType = '';
 // Fake data to prevent PHP warnings and bypass checks during initial load
 $profile = [
     'id' => $profile_id,
-    'first_name' => '', 'last_name' => '', 'middle_name' => '',
-    'profile_type' => 'OSY', 'status' => '', 'age' => 0, 'gender' => '',
-    'email' => '', 'phone' => '', 'suffix' => '', 'civil_status' => '',
-    'date_of_birth' => '', 'govt_id_type' => '', 'education_level' => '',
-    'occupation' => '', 'primary_skill' => '', 'skills' => '', 'interests' => '',
-    'purok' => '', 'address' => '', 'barangay' => $_SESSION['role'] === 'sk_chairman' ? $_SESSION['barangay'] : '',
-    'reason_for_not_in_school' => '', 'image_path' => '', 'created_at' => date('Y-m-d')
+    'first_name' => '',
+    'last_name' => '',
+    'middle_name' => '',
+    'profile_type' => 'OSY',
+    'status' => '',
+    'age' => 0,
+    'gender' => '',
+    'email' => '',
+    'phone' => '',
+    'suffix' => '',
+    'civil_status' => '',
+    'date_of_birth' => '',
+    'govt_id_type' => '',
+    'education_level' => '',
+    'occupation' => '',
+    'primary_skill' => '',
+    'skills' => '',
+    'interests' => '',
+    'purok' => '',
+    'address' => '',
+    'barangay' => $_SESSION['role'] === 'sk_chairman' ? $_SESSION['barangay'] : '',
+    'reason_for_not_in_school' => '',
+    'image_path' => '',
+    'created_at' => date('Y-m-d')
 ];
 
 // Handle delete (Restricted to LYDO only)
@@ -51,7 +68,7 @@ $matches = [];
 <div id="skeleton-container" class="animate-pulse">
     <!-- Breadcrumb Skeleton -->
     <div class="h-6 bg-slate-200 dark:bg-slate-700 rounded w-1/3 mb-6"></div>
-    
+
     <!-- Profile Header Skeleton -->
     <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 mb-8">
         <div class="flex flex-col md:flex-row items-start gap-8">
@@ -252,140 +269,150 @@ $matches = [];
 </div>
 
 <script>
-(function() {
-    var profileId = <?php echo $profile_id; ?>;
-    
-    function escapeHtml(unsafe) {
-        if (unsafe == null) return '';
-        return (unsafe + '')
-             .replace(/&/g, "&amp;")
-             .replace(/</g, "&lt;")
-             .replace(/>/g, "&gt;")
-             .replace(/"/g, "&quot;")
-             .replace(/'/g, "&#039;");
-    }
+    (function() {
+        var profileId = <?php echo $profile_id; ?>;
 
-    fetch('../api/get_profile_detail.php?id=' + profileId)
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-            if (data.error) {
-                window.location.href = 'profiles.php?error=' + encodeURIComponent(data.error);
-                return;
-            }
-            
-            var profile = data.profile;
-            var matches = data.matches;
-            
-            var fullName = profile.first_name + ' ' + (profile.middle_name ? profile.middle_name + ' ' : '') + profile.last_name;
-            
-            document.getElementById('breadcrumb-name').innerText = fullName;
-            document.getElementById('profile-full-name').innerText = fullName;
-            
-            var profileTypeEl = document.getElementById('profile-type');
-            profileTypeEl.innerText = profile.profile_type;
-            profileTypeEl.className = 'text-xs font-semibold px-2 py-1 rounded-md ' + (profile.profile_type === 'OSY' ? 'bg-orange-100 text-orange-900' : 'bg-green-100 text-green-900');
-            
-            var statusEl = document.getElementById('profile-status');
-            statusEl.innerText = profile.status;
-            var statusClass = 'inline-flex px-4 py-2 rounded-lg font-semibold text-sm ';
-            if (profile.status == 'Active') statusClass += 'bg-green-100 text-green-900';
-            else if (profile.status == 'Employed') statusClass += 'bg-blue-100 text-blue-900';
-            else if (profile.status == 'In Training') statusClass += 'bg-orange-100 text-orange-900';
-            else statusClass += 'bg-slate-100 text-slate-900';
-            statusEl.className = statusClass;
-            
-            document.getElementById('profile-age-text').innerText = profile.age + ' years old';
-            if (profile.gender) {
-                document.getElementById('profile-gender-text').innerText = '• ' + profile.gender;
-            }
-            
-            var imgContainer = document.getElementById('profile-image-container');
-            if (profile.image_path) {
-                imgContainer.innerHTML = '<img src="' + escapeHtml(profile.image_path) + '" alt="Profile" class="w-24 h-24 rounded-full object-cover">';
-            } else {
-                var initials = (profile.first_name.charAt(0) + profile.last_name.charAt(0)).toUpperCase();
-                imgContainer.innerHTML = '<div class="w-24 h-24 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-4xl font-bold">' + escapeHtml(initials) + '</div>';
-            }
-            
-            document.getElementById('detail-email').innerText = profile.email || 'N/A';
-            document.getElementById('detail-phone').innerText = profile.phone || 'N/A';
-            document.getElementById('detail-suffix').innerText = profile.suffix ? profile.suffix : 'None';
-            document.getElementById('detail-civil-status').innerText = profile.civil_status || 'N/A';
-            
-            if (profile.date_of_birth) {
-                document.getElementById('container-dob').style.display = 'block';
-                document.getElementById('detail-dob').innerText = new Date(profile.date_of_birth).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-            }
-            
-            if (profile.govt_id_type) {
-                document.getElementById('container-govt-id').style.display = 'block';
-                document.getElementById('detail-govt-id').innerText = profile.govt_id_type;
-            }
-            
-            document.getElementById('detail-education').innerText = profile.education_level || 'N/A';
-            document.getElementById('detail-occupation').innerText = profile.occupation || 'N/A';
-            document.getElementById('detail-primary-skill').innerText = profile.primary_skill || 'N/A';
-            
-            if (profile.skills) {
-                document.getElementById('container-skills').style.display = 'block';
-                document.getElementById('detail-skills').innerText = profile.skills;
-            }
-            
-            if (profile.interests) {
-                document.getElementById('container-interests').style.display = 'block';
-                document.getElementById('detail-interests').innerText = profile.interests;
-            }
-            
-            document.getElementById('detail-purok').innerText = profile.purok || profile.address || 'N/A';
-            document.getElementById('detail-barangay').innerText = profile.barangay || 'N/A';
-            
-            if (profile.reason_for_not_in_school) {
-                document.getElementById('container-reason').style.display = 'block';
-                document.getElementById('detail-reason').innerText = profile.reason_for_not_in_school;
-            }
-            
-            document.getElementById('stat-age').innerText = profile.age;
-            document.getElementById('stat-matches').innerText = matches.length;
-            document.getElementById('stat-status').innerText = profile.status;
-            document.getElementById('stat-registered').innerText = new Date(profile.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-            
-            document.getElementById('btn-edit').href = 'edit-profile.php?id=' + profile.id;
-            document.getElementById('form-profile-id').value = profile.id;
-            
-            var matchesContainer = document.getElementById('matches-container');
-            if (matches && matches.length > 0) {
-                var html = '<div class="space-y-3">';
-                for (var i = 0; i < matches.length; i++) {
-                    var match = matches[i];
-                    var statusClassMatch = '';
-                    if (match.status == 'Accepted') statusClassMatch = 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-                    else if (match.status == 'Pending') statusClassMatch = 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400';
-                    else if (match.status == 'Rejected') statusClassMatch = 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
-                    
-                    html += '<div class="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-600">' +
-                                '<div class="flex items-start justify-between mb-2">' +
-                                    '<h4 class="font-semibold text-slate-900 dark:text-white">' + escapeHtml(match.title || 'Unknown Opportunity') + '</h4>' +
-                                    '<span class="px-2 py-1 text-xs font-bold rounded ' + statusClassMatch + '">' + escapeHtml(match.status) + '</span>' +
-                                '</div>' +
-                                '<div class="flex items-center justify-between">' +
-                                    '<span class="text-sm text-slate-600 dark:text-slate-400">' + escapeHtml(match.type || 'N/A') + '</span>' +
-                                    '<span class="text-sm font-bold text-blue-900 dark:text-blue-400">Match Score: ' + match.match_score + '%</span>' +
-                                '</div>' +
-                            '</div>';
+        function escapeHtml(unsafe) {
+            if (unsafe == null) return '';
+            return (unsafe + '')
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        fetch('../api/get_profile_detail.php?id=' + profileId)
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.error) {
+                    window.location.href = 'profiles.php?error=' + encodeURIComponent(data.error);
+                    return;
                 }
-                html += '</div>';
-                matchesContainer.innerHTML = html;
-            } else {
-                matchesContainer.innerHTML = '<p class="text-slate-600 dark:text-slate-400 text-center py-8">No matched opportunities yet</p>';
-            }
-            
-            document.getElementById('skeleton-container').style.display = 'none';
-            document.getElementById('main-content').style.display = 'block';
-        })
-        .catch(function(err) {
-            console.error('Failed to load profile:', err);
-        });
-})();
+
+                var profile = data.profile;
+                var matches = data.matches;
+
+                var fullName = profile.first_name + ' ' + (profile.middle_name ? profile.middle_name + ' ' : '') + profile.last_name;
+
+                document.getElementById('breadcrumb-name').innerText = fullName;
+                document.getElementById('profile-full-name').innerText = fullName;
+
+                var profileTypeEl = document.getElementById('profile-type');
+                profileTypeEl.innerText = profile.profile_type;
+                profileTypeEl.className = 'text-xs font-semibold px-2 py-1 rounded-md ' + (profile.profile_type === 'OSY' ? 'bg-orange-100 text-orange-900' : 'bg-green-100 text-green-900');
+
+                var statusEl = document.getElementById('profile-status');
+                statusEl.innerText = profile.status;
+                var statusClass = 'inline-flex px-4 py-2 rounded-lg font-semibold text-sm ';
+                if (profile.status == 'Active') statusClass += 'bg-green-100 text-green-900';
+                else if (profile.status == 'Employed') statusClass += 'bg-blue-100 text-blue-900';
+                else if (profile.status == 'In Training') statusClass += 'bg-orange-100 text-orange-900';
+                else statusClass += 'bg-slate-100 text-slate-900';
+                statusEl.className = statusClass;
+
+                document.getElementById('profile-age-text').innerText = profile.age + ' years old';
+                if (profile.gender) {
+                    document.getElementById('profile-gender-text').innerText = '• ' + profile.gender;
+                }
+
+                var imgContainer = document.getElementById('profile-image-container');
+                if (profile.image_path) {
+                    imgContainer.innerHTML = '<img src="' + escapeHtml(profile.image_path) + '" alt="Profile" class="w-24 h-24 rounded-full object-cover">';
+                } else {
+                    var initials = (profile.first_name.charAt(0) + profile.last_name.charAt(0)).toUpperCase();
+                    imgContainer.innerHTML = '<div class="w-24 h-24 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-4xl font-bold">' + escapeHtml(initials) + '</div>';
+                }
+
+                document.getElementById('detail-email').innerText = profile.email || 'N/A';
+                document.getElementById('detail-phone').innerText = profile.phone || 'N/A';
+                document.getElementById('detail-suffix').innerText = profile.suffix ? profile.suffix : 'None';
+                document.getElementById('detail-civil-status').innerText = profile.civil_status || 'N/A';
+
+                if (profile.date_of_birth) {
+                    document.getElementById('container-dob').style.display = 'block';
+                    document.getElementById('detail-dob').innerText = new Date(profile.date_of_birth).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                    });
+                }
+
+                if (profile.govt_id_type) {
+                    document.getElementById('container-govt-id').style.display = 'block';
+                    document.getElementById('detail-govt-id').innerText = profile.govt_id_type;
+                }
+
+                document.getElementById('detail-education').innerText = profile.education_level || 'N/A';
+                document.getElementById('detail-occupation').innerText = profile.occupation || 'N/A';
+                document.getElementById('detail-primary-skill').innerText = profile.primary_skill || 'N/A';
+
+                if (profile.skills) {
+                    document.getElementById('container-skills').style.display = 'block';
+                    document.getElementById('detail-skills').innerText = profile.skills;
+                }
+
+                if (profile.interests) {
+                    document.getElementById('container-interests').style.display = 'block';
+                    document.getElementById('detail-interests').innerText = profile.interests;
+                }
+
+                document.getElementById('detail-purok').innerText = profile.purok || profile.address || 'N/A';
+                document.getElementById('detail-barangay').innerText = profile.barangay || 'N/A';
+
+                if (profile.reason_for_not_in_school) {
+                    document.getElementById('container-reason').style.display = 'block';
+                    document.getElementById('detail-reason').innerText = profile.reason_for_not_in_school;
+                }
+
+                document.getElementById('stat-age').innerText = profile.age;
+                document.getElementById('stat-matches').innerText = matches.length;
+                document.getElementById('stat-status').innerText = profile.status;
+                document.getElementById('stat-registered').innerText = new Date(profile.created_at).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                });
+
+                document.getElementById('btn-edit').href = 'edit-profile.php?id=' + profile.id;
+                document.getElementById('form-profile-id').value = profile.id;
+
+                var matchesContainer = document.getElementById('matches-container');
+                if (matches && matches.length > 0) {
+                    var html = '<div class="space-y-3">';
+                    for (var i = 0; i < matches.length; i++) {
+                        var match = matches[i];
+                        var statusClassMatch = '';
+                        if (match.status == 'Accepted' || match.status == 'Hired') statusClassMatch = 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
+                        else if (match.status == 'Pending') statusClassMatch = 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400';
+                        else if (match.status == 'Rejected' || match.status == 'Fired') statusClassMatch = 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
+
+                        html += '<div class="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-600">' +
+                            '<div class="flex items-start justify-between mb-2">' +
+                            '<h4 class="font-semibold text-slate-900 dark:text-white">' + escapeHtml(match.title || 'Unknown Opportunity') + '</h4>' +
+                            '<span class="px-2 py-1 text-xs font-bold rounded ' + statusClassMatch + '">' + escapeHtml(match.status) + '</span>' +
+                            '</div>' +
+                            '<div class="flex items-center justify-between">' +
+                            '<span class="text-sm text-slate-600 dark:text-slate-400">' + escapeHtml(match.type || 'N/A') + '</span>' +
+                            '<span class="text-sm font-bold text-blue-900 dark:text-blue-400">Match Score: ' + match.match_score + '%</span>' +
+                            '</div>' +
+                            '</div>';
+                    }
+                    html += '</div>';
+                    matchesContainer.innerHTML = html;
+                } else {
+                    matchesContainer.innerHTML = '<p class="text-slate-600 dark:text-slate-400 text-center py-8">No matched opportunities yet</p>';
+                }
+
+                document.getElementById('skeleton-container').style.display = 'none';
+                document.getElementById('main-content').style.display = 'block';
+            })
+            .catch(function(err) {
+                console.error('Failed to load profile:', err);
+            });
+    })();
 </script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

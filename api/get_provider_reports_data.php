@@ -1,4 +1,5 @@
 <?php
+
 /**
  * API: Provider Reports Data
  * Returns analytics data for employer and training_provider roles only.
@@ -84,7 +85,7 @@ try {
             $postingParams[] = $filters['postingStatus'];
             $postingTypes .= 's';
         }
-        if (in_array($filters['applicationStatus'], ['Accepted', 'Rejected', 'Pending'], true)) {
+        if (in_array($filters['applicationStatus'], ['Accepted', 'Rejected', 'Pending', 'Hired', 'Fired'], true)) {
             $applicationWhere = " AND m.status = ?";
             $applicationParams[] = $filters['applicationStatus'];
             $applicationTypes .= 's';
@@ -96,13 +97,15 @@ try {
         // ── 1. Summary stats ──────────────────────────────────────────────────
         $totalRow = $database->fetchOne(
             "SELECT COUNT(*) AS total FROM opportunities o WHERE {$postingWhere}",
-            $postingParams, $postingTypes
+            $postingParams,
+            $postingTypes
         );
         $totalPosted = (int)($totalRow['total'] ?? 0);
 
         $openRow = $database->fetchOne(
             "SELECT COUNT(*) AS total FROM opportunities o WHERE {$postingWhere} AND o.status = 'Open'",
-            $postingParams, $postingTypes
+            $postingParams,
+            $postingTypes
         );
         $totalOpen = (int)($openRow['total'] ?? 0);
 
@@ -111,7 +114,8 @@ try {
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
              WHERE {$applicationScope}",
-            $allApplicationParams, $allApplicationTypes
+            $allApplicationParams,
+            $allApplicationTypes
         );
         $totalApplications = (int)($appsRow['total'] ?? 0);
 
@@ -120,16 +124,38 @@ try {
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
              WHERE {$applicationScope} AND m.status = 'Accepted'",
-            $allApplicationParams, $allApplicationTypes
+            $allApplicationParams,
+            $allApplicationTypes
         );
         $totalAccepted = (int)($acceptedRow['total'] ?? 0);
+
+        $hiredRow = $database->fetchOne(
+            "SELECT COUNT(*) AS total
+             FROM osy_matches m
+             JOIN opportunities o ON o.id = m.opportunity_id
+             WHERE {$applicationScope} AND m.status = 'Hired'",
+            $allApplicationParams,
+            $allApplicationTypes
+        );
+        $totalHired = (int)($hiredRow['total'] ?? 0);
+
+        $firedRow = $database->fetchOne(
+            "SELECT COUNT(*) AS total
+             FROM osy_matches m
+             JOIN opportunities o ON o.id = m.opportunity_id
+             WHERE {$applicationScope} AND m.status = 'Fired'",
+            $allApplicationParams,
+            $allApplicationTypes
+        );
+        $totalFired = (int)($firedRow['total'] ?? 0);
 
         $pendingRow = $database->fetchOne(
             "SELECT COUNT(*) AS total
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
              WHERE {$applicationScope} AND m.status = 'Pending'",
-            $allApplicationParams, $allApplicationTypes
+            $allApplicationParams,
+            $allApplicationTypes
         );
         $totalPending = (int)($pendingRow['total'] ?? 0);
 
@@ -143,14 +169,17 @@ try {
                     COUNT(m.id)                                              AS total_apps,
                     SUM(CASE WHEN m.status = 'Accepted'  THEN 1 ELSE 0 END) AS accepted,
                     SUM(CASE WHEN m.status = 'Rejected'  THEN 1 ELSE 0 END) AS rejected,
-                    SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending
+                    SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending,
+                    SUM(CASE WHEN m.status = 'Hired'     THEN 1 ELSE 0 END) AS hired,
+                    SUM(CASE WHEN m.status = 'Fired'     THEN 1 ELSE 0 END) AS fired
              FROM opportunities o
              LEFT JOIN osy_matches m ON m.opportunity_id = o.id
              WHERE {$applicationScope}
              GROUP BY o.id
              ORDER BY total_apps DESC, o.created_at DESC
              LIMIT 20",
-            $allApplicationParams, $allApplicationTypes
+            $allApplicationParams,
+            $allApplicationTypes
         );
 
         // ── 3. Application status distribution ───────────────────────────────
@@ -160,7 +189,8 @@ try {
              JOIN opportunities o ON o.id = m.opportunity_id
              WHERE {$applicationScope}
              GROUP BY m.status",
-            $allApplicationParams, $allApplicationTypes
+            $allApplicationParams,
+            $allApplicationTypes
         );
 
         // ── 4. Monthly applications (last 6 months) ───────────────────────────
@@ -173,7 +203,8 @@ try {
                AND m.created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
              GROUP BY DATE_FORMAT(m.created_at, '%Y-%m')
              ORDER BY month ASC",
-            $allApplicationParams, $allApplicationTypes
+            $allApplicationParams,
+            $allApplicationTypes
         );
 
         // ── 5. Top applicant skills ───────────────────────────────────────────
@@ -188,7 +219,8 @@ try {
              GROUP BY p.primary_skill
              ORDER BY count DESC
              LIMIT 8",
-            $allApplicationParams, $allApplicationTypes
+            $allApplicationParams,
+            $allApplicationTypes
         );
 
         // ── 6. Recent applications (latest 10) ───────────────────────────────
@@ -203,7 +235,8 @@ try {
              WHERE {$applicationScope}
              ORDER BY m.created_at DESC
              LIMIT 10",
-            $allApplicationParams, $allApplicationTypes
+            $allApplicationParams,
+            $allApplicationTypes
         );
 
         return [
@@ -213,6 +246,8 @@ try {
                 'total_closed'       => $totalPosted - $totalOpen,
                 'total_applications' => $totalApplications,
                 'total_accepted'     => $totalAccepted,
+                'total_hired'        => $totalHired,
+                'total_fired'        => $totalFired,
                 'total_pending'      => $totalPending,
                 'acceptance_rate'    => $acceptanceRate,
             ],
@@ -222,11 +257,9 @@ try {
             'top_skills'    => $topSkills,
             'recent_apps'   => $recentApps,
         ];
-
     }, 60);
 
     echo json_encode(['success' => true, 'data' => $data]);
-
 } catch (Exception $e) {
     error_log('Provider reports data request failed: ' . $e->getMessage());
     http_response_code(500);

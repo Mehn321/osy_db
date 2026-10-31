@@ -1,4 +1,4 @@
-<section class="mb-6 rounded-2xl border border-blue-100 bg-blue-50 p-4 dark:border-blue-900/50 dark:bg-blue-950/30" aria-labelledby="push-notification-title">
+<section id="pushNotificationControls" class="hidden mb-6 rounded-2xl border border-blue-100 bg-blue-50 p-4 dark:border-blue-900/50 dark:bg-blue-950/30" aria-labelledby="push-notification-title">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h2 id="push-notification-title" class="font-bold text-slate-900 dark:text-white">Browser notifications</h2>

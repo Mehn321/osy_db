@@ -58,7 +58,7 @@ if ($opportunityId <= 0) {
     exit;
 }
 
-// Handle status updates (Accept / Reject) submitted via POST
+// Handle applicant status updates submitted via POST
 $updateMessage = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $matchId   = intval($_POST['match_id'] ?? 0);
         $newStatus = $_POST['new_status'] ?? '';
-        if ($matchId > 0 && in_array($newStatus, ['Accepted', 'Rejected'])) {
+        if ($matchId > 0 && in_array($newStatus, ['Accepted', 'Rejected', 'Hired', 'Fired'], true)) {
             $matching = new Matching($database);
             $result   = $matching->updateMatchStatus($matchId, $newStatus);
             $updateMessage = $result['message'];
@@ -430,19 +430,19 @@ require_once __DIR__ . '/../includes/header.php';
 
             let html = '';
             filtered.forEach(app => {
-                const statusClass = app.status === 'Accepted'
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
-                    : (app.status === 'Rejected'
-                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300'
-                        : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300');
+                const statusClass = app.status === 'Accepted' || app.status === 'Hired' ?
+                    'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' :
+                    (app.status === 'Rejected' || app.status === 'Fired' ?
+                        'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300' :
+                        'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300');
                 const isApplication = Number(app.is_application) === 1;
                 const score = Number(app.match_score || 0);
-                const eligibleForAudience = document.getElementById('providerAudience')?.value === 'matched'
-                    ? !isApplication && score >= 70
-                    : isApplication;
-                const notifySelector = canSendProviderNotifications
-                    ? `<td class="px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" ${eligibleForAudience ? '' : 'disabled'} aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>`
-                    : '';
+                const eligibleForAudience = document.getElementById('providerAudience')?.value === 'matched' ?
+                    !isApplication && score >= 70 :
+                    isApplication;
+                const notifySelector = canSendProviderNotifications ?
+                    `<td class="px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" ${eligibleForAudience ? '' : 'disabled'} aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
+                    '';
 
                 let actions = '<span class="text-slate-400">—</span>';
                 if (!isYouth && app.status === 'Pending') {
@@ -463,6 +463,42 @@ require_once __DIR__ . '/../includes/header.php';
                         <button type="submit" class="px-2.5 py-1 bg-rose-600 text-white font-medium rounded-lg hover:bg-rose-700 text-xs shadow-sm transition-all">Reject</button>
                     </form>
                 </div>`;
+                } else if (!isYouth && app.status === 'Accepted') {
+                    actions = `
+                <div class="flex items-center justify-center gap-2">
+                    <form method="POST" class="inline m-0">
+                        <input type="hidden" name="csrf_token" value="${csrfToken}">
+                        <input type="hidden" name="form_nonce" value="${formNonce}">
+                        <input type="hidden" name="match_id" value="${app.id}">
+                        <input type="hidden" name="new_status" value="Rejected">
+                        <button type="submit" class="px-2.5 py-1 bg-rose-600 text-white font-medium rounded-lg hover:bg-rose-700 text-xs shadow-sm transition-all">Reject</button>
+                    </form>
+                    <form method="POST" class="inline m-0">
+                        <input type="hidden" name="csrf_token" value="${csrfToken}">
+                        <input type="hidden" name="form_nonce" value="${formNonce}">
+                        <input type="hidden" name="match_id" value="${app.id}">
+                        <input type="hidden" name="new_status" value="Hired">
+                        <button type="submit" class="px-2.5 py-1 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 text-xs shadow-sm transition-all">Hired</button>
+                    </form>
+                </div>`;
+                } else if (!isYouth && app.status === 'Hired') {
+                    actions = `
+                <form method="POST" class="inline m-0">
+                    <input type="hidden" name="csrf_token" value="${csrfToken}">
+                    <input type="hidden" name="form_nonce" value="${formNonce}">
+                    <input type="hidden" name="match_id" value="${app.id}">
+                    <input type="hidden" name="new_status" value="Fired">
+                    <button type="submit" class="px-2.5 py-1 bg-rose-600 text-white font-medium rounded-lg hover:bg-rose-700 text-xs shadow-sm transition-all">Fired</button>
+                </form>`;
+                } else if (!isYouth && app.status === 'Fired') {
+                    actions = `
+                <form method="POST" class="inline m-0">
+                    <input type="hidden" name="csrf_token" value="${csrfToken}">
+                    <input type="hidden" name="form_nonce" value="${formNonce}">
+                    <input type="hidden" name="match_id" value="${app.id}">
+                    <input type="hidden" name="new_status" value="Hired">
+                    <button type="submit" class="px-2.5 py-1 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 text-xs shadow-sm transition-all">Rehire</button>
+                </form>`;
                 }
 
                 const appliedStr = (app.applied_at || app.created_at || '').substring(0, 10);
@@ -524,11 +560,16 @@ require_once __DIR__ . '/../includes/header.php';
 
         // Clear filters
         document.getElementById('clearFiltersBtn')?.addEventListener('click', () => {
-            const s = document.getElementById('applicant_search'); if (s) s.value = '';
-            const st = document.getElementById('applicant_status'); if (st) st.value = 'All';
-            const b = document.getElementById('applicant_barangay'); if (b) b.value = 'All';
-            const ed = document.getElementById('applicant_education'); if (ed) ed.value = 'All';
-            const d = document.getElementById('applicant_date'); if (d) d.value = '';
+            const s = document.getElementById('applicant_search');
+            if (s) s.value = '';
+            const st = document.getElementById('applicant_status');
+            if (st) st.value = 'All';
+            const b = document.getElementById('applicant_barangay');
+            if (b) b.value = 'All';
+            const ed = document.getElementById('applicant_education');
+            if (ed) ed.value = 'All';
+            const d = document.getElementById('applicant_date');
+            if (d) d.value = '';
             renderApps();
         });
 
@@ -649,18 +690,27 @@ require_once __DIR__ . '/../includes/header.php';
                 const button = notificationForm.querySelector('button[type="submit"]');
                 button.disabled = true;
                 try {
-                    const response = await fetch('../api/send_provider_notification.php', { method: 'POST', body: formData });
+                    const response = await fetch('../api/send_provider_notification.php', {
+                        method: 'POST',
+                        body: formData
+                    });
                     const result = await response.json();
                     resultLabel.textContent = result.message || 'Notification request completed.';
                     if (result.channels) {
-                        const labels = { in_app: 'Inbox', email: 'Email', sms: 'SMS' };
+                        const labels = {
+                            in_app: 'Inbox',
+                            email: 'Email',
+                            sms: 'SMS'
+                        };
                         const summaries = Object.entries(result.channels).map(([name, stats]) => `${labels[name]} ${stats.sent} sent, ${stats.failed} failed, ${stats.skipped} skipped`);
                         resultLabel.textContent += ` (${summaries.join(' | ')})`;
                     }
                     resultLabel.className = `text-sm ${result.success ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`;
                     resultLabel.classList.remove('hidden');
                     if (result.success) {
-                        document.querySelectorAll('.provider-recipient:checked').forEach(input => { input.checked = false; });
+                        document.querySelectorAll('.provider-recipient:checked').forEach(input => {
+                            input.checked = false;
+                        });
                         updateRecipientCount();
                         const nonceResponse = await fetch('../api/get_form_nonce.php');
                         const nonceResult = await nonceResponse.json();

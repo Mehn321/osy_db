@@ -192,8 +192,8 @@ class Matching
 
         $requirementsText = strtolower(
             (string) ($opportunity['title'] ?? '') . ' '
-            . (string) ($opportunity['certification'] ?? '') . ' '
-            . (string) ($opportunity['description'] ?? '')
+                . (string) ($opportunity['certification'] ?? '') . ' '
+                . (string) ($opportunity['description'] ?? '')
         );
         $education = (string) ($profile['education_level'] ?? '');
         $needsCollege = strpos($requirementsText, 'college') !== false || strpos($requirementsText, 'degree') !== false;
@@ -320,8 +320,8 @@ class Matching
         if ($reqEdu === '') {
             $requirementsText = strtolower(
                 (string) ($opportunity['title'] ?? '') . ' '
-                . (string) ($opportunity['certification'] ?? '') . ' '
-                . (string) ($opportunity['description'] ?? '')
+                    . (string) ($opportunity['certification'] ?? '') . ' '
+                    . (string) ($opportunity['description'] ?? '')
             );
             $detected = $this->educationRequirement($requirementsText);
             if ($detected !== null) {
@@ -574,8 +574,7 @@ class Matching
         string $detail,
         bool $semanticUsed = false,
         ?string $statusOverride = null
-    ): void
-    {
+    ): void {
         $score = max(0, min(100, $score));
         $factors[] = [
             'label' => $label,
@@ -622,8 +621,8 @@ class Matching
             )));
             $listingText = trim(
                 (string) ($opportunity['title'] ?? '') . "\n"
-                . (string) ($opportunity['description'] ?? '') . "\n"
-                . (string) ($opportunity['certification'] ?? '')
+                    . (string) ($opportunity['description'] ?? '') . "\n"
+                    . (string) ($opportunity['certification'] ?? '')
             );
             if ($profileSkills || $requiredSkillNames || $interests) {
                 $matches = $gemini->matchProfileItemsSemantically(
@@ -908,7 +907,7 @@ class Matching
     public function updateMatchStatus($match_id, $status)
     {
         try {
-            if (!in_array($status, ['Pending', 'Accepted', 'Rejected'], true)) {
+            if (!in_array($status, ['Pending', 'Accepted', 'Rejected', 'Hired', 'Fired'], true)) {
                 throw new Exception('Invalid application status.');
             }
 

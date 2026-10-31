@@ -41,9 +41,11 @@
     position: absolute;
     z-index: 100;
     top: calc(100% + .55rem);
-    left: 0;
+    right: 0;
+    left: auto;
     display: none;
     width: min(21rem, calc(100vw - 2.5rem));
+    max-width: calc(100vw - 2.5rem);
     padding: 1rem;
     color: #1e293b;
     white-space: normal;

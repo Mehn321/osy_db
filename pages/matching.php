@@ -55,6 +55,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $send_sms = isset($_POST['send_sms']);
                 $send_email = isset($_POST['send_email']);
                 $send_in_app = isset($_POST['send_in_app']);
+                $postedMatchIds = $_POST['broadcast_match_ids'] ?? [];
+                $selectedMatchIds = array_values(array_unique(array_filter(
+                    array_map('intval', is_array($postedMatchIds) ? $postedMatchIds : []),
+                    fn($id) => $id > 0
+                )));
 
                 $matched = $matching->getMatchesForOpportunity($opp_id, 0);
 
@@ -65,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $sentCount = 0;
                 foreach ($matched as $m) {
-                    if ($m['status'] !== 'Accepted') continue;
+                    if ($m['status'] !== 'Pending' || !in_array((int) $m['id'], $selectedMatchIds, true)) continue;
 
                     $personalMsg = trim($message_text);
 
@@ -86,8 +91,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $sentCount++;
                 }
 
-                $message = "Broadcast deployed to $sentCount accepted candidates successfully!";
-                $messageType = 'success';
+                $message = $sentCount
+                    ? "Notification sent to $sentCount shortlisted applicant(s)."
+                    : 'Select at least one shortlisted applicant before sending a notification.';
+                $messageType = $sentCount ? 'success' : 'error';
             } elseif (!$opp) {
                 $message = 'Opportunity not found.';
                 $messageType = 'error';
@@ -127,28 +134,28 @@ $minScore = $filters['min_score'];
         $syncStats = $matching->getGlobalSyncStats();
         if ($syncStats['missing_matches'] > 0):
         ?>
-        <div id="syncAlert"
-            class="flex items-center gap-3 px-4 py-2 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm">
-            <span class="material-symbols-outlined text-amber-600">warning</span>
-            <span><strong>Data Gap:</strong> <?php echo $syncStats['missing_matches']; ?> potential matches are missing
-                AI scores.</span>
-            <button onclick="triggerGlobalSync()"
-                class="ml-2 px-3 py-1 bg-amber-600 text-white rounded font-bold hover:bg-amber-700 transition-colors">Sync
-                All Now</button>
-        </div>
+            <div id="syncAlert"
+                class="flex items-center gap-3 px-4 py-2 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm">
+                <span class="material-symbols-outlined text-amber-600">warning</span>
+                <span><strong>Data Gap:</strong> <?php echo $syncStats['missing_matches']; ?> potential matches are missing
+                    AI scores.</span>
+                <button onclick="triggerGlobalSync()"
+                    class="ml-2 px-3 py-1 bg-amber-600 text-white rounded font-bold hover:bg-amber-700 transition-colors">Sync
+                    All Now</button>
+            </div>
         <?php endif; ?>
     </div>
 </div>
 
 <?php if ($message): ?>
-<div
-    class="mb-6 p-4 <?php echo $messageType === 'success' ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'; ?> rounded-xl">
-    <p class="<?php echo $messageType === 'success' ? 'text-green-800' : 'text-red-800'; ?> flex items-center gap-2">
-        <span
-            class="material-symbols-outlined text-base"><?php echo $messageType === 'success' ? 'check_circle' : 'error'; ?></span>
-        <?php echo htmlspecialchars($message); ?>
-    </p>
-</div>
+    <div
+        class="mb-6 p-4 <?php echo $messageType === 'success' ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'; ?> rounded-xl">
+        <p class="<?php echo $messageType === 'success' ? 'text-green-800' : 'text-red-800'; ?> flex items-center gap-2">
+            <span
+                class="material-symbols-outlined text-base"><?php echo $messageType === 'success' ? 'check_circle' : 'error'; ?></span>
+            <?php echo htmlspecialchars($message); ?>
+        </p>
+    </div>
 <?php endif; ?>
 
 <!-- Hero Section -->
@@ -201,9 +208,9 @@ $minScore = $filters['min_score'];
                     class="w-full bg-blue-800/20 border border-blue-700 rounded-xl py-3 px-4 text-sm text-white focus:ring-2 focus:ring-blue-300 transition-all cursor-pointer">
                     <option value="">-- Choose Opportunity --</option>
                     <?php foreach ($openOpportunities as $opportunityList): ?>
-                    <option value="<?php echo $opportunityList['id']; ?>"
-                        <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
-                        <?php echo htmlspecialchars($opportunityList['title']); ?></option>
+                        <option value="<?php echo $opportunityList['id']; ?>"
+                            <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
+                            <?php echo htmlspecialchars($opportunityList['title']); ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -216,15 +223,24 @@ $minScore = $filters['min_score'];
                     class="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white"
                     oninput="updateScoreFilter(this.value)" />
             </div>
+            <div class="space-y-2">
+                <label for="shortlistTarget" class="block text-sm font-medium opacity-90">Applicants to shortlist</label>
+                <div class="flex gap-2">
+                    <input type="number" id="shortlistTarget" min="1" max="500" value="5"
+                        class="min-w-0 flex-1 rounded-lg border border-blue-700 bg-blue-800/20 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-blue-300">
+                    <button type="button" onclick="selectTopShortlist()"
+                        class="rounded-lg bg-white px-3 py-2 text-xs font-bold text-blue-900 hover:bg-slate-100">Select top matches</button>
+                </div>
+            </div>
         </div>
         <div class="flex flex-col gap-3 mt-6">
             <?php if ($selectedOpportunityId): ?>
-            <button type="button" id="broadcastBtn"
-                onclick="document.getElementById('broadcastModal').classList.remove('hidden')"
-                class="w-full py-3 bg-white text-blue-900 font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-slate-100 active:scale-[0.98] transition-all focus:outline-none">
-                <span class="material-symbols-outlined">send</span>
-                Broadcast to Shortlisted
-            </button>
+                <button type="button" id="broadcastBtn"
+                    onclick="document.getElementById('broadcastModal').classList.remove('hidden')"
+                    class="w-full py-3 bg-white text-blue-900 font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-slate-100 active:scale-[0.98] transition-all focus:outline-none">
+                    <span class="material-symbols-outlined">send</span>
+                    Broadcast Message
+                </button>
             <?php endif; ?>
         </div>
     </div>
@@ -235,13 +251,13 @@ $minScore = $filters['min_score'];
     <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
         <div class="p-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 rounded-t-2xl">
             <h3 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2"><span
-                    class="material-symbols-outlined text-blue-600">campaign</span> Configure Broadcast</h3>
+                    class="material-symbols-outlined text-blue-600">campaign</span> Send Notification</h3>
             <p class="text-sm text-slate-500 mt-1">Send alerts specifically to candidates you have <span
-                    class="font-bold text-green-600">Accepted/Shortlisted</span> for <span
+                    class="font-bold text-green-600">shortlisted</span> for <span
                     id="broadcastOppName"><?php echo htmlspecialchars($selectedOpportunity['title'] ?? ''); ?></span>.
             </p>
         </div>
-        <form method="POST" class="p-6 space-y-6">
+        <form method="POST" class="p-6 space-y-6" onsubmit="return prepareBroadcastRecipients()">
             <input type="hidden" name="opportunity_id" id="broadcastOppId"
                 value="<?php echo $selectedOpportunityId ?? ''; ?>">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
@@ -255,8 +271,8 @@ $minScore = $filters['min_score'];
                         onchange="applyTemplate()">
                         <option value="">-- Custom Message --</option>
                         <?php foreach ($templates as $t): ?>
-                        <option value="<?php echo htmlspecialchars($t['body']); ?>">
-                            <?php echo htmlspecialchars($t['name']); ?></option>
+                            <option value="<?php echo htmlspecialchars($t['body']); ?>">
+                                <?php echo htmlspecialchars($t['name']); ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -305,6 +321,8 @@ $minScore = $filters['min_score'];
                 </div>
             </div>
 
+            <div id="broadcastRecipients"></div>
+
             <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700 mt-6">
                 <button type="button" onclick="document.getElementById('broadcastModal').classList.add('hidden')"
                     class="px-6 py-3 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600">
@@ -312,7 +330,7 @@ $minScore = $filters['min_score'];
                 </button>
                 <button type="submit" name="broadcast_matches" value="1"
                     class="px-6 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-md">
-                    Execute Mass Broadcast
+                    Send Notification
                 </button>
             </div>
         </form>
@@ -320,23 +338,23 @@ $minScore = $filters['min_score'];
 </div>
 
 <script>
-(function() {
-    // Preview Logic Script
-    window.applyTemplate = function() {
-        const sel = document.getElementById('templateSelect');
-        if (sel.value) {
-            document.getElementById('customMessageArea').value = sel.value;
+    (function() {
+        // Preview Logic Script
+        window.applyTemplate = function() {
+            const sel = document.getElementById('templateSelect');
+            if (sel.value) {
+                document.getElementById('customMessageArea').value = sel.value;
+            }
+            updateLivePreview();
         }
+
+        window.updateLivePreview = function() {
+            document.getElementById('livePreviewBox').textContent =
+                document.getElementById('customMessageArea').value;
+        }
+
         updateLivePreview();
-    }
-
-    window.updateLivePreview = function() {
-        document.getElementById('livePreviewBox').textContent =
-            document.getElementById('customMessageArea').value;
-    }
-
-    updateLivePreview();
-})();
+    })();
 </script>
 
 
@@ -360,7 +378,7 @@ $minScore = $filters['min_score'];
     </div>
 
     <!-- Kanban Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-8">
 
         <!-- LEFT COLUMN: SHORTLISTED / REJECTED TABS -->
         <div
@@ -375,6 +393,32 @@ $minScore = $filters['min_score'];
             </div>
 
 
+            <div id="pendingSelectionControls" class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <input type="checkbox" id="selectAllPending" onchange="toggleStageSelection('Pending', this.checked)"
+                        class="h-4 w-4 rounded border-slate-300 text-blue-600">
+                    Select all shortlisted
+                </label>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="bulkUpdateStage('Pending', 'Accepted')"
+                        class="rounded-md bg-green-600 px-3 py-1.5 text-xs font-bold text-white">Accept selected</button>
+                    <button type="button" onclick="bulkUpdateStage('Pending', 'Rejected')"
+                        class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-bold text-white">Reject selected</button>
+                </div>
+            </div>
+            <div id="rejectedSelectionControls" class="hidden flex-wrap items-center justify-between gap-2 mb-3">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <input type="checkbox" id="selectAllRejected" onchange="toggleStageSelection('Rejected', this.checked)"
+                        class="h-4 w-4 rounded border-slate-300 text-blue-600">
+                    Select all rejected
+                </label>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="bulkUpdateStage('Rejected', 'Pending')"
+                        class="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">Shortlist selected</button>
+                    <button type="button" onclick="bulkUpdateStage('Rejected', 'Accepted')"
+                        class="rounded-md bg-green-600 px-3 py-1.5 text-xs font-bold text-white">Accept selected</button>
+                </div>
+            </div>
             <div id="colPending" class="flex-1 overflow-y-auto space-y-4 pr-2 pb-4">
                 <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
                 <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
@@ -382,22 +426,55 @@ $minScore = $filters['min_score'];
             <div id="colRejected" class="flex-1 overflow-y-auto space-y-4 pr-2 pb-4 hidden"></div>
         </div>
 
-        <!-- RIGHT COLUMN: ACCEPTED -->
+        <!-- RIGHT COLUMN: ACCEPTED / HIRED / FIRED -->
         <div
             class="bg-blue-50/50 dark:bg-blue-900/10 rounded-2xl p-4 border border-blue-100 dark:border-blue-800/50 h-[800px] flex flex-col">
-            <div class="flex justify-between items-center mb-4 px-2">
-                <h3 class="font-bold text-blue-900 dark:text-blue-300 flex items-center gap-2">
-                    <span class="w-3 h-3 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></span>
-                    Accepted
-                </h3>
-                <span id="acceptedCount"
-                    class="text-xs font-bold text-blue-700 bg-blue-100 dark:bg-blue-900 px-2 py-1 rounded-full">0</span>
+            <div class="flex border-b border-blue-100 dark:border-blue-800/50 mb-4">
+                <button onclick="switchOutcomeTab('Accepted')" id="tabAccepted"
+                    class="flex-1 py-2 text-sm font-bold border-b-2 border-blue-600 text-blue-600">Accepted (<span id="acceptedCount">0</span>)</button>
+                <button onclick="switchOutcomeTab('Hired')" id="tabHired"
+                    class="flex-1 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400">Hired (<span id="hiredCount">0</span>)</button>
+                <button onclick="switchOutcomeTab('Fired')" id="tabFired"
+                    class="flex-1 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400">Fired (<span id="firedCount">0</span>)</button>
             </div>
 
+            <div id="acceptedSelectionControls" class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <input type="checkbox" id="selectAllAccepted" onchange="toggleStageSelection('Accepted', this.checked)"
+                        class="h-4 w-4 rounded border-slate-300 text-blue-600">
+                    Select all accepted
+                </label>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="bulkUpdateStage('Accepted', 'Rejected')"
+                        class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-bold text-white">Reject selected</button>
+                    <button type="button" onclick="bulkUpdateStage('Accepted', 'Hired')"
+                        class="rounded-md bg-green-600 px-3 py-1.5 text-xs font-bold text-white">Hire selected</button>
+                </div>
+            </div>
+            <div id="hiredSelectionControls" class="hidden flex-wrap items-center justify-between gap-2 mb-3">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <input type="checkbox" id="selectAllHired" onchange="toggleStageSelection('Hired', this.checked)"
+                        class="h-4 w-4 rounded border-slate-300 text-blue-600">
+                    Select all hired
+                </label>
+                <button type="button" onclick="bulkUpdateStage('Hired', 'Fired')"
+                    class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-bold text-white">Fire selected</button>
+            </div>
+            <div id="firedSelectionControls" class="hidden flex-wrap items-center justify-between gap-2 mb-3">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <input type="checkbox" id="selectAllFired" onchange="toggleStageSelection('Fired', this.checked)"
+                        class="h-4 w-4 rounded border-slate-300 text-blue-600">
+                    Select all fired
+                </label>
+                <button type="button" onclick="bulkUpdateStage('Fired', 'Hired')"
+                    class="rounded-md bg-green-600 px-3 py-1.5 text-xs font-bold text-white">Rehire selected</button>
+            </div>
             <div id="colAccepted" class="flex-1 overflow-y-auto space-y-4 pr-2 pb-4">
                 <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
                 <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
             </div>
+            <div id="colHired" class="hidden flex-1 overflow-y-auto space-y-4 pr-2 pb-4"></div>
+            <div id="colFired" class="hidden flex-1 overflow-y-auto space-y-4 pr-2 pb-4"></div>
         </div>
     </div>
 </section>
@@ -441,153 +518,253 @@ $minScore = $filters['min_score'];
 <link rel="stylesheet" href="../assets/css/match-tooltip.css">
 <script src="../assets/js/match-tooltip.js"></script>
 <script>
-(function() {
-    window.switchTab = function(tab) {
-        if (tab === 'shortlisted') {
-            document.getElementById('tabShortlisted').className =
-                'flex-1 py-2 text-sm font-bold border-b-2 border-blue-600 text-blue-600';
-            document.getElementById('tabRejected').className =
-                'flex-1 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300';
-            document.getElementById('colPending').classList.remove('hidden');
-            document.getElementById('colRejected').classList.add('hidden');
-        } else {
-            document.getElementById('tabRejected').className =
-                'flex-1 py-2 text-sm font-bold border-b-2 border-red-600 text-red-600';
-            document.getElementById('tabShortlisted').className =
-                'flex-1 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300';
-            document.getElementById('colRejected').classList.remove('hidden');
-            document.getElementById('colPending').classList.add('hidden');
+    (function() {
+        window.switchTab = function(tab) {
+            if (tab === 'shortlisted') {
+                document.getElementById('tabShortlisted').className =
+                    'flex-1 py-2 text-sm font-bold border-b-2 border-blue-600 text-blue-600';
+                document.getElementById('tabRejected').className =
+                    'flex-1 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300';
+                document.getElementById('colPending').classList.remove('hidden');
+                document.getElementById('colRejected').classList.add('hidden');
+            } else {
+                document.getElementById('tabRejected').className =
+                    'flex-1 py-2 text-sm font-bold border-b-2 border-red-600 text-red-600';
+                document.getElementById('tabShortlisted').className =
+                    'flex-1 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300';
+                document.getElementById('colRejected').classList.remove('hidden');
+                document.getElementById('colPending').classList.add('hidden');
+            }
+            document.getElementById('pendingSelectionControls').classList.toggle('hidden', tab !== 'shortlisted');
+            document.getElementById('rejectedSelectionControls').classList.toggle('hidden', tab !== 'rejected');
         }
-    }
 
-    window.showDetailsModal = function(match) {
-        document.getElementById('mdlName').textContent = match.first_name + ' ' + match.last_name;
-        document.getElementById('mdlAge').textContent = match.age || 'N/A';
-        document.getElementById('mdlGender').textContent = match.gender || 'N/A';
-        document.getElementById('mdlBarangay').textContent = match.barangay || 'N/A';
-        document.getElementById('mdlEdu').textContent = match.education_level || 'N/A';
-        document.getElementById('mdlPrimarySkill').textContent = match.primary_skill || 'N/A';
-        document.getElementById('mdlSkills').textContent = match.skills || 'N/A';
-        document.getElementById('mdlInterests').textContent = match.interests || 'N/A';
-        document.getElementById('detailsModal').classList.remove('hidden');
-    }
+        window.switchOutcomeTab = function(status) {
+            ['Accepted', 'Hired', 'Fired'].forEach((stage) => {
+                const active = stage === status;
+                document.getElementById(`tab${stage}`).className = active ?
+                    'flex-1 py-2 text-sm font-bold border-b-2 border-blue-600 text-blue-600' :
+                    'flex-1 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400';
+                document.getElementById(`col${stage}`).classList.toggle('hidden', !active);
+                document.getElementById(`${stage.toLowerCase()}SelectionControls`).classList.toggle('hidden', !active);
+            });
+        }
 
-    window.currentOpportunityId = <?php echo $selectedOpportunityId ?: 'null'; ?>;
-    window.currentOpportunityTitle = "<?php echo addslashes($selectedOpportunity['title'] ?? ''); ?>";
+        window.showDetailsModal = function(match) {
+            document.getElementById('mdlName').textContent = match.first_name + ' ' + match.last_name;
+            document.getElementById('mdlAge').textContent = match.age || 'N/A';
+            document.getElementById('mdlGender').textContent = match.gender || 'N/A';
+            document.getElementById('mdlBarangay').textContent = match.barangay || 'N/A';
+            document.getElementById('mdlEdu').textContent = match.education_level || 'N/A';
+            document.getElementById('mdlPrimarySkill').textContent = match.primary_skill || 'N/A';
+            document.getElementById('mdlSkills').textContent = match.skills || 'N/A';
+            document.getElementById('mdlInterests').textContent = match.interests || 'N/A';
+            document.getElementById('detailsModal').classList.remove('hidden');
+        }
 
-    window.handleOpportunityChange = function(id) {
-        if (!id) return;
-        window.currentOpportunityId = id;
+        window.currentOpportunityId = <?php echo $selectedOpportunityId ?: 'null'; ?>;
+        window.currentOpportunityTitle = "<?php echo addslashes($selectedOpportunity['title'] ?? ''); ?>";
+        window.switchOutcomeTab('Accepted');
 
-        // Update URL without reload for state persistence
-        const url = new URL(window.location);
-        url.searchParams.set('opportunity_id', id);
-        window.history.pushState({}, '', url);
+        window.toggleStageSelection = function(status, checked) {
+            document.querySelectorAll(`.match-select[data-status="${status}"]`).forEach((input) => {
+                if (input.closest('.match-card')?.style.display !== 'none') input.checked = checked;
+            });
+        }
 
-        loadMatchesAJAX(id);
-    }
+        window.selectTopShortlist = function() {
+            const target = Math.max(0, parseInt(document.getElementById('shortlistTarget').value, 10) || 0);
+            const pending = Array.from(document.querySelectorAll('#colPending .match-card'))
+                .filter((card) => card.style.display !== 'none')
+                .sort((a, b) => Number(b.dataset.score) - Number(a.dataset.score));
+            document.querySelectorAll('.match-select[data-status="Pending"]').forEach((input) => input.checked = false);
+            pending.slice(0, target).forEach((card) => {
+                const checkbox = card.querySelector('.match-select');
+                if (checkbox) checkbox.checked = true;
+            });
+            syncSelectAllCheckboxes();
+        }
 
-    window.loadMatchesAJAX = async function(id) {
-        const colPending = document.getElementById('colPending');
-        const colRejected = document.getElementById('colRejected');
-        const colAccepted = document.getElementById('colAccepted');
+        function syncSelectAllCheckboxes() {
+            [
+                ['Pending', 'selectAllPending'],
+                ['Rejected', 'selectAllRejected'],
+                ['Accepted', 'selectAllAccepted'],
+                ['Hired', 'selectAllHired'],
+                ['Fired', 'selectAllFired']
+            ]
+            .forEach(([status, id]) => {
+                const visible = Array.from(document.querySelectorAll(`.match-select[data-status="${status}"]`))
+                    .filter((input) => input.closest('.match-card')?.style.display !== 'none');
+                const master = document.getElementById(id);
+                if (master) master.checked = visible.length > 0 && visible.every((input) => input.checked);
+            });
+        }
 
-        // Loading state
-        colPending.style.opacity = '0.5';
-        if (colRejected) colRejected.style.opacity = '0.5';
-        colAccepted.style.opacity = '0.5';
+        document.addEventListener('change', (event) => {
+            if (event.target.matches('.match-select')) syncSelectAllCheckboxes();
+        });
 
-        try {
-            const res = await fetch(`../api/get_opportunity_matches.php?opportunity_id=${id}`);
-            const result = await res.json();
-
-            if (!result.success || !Array.isArray(result.data)) {
-                console.error('Failed to load matches or malformed response', result);
+        window.bulkUpdateStage = async function(fromStatus, toStatus) {
+            const selected = Array.from(document.querySelectorAll(`.match-select[data-status="${fromStatus}"]:checked`));
+            if (!selected.length) {
+                customAlert('Select at least one applicant first.', 'No applicants selected', 'error');
                 return;
             }
-
-            // Update Hero information if present
-            if (result.opportunity) {
-                document.getElementById('heroTitle').textContent = result.opportunity.title;
-                document.getElementById('heroDesc').textContent = result.opportunity.description;
-                document.getElementById('heroLocation').textContent = result.opportunity.location;
-                document.getElementById('heroDeadline').textContent = result.opportunity.deadline ?
-                    new Date(result.opportunity.deadline).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric'
-                    }) : 'No deadline';
-                document.getElementById('heroMatchCount').textContent = result.data.length +
-                    ' candidates found';
-
-                document.getElementById('totalMatchesCount').textContent = result.data.length;
-                document.getElementById('pendingCount').textContent = result.data.filter(m => m.status ===
-                    'Pending').length;
-                const rejEl = document.getElementById('rejectedCount');
-                if (rejEl) rejEl.textContent = result.data.filter(m => m.status === 'Rejected').length;
-                document.getElementById('acceptedCount').textContent = result.data.filter(m => m.status ===
-                    'Accepted').length;
-
-                // Check if initial load
-                if (!window.initialMatchLoaded && currentOpportunityId) {
-                    window.initialMatchLoaded = true;
-                }
-
-                // Broadcast info
-                const bOppName = document.getElementById('broadcastOppName');
-                const bOppId = document.getElementById('broadcastOppId');
-                if (bOppName) bOppName.textContent = result.opportunity.title;
-                if (bOppId) bOppId.value = result.opportunity.id;
-                window.oppName = result.opportunity.title;
-                updateLivePreview();
+            for (const checkbox of selected) {
+                const result = await updateMatchStatus(checkbox.value, toStatus, false);
+                if (!result) return;
             }
-
-            // Clear columns
-            colPending.innerHTML = result.data.filter(m => m.status === 'Pending').length ? '' :
-                '<p id="pendingEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No shortlisted candidates.</p>';
-            if (colRejected) colRejected.innerHTML = result.data.filter(m => m.status === 'Rejected')
-                .length ? '' :
-                '<p id="rejectedEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No rejected candidates.</p>';
-            colAccepted.innerHTML = result.data.filter(m => m.status === 'Accepted').length ? '' :
-                '<p id="acceptedEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No candidates accepted yet.</p>';
-
-            result.data.forEach(match => {
-                const html = renderMatchCardJS(match, match.status);
-                if (match.status === 'Pending') {
-                    colPending.insertAdjacentHTML('beforeend', html);
-                } else if (match.status === 'Rejected' && colRejected) {
-                    colRejected.insertAdjacentHTML('beforeend', html);
-                } else if (match.status === 'Accepted') {
-                    colAccepted.insertAdjacentHTML('beforeend', html);
-                }
-            });
-
-            // Update broadcast button visibility
-            const broadcastBtn = document.getElementById('broadcastBtn');
-            if (broadcastBtn) broadcastBtn.style.display = 'flex';
-
-            // Refresh count and score filter
-            const scoreInput = document.querySelector('input[name="min_score"]');
-            if (scoreInput) updateScoreFilter(scoreInput.value);
-        } catch (e) {
-            console.error('Failed to load matches:', e);
-        } finally {
-            colPending.style.opacity = '1';
-            if (colRejected) colRejected.style.opacity = '1';
-            colAccepted.style.opacity = '1';
+            await loadMatchesAJAX(currentOpportunityId);
         }
-    }
 
-    window.renderMatchCardJS = function(match, status) {
-        if (!match) return '';
-        const scoreClass = match.match_score >= 85 ? 'text-green-600' : (match.match_score >= 70 ?
-            'text-yellow-600' : 'text-orange-600');
-        const firstLetter = match.first_name ? match.first_name.charAt(0).toUpperCase() : '?';
-        const matchData = JSON.stringify(match).replace(/"/g, '&quot;');
+        window.prepareBroadcastRecipients = function() {
+            const selectedIds = Array.from(document.querySelectorAll('.match-select[data-status="Pending"]:checked'))
+                .map((input) => input.value);
+            if (!selectedIds.length) {
+                customAlert('Select shortlisted applicants using the checkboxes before sending.', 'No recipients selected', 'error');
+                return false;
+            }
+            const recipientFields = document.getElementById('broadcastRecipients');
+            recipientFields.replaceChildren(...selectedIds.map((id) => {
+                const field = document.createElement('input');
+                field.type = 'hidden';
+                field.name = 'broadcast_match_ids[]';
+                field.value = id;
+                return field;
+            }));
+            return true;
+        }
 
-        let actionBtns = '';
-        if (status === 'Pending') {
-            actionBtns = `
+        window.handleOpportunityChange = function(id) {
+            if (!id) return;
+            window.currentOpportunityId = id;
+
+            // Update URL without reload for state persistence
+            const url = new URL(window.location);
+            url.searchParams.set('opportunity_id', id);
+            window.history.pushState({}, '', url);
+
+            loadMatchesAJAX(id);
+        }
+
+        window.loadMatchesAJAX = async function(id) {
+            const colPending = document.getElementById('colPending');
+            const colRejected = document.getElementById('colRejected');
+            const colAccepted = document.getElementById('colAccepted');
+            const colHired = document.getElementById('colHired');
+            const colFired = document.getElementById('colFired');
+
+            // Loading state
+            colPending.style.opacity = '0.5';
+            if (colRejected) colRejected.style.opacity = '0.5';
+            colAccepted.style.opacity = '0.5';
+            colHired.style.opacity = '0.5';
+            colFired.style.opacity = '0.5';
+
+            try {
+                const res = await fetch(`../api/get_opportunity_matches.php?opportunity_id=${id}`);
+                const result = await res.json();
+
+                if (!result.success || !Array.isArray(result.data)) {
+                    console.error('Failed to load matches or malformed response', result);
+                    return;
+                }
+
+                // Update Hero information if present
+                if (result.opportunity) {
+                    document.getElementById('heroTitle').textContent = result.opportunity.title;
+                    document.getElementById('heroDesc').textContent = result.opportunity.description;
+                    document.getElementById('heroLocation').textContent = result.opportunity.location;
+                    document.getElementById('heroDeadline').textContent = result.opportunity.deadline ?
+                        new Date(result.opportunity.deadline).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                        }) : 'No deadline';
+                    document.getElementById('heroMatchCount').textContent = result.data.length +
+                        ' candidates found';
+
+                    document.getElementById('totalMatchesCount').textContent = result.data.length;
+                    document.getElementById('pendingCount').textContent = result.data.filter(m => m.status ===
+                        'Pending').length;
+                    const rejEl = document.getElementById('rejectedCount');
+                    if (rejEl) rejEl.textContent = result.data.filter(m => m.status === 'Rejected').length;
+                    document.getElementById('acceptedCount').textContent = result.data.filter(m => m.status ===
+                        'Accepted').length;
+                    document.getElementById('hiredCount').textContent = result.data.filter(m => m.status === 'Hired').length;
+                    document.getElementById('firedCount').textContent = result.data.filter(m => m.status === 'Fired').length;
+
+                    // Check if initial load
+                    if (!window.initialMatchLoaded && currentOpportunityId) {
+                        window.initialMatchLoaded = true;
+                    }
+
+                    // Broadcast info
+                    const bOppName = document.getElementById('broadcastOppName');
+                    const bOppId = document.getElementById('broadcastOppId');
+                    if (bOppName) bOppName.textContent = result.opportunity.title;
+                    if (bOppId) bOppId.value = result.opportunity.id;
+                    window.oppName = result.opportunity.title;
+                    updateLivePreview();
+                }
+
+                // Clear columns
+                colPending.innerHTML = result.data.filter(m => m.status === 'Pending').length ? '' :
+                    '<p id="pendingEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No shortlisted candidates.</p>';
+                if (colRejected) colRejected.innerHTML = result.data.filter(m => m.status === 'Rejected')
+                    .length ? '' :
+                    '<p id="rejectedEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No rejected candidates.</p>';
+                colAccepted.innerHTML = result.data.filter(m => m.status === 'Accepted').length ? '' :
+                    '<p id="acceptedEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No candidates accepted yet.</p>';
+                colHired.innerHTML = result.data.filter(m => m.status === 'Hired').length ? '' :
+                    '<p id="hiredEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No hired applicants yet.</p>';
+                colFired.innerHTML = result.data.filter(m => m.status === 'Fired').length ? '' :
+                    '<p id="firedEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No fired applicants.</p>';
+
+                result.data.forEach(match => {
+                    const html = renderMatchCardJS(match, match.status);
+                    if (match.status === 'Pending') {
+                        colPending.insertAdjacentHTML('beforeend', html);
+                    } else if (match.status === 'Rejected' && colRejected) {
+                        colRejected.insertAdjacentHTML('beforeend', html);
+                    } else if (match.status === 'Accepted') {
+                        colAccepted.insertAdjacentHTML('beforeend', html);
+                    } else if (match.status === 'Hired') {
+                        colHired.insertAdjacentHTML('beforeend', html);
+                    } else if (match.status === 'Fired') {
+                        colFired.insertAdjacentHTML('beforeend', html);
+                    }
+                });
+
+                // Update broadcast button visibility
+                const broadcastBtn = document.getElementById('broadcastBtn');
+                if (broadcastBtn) broadcastBtn.style.display = 'flex';
+
+                // Refresh count and score filter
+                const scoreInput = document.querySelector('input[name="min_score"]');
+                if (scoreInput) updateScoreFilter(scoreInput.value);
+            } catch (e) {
+                console.error('Failed to load matches:', e);
+            } finally {
+                colPending.style.opacity = '1';
+                if (colRejected) colRejected.style.opacity = '1';
+                colAccepted.style.opacity = '1';
+                colHired.style.opacity = '1';
+                colFired.style.opacity = '1';
+            }
+        }
+
+        window.renderMatchCardJS = function(match, status) {
+            if (!match) return '';
+            const scoreClass = match.match_score >= 85 ? 'text-green-600' : (match.match_score >= 70 ?
+                'text-yellow-600' : 'text-orange-600');
+            const firstLetter = match.first_name ? match.first_name.charAt(0).toUpperCase() : '?';
+            const matchData = JSON.stringify(match).replace(/"/g, '&quot;');
+
+            let actionBtns = '';
+            if (status === 'Pending') {
+                actionBtns = `
                 <button onclick="updateMatchStatus(${match.id}, 'Accepted')" class="flex-1 py-1.5 px-3 bg-green-50 text-green-700 hover:bg-green-600 hover:text-white border border-green-200 hover:border-green-600 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95">
                     <span class="material-symbols-outlined text-[16px]">how_to_reg</span> Accept
                 </button>
@@ -595,21 +772,36 @@ $minScore = $filters['min_score'];
                     <span class="material-symbols-outlined text-[16px]">cancel</span> Reject
                 </button>
             `;
-        } else if (status === 'Rejected') {
-            actionBtns = `
+            } else if (status === 'Rejected') {
+                actionBtns = `
                 <button onclick="updateMatchStatus(${match.id}, 'Accepted')" class="flex-1 py-1.5 px-3 bg-green-50 text-green-700 hover:bg-green-600 hover:text-white border border-green-200 hover:border-green-600 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95">
                     <span class="material-symbols-outlined text-[16px]">how_to_reg</span> Accept
                 </button>
             `;
-        } else if (status === 'Accepted') {
-            actionBtns = `
-                <button onclick="updateMatchStatus(${match.id}, 'Pending')" class="flex-1 py-1.5 px-3 bg-orange-50 text-orange-700 hover:bg-orange-600 hover:text-white border border-orange-200 hover:border-orange-600 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95">
-                    <span class="material-symbols-outlined text-[16px]">undo</span> Disapprove
+            } else if (status === 'Accepted') {
+                actionBtns = `
+                <button onclick="updateMatchStatus(${match.id}, 'Rejected')" class="flex-1 py-1.5 px-3 bg-red-50 text-red-700 hover:bg-red-600 hover:text-white border border-red-200 hover:border-red-600 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95">
+                    <span class="material-symbols-outlined text-[16px]">cancel</span> Reject
+                </button>
+                <button onclick="updateMatchStatus(${match.id}, 'Hired')" class="flex-1 py-1.5 px-3 bg-green-50 text-green-700 hover:bg-green-600 hover:text-white border border-green-200 hover:border-green-600 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95">
+                    <span class="material-symbols-outlined text-[16px]">work</span> Hired
                 </button>
             `;
-        }
+            } else if (status === 'Hired') {
+                actionBtns = `
+                <button onclick="updateMatchStatus(${match.id}, 'Fired')" class="flex-1 py-1.5 px-3 bg-red-50 text-red-700 hover:bg-red-600 hover:text-white border border-red-200 hover:border-red-600 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95">
+                    <span class="material-symbols-outlined text-[16px]">person_off</span> Fired
+                </button>
+            `;
+            } else if (status === 'Fired') {
+                actionBtns = `
+                <button onclick="updateMatchStatus(${match.id}, 'Hired')" class="flex-1 py-1.5 px-3 bg-green-50 text-green-700 hover:bg-green-600 hover:text-white border border-green-200 hover:border-green-600 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95">
+                    <span class="material-symbols-outlined text-[16px]">work</span> Rehire
+                </button>
+            `;
+            }
 
-        const actionHtml = `
+            const actionHtml = `
             <div id="actionBtns-${match.id}" class="flex gap-2 mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
                 <button onclick="showDetailsModal(${matchData})" class="flex-1 py-1.5 px-3 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white border border-blue-200 hover:border-blue-600 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95">
                     <span class="material-symbols-outlined text-[16px]">visibility</span> Details
@@ -618,10 +810,11 @@ $minScore = $filters['min_score'];
             </div>
         `;
 
-        return `
+            return `
             <div id="matchCard-${match.id}" class="match-card bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-visible group" data-score="${match.match_score}">
                 <div class="flex items-start justify-between mb-3">
                     <div class="flex items-start gap-4">
+                        <input type="checkbox" value="${match.id}" data-status="${status}" aria-label="Select ${match.first_name} ${match.last_name}" class="match-select mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600">
                         <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-base shadow-sm">
                             ${firstLetter}
                         </div>
@@ -645,184 +838,195 @@ $minScore = $filters['min_score'];
                 </div>
             </div>
             `;
-    }
-
-    window.updateScoreFilter = function(val) {
-        document.getElementById('scoreDisplay').textContent = val + '%';
-
-        const threshold = parseInt(val);
-        const cards = document.querySelectorAll('.match-card');
-
-        cards.forEach(card => {
-            const score = parseInt(card.getAttribute('data-score'));
-            if (score < threshold) {
-                card.style.display = 'none';
-            } else {
-                card.style.display = 'block';
-            }
-        });
-
-        updateCounts();
-    }
-
-    function updateCounts() {
-        const pendingVisible = document.querySelectorAll('#colPending .match-card:not([style*="display: none"])');
-        const rejectedVisible = document.querySelectorAll('#colRejected .match-card:not([style*="display: none"])');
-        const acceptedVisible = document.querySelectorAll('#colAccepted .match-card:not([style*="display: none"])');
-
-        if (document.getElementById('pendingCount')) document.getElementById('pendingCount').textContent =
-            pendingVisible.length;
-        if (document.getElementById('rejectedCount')) document.getElementById('rejectedCount').textContent =
-            rejectedVisible.length;
-        if (document.getElementById('acceptedCount')) document.getElementById('acceptedCount').textContent =
-            acceptedVisible.length;
-
-        const pMsg = document.getElementById('pendingEmptyMsg');
-        const rMsg = document.getElementById('rejectedEmptyMsg');
-        const aMsg = document.getElementById('acceptedEmptyMsg');
-
-        if (pMsg) pMsg.style.display = pendingVisible.length ? 'none' : 'block';
-        if (rMsg) rMsg.style.display = rejectedVisible.length ? 'none' : 'block';
-        if (aMsg) aMsg.style.display = acceptedVisible.length ? 'none' : 'block';
-    };
-    // Update match status (accept/reject/pending) with UI feedback
-    async function updateMatchStatus(matchId, status) {
-        const card = document.getElementById('matchCard-' + matchId);
-        const actionBtns = document.getElementById('actionBtns-' + matchId);
-        if (card) {
-            card.style.opacity = '0.5';
-            card.style.pointerEvents = 'none';
         }
-        try {
-            const res = await fetch('../api/update_match_status.php', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    match_id: matchId,
-                    status: status
-                })
-            });
-            const data = await res.json();
-            if (data.success) {
-                if (actionBtns) actionBtns.remove();
-                if (card) {
-                    card.style.transform = 'scale(0.95)';
-                    setTimeout(() => {
-                        loadMatchesAJAX(currentOpportunityId);
-                    }, 300);
+
+        window.updateScoreFilter = function(val) {
+            document.getElementById('scoreDisplay').textContent = val + '%';
+
+            const threshold = parseInt(val);
+            const cards = document.querySelectorAll('.match-card');
+
+            cards.forEach(card => {
+                const score = parseInt(card.getAttribute('data-score'));
+                if (score < threshold) {
+                    card.style.display = 'none';
+                } else {
+                    card.style.display = 'block';
                 }
-            } else {
-                customAlert('Failed to update status: ' + data.message, "Error", "error");
+            });
+
+            updateCounts();
+        }
+
+        function updateCounts() {
+            const pendingVisible = document.querySelectorAll('#colPending .match-card:not([style*="display: none"])');
+            const rejectedVisible = document.querySelectorAll('#colRejected .match-card:not([style*="display: none"])');
+            const acceptedVisible = document.querySelectorAll('#colAccepted .match-card:not([style*="display: none"])');
+            const hiredVisible = document.querySelectorAll('#colHired .match-card:not([style*="display: none"])');
+            const firedVisible = document.querySelectorAll('#colFired .match-card:not([style*="display: none"])');
+
+            if (document.getElementById('pendingCount')) document.getElementById('pendingCount').textContent =
+                pendingVisible.length;
+            if (document.getElementById('rejectedCount')) document.getElementById('rejectedCount').textContent =
+                rejectedVisible.length;
+            if (document.getElementById('acceptedCount')) document.getElementById('acceptedCount').textContent =
+                acceptedVisible.length;
+            if (document.getElementById('hiredCount')) document.getElementById('hiredCount').textContent = hiredVisible.length;
+            if (document.getElementById('firedCount')) document.getElementById('firedCount').textContent = firedVisible.length;
+
+            const pMsg = document.getElementById('pendingEmptyMsg');
+            const rMsg = document.getElementById('rejectedEmptyMsg');
+            const aMsg = document.getElementById('acceptedEmptyMsg');
+            const hMsg = document.getElementById('hiredEmptyMsg');
+            const fMsg = document.getElementById('firedEmptyMsg');
+
+            if (pMsg) pMsg.style.display = pendingVisible.length ? 'none' : 'block';
+            if (rMsg) rMsg.style.display = rejectedVisible.length ? 'none' : 'block';
+            if (aMsg) aMsg.style.display = acceptedVisible.length ? 'none' : 'block';
+            if (hMsg) hMsg.style.display = hiredVisible.length ? 'none' : 'block';
+            if (fMsg) fMsg.style.display = firedVisible.length ? 'none' : 'block';
+        };
+        // Update match status (accept/reject/pending) with UI feedback
+        async function updateMatchStatus(matchId, status, reload = true) {
+            const card = document.getElementById('matchCard-' + matchId);
+            const actionBtns = document.getElementById('actionBtns-' + matchId);
+            if (card) {
+                card.style.opacity = '0.5';
+                card.style.pointerEvents = 'none';
+            }
+            try {
+                const res = await fetch('../api/update_match_status.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        match_id: matchId,
+                        status: status
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    if (actionBtns) actionBtns.remove();
+                    if (card) {
+                        card.style.transform = 'scale(0.95)';
+                        if (reload) await loadMatchesAJAX(currentOpportunityId);
+                    }
+                    return true;
+                } else {
+                    customAlert('Failed to update status: ' + data.message, "Error", "error");
+                    if (card) {
+                        card.style.opacity = '1';
+                        card.style.pointerEvents = 'auto';
+                    }
+                    return false;
+                }
+            } catch (e) {
+                customAlert('Network error. Please try again.', "Error", "error");
                 if (card) {
                     card.style.opacity = '1';
                     card.style.pointerEvents = 'auto';
                 }
-            }
-        } catch (e) {
-            customAlert('Network error. Please try again.', "Error", "error");
-            if (card) {
-                card.style.opacity = '1';
-                card.style.pointerEvents = 'auto';
+                return false;
             }
         }
-    }
 
-    async function analyzeMatchAI(matchId) {
-        const btn = document.getElementById('aiBtn-' + matchId);
-        const insightBox = document.getElementById('aiInsight-' + matchId);
+        window.updateMatchStatus = updateMatchStatus;
 
-        if (!insightBox.classList.contains('hidden') && insightBox.textContent.trim() !== '') {
-            insightBox.classList.add('hidden');
-            return;
-        }
+        async function analyzeMatchAI(matchId) {
+            const btn = document.getElementById('aiBtn-' + matchId);
+            const insightBox = document.getElementById('aiInsight-' + matchId);
 
-        const originalHtml = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML =
-            '<span class="material-symbols-outlined text-[18px] animate-spin">sync</span> Analyzing...';
-
-        try {
-            const res = await fetch('../api/ai_analyze_match.php', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    match_id: matchId
-                })
-            });
-            const data = await res.json();
-
-            if (data.success) {
-                insightBox.textContent = data.insight;
-                insightBox.classList.remove('hidden');
-                btn.innerHTML =
-                    '<span class="material-symbols-outlined text-[18px]">auto_awesome</span> View AI Rationale';
-            } else {
-                customAlert('AI Analysis failed: ' + data.message, "Error", "error");
-                btn.innerHTML = originalHtml;
+            if (!insightBox.classList.contains('hidden') && insightBox.textContent.trim() !== '') {
+                insightBox.classList.add('hidden');
+                return;
             }
-        } catch (e) {
-            customAlert('Network error. Could not reach AI service.', "Error", "error");
-            btn.innerHTML = originalHtml;
-        } finally {
-            btn.disabled = false;
-        }
-    }
 
-    async function triggerGlobalSync() {
-        customConfirm(
-            "This will start a background process to calculate AI scores for all profiles against all jobs. This may take several minutes. Proceed?",
-            async (confirmed) => {
-                if (!confirmed) return;
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML =
+                '<span class="material-symbols-outlined text-[18px] animate-spin">sync</span> Analyzing...';
 
-                const alertBox = document.getElementById('syncAlert');
-                try {
-                    const res = await fetch('../api/trigger_global_sync.php');
-                    const data = await res.json();
-                    if (data.success) {
-                        alertBox.innerHTML =
-                            `<span class="material-symbols-outlined text-blue-600 animate-spin">sync</span><span class="text-blue-800">Background sync started. Scores will populate automatically over the next few minutes.</span>`;
-                        alertBox.className =
-                            "flex items-center gap-3 px-4 py-2 bg-blue-50 border border-blue-200 rounded-lg text-sm";
-                    } else {
-                        customAlert(data.message, "Error", "error");
-                    }
-                } catch (e) {
-                    customAlert("Failed to trigger sync.", "Error", "error");
+            try {
+                const res = await fetch('../api/ai_analyze_match.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        match_id: matchId
+                    })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    insightBox.textContent = data.insight;
+                    insightBox.classList.remove('hidden');
+                    btn.innerHTML =
+                        '<span class="material-symbols-outlined text-[18px]">auto_awesome</span> View AI Rationale';
+                } else {
+                    customAlert('AI Analysis failed: ' + data.message, "Error", "error");
+                    btn.innerHTML = originalHtml;
                 }
-            });
-    }
+            } catch (e) {
+                customAlert('Network error. Could not reach AI service.', "Error", "error");
+                btn.innerHTML = originalHtml;
+            } finally {
+                btn.disabled = false;
+            }
+        }
 
-    if (window.currentOpportunityId) {
-        window.loadMatchesAJAX(window.currentOpportunityId);
-    }
-})();
+        async function triggerGlobalSync() {
+            customConfirm(
+                "This will start a background process to calculate AI scores for all profiles against all jobs. This may take several minutes. Proceed?",
+                async (confirmed) => {
+                    if (!confirmed) return;
+
+                    const alertBox = document.getElementById('syncAlert');
+                    try {
+                        const res = await fetch('../api/trigger_global_sync.php');
+                        const data = await res.json();
+                        if (data.success) {
+                            alertBox.innerHTML =
+                                `<span class="material-symbols-outlined text-blue-600 animate-spin">sync</span><span class="text-blue-800">Background sync started. Scores will populate automatically over the next few minutes.</span>`;
+                            alertBox.className =
+                                "flex items-center gap-3 px-4 py-2 bg-blue-50 border border-blue-200 rounded-lg text-sm";
+                        } else {
+                            customAlert(data.message, "Error", "error");
+                        }
+                    } catch (e) {
+                        customAlert("Failed to trigger sync.", "Error", "error");
+                    }
+                });
+        }
+
+        if (window.currentOpportunityId) {
+            window.loadMatchesAJAX(window.currentOpportunityId);
+        }
+    })();
 </script>
 
 <style>
-.skeleton-pulse {
-    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
-    background-size: 200% 100%;
-    animation: skeleton-shimmer 1.4s ease-in-out infinite;
-    display: block;
-}
-
-.dark .skeleton-pulse {
-    background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
-    background-size: 200% 100%;
-}
-
-@keyframes skeleton-shimmer {
-    0% {
-        background-position: 200% 0
+    .skeleton-pulse {
+        background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+        background-size: 200% 100%;
+        animation: skeleton-shimmer 1.4s ease-in-out infinite;
+        display: block;
     }
 
-    100% {
-        background-position: -200% 0
+    .dark .skeleton-pulse {
+        background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+        background-size: 200% 100%;
     }
-}
+
+    @keyframes skeleton-shimmer {
+        0% {
+            background-position: 200% 0
+        }
+
+        100% {
+            background-position: -200% 0
+        }
+    }
 </style>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

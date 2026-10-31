@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Export: Provider Report Download
  * Generates a CSV spreadsheet for employer or training_provider.
@@ -101,7 +102,7 @@ if ($dateMode === 'date_range') {
 if (in_array($postingStatus, ['Open', 'Closed'], true)) {
     $whereClause .= " AND o.status = '" . $database->escape($postingStatus) . "'";
 }
-if (in_array($applicationStatus, ['Accepted', 'Rejected', 'Pending'], true)) {
+if (in_array($applicationStatus, ['Accepted', 'Rejected', 'Pending', 'Hired', 'Fired'], true)) {
     $matchWhere = " AND m.status = '" . $database->escape($applicationStatus) . "'";
 }
 
@@ -112,7 +113,8 @@ $dateGenerated = date('F j, Y g:i A');
 $dateStamp     = date('Ymd_His');
 
 // ── Helper ────────────────────────────────────────────────────────────────────
-function safe(mixed $val): string {
+function safe(mixed $val): string
+{
     return $val !== null ? (string)$val : '';
 }
 
@@ -126,14 +128,17 @@ if ($type === 'summary') {
                 COUNT(m.id)                                              AS total_applications,
                 SUM(CASE WHEN m.status = 'Accepted'  THEN 1 ELSE 0 END) AS accepted,
                 SUM(CASE WHEN m.status = 'Rejected'  THEN 1 ELSE 0 END) AS rejected,
-                SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending
+                SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN m.status = 'Hired'     THEN 1 ELSE 0 END) AS hired,
+                SUM(CASE WHEN m.status = 'Fired'     THEN 1 ELSE 0 END) AS fired
          FROM opportunities o
          LEFT JOIN osy_matches m ON m.opportunity_id = o.id {$matchJoin}
          {$whereClause}
          {$matchWhere}
          GROUP BY o.id
          ORDER BY o.created_at DESC",
-        $params, $types
+        $params,
+        $types
     );
 
     $label    = $isEmployer ? 'Job-Openings' : 'Training-Programs';
@@ -168,6 +173,8 @@ if ($type === 'summary') {
         'Accepted',
         'Rejected',
         'Pending',
+        'Hired',
+        'Fired',
         'Acceptance Rate (%)',
     ]);
 
@@ -191,6 +198,8 @@ if ($type === 'summary') {
             (int)$r['accepted'],
             (int)$r['rejected'],
             (int)$r['pending'],
+            (int)$r['hired'],
+            (int)$r['fired'],
             $rate,
         ]);
     }
@@ -202,8 +211,10 @@ if ($type === 'summary') {
             $carry['accepted'] += (int)$r['accepted'];
             $carry['rejected'] += (int)$r['rejected'];
             $carry['pending']  += (int)$r['pending'];
+            $carry['hired']    += (int)$r['hired'];
+            $carry['fired']    += (int)$r['fired'];
             return $carry;
-        }, ['apps' => 0, 'accepted' => 0, 'rejected' => 0, 'pending' => 0]);
+        }, ['apps' => 0, 'accepted' => 0, 'rejected' => 0, 'pending' => 0, 'hired' => 0, 'fired' => 0]);
 
         $overallRate = $totals['apps'] > 0
             ? round(($totals['accepted'] / $totals['apps']) * 100, 1)
@@ -211,11 +222,20 @@ if ($type === 'summary') {
 
         fputcsv($out, []);
         fputcsv($out, [
-            '', 'TOTALS', '', '', '', '', '', '',
+            '',
+            'TOTALS',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
             $totals['apps'],
             $totals['accepted'],
             $totals['rejected'],
             $totals['pending'],
+            $totals['hired'],
+            $totals['fired'],
             $overallRate,
         ]);
     }
@@ -254,7 +274,8 @@ if ($type === 'applicants') {
          {$matchJoin}
          {$matchWhere}
          ORDER BY o.title ASC, m.status ASC, p.last_name ASC, p.first_name ASC",
-        $params, $types
+        $params,
+        $types
     );
 
     $label    = $isEmployer ? 'Job-Applicants' : 'Program-Enrollees';

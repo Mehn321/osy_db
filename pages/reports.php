@@ -51,7 +51,8 @@ $profilingFilters = [
     'verification_status' => $filterVerification,
 ];
 
-$report = new Report($database); $stats = ["total_matches_made"=>"...", "pending_matches"=>"...", "average_match_score"=>"...", "employment_success_rate"=>"..."];
+$report = new Report($database);
+$stats = ["total_matches_made" => "...", "pending_matches" => "...", "average_match_score" => "...", "employment_success_rate" => "..."];
 $message = $dateError;
 $messageType = $dateError !== '' ? 'error' : '';
 
@@ -285,7 +286,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
 </div>
 
 <!-- Statistics Cards -->
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+<div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-6 mb-10">
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
         <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Total Matches</p>
         <h3 class="text-4xl font-black text-blue-900 dark:text-blue-400"><span id="stat_total_matches">...</span></h3>
@@ -296,6 +297,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Pending</p>
         <h3 class="text-4xl font-black text-orange-600 dark:text-orange-400"><span id="stat_pending_matches">...</span></h3>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Awaiting response</p>
+    </div>
+
+    <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Hired</p>
+        <h3 class="text-4xl font-black text-blue-700 dark:text-blue-400"><span id="stat_hired_matches">...</span></h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Youth hired from matches</p>
+    </div>
+
+    <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Fired</p>
+        <h3 class="text-4xl font-black text-rose-600 dark:text-rose-400"><span id="stat_fired_matches">...</span></h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Previously hired youth</p>
     </div>
 
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
@@ -530,11 +543,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
 
         function renderCharts(data) {
             // Destroy existing if any
-            Object.keys(charts).forEach(key => { if(charts[key]) charts[key].destroy(); });
-            
+            Object.keys(charts).forEach(key => {
+                if (charts[key]) charts[key].destroy();
+            });
+
             if (data.stats) {
                 document.getElementById('stat_total_matches').textContent = data.stats.total_matches_made;
                 document.getElementById('stat_pending_matches').textContent = data.stats.pending_matches;
+                document.getElementById('stat_hired_matches').textContent = data.stats.hired_matches;
+                document.getElementById('stat_fired_matches').textContent = data.stats.fired_matches;
                 document.getElementById('stat_avg_score').textContent = Math.round(data.stats.average_match_score || 0);
                 document.getElementById('stat_success_rate').textContent = data.stats.employment_success_rate;
             }
@@ -552,15 +569,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             const elTypes = document.getElementById('chart-profile-types');
             if (elTypes) {
                 charts.profileTypes = new ApexCharts(elTypes, {
-                    series: [{ name: 'Profiles', data: typeCounts }],
-                    chart: { type: 'bar', height: 250, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
+                    series: [{
+                        name: 'Profiles',
+                        data: typeCounts
+                    }],
+                    chart: {
+                        type: 'bar',
+                        height: 250,
+                        toolbar: {
+                            show: false
+                        },
+                        fontFamily: 'Inter, sans-serif'
+                    },
                     colors: ['#1d4ed8'],
-                    plotOptions: { bar: { borderRadius: 4, horizontal: false, columnWidth: '45%' } },
-                    dataLabels: { enabled: false },
-                    xaxis: { categories: typeLabels, labels: { style: { colors: textColor } } },
-                    yaxis: { labels: { style: { colors: textColor } } },
-                    grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
-                    theme: { mode: isDark ? 'dark' : 'light' }
+                    plotOptions: {
+                        bar: {
+                            borderRadius: 4,
+                            horizontal: false,
+                            columnWidth: '45%'
+                        }
+                    },
+                    dataLabels: {
+                        enabled: false
+                    },
+                    xaxis: {
+                        categories: typeLabels,
+                        labels: {
+                            style: {
+                                colors: textColor
+                            }
+                        }
+                    },
+                    yaxis: {
+                        labels: {
+                            style: {
+                                colors: textColor
+                            }
+                        }
+                    },
+                    grid: {
+                        borderColor: isDark ? '#334155' : '#e2e8f0',
+                        strokeDashArray: 4
+                    },
+                    theme: {
+                        mode: isDark ? 'dark' : 'light'
+                    }
                 });
                 charts.profileTypes.render();
             }
@@ -573,13 +626,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                 charts.employmentStatus = new ApexCharts(elStatus, {
                     series: statusCounts,
                     labels: statusLabels,
-                    chart: { type: 'donut', height: 250, fontFamily: 'Inter, sans-serif' },
+                    chart: {
+                        type: 'donut',
+                        height: 250,
+                        fontFamily: 'Inter, sans-serif'
+                    },
                     colors: ['#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#8b5cf6'],
-                    plotOptions: { pie: { donut: { size: '65%' } } },
-                    dataLabels: { enabled: false },
-                    legend: { position: 'bottom', fontSize: '12px' },
-                    stroke: { show: false },
-                    theme: { mode: isDark ? 'dark' : 'light' }
+                    plotOptions: {
+                        pie: {
+                            donut: {
+                                size: '65%'
+                            }
+                        }
+                    },
+                    dataLabels: {
+                        enabled: false
+                    },
+                    legend: {
+                        position: 'bottom',
+                        fontSize: '12px'
+                    },
+                    stroke: {
+                        show: false
+                    },
+                    theme: {
+                        mode: isDark ? 'dark' : 'light'
+                    }
                 });
                 charts.employmentStatus.render();
             }
@@ -590,16 +662,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             const elMonthly = document.getElementById('chart-monthly-registrations');
             if (elMonthly) {
                 charts.monthlyRegs = new ApexCharts(elMonthly, {
-                    series: [{ name: 'Registrations', data: monthlyCounts }],
-                    chart: { type: 'area', height: 250, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
+                    series: [{
+                        name: 'Registrations',
+                        data: monthlyCounts
+                    }],
+                    chart: {
+                        type: 'area',
+                        height: 250,
+                        toolbar: {
+                            show: false
+                        },
+                        fontFamily: 'Inter, sans-serif'
+                    },
                     colors: ['#f97316'],
-                    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.05, stops: [0, 90, 100] } },
-                    dataLabels: { enabled: false },
-                    stroke: { curve: 'smooth', width: 3 },
-                    xaxis: { categories: monthlyLabels, labels: { style: { colors: textColor } } },
-                    yaxis: { labels: { style: { colors: textColor } } },
-                    grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
-                    theme: { mode: isDark ? 'dark' : 'light' }
+                    fill: {
+                        type: 'gradient',
+                        gradient: {
+                            shadeIntensity: 1,
+                            opacityFrom: 0.4,
+                            opacityTo: 0.05,
+                            stops: [0, 90, 100]
+                        }
+                    },
+                    dataLabels: {
+                        enabled: false
+                    },
+                    stroke: {
+                        curve: 'smooth',
+                        width: 3
+                    },
+                    xaxis: {
+                        categories: monthlyLabels,
+                        labels: {
+                            style: {
+                                colors: textColor
+                            }
+                        }
+                    },
+                    yaxis: {
+                        labels: {
+                            style: {
+                                colors: textColor
+                            }
+                        }
+                    },
+                    grid: {
+                        borderColor: isDark ? '#334155' : '#e2e8f0',
+                        strokeDashArray: 4
+                    },
+                    theme: {
+                        mode: isDark ? 'dark' : 'light'
+                    }
                 });
                 charts.monthlyRegs.render();
             }

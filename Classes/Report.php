@@ -183,6 +183,12 @@ class Report
             'pending_matches' => $this->getQueryResult(
                 "SELECT COUNT(*) as count FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . " AND m.status = 'Pending'"
             ),
+            'hired_matches' => $this->getQueryResult(
+                "SELECT COUNT(*) as count FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . " AND m.status = 'Hired'"
+            ),
+            'fired_matches' => $this->getQueryResult(
+                "SELECT COUNT(*) as count FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . " AND m.status = 'Fired'"
+            ),
             'average_match_score' => $this->getQueryResult(
                 "SELECT AVG(m.match_score) as avg FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere
             ),
