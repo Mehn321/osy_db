@@ -838,11 +838,33 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         table.classList.add('responsive-table');
                         table.querySelectorAll('tbody tr').forEach(row => {
                             row.querySelectorAll('td').forEach((cell, index) => {
-                                if (labels[index] && !cell.dataset.label) {
+                                if (labels[index] && labels[index] !== '' && !cell.dataset.label) {
                                     cell.dataset.label = labels[index];
                                 }
                             });
                         });
+                    });
+                }
+
+                if (typeof window !== 'undefined' && window.MutationObserver && !window.__tableObserverInitialized) {
+                    window.__tableObserverInitialized = true;
+                    const tableObserver = new MutationObserver((mutations) => {
+                        let hasRowChanges = false;
+                        for (const m of mutations) {
+                            if (m.addedNodes.length > 0) {
+                                hasRowChanges = true;
+                                break;
+                            }
+                        }
+                        if (hasRowChanges) {
+                            initializeResponsiveTables();
+                        }
+                    });
+                    document.addEventListener('DOMContentLoaded', () => {
+                        const main = document.querySelector('main');
+                        if (main) {
+                            tableObserver.observe(main, { childList: true, subtree: true });
+                        }
                     });
                 }
 

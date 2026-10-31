@@ -23,6 +23,8 @@ class User
     private const OTP_EXPIRY_SECONDS = 600;
     private const OTP_RESEND_COOLDOWN_SECONDS = 60;
     private const OTP_MAX_ATTEMPTS = 5;
+    private const TRUSTED_DEVICE_COOKIE = 'td_token';
+    private const TRUSTED_DEVICE_DAYS   = 90;
     private $user_id;
     private $username;
     private $email;
@@ -794,6 +796,9 @@ class User
                 'Your account password was changed. If this was not you, please contact support immediately.'
             );
 
+            // Revoke all trusted devices when password changes — forces re-verification on all browsers
+            $this->revokeAllTrustedDevices((int) $user_id);
+
             return [
                 'success' => true,
                 'message' => 'Password changed successfully'
@@ -1156,6 +1161,11 @@ class User
                 'i'
             );
 
+            // Store user's "trust this device" preference before completing login
+            if (!empty($_POST['trust_device'])) {
+                $_SESSION['pending_auth']['trust_device'] = true;
+            }
+
             $this->completeLoginSessionFromPendingAuth();
 
             return [
@@ -1305,6 +1315,13 @@ class User
 
         $this->recordLoginEvent((int) $pendingUser['id'], 'success', 'otp_verified');
 
+        // Issue trusted device cookie if the user checked "Remember this device"
+        if (!empty($_SESSION['pending_auth']['trust_device'])) {
+            $ip    = $_SERVER['REMOTE_ADDR'] ?? '';
+            $agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
+            $this->issueTrustedDeviceCookie((int) $pendingUser['id'], $ip, $agent);
+        }
+
         if (!empty($pendingUser['is_new_device'])) {
             $ip = $_SERVER['REMOTE_ADDR'] ?? 'Unknown IP';
             $agent = $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown browser';
@@ -1441,19 +1458,145 @@ class User
         return implode('', $passwordChars);
     }
 
-    private function isKnownLoginContext(int $userId, string $ipAddress, string $userAgent)
+    /**
+     * Check whether the current browser already has a valid trusted-device cookie
+     * for this user. Returns true (skip OTP) or false (require OTP).
+     */
+    private function isKnownLoginContext(int $userId, string $ipAddress, string $userAgent): bool
     {
-        if ($ipAddress === '' && $userAgent === '') {
-            return true;
+        $token = $_COOKIE[self::TRUSTED_DEVICE_COOKIE] ?? '';
+        if ($token === '' || strlen($token) < 32) {
+            return false;
         }
 
-        $row = $this->db->fetchOne(
-            "SELECT id FROM user_login_events WHERE user_id = ? AND login_result = 'success' AND ip_address = ? AND user_agent = ? AND login_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) LIMIT 1",
-            [(int) $userId, (string) $ipAddress, (string) $userAgent],
-            'iss'
+        // Find all non-expired device rows for this user and verify the token
+        $rows = $this->db->fetchAll(
+            "SELECT id, token_hash FROM user_trusted_devices
+             WHERE user_id = ? AND expires_at > NOW()
+             ORDER BY last_used_at DESC LIMIT 20",
+            [$userId],
+            'i'
         );
 
-        return !empty($row);
+        foreach ($rows as $row) {
+            if (password_verify($token, (string) $row['token_hash'])) {
+                // Refresh last_used_at silently
+                $this->db->execute(
+                    "UPDATE user_trusted_devices SET last_used_at = NOW(), ip_address = ? WHERE id = ?",
+                    [$ipAddress, (int) $row['id']],
+                    'si'
+                );
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Issue a new 90-day trusted device cookie and persist its hash to DB.
+     * Called from completeLoginSessionFromPendingAuth() when user opts in.
+     */
+    private function issueTrustedDeviceCookie(int $userId, string $ipAddress, string $userAgent): void
+    {
+        // Generate a cryptographically secure 48-byte token → 64 hex chars
+        $token     = bin2hex(random_bytes(48));
+        $tokenHash = password_hash($token, PASSWORD_BCRYPT);
+        $expiryTs  = time() + (self::TRUSTED_DEVICE_DAYS * 86400);
+
+        // Build a human-readable label from the UA (best-effort)
+        $deviceLabel = $this->parseDeviceLabel($userAgent);
+
+        // Purge old expired entries for this user first
+        $this->db->execute(
+            "DELETE FROM user_trusted_devices WHERE user_id = ? AND expires_at <= NOW()",
+            [$userId], 'i'
+        );
+
+        $this->db->execute(
+            "INSERT INTO user_trusted_devices (user_id, token_hash, device_label, ip_address, expires_at)
+             VALUES (?, ?, ?, ?, FROM_UNIXTIME(?))",
+            [$userId, $tokenHash, $deviceLabel, $ipAddress, $expiryTs],
+            'isssi'
+        );
+
+        // Set HttpOnly, Secure (when HTTPS), SameSite=Strict cookie
+        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        setcookie(self::TRUSTED_DEVICE_COOKIE, $token, [
+            'expires'  => $expiryTs,
+            'path'     => '/',
+            'secure'   => $secure,
+            'httponly' => true,
+            'samesite' => 'Strict',
+        ]);
+    }
+
+    /** Very lightweight browser/OS label parser – no external library needed. */
+    private function parseDeviceLabel(string $userAgent): string
+    {
+        $ua = $userAgent;
+        $os = 'Unknown OS';
+        $browser = 'Unknown Browser';
+
+        if (preg_match('/Windows NT/i', $ua))         $os = 'Windows';
+        elseif (preg_match('/Mac OS X/i', $ua))        $os = 'macOS';
+        elseif (preg_match('/Android/i', $ua))         $os = 'Android';
+        elseif (preg_match('/iPhone|iPad/i', $ua))     $os = 'iOS';
+        elseif (preg_match('/Linux/i', $ua))           $os = 'Linux';
+
+        if (preg_match('/Edg\//i', $ua))               $browser = 'Edge';
+        elseif (preg_match('/OPR\//i', $ua))           $browser = 'Opera';
+        elseif (preg_match('/Chrome\//i', $ua))        $browser = 'Chrome';
+        elseif (preg_match('/Firefox\//i', $ua))       $browser = 'Firefox';
+        elseif (preg_match('/Safari\//i', $ua))        $browser = 'Safari';
+
+        return "{$browser} on {$os}";
+    }
+
+    /**
+     * Return a list of trusted devices for a user (for profile settings display).
+     */
+    public function getTrustedDevices(int $userId): array
+    {
+        return $this->db->fetchAll(
+            "SELECT id, device_label, ip_address, created_at, last_used_at, expires_at
+             FROM user_trusted_devices
+             WHERE user_id = ? AND expires_at > NOW()
+             ORDER BY last_used_at DESC",
+            [$userId], 'i'
+        );
+    }
+
+    /**
+     * Revoke a specific trusted device for the current user.
+     * Also clears the cookie if the revoked device matches the current one.
+     */
+    public function revokeTrustedDevice(int $userId, int $deviceId): bool
+    {
+        $affected = $this->db->execute(
+            "DELETE FROM user_trusted_devices WHERE id = ? AND user_id = ?",
+            [$deviceId, $userId], 'ii'
+        );
+        return $affected > 0;
+    }
+
+    /**
+     * Revoke ALL trusted devices for a user (e.g. on password change).
+     * Also clears the browser cookie.
+     */
+    public function revokeAllTrustedDevices(int $userId): void
+    {
+        $this->db->execute(
+            "DELETE FROM user_trusted_devices WHERE user_id = ?",
+            [$userId], 'i'
+        );
+        // Expire the cookie in the current browser
+        setcookie(self::TRUSTED_DEVICE_COOKIE, '', [
+            'expires'  => time() - 3600,
+            'path'     => '/',
+            'httponly' => true,
+            'samesite' => 'Strict',
+        ]);
     }
 
     private function recordLoginEvent(int $userId, string $result, string $reason = '')

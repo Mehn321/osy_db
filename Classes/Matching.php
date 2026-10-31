@@ -866,8 +866,10 @@ class Matching
      */
     public function getMatchesForOpportunity($opportunity_id, $min_score = 0, $limit = null, $offset = null)
     {
-        $query = "SELECT m.*, p.*,
-                 COALESCE(u.email, p.email) AS email, COALESCE(u.phone, p.phone) AS phone,
+        $query = "SELECT p.*, m.*,
+                 m.id AS id, m.id AS match_id, m.status AS status, m.created_at AS applied_at,
+                 p.id AS osy_id, p.status AS profile_status,
+                 u.email AS email, u.phone AS phone,
                  o.title, o.type
                  FROM {$this->table} m
                  JOIN osy_profiles p ON m.osy_id = p.id

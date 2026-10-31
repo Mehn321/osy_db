@@ -6,6 +6,8 @@
  * Handles notification management and broadcasting
  */
 
+require_once __DIR__ . '/PushNotificationService.php';
+
 class Notification
 {
     private Database $db;

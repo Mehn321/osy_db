@@ -8,8 +8,6 @@ if (!$user->isLoggedIn()) {
 }
 requireRole(['lydo', 'training_provider']);
 
-require_once __DIR__ . '/../includes/header.php';
-
 $opportunity = new Opportunity($database);
 $osyProfile = new OSYProfile($database);
 $notification = new Notification($database);
@@ -108,6 +106,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'title' => $_POST['title'],
                 'type' => $_POST['type'],
                 'location' => $_POST['location'],
+                'training_provider' => $_POST['training_provider'] ?? null,
+                'duration' => $_POST['duration'] ?? null,
+                'modality' => $_POST['modality'] ?? null,
                 'compensation' => $_POST['compensation'] ?? null,
                 'benefits' => $_POST['benefits'] ?? null,
                 'certification' => $_POST['certification'] ?? null,
@@ -125,6 +126,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'title' => $_POST['title'],
                 'type' => $_POST['type'],
                 'location' => $_POST['location'],
+                'training_provider' => $_POST['training_provider'] ?? null,
+                'duration' => $_POST['duration'] ?? null,
+                'modality' => $_POST['modality'] ?? null,
                 'compensation' => $_POST['compensation'] ?? null,
                 'benefits' => $_POST['benefits'] ?? null,
                 'certification' => $_POST['certification'] ?? null,
@@ -150,7 +154,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if (isset($_GET['success'])) {
-    $actions = ['created' => 'Opportunity created successfully!', 'updated' => 'Opportunity updated successfully!', 'deleted' => 'Opportunity deleted successfully!'];
+    $actions = [
+        'created' => 'Training program created successfully!',
+        'updated' => 'Training program updated successfully!',
+        'deleted' => 'Training program deleted successfully!'
+    ];
     $message = $actions[$_GET['success']] ?? 'Action completed!';
 }
 
@@ -183,13 +191,15 @@ if ($_SESSION['role'] === 'lydo') {
 }
 $allProfiles = $osyProfile->getAll(); // For the recipient selection
 $templates = $notification->getAllTemplates();
+
+require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <!-- Page Header -->
 <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
     <div class="space-y-1">
         <nav class="flex items-center gap-2 text-xs font-semibold text-slate-600 tracking-wider uppercase mb-2">
-            <span>Opportunities</span>
+            <span>Programs</span>
             <span class="material-symbols-outlined text-[14px]">chevron_right</span>
             <span class="text-blue-900">Training Programs</span>
         </nav>
@@ -222,14 +232,14 @@ $templates = $notification->getAllTemplates();
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 items-end">
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Search</label>
-            <input type="text" id="train_search" data-target=".train-card" data-filter-type="search" placeholder="Search opportunities..."
+            <input type="text" id="train_search" data-target=".train-card" data-filter-type="search" placeholder="Search training programs..."
                 class="client-filter w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all" />
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Type</label>
             <select id="train_type" data-target=".train-card" data-filter-type="exact" data-filter-attr="type"
                 class="client-filter w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all">
-                <option value="All">All Training</option>
+                <option value="All">All Types</option>
                 <option value="Vocational Training">Vocational Training</option>
                 <option value="Scholarship">Scholarship</option>
             </select>
@@ -251,7 +261,7 @@ $templates = $notification->getAllTemplates();
     </div>
 </div>
 
-<!-- Opportunities Cards Grid -->
+<!-- Training Cards Grid -->
 <div id="progCardsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
     <?php for ($i=0; $i<4; $i++): ?>
         <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
@@ -261,15 +271,15 @@ $templates = $notification->getAllTemplates();
     <?php endfor; ?>
 </div>
 <div id="progsLoading" class="hidden flex items-center justify-center gap-2 mt-4 text-sm text-slate-500">
-    <span class="material-symbols-outlined text-base animate-spin">refresh</span> Loading programs...
+    <span class="material-symbols-outlined text-base animate-spin">refresh</span> Loading training programs...
 </div>
 
-<!-- Create/Edit Opportunity Modal -->
+<!-- Create/Edit Training Program Modal -->
 <div id="opportunityModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
     <div class="flex items-center justify-center min-h-screen p-4">
         <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div class="p-6 border-b border-slate-200 dark:border-slate-700">
-                <h3 id="modalTitle" class="text-xl font-bold text-slate-900 dark:text-white">Create New Opportunity</h3>
+                <h3 id="modalTitle" class="text-xl font-bold text-slate-900 dark:text-white">Create New Training Program</h3>
             </div>
             <form id="opportunityForm" method="POST" class="p-6 space-y-4">
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
@@ -288,7 +298,6 @@ $templates = $notification->getAllTemplates();
                     <select name="type" id="opp_type" required
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                         <option value="">Select Type</option>
-                        <option value="Job Opening">Job Opening</option>
                         <option value="Vocational Training">Vocational Training</option>
                         <option value="Scholarship">Scholarship</option>
                     </select>
@@ -371,7 +380,7 @@ $templates = $notification->getAllTemplates();
                     </button>
                     <button type="submit" id="submitBtn"
                         class="px-6 py-3 bg-blue-900 text-white rounded-xl font-bold text-sm hover:bg-blue-800">
-                        Create Opportunity
+                        Create Training Program
                     </button>
                 </div>
             </form>
@@ -383,7 +392,7 @@ $templates = $notification->getAllTemplates();
         <div class="flex items-center justify-center min-h-screen p-4">
             <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full">
                 <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">Opportunity Details</h3>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">Training Program Details</h3>
                     <button onclick="document.getElementById('detailModal').classList.add('hidden')"
                         class="text-slate-400 hover:text-slate-600"><span
                             class="material-symbols-outlined">close</span></button>
@@ -402,9 +411,9 @@ $templates = $notification->getAllTemplates();
                         class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/30 rounded-full mb-4">
                         <span class="material-symbols-outlined text-red-600 dark:text-red-400">warning</span>
                     </div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Delete Opportunity
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Delete Training Program
                     </h3>
-                    <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">Are you sure? This action
+                    <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">Are you sure you want to delete this training program? This action
                         cannot be undone.</p>
                     <form method="POST" class="flex gap-3">
                         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
@@ -482,8 +491,9 @@ $templates = $notification->getAllTemplates();
     }
 
     function loadProgs() {
-        const searchVal = document.getElementById('prog_search')?.value || '';
-        const statusVal = document.getElementById('prog_status')?.value || 'All';
+        const searchVal = document.getElementById('train_search')?.value || '';
+        const typeVal = document.getElementById('train_type')?.value || 'All';
+        const statusVal = document.getElementById('train_status')?.value || 'All';
         
         const loader = document.getElementById('progsLoading');
         const container = document.getElementById('progCardsGrid');
@@ -496,7 +506,7 @@ $templates = $notification->getAllTemplates();
                 <div class="p-6 space-y-4"><div class="skeleton-pulse h-4 w-full rounded"></div><div class="skeleton-pulse h-4 w-3/4 rounded"></div><div class="skeleton-pulse h-16 w-full rounded mt-4"></div></div>
             </div>`).join('') + `</div>`;
 
-        fetch(`../api/get_opportunities_data.php?type=Vocational+Training&search=${encodeURIComponent(searchVal)}&status=${encodeURIComponent(statusVal)}`)
+        fetch(`../api/get_opportunities_data.php?type=${encodeURIComponent(typeVal)}&search=${encodeURIComponent(searchVal)}&status=${encodeURIComponent(statusVal)}`)
             .then(r => r.json())
             .then(res => {
                 loader.classList.add('hidden');
@@ -517,12 +527,14 @@ $templates = $notification->getAllTemplates();
     (function() {
         loadProgs();
         
-        var searchEl = document.getElementById('prog_search');
+        var searchEl = document.getElementById('train_search');
         if (searchEl) {
             let debounce;
             searchEl.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(loadProgs, 400); });
         }
-        var statusEl = document.getElementById('prog_status');
+        var typeEl = document.getElementById('train_type');
+        if (typeEl) typeEl.addEventListener('change', loadProgs);
+        var statusEl = document.getElementById('train_status');
         if (statusEl) statusEl.addEventListener('change', loadProgs);
         
         const urlParams = new URLSearchParams(window.location.search);
@@ -533,12 +545,11 @@ $templates = $notification->getAllTemplates();
 
 
     function openCreateModal(type) {
-            document.getElementById('modalTitle').textContent = 'Create New ' + (type === 'Job Opening' ? 'Job' : (type ===
-                'Scholarship' ? 'Scholarship' : 'Training'));
+            document.getElementById('modalTitle').textContent = type === 'Scholarship' ? 'Create New Scholarship' : 'Create New Training Program';
             document.getElementById('opp_type').value = type;
             document.getElementById('isUpdate').value = '0';
             document.getElementById('isUpdate').name = 'create_opportunity';
-            document.getElementById('submitBtn').textContent = 'Create Opportunity';
+            document.getElementById('submitBtn').textContent = 'Create Training Program';
             document.getElementById('statusContainer').classList.add('hidden');
             document.getElementById('opportunityForm').reset();
             document.getElementById('opp_type').value = type;
@@ -548,11 +559,11 @@ $templates = $notification->getAllTemplates();
         function openEditModal(id) {
             const opp = opportunitiesData[id];
             if (opp) {
-                document.getElementById('modalTitle').textContent = 'Edit Opportunity';
+                document.getElementById('modalTitle').textContent = 'Edit Training Program';
                 document.getElementById('opportunityId').value = id;
                 document.getElementById('isUpdate').value = '1';
                 document.getElementById('isUpdate').name = 'update_opportunity';
-                document.getElementById('submitBtn').textContent = 'Update Opportunity';
+                document.getElementById('submitBtn').textContent = 'Update Training Program';
                 document.getElementById('statusContainer').classList.remove('hidden');
 
                 document.getElementById('opp_title').value = opp.title;

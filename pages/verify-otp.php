@@ -113,6 +113,13 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
                 placeholder="Enter 6-digit code"
                 class="w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-3 text-center text-lg tracking-[0.35em] font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
 
+            <div class="flex items-center gap-2 py-1">
+                <input type="checkbox" id="trust_device" name="trust_device" value="1" checked class="h-4 w-4 rounded border-slate-300 text-blue-900 focus:ring-blue-500 cursor-pointer">
+                <label for="trust_device" class="text-xs text-slate-600 select-none cursor-pointer">
+                    Remember this device for 90 days (skip OTP on future logins)
+                </label>
+            </div>
+
             <button type="submit" name="verify_otp" class="w-full bg-gradient-to-r from-blue-900 to-blue-800 text-white py-3 rounded-lg font-semibold hover:opacity-95 transition">Verify and Continue</button>
             <button type="submit" name="resend_otp" formnovalidate <?php echo $resendSecondsLeft > 0 ? 'disabled' : ''; ?> class="w-full border border-slate-300 text-slate-700 py-3 rounded-lg font-semibold hover:bg-slate-100 transition disabled:cursor-not-allowed disabled:opacity-50">
                 Resend Code<?php if ($resendSecondsLeft > 0): ?> (wait <span id="resend-countdown"><?php echo $resendSecondsLeft; ?></span>s)<?php endif; ?>

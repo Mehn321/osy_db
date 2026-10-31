@@ -132,6 +132,10 @@ main table tbody tr:hover { background-color: #f8fbff; }
         text-align: left;
         text-transform: uppercase;
     }
+    main table.responsive-table td:not([data-label])::before,
+    main table.responsive-table td[data-label=""]::before {
+        display: none;
+    }
     .dark main table.responsive-table tbody tr {
         background: #1e293b;
         border-color: rgba(71, 85, 105, .7);

@@ -47,7 +47,26 @@ try {
     $data = $cache->remember($cacheKey, function () use ($opportunity, $role, $userId, $filters, $database) {
         if (in_array($role, ['employer', 'training_provider'])) {
             // Provider sees only their own postings
-            return $opportunity->getByProvider($userId);
+            $postings = $opportunity->getByProvider($userId);
+            if ($role === 'training_provider') {
+                $postings = array_values(array_filter($postings, fn($o) => $o['type'] !== 'Job Opening'));
+            } elseif ($role === 'employer') {
+                $postings = array_values(array_filter($postings, fn($o) => $o['type'] === 'Job Opening'));
+            }
+            if (!empty($filters['type']) && $filters['type'] !== 'All') {
+                $postings = array_values(array_filter($postings, fn($o) => $o['type'] === $filters['type']));
+            }
+            if (!empty($filters['status']) && $filters['status'] !== 'All') {
+                $postings = array_values(array_filter($postings, fn($o) => $o['status'] === $filters['status']));
+            }
+            if (!empty($filters['search'])) {
+                $search = strtolower($filters['search']);
+                $postings = array_values(array_filter($postings, fn($o) =>
+                    strpos(strtolower($o['title'] ?? ''), $search) !== false ||
+                    strpos(strtolower($o['location'] ?? ''), $search) !== false
+                ));
+            }
+            return $postings;
         } elseif ($role === 'youth') {
             // Youth sees public opportunities (filtered by type if set)
             $opportunities = $opportunity->getForYouth($filters);

@@ -158,7 +158,13 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 <!-- ═══════════════ PROVIDER DASHBOARD SKELETON ═══════════════ -->
 <?php $isEmployer = ($userRole === 'employer'); ?>
 <div class="mb-10">
-    <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2"><?= $isEmployer ? 'Employer' : 'Training Provider' ?> Dashboard</h2>
+    <div class="flex flex-wrap items-center gap-3 mb-2">
+        <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Welcome back, <?= $fullname ?>!</h2>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider <?= $isEmployer ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200 dark:border-amber-700' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700' ?>">
+            <span class="material-symbols-outlined text-[15px]"><?= $isEmployer ? 'business' : 'school' ?></span>
+            <?= $isEmployer ? 'Employer' : 'Training Provider' ?>
+        </span>
+    </div>
     <p class="text-slate-600 dark:text-slate-400 font-medium">Manage your posted <?= $isEmployer ? 'job openings' : 'training programs' ?> and review applications.</p>
 </div>
 

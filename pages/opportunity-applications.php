@@ -16,7 +16,10 @@ $opportunityId = isset($_GET['opportunity_id']) && ctype_digit($_GET['opportunit
     : 0;
 
 $providerPrograms = [];
-if ($_SESSION['role'] === 'training_provider') {
+$isTrainingProvider = ($_SESSION['role'] === 'training_provider');
+$isEmployer = ($_SESSION['role'] === 'employer');
+
+if ($isTrainingProvider) {
     $opportunityObj = new Opportunity($database);
     $providerPrograms = array_values(array_filter(
         $opportunityObj->getByProvider((int) $_SESSION['user_id']),
@@ -25,9 +28,34 @@ if ($_SESSION['role'] === 'training_provider') {
     if ($opportunityId <= 0) {
         $opportunityId = (int) ($providerPrograms[0]['id'] ?? 0);
     }
+} elseif ($isEmployer) {
+    $opportunityObj = new Opportunity($database);
+    $providerPrograms = array_values(array_filter(
+        $opportunityObj->getByProvider((int) $_SESSION['user_id']),
+        static fn(array $program): bool => $program['type'] === 'Job Opening'
+    ));
+    if ($opportunityId <= 0) {
+        $opportunityId = (int) ($providerPrograms[0]['id'] ?? 0);
+    }
 }
+
 if ($opportunityId <= 0) {
-    die('No training program selected.');
+    require_once __DIR__ . '/../includes/header.php';
+    $postingTypeLabel = $isEmployer ? 'Job Openings' : 'Training Programs';
+    $createPage = $isEmployer ? 'job-openings.php' : 'training-programs.php';
+    echo '<div class="max-w-4xl mx-auto py-16 px-4 text-center">
+        <span class="material-symbols-outlined text-6xl text-slate-300 dark:text-slate-600 mb-3">folder_open</span>
+        <h2 class="text-2xl font-bold text-slate-800 dark:text-white">No ' . htmlspecialchars($postingTypeLabel) . ' Found</h2>
+        <p class="text-slate-500 dark:text-slate-400 mt-2 max-w-md mx-auto">You haven\'t posted any ' . strtolower($postingTypeLabel) . ' yet. Once you post one, applicants and recommendations will appear here.</p>
+        <div class="mt-6">
+            <a href="' . $createPage . '" class="inline-flex items-center gap-2 px-6 py-3 bg-blue-900 text-white rounded-xl font-bold text-sm hover:bg-blue-800 transition-all shadow-md">
+                <span class="material-symbols-outlined text-base">add</span>
+                <span>Post ' . ($isEmployer ? 'a Job Opening' : 'a Training Program') . '</span>
+            </a>
+        </div>
+    </div>';
+    require_once __DIR__ . '/../includes/footer.php';
+    exit;
 }
 
 // Handle status updates (Accept / Reject) submitted via POST
@@ -51,131 +79,233 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Fetch opportunity details (optional, for header)
 $opportunity = $database->fetchOne('SELECT * FROM opportunities WHERE id = ?', [$opportunityId], 'i');
 if (!$opportunity) {
-    die('Opportunity not found');
+    require_once __DIR__ . '/../includes/header.php';
+    echo '<div class="max-w-4xl mx-auto py-16 px-4 text-center"><h2 class="text-xl font-bold text-slate-800 dark:text-white">Posting Not Found</h2></div>';
+    require_once __DIR__ . '/../includes/footer.php';
+    exit;
 }
 if ($_SESSION['role'] !== 'lydo' && (int) $opportunity['provider_id'] !== (int) $_SESSION['user_id']) {
     http_response_code(403);
-    exit('Access denied. You can only view applications for your own opportunities.');
+    exit('Access denied. You can only view applications for your own postings.');
 }
 
 // Retrieve applications query removed, using AJAX now
+require_once __DIR__ . '/../Classes/Reference.php';
+$refClass = new Reference($database);
+$refBarangays = $refClass->getByCategory('barangay');
+$refEduLevels = $refClass->getByCategory('education_level');
+
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="max-w-5xl mx-auto py-6">
-    <?php if ($_SESSION['role'] === 'training_provider'): ?>
+    <?php if ($isTrainingProvider || $isEmployer): ?>
         <div class="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 dark:border-indigo-900/40 dark:bg-indigo-900/20 p-4">
-            <label for="programSelector" class="block text-xs font-bold uppercase tracking-wide text-indigo-900 dark:text-indigo-300 mb-2">Training program</label>
+            <label for="programSelector" class="block text-xs font-bold uppercase tracking-wide text-indigo-900 dark:text-indigo-300 mb-2">
+                <?php echo $isEmployer ? 'Selected Job Opening' : 'Selected Training Program'; ?>
+            </label>
             <select id="programSelector" onchange="if (this.value) window.location.href = 'opportunity-applications.php?opportunity_id=' + this.value" class="w-full max-w-xl rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-indigo-800 dark:bg-slate-800 dark:text-white">
                 <?php foreach ($providerPrograms as $program): ?>
                     <option value="<?php echo (int) $program['id']; ?>" <?php echo (int) $program['id'] === $opportunityId ? 'selected' : ''; ?>><?php echo htmlspecialchars($program['title']); ?></option>
                 <?php endforeach; ?>
             </select>
-            <p class="mt-2 text-xs text-indigo-800 dark:text-indigo-300">Review applicants for the selected program and accept or reject pending applications.</p>
+            <p class="mt-2 text-xs text-indigo-800 dark:text-indigo-300">
+                Review applicants and recommendations for the selected <?php echo $isEmployer ? 'job opening' : 'training program'; ?>.
+            </p>
         </div>
     <?php endif; ?>
-    <h1 class="text-2xl font-bold mb-4">Applications for "<?= htmlspecialchars($opportunity['title']) ?>"</h1>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Applications for "<?= htmlspecialchars($opportunity['title']) ?>"</h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Review candidate submissions, filter applicants, and send notifications.</p>
+        </div>
+        <?php if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)): ?>
+            <div class="flex items-center gap-3">
+                <button type="button" id="openNotifyModalBtn" class="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-900 text-white rounded-xl font-semibold text-sm hover:bg-blue-800 shadow-sm transition-all">
+                    <span class="material-symbols-outlined text-base">send</span>
+                    <span>Send Notification</span>
+                    <span id="headerSelectedBadge" class="hidden px-2 py-0.5 text-xs bg-blue-700 text-white rounded-full font-bold">0</span>
+                </button>
+            </div>
+        <?php endif; ?>
+    </div>
 
     <?php if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)): ?>
-        <form id="providerNotificationForm" class="mb-6 space-y-4 rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
-            <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
-            <input type="hidden" name="opportunity_id" value="<?php echo (int) $opportunityId; ?>">
-            <div class="grid gap-4 md:grid-cols-2">
-                <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    Audience
-                    <select id="providerAudience" name="audience" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white">
-                        <option value="applicants">Applicants to this opportunity</option>
-                        <?php if ($opportunity['type'] === 'Job Opening'): ?>
-                            <option value="matched">Matched youth (70%+, open listing)</option>
-                        <?php endif; ?>
-                    </select>
-                </label>
-                <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    Purpose
-                    <select id="providerPurpose" name="purpose" required class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white">
-                        <option value="application_update" data-audience="applicants">Application status update</option>
-                        <?php if ($opportunity['type'] === 'Job Opening'): ?>
-                            <option value="interview_invitation" data-audience="applicants">Interview invitation or schedule</option>
-                        <?php elseif ($opportunity['type'] === 'Vocational Training'): ?>
-                            <option value="training_details" data-audience="applicants">Training or enrollment details</option>
-                        <?php else: ?>
-                            <option value="scholarship_details" data-audience="applicants">Scholarship details</option>
-                        <?php endif; ?>
-                        <option value="information_request" data-audience="applicants">Request more information</option>
-                        <?php if ($opportunity['type'] === 'Job Opening'): ?>
-                            <option value="opportunity_outreach" data-audience="matched">Job opportunity outreach</option>
-                        <?php endif; ?>
-                    </select>
-                    <span id="providerPurposeHelp" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400"></span>
-                </label>
-                <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    Subject
-                    <input name="title" maxlength="255" required class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white" placeholder="Application update or opportunity details">
-                </label>
-            </div>
-            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200">
-                Message
-                <textarea name="message" maxlength="5000" rows="3" required class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white" placeholder="Write the message exactly as recipients should receive it."></textarea>
-            </label>
-            <div class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-4 dark:border-slate-700">
-                <fieldset class="flex flex-wrap gap-5 text-sm text-slate-700 dark:text-slate-200">
-                    <legend class="mb-2 font-semibold">Delivery channels</legend>
-                    <label class="flex items-center gap-2"><input type="checkbox" name="send_in_app" value="1" checked> In-system inbox</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" name="send_email" value="1"> Email</label>
-                    <label class="flex items-center gap-2"><input type="checkbox" name="send_sms" value="1"> SMS</label>
-                </fieldset>
-                <div class="flex items-center gap-3">
-                    <span id="providerRecipientCount" class="text-sm text-slate-500 dark:text-slate-400">0 selected</span>
-                    <button type="submit" class="inline-flex items-center gap-2 rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
-                        <span class="material-symbols-outlined text-base">send</span> Send update
+        <!-- Notification Composer Modal -->
+        <div id="notifyComposerModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm overflow-y-auto flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div class="p-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-blue-900 dark:text-blue-400 text-xl">forward_to_inbox</span>
+                        <h3 class="font-bold text-slate-900 dark:text-white text-lg">Send Notification to Applicants</h3>
+                    </div>
+                    <button type="button" id="closeNotifyModalBtn" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg">
+                        <span class="material-symbols-outlined text-xl">close</span>
                     </button>
                 </div>
+                <form id="providerNotificationForm" class="p-6 space-y-4">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+                    <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+                    <input type="hidden" name="opportunity_id" value="<?php echo (int) $opportunityId; ?>">
+
+                    <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-3 flex items-center justify-between text-sm">
+                        <span class="text-blue-900 dark:text-blue-300 font-medium">Selected Recipients:</span>
+                        <span id="providerRecipientCount" class="font-bold text-blue-900 dark:text-blue-200">0 selected</span>
+                    </div>
+
+                    <div class="grid gap-4 md:grid-cols-2">
+                        <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            Audience
+                            <select id="providerAudience" name="audience" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm">
+                                <option value="applicants">Selected applicants from list</option>
+                                <?php if ($opportunity['type'] === 'Job Opening'): ?>
+                                    <option value="matched">Selected matched youth (70%+)</option>
+                                <?php endif; ?>
+                            </select>
+                        </label>
+                        <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            Purpose
+                            <select id="providerPurpose" name="purpose" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm">
+                                <option value="application_update" data-audience="applicants">Application status update</option>
+                                <?php if ($opportunity['type'] === 'Job Opening'): ?>
+                                    <option value="interview_invitation" data-audience="applicants">Interview invitation or schedule</option>
+                                <?php elseif ($opportunity['type'] === 'Vocational Training'): ?>
+                                    <option value="training_details" data-audience="applicants">Training or enrollment details</option>
+                                <?php else: ?>
+                                    <option value="scholarship_details" data-audience="applicants">Scholarship details</option>
+                                <?php endif; ?>
+                                <option value="information_request" data-audience="applicants">Request more information</option>
+                                <?php if ($opportunity['type'] === 'Job Opening'): ?>
+                                    <option value="opportunity_outreach" data-audience="matched">Job opportunity outreach</option>
+                                <?php endif; ?>
+                            </select>
+                            <span id="providerPurposeHelp" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400"></span>
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                            Subject
+                        </label>
+                        <input name="title" maxlength="255" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm" placeholder="e.g. Schedule Update or Requirements">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                            Message (Plain Text)
+                        </label>
+                        <textarea name="message" maxlength="5000" rows="4" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm" placeholder="Enter your message here. All recipients will receive plain text without placeholder codes."></textarea>
+                    </div>
+
+                    <div class="border-t border-slate-200 dark:border-slate-700 pt-4 space-y-4">
+                        <fieldset class="text-sm text-slate-700 dark:text-slate-200">
+                            <legend class="font-semibold mb-2">Delivery Channels (3 options)</legend>
+                            <div class="flex flex-wrap gap-5">
+                                <label class="inline-flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" name="send_in_app" value="1" checked class="rounded text-blue-900">
+                                    <span>In-app Notification</span>
+                                </label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" name="send_email" value="1" class="rounded text-blue-900">
+                                    <span>Email</span>
+                                </label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" name="send_sms" value="1" class="rounded text-blue-900">
+                                    <span>SMS</span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <div class="flex items-center justify-between pt-2">
+                            <p id="providerNotificationResult" class="hidden text-sm" role="status" aria-live="polite"></p>
+                            <div class="flex items-center gap-3 ml-auto">
+                                <button type="button" id="cancelNotifyModalBtn" class="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Cancel</button>
+                                <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 shadow">
+                                    <span class="material-symbols-outlined text-base">send</span> Send Notification
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
             </div>
-            <p id="providerNotificationResult" class="hidden text-sm" role="status" aria-live="polite"></p>
-        </form>
+        </div>
     <?php endif; ?>
 
     <?php if (!empty($updateMessage)): ?>
-        <div class="p-4 mb-4 <?= strpos($updateMessage, 'success') !== false ? 'bg-green-100 border border-green-200' : 'bg-red-100 border border-red-200' ?> rounded">
+        <div class="p-4 mb-4 <?= strpos($updateMessage, 'success') !== false ? 'bg-green-100 border border-green-200' : 'bg-red-100 border border-red-200' ?> rounded-xl">
             <p class="text-sm <?= strpos($updateMessage, 'success') !== false ? 'text-green-800' : 'text-red-800' ?>">
                 <?= htmlspecialchars($updateMessage) ?>
             </p>
         </div>
     <?php endif; ?>
 
-    <!-- Client-side Filters -->
-    <div class="mb-6 bg-white dark:bg-slate-800 p-4 rounded-lg shadow border border-slate-200 dark:border-slate-700 flex flex-wrap gap-4 items-end">
-        <div class="flex-1 min-w-[200px]">
-            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Search Applicants</label>
-            <input type="text" id="applicant_search" placeholder="Search by name, email, phone or skill..."
-                class="w-full bg-slate-100 dark:bg-slate-700 rounded-lg py-2 px-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all" />
+    <!-- Extended Filters -->
+    <div class="mb-6 bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="lg:col-span-2">
+                <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1 block mb-1">Search by Name or Skill</label>
+                <div class="relative">
+                    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">search</span>
+                    <input type="text" id="applicant_search" placeholder="Search applicant name, email, skill..."
+                        class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-2 pl-9 pr-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all" />
+                </div>
+            </div>
+            <div>
+                <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1 block mb-1">Status</label>
+                <select id="applicant_status"
+                    class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all">
+                    <option value="All">All Statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Accepted">Accepted</option>
+                    <option value="Rejected">Rejected</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1 block mb-1">Barangay</label>
+                <select id="applicant_barangay"
+                    class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all">
+                    <option value="All">All Barangays</option>
+                    <?php foreach ($refBarangays as $bgy): ?>
+                        <option value="<?php echo htmlspecialchars($bgy); ?>"><?php echo htmlspecialchars($bgy); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1 block mb-1">Education</label>
+                <select id="applicant_education"
+                    class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all">
+                    <option value="All">All Education</option>
+                    <?php foreach ($refEduLevels as $edu): ?>
+                        <option value="<?php echo htmlspecialchars($edu); ?>"><?php echo htmlspecialchars($edu); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
         </div>
-        <div>
-            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Filter by Status</label>
-            <select id="applicant_status"
-                class="bg-slate-100 dark:bg-slate-700 rounded-lg py-2 px-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all">
-                <option value="All">All Statuses</option>
-                <option value="Pending">Pending</option>
-                <option value="Accepted">Accepted</option>
-                <option value="Rejected">Rejected</option>
-            </select>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-700/50 text-xs text-slate-500">
+            <div class="flex items-center gap-2">
+                <span class="font-semibold text-slate-700 dark:text-slate-300">Filter applied date:</span>
+                <input type="date" id="applicant_date" class="bg-slate-100 dark:bg-slate-700 rounded-lg py-1 px-2 text-xs text-slate-900 dark:text-white border border-transparent">
+                <button type="button" id="clearFiltersBtn" class="text-blue-900 dark:text-blue-400 hover:underline font-bold">Clear Filters</button>
+            </div>
+            <div id="filterResultCount" class="font-medium">Showing all applicants</div>
         </div>
     </div>
 
     <div class="overflow-x-auto">
-        <table class="w-full table-auto bg-white dark:bg-slate-800 rounded-lg overflow-hidden shadow">
-            <thead class="bg-gray-50 dark:bg-slate-700">
+        <table class="w-full table-auto bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
+            <thead class="bg-slate-50 dark:bg-slate-700">
                 <tr>
                     <?php if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)): ?>
-                        <th class="px-4 py-2 text-center text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Notify</th>
+                        <th class="px-4 py-3 text-center text-xs font-bold text-slate-600 dark:text-slate-200 uppercase w-12">
+                            <input type="checkbox" id="selectAllApplicants" class="h-4 w-4 rounded text-blue-900 cursor-pointer" title="Select all visible">
+                        </th>
                     <?php endif; ?>
-                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Applicant</th>
-                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Age</th>
-                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Primary Skill</th>
-                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Status</th>
+                    <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Applicant</th>
+                    <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Details</th>
+                    <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Primary Skill</th>
+                    <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Status</th>
                     <?php if ($_SESSION['role'] !== 'youth'): ?>
-                        <th class="px-4 py-2 text-center text-xs font-medium text-gray-700 dark:text-gray-200 uppercase">Action</th>
+                        <th class="px-4 py-3 text-center text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Action</th>
                     <?php endif; ?>
                 </tr>
             </thead>
@@ -220,77 +350,153 @@ require_once __DIR__ . '/../includes/header.php';
         const canSendProviderNotifications = <?php echo in_array($_SESSION['role'], ['employer', 'training_provider'], true) ? 'true' : 'false'; ?>;
         let allApps = [];
 
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        const countLabel = document.getElementById('providerRecipientCount');
+        const headerBadge = document.getElementById('headerSelectedBadge');
+        const selectAllCb = document.getElementById('selectAllApplicants');
+
+        function updateRecipientCount() {
+            const checkedBoxes = document.querySelectorAll('.provider-recipient:checked');
+            const activeBoxes = document.querySelectorAll('.provider-recipient:not(:disabled)');
+            const count = checkedBoxes.length;
+
+            if (countLabel) {
+                countLabel.textContent = `${count} selected`;
+            }
+            if (headerBadge) {
+                headerBadge.textContent = count;
+                if (count > 0) {
+                    headerBadge.classList.remove('hidden');
+                } else {
+                    headerBadge.classList.add('hidden');
+                }
+            }
+            if (selectAllCb) {
+                if (activeBoxes.length > 0 && checkedBoxes.length === activeBoxes.length) {
+                    selectAllCb.checked = true;
+                    selectAllCb.indeterminate = false;
+                } else if (count > 0) {
+                    selectAllCb.checked = false;
+                    selectAllCb.indeterminate = true;
+                } else {
+                    selectAllCb.checked = false;
+                    selectAllCb.indeterminate = false;
+                }
+            }
+        }
+
         function renderApps() {
-            const search = document.getElementById('applicant_search').value.toLowerCase();
-            const status = document.getElementById('applicant_status').value;
+            const search = (document.getElementById('applicant_search')?.value || '').toLowerCase().trim();
+            const status = document.getElementById('applicant_status')?.value || 'All';
+            const bgy = document.getElementById('applicant_barangay')?.value || 'All';
+            const edu = document.getElementById('applicant_education')?.value || 'All';
+            const dateVal = document.getElementById('applicant_date')?.value || '';
             const tbody = document.getElementById('applicationsTableBody');
 
             const filtered = allApps.filter(app => {
                 if (status !== 'All' && app.status !== status) return false;
+                if (bgy !== 'All' && (app.barangay || '') !== bgy) return false;
+                if (edu !== 'All' && (app.education_level || '') !== edu) return false;
+                if (dateVal) {
+                    const appliedDate = (app.applied_at || app.created_at || '').substring(0, 10);
+                    if (appliedDate !== dateVal) return false;
+                }
                 if (search) {
-                    const text = `${app.first_name} ${app.last_name} ${app.email} ${app.phone} ${app.primary_skill}`.toLowerCase();
-                    if (!text.includes(search)) return false;
+                    const haystack = `${app.first_name || ''} ${app.last_name || ''} ${app.email || ''} ${app.phone || ''} ${app.primary_skill || ''} ${app.barangay || ''}`.toLowerCase();
+                    if (!haystack.includes(search)) return false;
                 }
                 return true;
             });
 
+            const filterCountEl = document.getElementById('filterResultCount');
+            if (filterCountEl) {
+                filterCountEl.textContent = `Showing ${filtered.length} of ${allApps.length} applicants`;
+            }
+
             if (filtered.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-gray-500">No applications or recommendations match your criteria.</td></tr>`;
+                updateRecipientCount();
                 return;
             }
 
             let html = '';
             filtered.forEach(app => {
-                const statusClass = app.status === 'Accepted' ? 'bg-emerald-100 text-emerald-800' : (app.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-yellow-100 text-yellow-800');
+                const statusClass = app.status === 'Accepted'
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
+                    : (app.status === 'Rejected'
+                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300'
+                        : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300');
                 const isApplication = Number(app.is_application) === 1;
                 const score = Number(app.match_score || 0);
                 const eligibleForAudience = document.getElementById('providerAudience')?.value === 'matched'
                     ? !isApplication && score >= 70
                     : isApplication;
                 const notifySelector = canSendProviderNotifications
-                    ? `<td class="px-4 py-2 text-center"><input type="checkbox" class="provider-recipient h-4 w-4" value="${app.id}" ${eligibleForAudience ? '' : 'disabled'} aria-label="Select ${app.first_name} ${app.last_name}"></td>`
+                    ? `<td class="px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" ${eligibleForAudience ? '' : 'disabled'} aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>`
                     : '';
 
-                let actions = '—';
+                let actions = '<span class="text-slate-400">—</span>';
                 if (!isYouth && app.status === 'Pending') {
                     actions = `
-                <form method="POST" class="inline m-0">
-                    <input type="hidden" name="csrf_token" value="${csrfToken}">
-                    <input type="hidden" name="form_nonce" value="${formNonce}">
-                    <input type="hidden" name="match_id" value="${app.id}">
-                    <input type="hidden" name="new_status" value="Accepted">
-                    <button type="submit" class="px-2 py-1 bg-emerald-600 text-white rounded hover:bg-emerald-700 text-xs">Accept</button>
-                </form>
-                <form method="POST" class="inline m-0">
-                    <input type="hidden" name="csrf_token" value="${csrfToken}">
-                    <input type="hidden" name="form_nonce" value="${formNonce}">
-                    <input type="hidden" name="match_id" value="${app.id}">
-                    <input type="hidden" name="new_status" value="Rejected">
-                    <button type="submit" class="px-2 py-1 bg-rose-600 text-white rounded hover:bg-rose-700 text-xs">Reject</button>
-                </form>`;
+                <div class="flex items-center justify-center gap-2">
+                    <form method="POST" class="inline m-0">
+                        <input type="hidden" name="csrf_token" value="${csrfToken}">
+                        <input type="hidden" name="form_nonce" value="${formNonce}">
+                        <input type="hidden" name="match_id" value="${app.id}">
+                        <input type="hidden" name="new_status" value="Accepted">
+                        <button type="submit" class="px-2.5 py-1 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 text-xs shadow-sm transition-all">Accept</button>
+                    </form>
+                    <form method="POST" class="inline m-0">
+                        <input type="hidden" name="csrf_token" value="${csrfToken}">
+                        <input type="hidden" name="form_nonce" value="${formNonce}">
+                        <input type="hidden" name="match_id" value="${app.id}">
+                        <input type="hidden" name="new_status" value="Rejected">
+                        <button type="submit" class="px-2.5 py-1 bg-rose-600 text-white font-medium rounded-lg hover:bg-rose-700 text-xs shadow-sm transition-all">Reject</button>
+                    </form>
+                </div>`;
                 }
 
+                const appliedStr = (app.applied_at || app.created_at || '').substring(0, 10);
+
                 html += `
-            <tr class="border-b border-gray-200 dark:border-slate-700">
+            <tr class="border-b border-gray-100 dark:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
                 ${notifySelector}
-                <td class="px-4 py-2">
-                    ${app.first_name} ${app.last_name}<br>
-                    ${isApplication
-                        ? '<span class="text-xs font-semibold text-emerald-700">Applicant</span>'
-                        : `<span class="text-xs font-semibold text-blue-700">Recommended · ${window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching)}</span>`}<br>
-                    <span class="text-sm text-gray-500 dark:text-gray-400">${app.email || ''} | ${app.phone || ''}</span>
+                <td class="px-4 py-3">
+                    <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}</div>
+                    <div class="mt-0.5">
+                        ${isApplication
+                            ? '<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 rounded">Applicant</span>'
+                            : `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 rounded">Recommended · ${window.renderMatchFactorTooltip ? window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching) : score + '%'}</span>`}
+                    </div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">${escapeHtml(app.email || '')}${app.email && app.phone ? ' | ' : ''}${escapeHtml(app.phone || '')}</div>
                 </td>
-                <td class="px-4 py-2 text-center">${app.age || '-'}</td>
-                <td class="px-4 py-2">${app.primary_skill || '-'}</td>
-                <td class="px-4 py-2">
-                    <span class="inline-block px-2 py-1 text-xs rounded ${statusClass}">${app.status}</span>
+                <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
+                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Age:</span> ${escapeHtml(String(app.age || '—'))}</div>
+                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Barangay:</span> ${escapeHtml(app.barangay || '—')}</div>
+                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Education:</span> ${escapeHtml(app.education_level || '—')}</div>
+                    ${appliedStr ? `<div class="text-slate-400 text-[11px] pt-0.5">Applied: ${escapeHtml(appliedStr)}</div>` : ''}
                 </td>
-                ${!isYouth ? `<td class="px-4 py-2 text-center">${actions}</td>` : ''}
+                <td class="px-4 py-3 text-sm font-medium text-slate-800 dark:text-slate-200">${escapeHtml(app.primary_skill || '—')}</td>
+                <td class="px-4 py-3">
+                    <span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full ${statusClass}">${escapeHtml(app.status)}</span>
+                </td>
+                ${!isYouth ? `<td class="px-4 py-3 text-center">${actions}</td>` : ''}
             </tr>`;
             });
             tbody.innerHTML = html;
+            updateRecipientCount();
         }
 
+        // Fetch data
         fetch(`../api/get_matching_data.php?opportunity_id=${oppId}`)
             .then(r => r.json())
             .then(res => {
@@ -302,23 +508,83 @@ require_once __DIR__ . '/../includes/header.php';
                     document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-red-500">${escapeHtml(message)}</td></tr>`;
                 }
             })
-            .catch(() => {
-                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-red-500">Network error.</td></tr>`;
+            .catch((err) => {
+                console.error('Fetch matching data error:', err);
+                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-red-500">Failed to load applicants. Please refresh or try again.</td></tr>`;
             });
 
-        document.getElementById('applicant_search').addEventListener('input', renderApps);
-        document.getElementById('applicant_status').addEventListener('change', renderApps);
+        // Filter event listeners
+        ['applicant_search', 'applicant_status', 'applicant_barangay', 'applicant_education', 'applicant_date'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                const evt = (el.tagName === 'INPUT' && el.type === 'text') ? 'input' : 'change';
+                el.addEventListener(evt, renderApps);
+            }
+        });
+
+        // Clear filters
+        document.getElementById('clearFiltersBtn')?.addEventListener('click', () => {
+            const s = document.getElementById('applicant_search'); if (s) s.value = '';
+            const st = document.getElementById('applicant_status'); if (st) st.value = 'All';
+            const b = document.getElementById('applicant_barangay'); if (b) b.value = 'All';
+            const ed = document.getElementById('applicant_education'); if (ed) ed.value = 'All';
+            const d = document.getElementById('applicant_date'); if (d) d.value = '';
+            renderApps();
+        });
 
         if (canSendProviderNotifications) {
+            const modal = document.getElementById('notifyComposerModal');
+            const openModalBtn = document.getElementById('openNotifyModalBtn');
+            const closeModalBtn = document.getElementById('closeNotifyModalBtn');
+            const cancelModalBtn = document.getElementById('cancelNotifyModalBtn');
             const audienceSelect = document.getElementById('providerAudience');
             const purposeSelect = document.getElementById('providerPurpose');
             const purposeHelp = document.getElementById('providerPurposeHelp');
-            const countLabel = document.getElementById('providerRecipientCount');
             const notificationForm = document.getElementById('providerNotificationForm');
             const resultLabel = document.getElementById('providerNotificationResult');
-            const updateRecipientCount = () => {
-                countLabel.textContent = `${document.querySelectorAll('.provider-recipient:checked').length} selected`;
+
+            const openModal = () => {
+                if (modal) {
+                    modal.classList.remove('hidden');
+                    if (resultLabel) {
+                        resultLabel.classList.add('hidden');
+                        resultLabel.textContent = '';
+                    }
+                    updateRecipientCount();
+                }
             };
+
+            const closeModal = () => {
+                if (modal) modal.classList.add('hidden');
+            };
+
+            openModalBtn?.addEventListener('click', openModal);
+            closeModalBtn?.addEventListener('click', closeModal);
+            cancelModalBtn?.addEventListener('click', closeModal);
+
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) closeModal();
+                });
+            }
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+                    closeModal();
+                }
+            });
+
+            // Select all checkbox
+            if (selectAllCb) {
+                selectAllCb.addEventListener('change', () => {
+                    const eligibleCheckboxes = document.querySelectorAll('.provider-recipient:not(:disabled)');
+                    eligibleCheckboxes.forEach(cb => {
+                        cb.checked = selectAllCb.checked;
+                    });
+                    updateRecipientCount();
+                });
+            }
+
             const purposeHelpText = {
                 application_update: 'Send a decision or progress update to people who applied.',
                 interview_invitation: 'Share interview timing or next steps with job applicants.',
@@ -327,7 +593,9 @@ require_once __DIR__ . '/../includes/header.php';
                 scholarship_details: 'Share scholarship eligibility, funding, or next-step information with applicants.',
                 opportunity_outreach: 'Invite eligible, verified matched youth who have not applied.',
             };
+
             const updatePurposeOptions = () => {
+                if (!purposeSelect || !audienceSelect) return;
                 const previousPurpose = purposeSelect.value;
                 [...purposeSelect.options].forEach(option => {
                     option.hidden = option.dataset.audience !== audienceSelect.value;
@@ -338,22 +606,34 @@ require_once __DIR__ . '/../includes/header.php';
                 } else {
                     purposeSelect.value = previousPurpose;
                 }
-                purposeHelp.textContent = purposeHelpText[purposeSelect.value] || '';
+                if (purposeHelp) {
+                    purposeHelp.textContent = purposeHelpText[purposeSelect.value] || '';
+                }
             };
-            updatePurposeOptions();
-            audienceSelect.addEventListener('change', () => {
+
+            if (purposeSelect && audienceSelect) {
                 updatePurposeOptions();
-                renderApps();
-                updateRecipientCount();
-                notificationForm.querySelector('button[type="submit"]').lastChild.textContent = audienceSelect.value === 'matched' ? ' Notify matched youth' : ' Send update';
+                audienceSelect.addEventListener('change', () => {
+                    updatePurposeOptions();
+                    renderApps();
+                    updateRecipientCount();
+                    const submitBtn = notificationForm?.querySelector('button[type="submit"]');
+                    if (submitBtn) {
+                        submitBtn.lastChild.textContent = audienceSelect.value === 'matched' ? ' Notify matched youth' : ' Send Notification';
+                    }
+                });
+                purposeSelect.addEventListener('change', () => {
+                    if (purposeHelp) purposeHelp.textContent = purposeHelpText[purposeSelect.value] || '';
+                });
+            }
+
+            document.getElementById('applicationsTableBody')?.addEventListener('change', event => {
+                if (event.target.matches('.provider-recipient')) {
+                    updateRecipientCount();
+                }
             });
-            purposeSelect.addEventListener('change', () => {
-                purposeHelp.textContent = purposeHelpText[purposeSelect.value] || '';
-            });
-            document.getElementById('applicationsTableBody').addEventListener('change', event => {
-                if (event.target.matches('.provider-recipient')) updateRecipientCount();
-            });
-            notificationForm.addEventListener('submit', async event => {
+
+            notificationForm?.addEventListener('submit', async event => {
                 event.preventDefault();
                 const selectedIds = [...document.querySelectorAll('.provider-recipient:checked')].map(input => input.value);
                 if (selectedIds.length === 0) {
@@ -375,9 +655,9 @@ require_once __DIR__ . '/../includes/header.php';
                     if (result.channels) {
                         const labels = { in_app: 'Inbox', email: 'Email', sms: 'SMS' };
                         const summaries = Object.entries(result.channels).map(([name, stats]) => `${labels[name]} ${stats.sent} sent, ${stats.failed} failed, ${stats.skipped} skipped`);
-                        resultLabel.textContent += ` ${summaries.join(' | ')}`;
+                        resultLabel.textContent += ` (${summaries.join(' | ')})`;
                     }
-                    resultLabel.className = `text-sm ${result.success ? 'text-emerald-700' : 'text-rose-700'}`;
+                    resultLabel.className = `text-sm ${result.success ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`;
                     resultLabel.classList.remove('hidden');
                     if (result.success) {
                         document.querySelectorAll('.provider-recipient:checked').forEach(input => { input.checked = false; });
@@ -387,12 +667,11 @@ require_once __DIR__ . '/../includes/header.php';
                         if (nonceResult.success) {
                             formNonce = nonceResult.form_nonce;
                             notificationForm.querySelector('[name="form_nonce"]').value = formNonce;
-                            renderApps();
                         }
                     }
                 } catch (error) {
                     resultLabel.textContent = 'Network error while sending notifications.';
-                    resultLabel.className = 'text-sm text-rose-700';
+                    resultLabel.className = 'text-sm text-rose-700 dark:text-rose-400';
                     resultLabel.classList.remove('hidden');
                 } finally {
                     button.disabled = false;
