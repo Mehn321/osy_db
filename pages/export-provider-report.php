@@ -15,14 +15,95 @@ if (!$user->isLoggedIn()) {
     exit;
 }
 
-requireRole(['employer', 'training_provider']);
+requireRole(['employer', 'training_provider', 'lydo', 'admin']);
 
-$userId     = (int) $_SESSION['user_id'];
-$userRole   = $_SESSION['role'];
-$isEmployer = ($userRole === 'employer');
-$fullname   = $_SESSION['fullname'] ?? 'Provider';
-$type       = $_GET['type'] ?? 'summary';  // 'summary' | 'applicants'
-$roleLabel  = $isEmployer ? 'Employer' : 'Training Provider';
+$userRole      = $_SESSION['role'];
+$isLydoOrAdmin = in_array($userRole, ['lydo', 'admin'], true);
+
+if ($isLydoOrAdmin && isset($_GET['provider_id']) && ctype_digit((string)$_GET['provider_id'])) {
+    $targetProviderId = (int)$_GET['provider_id'];
+    $providerUser = $database->fetchOne("SELECT id, fullname, role, provider_type FROM users WHERE id = ?", [$targetProviderId], 'i');
+    if ($providerUser) {
+        $userId      = (int)$providerUser['id'];
+        $isEmployer  = ($providerUser['provider_type'] === 'employer' || $providerUser['role'] === 'employer');
+        $fullname    = $providerUser['fullname'] ?? 'Provider';
+        $roleLabel   = $isEmployer ? 'Employer' : 'Training Provider';
+        $whereClause = "WHERE o.provider_id = ?";
+        $params      = [$userId];
+        $types       = "i";
+    } else {
+        $userId      = (int)$_SESSION['user_id'];
+        $isEmployer  = false;
+        $fullname    = 'All Providers';
+        $roleLabel   = 'Provider';
+        $whereClause = "WHERE 1=1";
+        $params      = [];
+        $types       = "";
+    }
+} elseif ($isLydoOrAdmin) {
+    $userId      = (int)$_SESSION['user_id'];
+    $isEmployer  = false;
+    $fullname    = 'All Providers';
+    $roleLabel   = 'Provider';
+    $whereClause = "WHERE 1=1";
+    $params      = [];
+    $types       = "";
+} else {
+    $userId      = (int) $_SESSION['user_id'];
+    $isEmployer  = ($userRole === 'employer');
+    $fullname    = $_SESSION['fullname'] ?? 'Provider';
+    $roleLabel   = $isEmployer ? 'Employer' : 'Training Provider';
+    $whereClause = "WHERE o.provider_id = ?";
+    $params      = [$userId];
+    $types       = "i";
+}
+
+$type = $_GET['type'] ?? 'summary';  // 'summary' | 'applicants'
+$dateMode = ($_GET['date_mode'] ?? 'all_time') === 'date_range' ? 'date_range' : 'all_time';
+$startDate = trim((string) ($_GET['start_date'] ?? ''));
+$endDate = trim((string) ($_GET['end_date'] ?? ''));
+$postingStatus = (string) ($_GET['posting_status'] ?? 'All Status');
+$applicationStatus = (string) ($_GET['application_status'] ?? 'All Applications');
+if (!in_array($type, ['summary', 'applicants'], true)) {
+    http_response_code(400);
+    exit('Invalid export type.');
+}
+foreach ([$startDate, $endDate] as $dateValue) {
+    if ($dateValue === '') {
+        continue;
+    }
+    $date = DateTime::createFromFormat('!Y-m-d', $dateValue);
+    if (!$date || $date->format('Y-m-d') !== $dateValue) {
+        http_response_code(400);
+        exit('Invalid date filter.');
+    }
+}
+if ($dateMode === 'date_range' && $startDate !== '' && $endDate !== '' && $startDate > $endDate) {
+    http_response_code(400);
+    exit('The start date cannot be later than the end date.');
+}
+$matchJoin = '';
+$matchWhere = '';
+if ($dateMode === 'date_range') {
+    if ($startDate !== '') {
+        $whereClause .= " AND o.created_at >= '" . $database->escape($startDate) . " 00:00:00'";
+    }
+    if ($endDate !== '') {
+        $whereClause .= " AND o.created_at <= '" . $database->escape($endDate) . " 23:59:59'";
+    }
+    if ($startDate !== '') {
+        $matchJoin .= " AND m.created_at >= '" . $database->escape($startDate) . " 00:00:00'";
+    }
+    if ($endDate !== '') {
+        $matchJoin .= " AND m.created_at <= '" . $database->escape($endDate) . " 23:59:59'";
+    }
+}
+if (in_array($postingStatus, ['Open', 'Closed'], true)) {
+    $whereClause .= " AND o.status = '" . $database->escape($postingStatus) . "'";
+}
+if (in_array($applicationStatus, ['Accepted', 'Rejected', 'Pending'], true)) {
+    $matchWhere = " AND m.status = '" . $database->escape($applicationStatus) . "'";
+}
 
 // Clear any output buffers before streaming
 while (ob_get_level() > 0) ob_end_clean();
@@ -47,11 +128,12 @@ if ($type === 'summary') {
                 SUM(CASE WHEN m.status = 'Rejected'  THEN 1 ELSE 0 END) AS rejected,
                 SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending
          FROM opportunities o
-         LEFT JOIN osy_matches m ON m.opportunity_id = o.id
-         WHERE o.provider_id = ?
+         LEFT JOIN osy_matches m ON m.opportunity_id = o.id {$matchJoin}
+         {$whereClause}
+         {$matchWhere}
          GROUP BY o.id
          ORDER BY o.created_at DESC",
-        [$userId], 'i'
+        $params, $types
     );
 
     $label    = $isEmployer ? 'Job-Openings' : 'Training-Programs';
@@ -64,6 +146,7 @@ if ($type === 'summary') {
     header('Expires: 0');
 
     $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel
 
     // ── Cover rows ──────────────────────────────────────────────────────────
     fputcsv($out, [($isEmployer ? 'Job Openings' : 'Training Programs') . ' — Summary Report']);
@@ -145,6 +228,11 @@ if ($type === 'summary') {
 //  APPLICANTS REPORT  (one row per applicant)
 // ─────────────────────────────────────────────────────────────────────────────
 if ($type === 'applicants') {
+    // Check if osy_profiles still has email/phone column for backwards compatibility
+    $profileColumns = array_column($database->fetchAll("SHOW COLUMNS FROM osy_profiles"), 'Field');
+    $emailSelect    = in_array('email', $profileColumns, true) ? "COALESCE(u.email, p.email)" : "u.email";
+    $phoneSelect    = in_array('phone', $profileColumns, true) ? "COALESCE(u.phone, p.phone)" : "u.phone";
+
     $rows = $database->fetchAll(
         "SELECT o.title                                AS posting_title,
                 o.type                                AS posting_type,
@@ -153,16 +241,20 @@ if ($type === 'applicants') {
                 p.gender, p.age, p.date_of_birth,
                 p.barangay, p.education_level,
                 p.primary_skill,
-                p.email, p.phone,
+                {$emailSelect}                        AS email,
+                {$phoneSelect}                        AS phone,
                 m.status                              AS application_status,
                 m.match_score,
                 m.created_at                          AS applied_at
          FROM osy_matches m
          JOIN opportunities o ON o.id = m.opportunity_id
          JOIN osy_profiles  p ON p.id = m.osy_id
-         WHERE o.provider_id = ?
+         LEFT JOIN users    u ON u.id = p.created_by
+         {$whereClause}
+         {$matchJoin}
+         {$matchWhere}
          ORDER BY o.title ASC, m.status ASC, p.last_name ASC, p.first_name ASC",
-        [$userId], 'i'
+        $params, $types
     );
 
     $label    = $isEmployer ? 'Job-Applicants' : 'Program-Enrollees';
@@ -175,6 +267,7 @@ if ($type === 'applicants') {
     header('Expires: 0');
 
     $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel
 
     // ── Cover rows ──────────────────────────────────────────────────────────
     fputcsv($out, [($isEmployer ? 'Job Applicants' : 'Program Enrollees') . ' — Full List']);
@@ -233,6 +326,5 @@ if ($type === 'applicants') {
     exit;
 }
 
-// Fallback
 http_response_code(400);
 echo 'Invalid export type.';

@@ -232,11 +232,23 @@ $basePath = $basePath === '/' ? '' : $basePath;
 
         <!-- Sidebar -->
         <aside id="sidebar" class="app-sidebar fixed left-0 top-0 h-full flex flex-col p-4 gap-2 bg-white dark:bg-slate-900 w-64 border-r border-slate-200/50 dark:border-slate-700/50 z-50 font-inter transform -translate-x-full md:translate-x-0 transition-transform duration-300">
+            <?php
+            $sidebarRole = $_SESSION['role'] ?? '';
+            $sidebarLabels = [
+                'lydo'              => ['title' => 'LYDO Admin',        'sub' => 'Youth Programs Office'],
+                'sk_chairman'       => ['title' => 'SK Chairman',       'sub' => 'Barangay Youth Chair'],
+                'employer'          => ['title' => 'Employer Portal',   'sub' => 'Job Posting Manager'],
+                'training_provider' => ['title' => 'Training Provider', 'sub' => 'Program Manager'],
+                'youth'             => ['title' => 'Youth Portal',      'sub' => 'My KK Account'],
+            ];
+            $sidebarTitle = $sidebarLabels[$sidebarRole]['title'] ?? 'Panaon KK';
+            $sidebarSub   = $sidebarLabels[$sidebarRole]['sub']   ?? 'Youth Registry';
+            ?>
             <div class="flex items-center gap-3 px-2 py-4 mb-6">
                 <img src="<?php echo $basePath; ?>/assets/images/logo.svg" alt="Panaon KK logo" class="w-10 h-10 rounded-lg object-contain shadow-lg">
                 <div>
-                    <h1 class="font-bold text-white leading-tight text-sm">Panaon KK</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-widest mt-1">Youth Registry</p>
+                    <h1 class="font-bold text-white leading-tight text-sm"><?php echo htmlspecialchars($sidebarTitle); ?></h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-widest mt-1"><?php echo htmlspecialchars($sidebarSub); ?></p>
                 </div>
             </div>
 

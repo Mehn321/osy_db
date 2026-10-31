@@ -107,19 +107,7 @@ class Report
                  AVG(m.match_score) as avg_match_score
                  FROM osy_profiles p
                  LEFT JOIN osy_matches m ON p.id = m.osy_id
-                 WHERE 1=1";
-
-        if (isset($filters['status'])) {
-            $query .= " AND p.status = '{$this->db->escape($filters['status'])}'";
-        }
-
-        if (isset($filters['skill'])) {
-            $query .= " AND p.primary_skill = '{$this->db->escape($filters['skill'])}'";
-        }
-
-        if (isset($filters['barangay'])) {
-            $query .= " AND p.barangay = '{$this->db->escape($filters['barangay'])}'";
-        }
+                 " . $this->buildProfileFilterSql($filters, 'p');
 
         $query .= " GROUP BY p.id ORDER BY p.created_at DESC";
 
@@ -131,19 +119,49 @@ class Report
      */
     public function generateOpportunityReport($filters = [])
     {
+        $matchedProfileConditions = [];
+        $profileColumns = [
+            'barangay' => 'p.barangay',
+            'gender' => 'p.gender',
+            'profile_type' => 'p.profile_type',
+            'education' => 'p.education_level',
+            'status' => 'p.status',
+            'verification_status' => 'p.verification_status',
+        ];
+        $ignoredValues = [
+            'barangay' => ['', 'All', 'All Barangays'],
+            'gender' => ['', 'All', 'All Genders'],
+            'profile_type' => ['', 'All', 'All Types'],
+            'education' => ['', 'Any Level', 'All'],
+            'status' => ['', 'All Status', 'All'],
+            'verification_status' => ['', 'All Verification', 'All'],
+        ];
+        foreach ($profileColumns as $filter => $column) {
+            $value = $filters[$filter] ?? '';
+            if (!in_array($value, $ignoredValues[$filter], true)) {
+                $matchedProfileConditions[] = $column . " = '" . $this->db->escape($value) . "'";
+            }
+        }
+        $matchedProfileFilter = $matchedProfileConditions
+            ? implode(' AND ', $matchedProfileConditions)
+            : '1=1';
+
         $query = "SELECT o.*, 
-                 COUNT(DISTINCT m.id) as matched_count,
-                 (o.total_slots - COUNT(DISTINCT m.id)) as slots_available
+                 COUNT(DISTINCT CASE WHEN {$matchedProfileFilter} THEN m.id END) as matched_count,
+                 (o.total_slots - COUNT(DISTINCT CASE WHEN {$matchedProfileFilter} THEN m.id END)) as slots_available
                  FROM opportunities o
                  LEFT JOIN osy_matches m ON o.id = m.opportunity_id
+                 LEFT JOIN osy_profiles p ON p.id = m.osy_id
                  WHERE 1=1";
 
-        if (isset($filters['type'])) {
-            $query .= " AND o.type = '{$this->db->escape($filters['type'])}'";
+        if (!empty($filters['start_date'])) {
+            $query .= " AND o.created_at >= '" . $this->db->escape($filters['start_date']) . " 00:00:00'";
         }
-
-        if (isset($filters['status'])) {
-            $query .= " AND o.status = '{$this->db->escape($filters['status'])}'";
+        if (!empty($filters['end_date'])) {
+            $query .= " AND o.created_at <= '" . $this->db->escape($filters['end_date']) . " 23:59:59'";
+        }
+        if (!empty($filters['status']) && in_array($filters['status'], ['Open', 'Closed'], true)) {
+            $query .= " AND o.status = '" . $this->db->escape($filters['status']) . "'";
         }
 
         $query .= " GROUP BY o.id ORDER BY o.created_at DESC";
@@ -173,6 +191,42 @@ class Report
             ),
             'employment_success_rate' => $this->calculateSuccessRate($filters)
         ];
+    }
+
+    public function generateMatchingReport($filters = [])
+    {
+        $profileWhere = $this->buildProfileFilterSql($filters, 'p');
+        $matchDateWhere = '';
+        if (!empty($filters['start_date'])) {
+            $matchDateWhere .= " AND m.created_at >= '" . $this->db->escape($filters['start_date']) . " 00:00:00'";
+        }
+        if (!empty($filters['end_date'])) {
+            $matchDateWhere .= " AND m.created_at <= '" . $this->db->escape($filters['end_date']) . " 23:59:59'";
+        }
+
+        return $this->db->fetchAll(
+            "SELECT m.id, p.first_name, p.last_name, p.primary_skill,
+                    o.title AS opportunity, m.match_score, m.status, m.created_at
+             FROM osy_matches m
+             JOIN osy_profiles p ON m.osy_id = p.id
+             JOIN opportunities o ON m.opportunity_id = o.id
+             {$profileWhere}{$matchDateWhere}
+             ORDER BY m.match_score DESC"
+        );
+    }
+
+    public function generateMonthlyRegistrationsReport($filters = [])
+    {
+        $profileWhere = $this->buildProfileFilterSql($filters);
+
+        return $this->db->fetchAll(
+            "SELECT DATE_FORMAT(created_at, '%Y-%m') AS month, COUNT(*) AS registrations
+             FROM osy_profiles
+             {$profileWhere}
+             GROUP BY DATE_FORMAT(created_at, '%Y-%m')
+             ORDER BY month DESC
+             LIMIT 12"
+        );
     }
 
     /**
@@ -268,28 +322,40 @@ class Report
      */
     public function exportToCSV($reportType, $data)
     {
+        $reportType = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $reportType);
         $filename = $reportType . '_' . date('Y-m-d_H-i-s') . '.csv';
         $filepath = __DIR__ . '/../exports/' . $filename;
+        $exportDirectory = dirname($filepath);
 
-        // Create exports directory if not exists
-        if (!is_dir(__DIR__ . '/../exports')) {
-            mkdir(__DIR__ . '/../exports', 0755, true);
+        if (!is_dir($exportDirectory) && !mkdir($exportDirectory, 0755, true) && !is_dir($exportDirectory)) {
+            return ['success' => false, 'message' => 'Unable to create the reports export directory.'];
         }
 
-        // Convert data to CSV
         $fp = fopen($filepath, 'w');
+        if ($fp === false) {
+            return ['success' => false, 'message' => 'Unable to create the CSV report file.'];
+        }
 
         if (is_array($data) && count($data) > 0) {
-            // Write headers
-            fputcsv($fp, array_keys($data[0]));
+            if (fputcsv($fp, array_keys($data[0])) === false) {
+                fclose($fp);
+                unlink($filepath);
+                return ['success' => false, 'message' => 'Unable to write the CSV report headers.'];
+            }
 
-            // Write data
             foreach ($data as $row) {
-                fputcsv($fp, $row);
+                if (fputcsv($fp, $row) === false) {
+                    fclose($fp);
+                    unlink($filepath);
+                    return ['success' => false, 'message' => 'Unable to write the CSV report data.'];
+                }
             }
         }
 
         fclose($fp);
+        if (!is_file($filepath) || !is_readable($filepath)) {
+            return ['success' => false, 'message' => 'The CSV report could not be read for download.'];
+        }
 
         return [
             'success' => true,

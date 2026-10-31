@@ -40,6 +40,7 @@ $filterStatus = $_GET['status'] ?? ($_POST['status'] ?? 'All Status');
 $filterVerification = $_GET['verification_status'] ?? ($_POST['verification_status'] ?? 'All Verification');
 
 $profilingFilters = [
+    'date_mode' => $dateMode,
     'start_date' => $startDate,
     'end_date' => $endDate,
     'barangay' => $filterBarangay,
@@ -75,8 +76,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['export_panaon_profiling
     $messageType = 'error';
 }
 
-require_once __DIR__ . '/../includes/header.php';
-
 $reference = new Reference($database);
 $barangays = $reference->getByCategory('barangay');
 $eduLevels = $reference->getByCategory('education_level');
@@ -95,19 +94,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
 
             switch ($reportType) {
                 case 'profiles':
-                    $data = $report->generateOSYReport();
+                    $data = $report->generateOSYReport($profilingFilters);
                     $filename = 'KK_Profile_Report';
                     break;
                 case 'opportunities':
-                    $data = $report->generateOpportunityReport();
+                    $data = $report->generateOpportunityReport($profilingFilters);
                     $filename = 'Opportunity_Report';
                     break;
                 case 'matching':
-                    $data = $database->fetchAll("SELECT m.id, p.first_name, p.last_name, p.primary_skill, o.title as opportunity, m.match_score, m.status, m.created_at FROM osy_matches m JOIN osy_profiles p ON m.osy_id = p.id JOIN opportunities o ON m.opportunity_id = o.id ORDER BY m.match_score DESC");
+                    $data = $report->generateMatchingReport($profilingFilters);
                     $filename = 'Matching_Report';
                     break;
                 case 'monthly':
-                    $data = $database->fetchAll("SELECT DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as registrations FROM osy_profiles GROUP BY DATE_FORMAT(created_at, '%Y-%m') ORDER BY month DESC LIMIT 12");
+                    $data = $report->generateMonthlyRegistrationsReport($profilingFilters);
                     $filename = 'Monthly_Activity_Report';
                     break;
             }
@@ -119,7 +118,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                     $filepath = $result['filepath'];
 
                     // Clear output buffer before sending headers
-                    ob_end_clean();
+                    while (ob_get_level() > 0) {
+                        ob_end_clean();
+                    }
 
                     // Set proper headers for CSV download
                     header('Content-Type: text/csv; charset=utf-8');
@@ -137,6 +138,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                     unlink($filepath);
                     exit;
                 }
+                $message = $result['message'] ?? 'Unable to generate the CSV report.';
+                $messageType = 'error';
             } else {
                 $message = 'No data available for this report type.';
                 $messageType = 'error';
@@ -145,6 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
     }
 }
 ?>
+<?php require_once __DIR__ . '/../includes/header.php'; ?>
 
 <!-- Page Header -->
 <div class="mb-10">
@@ -352,6 +356,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         </div>
         <form method="POST">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <?php foreach ($profilingFilters as $filterName => $filterValue): ?>
+                <input type="hidden" name="<?php echo htmlspecialchars($filterName); ?>" value="<?php echo htmlspecialchars($filterValue); ?>">
+            <?php endforeach; ?>
             <input type="hidden" name="report_type" value="profiles">
             <button type="submit" name="generate_report" value="1" class="w-full py-3 px-4 bg-blue-900 text-white rounded-lg font-semibold hover:bg-blue-800 transition-colors flex items-center justify-center gap-2">
                 <span class="material-symbols-outlined">download</span>
@@ -373,6 +380,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         </div>
         <form method="POST">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <?php foreach ($profilingFilters as $filterName => $filterValue): ?>
+                <input type="hidden" name="<?php echo htmlspecialchars($filterName); ?>" value="<?php echo htmlspecialchars($filterValue); ?>">
+            <?php endforeach; ?>
             <input type="hidden" name="report_type" value="opportunities">
             <button type="submit" name="generate_report" value="1" class="w-full py-3 px-4 bg-green-700 text-white rounded-lg font-semibold hover:bg-green-600 transition-colors flex items-center justify-center gap-2">
                 <span class="material-symbols-outlined">download</span>
@@ -394,6 +404,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         </div>
         <form method="POST">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <?php foreach ($profilingFilters as $filterName => $filterValue): ?>
+                <input type="hidden" name="<?php echo htmlspecialchars($filterName); ?>" value="<?php echo htmlspecialchars($filterValue); ?>">
+            <?php endforeach; ?>
             <input type="hidden" name="report_type" value="matching">
             <button type="submit" name="generate_report" value="1" class="w-full py-3 px-4 bg-purple-700 text-white rounded-lg font-semibold hover:bg-purple-600 transition-colors flex items-center justify-center gap-2">
                 <span class="material-symbols-outlined">download</span>
@@ -415,6 +428,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         </div>
         <form method="POST">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <?php foreach ($profilingFilters as $filterName => $filterValue): ?>
+                <input type="hidden" name="<?php echo htmlspecialchars($filterName); ?>" value="<?php echo htmlspecialchars($filterValue); ?>">
+            <?php endforeach; ?>
             <input type="hidden" name="report_type" value="monthly">
             <button type="submit" name="generate_report" value="1" class="w-full py-3 px-4 bg-orange-700 text-white rounded-lg font-semibold hover:bg-orange-600 transition-colors flex items-center justify-center gap-2">
                 <span class="material-symbols-outlined">download</span>
@@ -590,5 +606,4 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         }
     })();
 </script>
-
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

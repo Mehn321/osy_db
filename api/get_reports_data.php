@@ -41,7 +41,7 @@ try {
             'osy_report'       => $report->generateOSYReport($filters),
             'opportunity_report'=> $report->generateOpportunityReport($filters),
             'matching_stats'   => $report->generateMatchingStats($filters),
-            'monthly_activity' => $report->generateMonthlyActivityReport(),
+            'monthly_activity' => $report->generateMonthlyRegistrationsReport($filters),
         ];
     }, 120);
 

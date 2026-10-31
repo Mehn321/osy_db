@@ -26,22 +26,83 @@ session_write_close();
 
 $cache = new Cache(60);
 $isEmployer = ($role === 'employer');
+$dateMode = ($_GET['date_mode'] ?? 'all_time') === 'date_range' ? 'date_range' : 'all_time';
+$startDate = trim((string) ($_GET['start_date'] ?? ''));
+$endDate = trim((string) ($_GET['end_date'] ?? ''));
+$postingStatus = (string) ($_GET['posting_status'] ?? 'All Status');
+$applicationStatus = (string) ($_GET['application_status'] ?? 'All Applications');
+foreach ([$startDate, $endDate] as $dateValue) {
+    if ($dateValue === '') {
+        continue;
+    }
+    $date = DateTime::createFromFormat('!Y-m-d', $dateValue);
+    if (!$date || $date->format('Y-m-d') !== $dateValue) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Invalid date filter.']);
+        exit;
+    }
+}
+if ($dateMode === 'date_range' && $startDate !== '' && $endDate !== '' && $startDate > $endDate) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'The start date cannot be later than the end date.']);
+    exit;
+}
+$filters = compact('dateMode', 'startDate', 'endDate', 'postingStatus', 'applicationStatus');
 
 try {
-    $cacheKey = "provider_reports_{$userId}_{$role}";
+    $cacheKey = "provider_reports_{$userId}_{$role}_" . md5(serialize($filters));
 
-    $data = $cache->remember($cacheKey, function () use ($database, $userId, $isEmployer) {
+    $data = $cache->remember($cacheKey, function () use ($database, $userId, $isEmployer, $filters) {
+        $postingWhere = "o.provider_id = ?";
+        $postingParams = [$userId];
+        $postingTypes = 'i';
+        $applicationJoin = '';
+        $applicationWhere = '';
+        $applicationParams = [];
+        $applicationTypes = '';
+
+        if ($filters['dateMode'] === 'date_range') {
+            if ($filters['startDate'] !== '') {
+                $postingWhere .= " AND o.created_at >= ?";
+                $postingParams[] = $filters['startDate'] . ' 00:00:00';
+                $postingTypes .= 's';
+                $applicationJoin .= " AND m.created_at >= ?";
+                $applicationParams[] = $filters['startDate'] . ' 00:00:00';
+                $applicationTypes .= 's';
+            }
+            if ($filters['endDate'] !== '') {
+                $postingWhere .= " AND o.created_at <= ?";
+                $postingParams[] = $filters['endDate'] . ' 23:59:59';
+                $postingTypes .= 's';
+                $applicationJoin .= " AND m.created_at <= ?";
+                $applicationParams[] = $filters['endDate'] . ' 23:59:59';
+                $applicationTypes .= 's';
+            }
+        }
+        if (in_array($filters['postingStatus'], ['Open', 'Closed'], true)) {
+            $postingWhere .= " AND o.status = ?";
+            $postingParams[] = $filters['postingStatus'];
+            $postingTypes .= 's';
+        }
+        if (in_array($filters['applicationStatus'], ['Accepted', 'Rejected', 'Pending'], true)) {
+            $applicationWhere = " AND m.status = ?";
+            $applicationParams[] = $filters['applicationStatus'];
+            $applicationTypes .= 's';
+        }
+        $allApplicationParams = array_merge($postingParams, $applicationParams);
+        $allApplicationTypes = $postingTypes . $applicationTypes;
+        $applicationScope = $postingWhere . $applicationJoin . $applicationWhere;
 
         // ── 1. Summary stats ──────────────────────────────────────────────────
         $totalRow = $database->fetchOne(
-            "SELECT COUNT(*) AS total FROM opportunities WHERE provider_id = ?",
-            [$userId], 'i'
+            "SELECT COUNT(*) AS total FROM opportunities o WHERE {$postingWhere}",
+            $postingParams, $postingTypes
         );
         $totalPosted = (int)($totalRow['total'] ?? 0);
 
         $openRow = $database->fetchOne(
-            "SELECT COUNT(*) AS total FROM opportunities WHERE provider_id = ? AND status = 'Open'",
-            [$userId], 'i'
+            "SELECT COUNT(*) AS total FROM opportunities o WHERE {$postingWhere} AND o.status = 'Open'",
+            $postingParams, $postingTypes
         );
         $totalOpen = (int)($openRow['total'] ?? 0);
 
@@ -49,8 +110,8 @@ try {
             "SELECT COUNT(*) AS total
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
-             WHERE o.provider_id = ?",
-            [$userId], 'i'
+             WHERE {$applicationScope}",
+            $allApplicationParams, $allApplicationTypes
         );
         $totalApplications = (int)($appsRow['total'] ?? 0);
 
@@ -58,8 +119,8 @@ try {
             "SELECT COUNT(*) AS total
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
-             WHERE o.provider_id = ? AND m.status = 'Accepted'",
-            [$userId], 'i'
+             WHERE {$applicationScope} AND m.status = 'Accepted'",
+            $allApplicationParams, $allApplicationTypes
         );
         $totalAccepted = (int)($acceptedRow['total'] ?? 0);
 
@@ -67,8 +128,8 @@ try {
             "SELECT COUNT(*) AS total
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
-             WHERE o.provider_id = ? AND m.status = 'Pending'",
-            [$userId], 'i'
+             WHERE {$applicationScope} AND m.status = 'Pending'",
+            $allApplicationParams, $allApplicationTypes
         );
         $totalPending = (int)($pendingRow['total'] ?? 0);
 
@@ -85,11 +146,11 @@ try {
                     SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending
              FROM opportunities o
              LEFT JOIN osy_matches m ON m.opportunity_id = o.id
-             WHERE o.provider_id = ?
+             WHERE {$applicationScope}
              GROUP BY o.id
              ORDER BY total_apps DESC, o.created_at DESC
              LIMIT 20",
-            [$userId], 'i'
+            $allApplicationParams, $allApplicationTypes
         );
 
         // ── 3. Application status distribution ───────────────────────────────
@@ -97,9 +158,9 @@ try {
             "SELECT m.status, COUNT(*) AS count
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
-             WHERE o.provider_id = ?
+             WHERE {$applicationScope}
              GROUP BY m.status",
-            [$userId], 'i'
+            $allApplicationParams, $allApplicationTypes
         );
 
         // ── 4. Monthly applications (last 6 months) ───────────────────────────
@@ -108,11 +169,11 @@ try {
                     COUNT(*) AS count
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
-             WHERE o.provider_id = ?
+             WHERE {$applicationScope}
                AND m.created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
              GROUP BY DATE_FORMAT(m.created_at, '%Y-%m')
              ORDER BY month ASC",
-            [$userId], 'i'
+            $allApplicationParams, $allApplicationTypes
         );
 
         // ── 5. Top applicant skills ───────────────────────────────────────────
@@ -121,13 +182,13 @@ try {
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
              JOIN osy_profiles  p ON p.id = m.osy_id
-             WHERE o.provider_id = ?
+             WHERE {$applicationScope}
                AND p.primary_skill IS NOT NULL
                AND p.primary_skill != ''
              GROUP BY p.primary_skill
              ORDER BY count DESC
              LIMIT 8",
-            [$userId], 'i'
+            $allApplicationParams, $allApplicationTypes
         );
 
         // ── 6. Recent applications (latest 10) ───────────────────────────────
@@ -139,10 +200,10 @@ try {
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id
              JOIN osy_profiles  p ON p.id = m.osy_id
-             WHERE o.provider_id = ?
+             WHERE {$applicationScope}
              ORDER BY m.created_at DESC
              LIMIT 10",
-            [$userId], 'i'
+            $allApplicationParams, $allApplicationTypes
         );
 
         return [
@@ -167,5 +228,7 @@ try {
     echo json_encode(['success' => true, 'data' => $data]);
 
 } catch (Exception $e) {
+    error_log('Provider reports data request failed: ' . $e->getMessage());
+    http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Error fetching report data']);
 }

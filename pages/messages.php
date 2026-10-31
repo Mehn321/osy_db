@@ -21,7 +21,20 @@ $messageResultType = 'info';
 $chatList = [];
 $current_chat_user = null;
 if ($current_osy_id > 0) {
-    $current_chat_user = $database->fetchOne("SELECT p.id, p.first_name, p.last_name, p.phone, p.email, p.image_path FROM osy_profiles p WHERE p.id = ?", [$current_osy_id], 'i');
+    $profileCols = array_column($database->fetchAll("SHOW COLUMNS FROM osy_profiles"), 'Field');
+    $emailExpr = in_array('email', $profileCols, true) ? 'COALESCE(u.email, p.email)' : 'u.email';
+    $phoneExpr = in_array('phone', $profileCols, true) ? 'COALESCE(u.phone, p.phone)' : 'u.phone';
+    $current_chat_user = $database->fetchOne(
+        "SELECT p.id, p.first_name, p.last_name,
+                {$emailExpr} AS email,
+                {$phoneExpr} AS phone,
+                COALESCE(NULLIF(u.image_path, ''), NULLIF(p.image_path, '')) AS image_path
+         FROM osy_profiles p
+         LEFT JOIN users u ON u.id = p.created_by
+         WHERE p.id = ?",
+        [$current_osy_id],
+        'i'
+    );
 }
 
 // Message sending is now handled via AJAX → api/send_message.php

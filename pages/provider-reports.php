@@ -11,6 +11,29 @@ requireRole(['employer', 'training_provider']);
 
 $userRole   = $_SESSION['role'];
 $isEmployer = ($userRole === 'employer');
+$dateMode = ($_GET['date_mode'] ?? 'all_time') === 'date_range' ? 'date_range' : 'all_time';
+$startDate = trim((string) ($_GET['start_date'] ?? ''));
+$endDate = trim((string) ($_GET['end_date'] ?? ''));
+$filterError = '';
+foreach (['startDate' => $startDate, 'endDate' => $endDate] as $dateName => $dateValue) {
+    if ($dateValue === '') {
+        continue;
+    }
+    $date = DateTime::createFromFormat('!Y-m-d', $dateValue);
+    if (!$date || $date->format('Y-m-d') !== $dateValue) {
+        $filterError = 'Please use valid dates in the date range.';
+        $startDate = '';
+        $endDate = '';
+        break;
+    }
+}
+if ($dateMode === 'date_range' && $startDate !== '' && $endDate !== '' && $startDate > $endDate) {
+    $filterError = 'The start date cannot be later than the end date.';
+    $startDate = '';
+    $endDate = '';
+}
+$postingStatus = (string) ($_GET['posting_status'] ?? 'All Status');
+$applicationStatus = (string) ($_GET['application_status'] ?? 'All Applications');
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -48,6 +71,55 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </div>
+
+<?php if ($filterError !== ''): ?>
+    <div role="alert" class="mb-6 p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl">
+        <?= htmlspecialchars($filterError) ?>
+    </div>
+<?php endif; ?>
+
+<form method="GET" action="provider-reports.php" id="provider-report-filter-form"
+      class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 mb-8">
+    <div class="flex flex-col lg:flex-row lg:items-end gap-4">
+        <div>
+            <label for="provider-date-mode" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Date scope</label>
+            <select name="date_mode" id="provider-date-mode" class="w-full lg:w-44 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+                <option value="all_time" <?= $dateMode === 'all_time' ? 'selected' : '' ?>>All time</option>
+                <option value="date_range" <?= $dateMode === 'date_range' ? 'selected' : '' ?>>Date range</option>
+            </select>
+        </div>
+        <div>
+            <label for="provider-start-date" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Start date</label>
+            <input type="date" name="start_date" id="provider-start-date" value="<?= htmlspecialchars($startDate) ?>"
+                   class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+        </div>
+        <div>
+            <label for="provider-end-date" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">End date</label>
+            <input type="date" name="end_date" id="provider-end-date" value="<?= htmlspecialchars($endDate) ?>"
+                   class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+        </div>
+        <div>
+            <label for="provider-posting-status" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Posting status</label>
+            <select name="posting_status" id="provider-posting-status" class="w-full lg:w-44 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+                <option value="All Status" <?= $postingStatus === 'All Status' ? 'selected' : '' ?>>All statuses</option>
+                <option value="Open" <?= $postingStatus === 'Open' ? 'selected' : '' ?>>Open</option>
+                <option value="Closed" <?= $postingStatus === 'Closed' ? 'selected' : '' ?>>Closed</option>
+            </select>
+        </div>
+        <div>
+            <label for="provider-application-status" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Application status</label>
+            <select name="application_status" id="provider-application-status" class="w-full lg:w-48 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+                <option value="All Applications" <?= $applicationStatus === 'All Applications' ? 'selected' : '' ?>>All applications</option>
+                <option value="Accepted" <?= $applicationStatus === 'Accepted' ? 'selected' : '' ?>>Accepted</option>
+                <option value="Pending" <?= $applicationStatus === 'Pending' ? 'selected' : '' ?>>Pending</option>
+                <option value="Rejected" <?= $applicationStatus === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
+            </select>
+        </div>
+        <button type="submit" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-900 text-white rounded-lg font-semibold text-sm hover:bg-blue-800">
+            <span class="material-symbols-outlined text-base">filter_alt</span> Apply filters
+        </button>
+    </div>
+</form>
 
 <!-- Loading State -->
 <div id="reportsLoading" class="flex flex-col items-center justify-center py-20 gap-4">
@@ -191,7 +263,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Application counts &amp; acceptance rate</li>
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Grand totals row at the bottom</li>
                 </ul>
-                <a href="export-provider-report.php?type=summary"
+                <a id="downloadSummaryCsv" href="export-provider-report.php?type=summary"
                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-400 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-amber-500/30">
                     <span class="material-symbols-outlined text-base">download</span>
                     Download Summary CSV
@@ -220,7 +292,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Email &amp; phone number</li>
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Application status, match score &amp; date applied</li>
                 </ul>
-                <a href="export-provider-report.php?type=applicants"
+                <a id="downloadApplicantsCsv" href="export-provider-report.php?type=applicants"
                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-purple-600/30">
                     <span class="material-symbols-outlined text-base">download</span>
                     Download <?= $isEmployer ? 'Applicant' : 'Enrollee' ?> List CSV
@@ -249,6 +321,11 @@ require_once __DIR__ . '/../includes/header.php';
     const isDark     = () => document.documentElement.classList.contains('dark');
     const textColor  = () => isDark() ? '#94a3b8' : '#64748b';
     let charts = {};
+    const filterForm = document.getElementById('provider-report-filter-form');
+    const filterQuery = filterForm ? new URLSearchParams(new FormData(filterForm)).toString() : '';
+    const exportQuery = filterQuery ? '&' + filterQuery : '';
+    document.getElementById('downloadSummaryCsv').href = 'export-provider-report.php?type=summary' + exportQuery;
+    document.getElementById('downloadApplicantsCsv').href = 'export-provider-report.php?type=applicants' + exportQuery;
 
     function fmt(d) {
         return d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: '2-digit', year: 'numeric' }) : '—';
@@ -463,7 +540,7 @@ require_once __DIR__ . '/../includes/header.php';
     }
 
     // ── Fetch ─────────────────────────────────────────────────────────────────
-    fetch('../api/get_provider_reports_data.php')
+    fetch('../api/get_provider_reports_data.php' + (filterQuery ? '?' + filterQuery : ''))
         .then(r => r.json())
         .then(res => {
             document.getElementById('reportsLoading').classList.add('hidden');
@@ -483,7 +560,8 @@ require_once __DIR__ . '/../includes/header.php';
             renderPerPosting(d.per_posting);
             renderRecentApps(d.recent_apps);
         })
-        .catch(() => {
+        .catch(error => {
+            console.error('Unable to load provider reports.', error);
             document.getElementById('reportsLoading').classList.add('hidden');
             document.getElementById('reportsError').classList.remove('hidden');
         });

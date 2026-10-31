@@ -98,11 +98,6 @@ require_once __DIR__ . '/../includes/header.php';
 <!-- Page Header -->
 <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
     <div class="space-y-1">
-        <nav class="flex items-center gap-2 text-xs font-semibold text-slate-600 tracking-wider uppercase mb-2">
-            <span>Opportunities</span>
-            <span class="material-symbols-outlined text-[14px]">chevron_right</span>
-            <span class="text-blue-900">Job Openings</span>
-        </nav>
         <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Job Openings</h1>
         <p class="text-slate-600 max-w-2xl">Manage employment opportunities and professional roles available for the youth community.</p>
     </div>
@@ -585,8 +580,6 @@ if (opp.age_min !== null || opp.age_max !== null) {
         document.getElementById('deleteModal').classList.add('hidden');
     }
 
-    );
-    }
 </script>
 <style>.skeleton-pulse { background: linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; display: block; } .dark .skeleton-pulse { background: linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%); background-size: 200% 100%; } @keyframes skeleton-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}</style>
 

@@ -120,10 +120,6 @@ $minScore = $filters['min_score'];
 
 <!-- Page Header -->
 <div>
-    <nav class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 font-medium mb-2">
-        <a href="dashboard.php" class="hover:text-blue-900 transition-colors">Panaon KK</a>
-        <span class="material-symbols-outlined text-sm">chevron_right</span>
-    </nav>
     <div class="flex items-center justify-between gap-4">
         <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Skills Alignment Analysis</h1>
 
@@ -339,10 +335,6 @@ $minScore = $filters['min_score'];
             document.getElementById('customMessageArea').value;
     }
 
-    // Initial run
-    if (currentOpportunityId) {
-        loadMatchesAJAX(currentOpportunityId);
-    }
     updateLivePreview();
 })();
 </script>
@@ -581,6 +573,7 @@ $minScore = $filters['min_score'];
             console.error('Failed to load matches:', e);
         } finally {
             colPending.style.opacity = '1';
+            if (colRejected) colRejected.style.opacity = '1';
             colAccepted.style.opacity = '1';
         }
     }
@@ -654,7 +647,7 @@ $minScore = $filters['min_score'];
             `;
     }
 
-    function updateScoreFilter(val) {
+    window.updateScoreFilter = function(val) {
         document.getElementById('scoreDisplay').textContent = val + '%';
 
         const threshold = parseInt(val);
@@ -691,7 +684,7 @@ $minScore = $filters['min_score'];
         if (pMsg) pMsg.style.display = pendingVisible.length ? 'none' : 'block';
         if (rMsg) rMsg.style.display = rejectedVisible.length ? 'none' : 'block';
         if (aMsg) aMsg.style.display = acceptedVisible.length ? 'none' : 'block';
-    }
+    };
     // Update match status (accept/reject/pending) with UI feedback
     async function updateMatchStatus(matchId, status) {
         const card = document.getElementById('matchCard-' + matchId);
@@ -801,6 +794,10 @@ $minScore = $filters['min_score'];
                     customAlert("Failed to trigger sync.", "Error", "error");
                 }
             });
+    }
+
+    if (window.currentOpportunityId) {
+        window.loadMatchesAJAX(window.currentOpportunityId);
     }
 })();
 </script>

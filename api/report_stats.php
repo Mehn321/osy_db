@@ -3,18 +3,17 @@ require_once __DIR__ . '/../init.php';
 
 header('Content-Type: application/json');
 
-if (!$user->isLoggedIn() || ($_SESSION['role'] ?? '') !== 'lydo') {
+if (!$user->isLoggedIn() || !in_array($_SESSION['role'] ?? '', ['lydo', 'sk_chairman'], true)) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
 
 session_write_close(); // Allow parallel requests
 
-$startDate = $_GET['start_date'] ?? '';
-$endDate = $_GET['end_date'] ?? '';
+$role = $_SESSION['role'] ?? '';
 $filters = [
-    'start_date' => $startDate,
-    'end_date' => $endDate,
+    'start_date' => $_GET['start_date'] ?? '',
+    'end_date' => $_GET['end_date'] ?? '',
     'barangay' => $_GET['barangay'] ?? '',
     'gender' => $_GET['gender'] ?? '',
     'profile_type' => $_GET['profile_type'] ?? '',
@@ -22,6 +21,11 @@ $filters = [
     'status' => $_GET['status'] ?? '',
     'verification_status' => $_GET['verification_status'] ?? '',
 ];
+if ($role === 'sk_chairman') {
+    $filters['barangay'] = $_SESSION['barangay'] ?? '';
+}
+$startDate = $filters['start_date'];
+$endDate = $filters['end_date'];
 
 $where = " WHERE 1=1";
 $params = [];

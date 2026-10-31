@@ -71,8 +71,12 @@ class ProviderNotificationService
             ? 'm.is_application = 1'
             : 'm.is_application = 0 AND m.match_score >= 70 AND p.verification_status = \'Verified\'';
 
+        $profileCols = array_column($this->db->fetchAll("SHOW COLUMNS FROM osy_profiles"), 'Field');
+        $profileEmail = in_array('email', $profileCols, true) ? 'p.email' : 'NULL';
+        $profilePhone = in_array('phone', $profileCols, true) ? 'p.phone' : 'NULL';
+
         $recipients = $this->db->fetchAll(
-            "SELECT m.id AS match_id, m.osy_id, p.first_name, p.last_name, p.email AS profile_email, p.phone AS profile_phone,
+            "SELECT m.id AS match_id, m.osy_id, p.first_name, p.last_name, {$profileEmail} AS profile_email, {$profilePhone} AS profile_phone,
                     u.id AS user_id, u.email AS user_email, u.phone AS user_phone, o.title AS opportunity_title
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id AND o.provider_id = ?
