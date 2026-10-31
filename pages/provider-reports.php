@@ -34,6 +34,15 @@ if ($dateMode === 'date_range' && $startDate !== '' && $endDate !== '' && $start
 }
 $postingStatus = (string) ($_GET['posting_status'] ?? 'All Status');
 $applicationStatus = (string) ($_GET['application_status'] ?? 'All Applications');
+$exportFilters = [
+    'date_mode' => $dateMode,
+    'start_date' => $startDate,
+    'end_date' => $endDate,
+    'posting_status' => $postingStatus,
+    'application_status' => $applicationStatus,
+];
+$summaryExportUrl = 'export-provider-report.php?' . http_build_query(['type' => 'summary'] + $exportFilters);
+$applicantExportUrl = 'export-provider-report.php?' . http_build_query(['type' => 'applicants'] + $exportFilters);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -267,7 +276,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Application counts &amp; acceptance rate</li>
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Grand totals row at the bottom</li>
                 </ul>
-                <a id="downloadSummaryCsv" href="export-provider-report.php?type=summary"
+                <a id="downloadSummaryCsv" href="<?= htmlspecialchars($summaryExportUrl, ENT_QUOTES, 'UTF-8') ?>"
                     class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-400 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-amber-500/30">
                     <span class="material-symbols-outlined text-base">download</span>
                     Download Summary CSV
@@ -296,7 +305,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Email &amp; phone number</li>
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Application status, match score &amp; date applied</li>
                 </ul>
-                <a id="downloadApplicantsCsv" href="export-provider-report.php?type=applicants"
+                <a id="downloadApplicantsCsv" href="<?= htmlspecialchars($applicantExportUrl, ENT_QUOTES, 'UTF-8') ?>"
                     class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-purple-600/30">
                     <span class="material-symbols-outlined text-base">download</span>
                     Download <?= $isEmployer ? 'Applicant' : 'Enrollee' ?> List CSV
@@ -327,9 +336,6 @@ require_once __DIR__ . '/../includes/header.php';
         let charts = {};
         const filterForm = document.getElementById('provider-report-filter-form');
         const filterQuery = filterForm ? new URLSearchParams(new FormData(filterForm)).toString() : '';
-        const exportQuery = filterQuery ? '&' + filterQuery : '';
-        document.getElementById('downloadSummaryCsv').href = 'export-provider-report.php?type=summary' + exportQuery;
-        document.getElementById('downloadApplicantsCsv').href = 'export-provider-report.php?type=applicants' + exportQuery;
 
         function fmt(d) {
             return d ? new Date(d).toLocaleDateString('en-PH', {

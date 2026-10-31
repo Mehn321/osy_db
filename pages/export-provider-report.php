@@ -132,9 +132,8 @@ if ($type === 'summary') {
                 SUM(CASE WHEN m.status = 'Hired'     THEN 1 ELSE 0 END) AS hired,
                 SUM(CASE WHEN m.status = 'Fired'     THEN 1 ELSE 0 END) AS fired
          FROM opportunities o
-         LEFT JOIN osy_matches m ON m.opportunity_id = o.id {$matchJoin}
+         LEFT JOIN osy_matches m ON m.opportunity_id = o.id {$matchJoin} {$matchWhere}
          {$whereClause}
-         {$matchWhere}
          GROUP BY o.id
          ORDER BY o.created_at DESC",
         $params,
