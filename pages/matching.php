@@ -132,7 +132,7 @@ $minScore = $filters['min_score'];
 
         <?php
         $syncStats = $matching->getGlobalSyncStats();
-        if ($syncStats['missing_matches'] > 0):
+        if (($_SESSION['role'] ?? '') === 'lydo' && $syncStats['missing_matches'] > 0):
         ?>
             <div id="syncAlert"
                 class="flex items-center gap-3 px-4 py-2 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm">
@@ -977,6 +977,7 @@ $minScore = $filters['min_score'];
         async function analyzeMatchAI(matchId) {
             const btn = document.getElementById('aiBtn-' + matchId);
             const insightBox = document.getElementById('aiInsight-' + matchId);
+            if (!btn || !insightBox) return;
 
             if (!insightBox.classList.contains('hidden') && insightBox.textContent.trim() !== '') {
                 insightBox.classList.add('hidden');
@@ -1016,6 +1017,8 @@ $minScore = $filters['min_score'];
                 btn.disabled = false;
             }
         }
+
+        window.analyzeMatchAI = analyzeMatchAI;
 
         async function triggerGlobalSync() {
             customConfirm(
