@@ -17,7 +17,7 @@ class GeminiService
     {
         $this->db = $database;
         $config = require __DIR__ . '/../config/gemini.php';
-        $this->apiKey = $config['api_key'];
+        $this->apiKey = trim($config['api_key']);
         $this->model = $config['model'];
         $this->apiUrl = $config['api_url'];
     }
@@ -31,7 +31,12 @@ class GeminiService
     public function generateContent(string $prompt): string|false
     {
         $this->lastError = null;
-        $url = $this->apiUrl . $this->model . ':generateContent?key=' . $this->apiKey;
+        if ($this->apiKey === '') {
+            $this->lastError = 'Gemini API key is not configured. Set GEMINI_API_KEY in your .env file.';
+            return false;
+        }
+
+        $url = $this->apiUrl . $this->model . ':generateContent';
 
         $data = [
             'contents' => [
@@ -54,7 +59,8 @@ class GeminiService
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
         curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'Content-Type: application/json'
+            'Content-Type: application/json',
+            'x-goog-api-key: ' . $this->apiKey,
         ]);
 
         // Disable SSL verification if in local environment with issues
@@ -112,7 +118,9 @@ class GeminiService
             $errorResponse = json_decode($response, true);
             $providerMessage = trim((string) ($errorResponse['error']['message'] ?? ''));
             if (stripos($providerMessage, 'reported as leaked') !== false) {
-                $this->lastError = 'Gemini rejected the configured API key because it was reported as leaked. Revoke it in Google AI Studio, create a replacement, and update the Gemini API key in config/local.php.';
+                $this->lastError = 'Gemini rejected the configured API key because it was reported as leaked. Revoke it in Google AI Studio, create a new authorization key, and replace GEMINI_API_KEY in your .env file.';
+            } elseif (stripos($providerMessage, 'unregistered callers') !== false) {
+                $this->lastError = 'Gemini rejected this request as unauthenticated. Create an authorization key or restrict a standard key to the Generative Language API in Google AI Studio, then set it as GEMINI_API_KEY in .env.';
             } else {
                 $this->lastError = $providerMessage !== ''
                     ? 'Gemini API request failed (HTTP ' . $httpCode . '): ' . $providerMessage
