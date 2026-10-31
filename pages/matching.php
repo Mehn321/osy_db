@@ -70,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $sentCount = 0;
                 foreach ($matched as $m) {
-                    if ($m['status'] !== 'Pending' || !in_array((int) $m['id'], $selectedMatchIds, true)) continue;
+                    if (!in_array((int) $m['id'], $selectedMatchIds, true)) continue;
 
                     $personalMsg = trim($message_text);
 
@@ -92,8 +92,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $message = $sentCount
-                    ? "Notification sent to $sentCount shortlisted applicant(s)."
-                    : 'Select at least one shortlisted applicant before sending a notification.';
+                    ? "Notification sent to $sentCount selected applicant(s)."
+                    : 'Select at least one applicant before sending a notification.';
                 $messageType = $sentCount ? 'success' : 'error';
             } elseif (!$opp) {
                 $message = 'Opportunity not found.';
@@ -225,12 +225,9 @@ $minScore = $filters['min_score'];
             </div>
             <div class="space-y-2">
                 <label for="shortlistTarget" class="block text-sm font-medium opacity-90">Applicants to shortlist</label>
-                <div class="flex gap-2">
-                    <input type="number" id="shortlistTarget" min="1" max="500" value="5"
-                        class="min-w-0 flex-1 rounded-lg border border-blue-700 bg-blue-800/20 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-blue-300">
-                    <button type="button" onclick="selectTopShortlist()"
-                        class="rounded-lg bg-white px-3 py-2 text-xs font-bold text-blue-900 hover:bg-slate-100">Select top matches</button>
-                </div>
+                <input type="number" id="shortlistTarget" min="1" max="500" value="5"
+                    oninput="selectTopShortlist()"
+                    class="w-full rounded-lg border border-blue-700 bg-blue-800/20 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-blue-300">
             </div>
         </div>
         <div class="flex flex-col gap-3 mt-6">
@@ -252,8 +249,7 @@ $minScore = $filters['min_score'];
         <div class="p-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 rounded-t-2xl">
             <h3 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2"><span
                     class="material-symbols-outlined text-blue-600">campaign</span> Send Notification</h3>
-            <p class="text-sm text-slate-500 mt-1">Send alerts specifically to candidates you have <span
-                    class="font-bold text-green-600">shortlisted</span> for <span
+            <p class="text-sm text-slate-500 mt-1">Send an alert to the applicants selected for <span
                     id="broadcastOppName"><?php echo htmlspecialchars($selectedOpportunity['title'] ?? ''); ?></span>.
             </p>
         </div>
@@ -375,6 +371,14 @@ $minScore = $filters['min_score'];
         </div>
         <span class="text-sm font-bold text-slate-500 bg-slate-100 py-1 px-3 rounded-full"><span
                 id="totalMatchesCount">0</span> total matches</span>
+    </div>
+
+    <div class="mb-5">
+        <label for="applicantSearch" class="sr-only">Search applicants across all statuses</label>
+        <input type="search" id="applicantSearch" oninput="filterMatchesBySearch()"
+            placeholder="Search applicants across all statuses..."
+            class="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+        <p id="applicantSearchStatus" class="mt-1 text-xs text-slate-500 dark:text-slate-400" aria-live="polite"></p>
     </div>
 
     <!-- Kanban Grid -->
@@ -564,6 +568,7 @@ $minScore = $filters['min_score'];
 
         window.currentOpportunityId = <?php echo $selectedOpportunityId ?: 'null'; ?>;
         window.currentOpportunityTitle = "<?php echo addslashes($selectedOpportunity['title'] ?? ''); ?>";
+        window.autoSelectShortlistAfterLoad = true;
         window.switchOutcomeTab('Accepted');
 
         window.toggleStageSelection = function(status, checked) {
@@ -583,6 +588,50 @@ $minScore = $filters['min_score'];
                 if (checkbox) checkbox.checked = true;
             });
             syncSelectAllCheckboxes();
+        }
+
+        window.filterMatchesBySearch = function() {
+            const query = document.getElementById('applicantSearch').value.trim().toLocaleLowerCase();
+            const threshold = parseInt(document.querySelector('input[name="min_score"]').value, 10) || 0;
+            const matchingCards = [];
+
+            document.querySelectorAll('.match-card').forEach((card) => {
+                const name = card.querySelector('h3')?.textContent.trim().toLocaleLowerCase() || '';
+                const skill = card.querySelector('h3 + p')?.textContent.trim().toLocaleLowerCase() || '';
+                const searchableText = `${name} ${skill}`;
+                const matchesQuery = !query || searchableText.includes(query);
+                const matchesScore = Number(card.dataset.score) >= threshold;
+                const visible = matchesQuery && matchesScore;
+                card.style.display = visible ? '' : 'none';
+                if (visible) {
+                    matchingCards.push({
+                        card,
+                        name,
+                        status: card.querySelector('.match-select')?.dataset.status || ''
+                    });
+                }
+            });
+
+            updateCounts();
+            const statusMessage = document.getElementById('applicantSearchStatus');
+            if (query && matchingCards.length) {
+                matchingCards.sort((first, second) => {
+                    const firstExact = first.name === query ? 0 : 1;
+                    const secondExact = second.name === query ? 0 : 1;
+                    return firstExact - secondExact;
+                });
+                const match = matchingCards[0];
+                if (match.status === 'Pending' || match.status === 'Rejected') {
+                    switchTab(match.status === 'Pending' ? 'shortlisted' : 'rejected');
+                } else {
+                    switchOutcomeTab(match.status);
+                }
+                statusMessage.textContent = `${matchingCards.length} matching applicant(s). Showing ${match.status}.`;
+            } else if (query) {
+                statusMessage.textContent = 'No applicants match this search.';
+            } else {
+                statusMessage.textContent = '';
+            }
         }
 
         function syncSelectAllCheckboxes() {
@@ -619,10 +668,10 @@ $minScore = $filters['min_score'];
         }
 
         window.prepareBroadcastRecipients = function() {
-            const selectedIds = Array.from(document.querySelectorAll('.match-select[data-status="Pending"]:checked'))
+            const selectedIds = Array.from(document.querySelectorAll('.match-select:checked'))
                 .map((input) => input.value);
             if (!selectedIds.length) {
-                customAlert('Select shortlisted applicants using the checkboxes before sending.', 'No recipients selected', 'error');
+                customAlert('Select applicants using the checkboxes before sending.', 'No recipients selected', 'error');
                 return false;
             }
             const recipientFields = document.getElementById('broadcastRecipients');
@@ -639,6 +688,7 @@ $minScore = $filters['min_score'];
         window.handleOpportunityChange = function(id) {
             if (!id) return;
             window.currentOpportunityId = id;
+            window.autoSelectShortlistAfterLoad = true;
 
             // Update URL without reload for state persistence
             const url = new URL(window.location);
@@ -744,6 +794,10 @@ $minScore = $filters['min_score'];
                 // Refresh count and score filter
                 const scoreInput = document.querySelector('input[name="min_score"]');
                 if (scoreInput) updateScoreFilter(scoreInput.value);
+                if (window.autoSelectShortlistAfterLoad) {
+                    window.autoSelectShortlistAfterLoad = false;
+                    selectTopShortlist();
+                }
             } catch (e) {
                 console.error('Failed to load matches:', e);
             } finally {
@@ -842,20 +896,7 @@ $minScore = $filters['min_score'];
 
         window.updateScoreFilter = function(val) {
             document.getElementById('scoreDisplay').textContent = val + '%';
-
-            const threshold = parseInt(val);
-            const cards = document.querySelectorAll('.match-card');
-
-            cards.forEach(card => {
-                const score = parseInt(card.getAttribute('data-score'));
-                if (score < threshold) {
-                    card.style.display = 'none';
-                } else {
-                    card.style.display = 'block';
-                }
-            });
-
-            updateCounts();
+            filterMatchesBySearch();
         }
 
         function updateCounts() {
