@@ -81,6 +81,8 @@ try {
 
     $prompt = $gemini->formatMatchPrompt($osyData, $oppData);
 
+    // Keep PHP running longer than the Gemini request timeout.
+    set_time_limit(120);
     $insight = $gemini->generateContent($prompt);
 
     if (!$insight) {

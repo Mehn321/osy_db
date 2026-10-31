@@ -986,7 +986,7 @@ $minScore = $filters['min_score'];
 
             const originalHtml = btn.innerHTML;
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 30000);
+            const timeoutId = setTimeout(() => controller.abort(), 100000);
             btn.disabled = true;
             btn.innerHTML =
                 '<span class="material-symbols-outlined text-[18px] animate-spin">sync</span> Analyzing...';
