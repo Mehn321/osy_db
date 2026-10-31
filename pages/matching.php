@@ -712,13 +712,31 @@ $minScore = $filters['min_score'];
             colHired.style.opacity = '0.5';
             colFired.style.opacity = '0.5';
 
+            const showLoadError = (message) => {
+                [colPending, colRejected, colAccepted, colHired, colFired].forEach((column) => {
+                    if (!column) return;
+                    column.innerHTML = '';
+                    const error = document.createElement('p');
+                    error.className = 'text-sm text-center text-red-600 dark:text-red-400 mt-10';
+                    error.textContent = message;
+                    column.appendChild(error);
+                });
+            };
+
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 45000);
+
             try {
-                const res = await fetch(`../api/get_opportunity_matches.php?opportunity_id=${id}`);
+                const res = await fetch(`../api/get_opportunity_matches.php?opportunity_id=${encodeURIComponent(id)}`, {
+                    signal: controller.signal
+                });
+                if (!res.ok) {
+                    throw new Error(`Request failed (HTTP ${res.status}).`);
+                }
                 const result = await res.json();
 
                 if (!result.success || !Array.isArray(result.data)) {
-                    console.error('Failed to load matches or malformed response', result);
-                    return;
+                    throw new Error(result.message || 'The server returned an invalid applicant list.');
                 }
 
                 // Update Hero information if present
@@ -800,7 +818,11 @@ $minScore = $filters['min_score'];
                 }
             } catch (e) {
                 console.error('Failed to load matches:', e);
+                showLoadError(e.name === 'AbortError' ?
+                    'Loading applicants timed out. Please try again.' :
+                    `Unable to load applicants: ${e.message || 'Please try again.'}`);
             } finally {
+                clearTimeout(timeoutId);
                 colPending.style.opacity = '1';
                 if (colRejected) colRejected.style.opacity = '1';
                 colAccepted.style.opacity = '1';

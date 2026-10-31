@@ -48,7 +48,10 @@ if ($opportunity['type'] === 'Job Opening') {
         );
         $breakdown = $cache->remember(
             $breakdownCacheKey,
-            fn() => $matching->calculateProfileBreakdown($match, $opportunity, $requiredSkills),
+            // Listing a page of applicants must not make one Gemini API call
+            // per youth. Use the local breakdown; semantic matching is handled
+            // by the score-generation workflow, not this list endpoint.
+            fn() => $matching->calculateBreakdown($match, $opportunity, $requiredSkills),
             60
         );
         $match['match_score'] = $breakdown['score'];
