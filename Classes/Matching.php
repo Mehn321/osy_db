@@ -8,10 +8,10 @@
 
 class Matching
 {
-    private $db;
-    private $table = 'osy_matches';
+    private Database $db;
+    private string $table = 'osy_matches';
 
-    public function __construct($database)
+    public function __construct(Database $database)
     {
         $this->db = $database;
     }
@@ -19,7 +19,7 @@ class Matching
     /**
      * Create a match between OSY and opportunity
      */
-    public function createMatch($osy_id, $opportunity_id, $match_score)
+    public function createMatch(int $osy_id, int $opportunity_id, int $match_score): array
     {
         try {
             $query = "INSERT INTO {$this->table} 
@@ -44,7 +44,7 @@ class Matching
     /**
      * Create a match using array parameters (for applications)
      */
-    public function createMatchFromArray($data)
+    public function createMatchFromArray(array $data): array
     {
         try {
             $osy_id = $data['osy_id'] ?? $data['profile_id'] ?? null;
@@ -88,7 +88,7 @@ class Matching
     /**
      * Check if youth already applied to opportunity
      */
-    public function getMatchByYouthAndOpportunity($profile_id, $opportunity_id)
+    public function getMatchByYouthAndOpportunity(int $profile_id, int $opportunity_id): ?array
     {
         $query = "SELECT * FROM {$this->table} WHERE osy_id = ? AND opportunity_id = ? LIMIT 1";
         return $this->db->fetchOne($query, [$profile_id, $opportunity_id], "ii");
@@ -647,7 +647,7 @@ class Matching
     /**
      * Calculate match score between OSY and opportunity
      */
-    public function calculateMatchScore($osy_id, $opportunity_id)
+    public function calculateMatchScore(int $osy_id, int $opportunity_id)
     {
         try {
             $profile = $this->db->fetchOne(
@@ -678,7 +678,7 @@ class Matching
         }
     }
 
-    private function calculateMatchScoreLegacy($osy_id, $opportunity_id)
+    private function calculateMatchScoreLegacy(int $osy_id, int $opportunity_id)
     {
         try {
             // Get OSY profile with all relevant fields
@@ -846,7 +846,7 @@ class Matching
     /**
      * Get matches for OSY
      */
-    public function getMatchesForOSY($osy_id, $min_score = 0)
+    public function getMatchesForOSY(int $osy_id, int $min_score = 0): array
     {
         $query = "SELECT m.*, 
                  o.title, o.type, o.location, o.compensation,
@@ -863,7 +863,7 @@ class Matching
     /**
      * Get matches for opportunity with optional pagination
      */
-    public function getMatchesForOpportunity($opportunity_id, $min_score = 0, $limit = null, $offset = null)
+    public function getMatchesForOpportunity(int $opportunity_id, int $min_score = 0, ?int $limit = null, ?int $offset = null): array
     {
         $query = "SELECT p.*, m.*,
                  m.id AS id, m.id AS match_id, m.status AS status, m.created_at AS applied_at,
@@ -894,17 +894,17 @@ class Matching
     /**
      * Count total matches for an opportunity (used for pagination)
      */
-    public function countMatchesForOpportunity($opportunity_id, $min_score = 0)
+    public function countMatchesForOpportunity(int $opportunity_id, int $min_score = 0): int
     {
         $query = "SELECT COUNT(*) as cnt FROM {$this->table} WHERE opportunity_id = ? AND match_score >= ?";
         $result = $this->db->fetchOne($query, [$opportunity_id, $min_score], "ii");
-        return $result['cnt'] ?? 0;
+        return (int) ($result['cnt'] ?? 0);
     }
 
     /**
      * Update match status
      */
-    public function updateMatchStatus($match_id, $status)
+    public function updateMatchStatus(int $match_id, string $status): array
     {
         try {
             if (!in_array($status, ['Pending', 'Accepted', 'Rejected', 'Hired', 'Fired'], true)) {
@@ -980,7 +980,7 @@ class Matching
     /**
      * Find best matches for an opportunity
      */
-    public function findBestMatches($opportunity_id, $limit = 10)
+    public function findBestMatches(int $opportunity_id, int $limit = 10): array
     {
         $query = "SELECT m.*, 
                  p.first_name, p.last_name, p.age, p.primary_skill, p.education_level,
@@ -998,7 +998,7 @@ class Matching
     /**
      * Generate matches for all OSY against an opportunity (Job Openings only).
      */
-    public function generateMatches($opportunity_id)
+    public function generateMatches(int $opportunity_id): array
     {
         try {
             $opp = $this->db->fetchOne(
@@ -1059,7 +1059,7 @@ class Matching
     /**
      * Recalculate deterministic match scores for all active Job Opening opportunities for one youth.
      */
-    public function updateAllScoresForOSY($osy_id)
+    public function updateAllScoresForOSY(int $osy_id): bool
     {
         try {
             $osy = $this->db->fetchOne(

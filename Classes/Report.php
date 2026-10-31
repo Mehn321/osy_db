@@ -8,9 +8,9 @@
 
 class Report
 {
-    private $db;
+    private Database $db;
 
-    public function __construct($database)
+    public function __construct(Database $database)
     {
         $this->db = $database;
     }
@@ -18,7 +18,7 @@ class Report
     /**
      * Fetch youth profiles for the official Panaon KK profiling spreadsheet.
      */
-    public function getYouthProfilingProfiles($filters = [])
+    public function getYouthProfilingProfiles(array $filters = []): array
     {
         $columnRows = $this->db->fetchAll("SHOW COLUMNS FROM osy_profiles");
         $columnNames = array_column($columnRows, 'Field');
@@ -87,7 +87,7 @@ class Report
     /**
      * Export filtered youth profiles using the official Panaon Excel template.
      */
-    public function exportPanaonYouthProfiling($filters = [])
+    public function exportPanaonYouthProfiling(array $filters = []): array
     {
         require_once __DIR__ . '/PanaonYouthProfilingExport.php';
         $profiles = $this->getYouthProfilingProfiles($filters);
@@ -100,7 +100,7 @@ class Report
     /**
      * Generate OSY profile report
      */
-    public function generateOSYReport($filters = [])
+    public function generateOSYReport(array $filters = []): array
     {
         $query = "SELECT p.*, 
                  COUNT(DISTINCT m.id) as match_count,
@@ -117,7 +117,7 @@ class Report
     /**
      * Generate opportunity report
      */
-    public function generateOpportunityReport($filters = [])
+    public function generateOpportunityReport(array $filters = []): array
     {
         $matchedProfileConditions = [];
         $profileColumns = [
@@ -172,7 +172,7 @@ class Report
     /**
      * Generate matching statistics report
      */
-    public function generateMatchingStats($filters = [])
+    public function generateMatchingStats(array $filters = []): array
     {
         $profileWhere = $this->buildProfileFilterSql($filters, 'p');
 
@@ -199,7 +199,7 @@ class Report
         ];
     }
 
-    public function generateMatchingReport($filters = [])
+    public function generateMatchingReport(array $filters = []): array
     {
         $profileWhere = $this->buildProfileFilterSql($filters, 'p');
         $matchDateWhere = '';
@@ -221,7 +221,7 @@ class Report
         );
     }
 
-    public function generateMonthlyRegistrationsReport($filters = [])
+    public function generateMonthlyRegistrationsReport(array $filters = []): array
     {
         $profileWhere = $this->buildProfileFilterSql($filters);
 
@@ -238,7 +238,7 @@ class Report
     /**
      * Calculate employment success rate
      */
-    private function calculateSuccessRate($filters = [])
+    private function calculateSuccessRate(array $filters = []): float
     {
         $where = $this->buildProfileFilterSql($filters, 'p');
 
@@ -253,7 +253,7 @@ class Report
         return round(($employed['count'] / $total_count) * 100, 2);
     }
 
-    private function buildProfileFilterSql($filters, $alias = '')
+    private function buildProfileFilterSql(array $filters, string $alias = ''): string
     {
         $prefix = $alias !== '' ? $alias . '.' : '';
         $where = ' WHERE 1=1';
@@ -294,7 +294,7 @@ class Report
     /**
      * Helper method to get query result
      */
-    private function getQueryResult($query)
+    private function getQueryResult(string $query): mixed
     {
         $result = $this->db->fetchOne($query);
         return array_values($result)[0] ?? 0;
@@ -326,7 +326,7 @@ class Report
     /**
      * Export report to CSV
      */
-    public function exportToCSV($reportType, $data)
+    public function exportToCSV(string $reportType, array $data): array
     {
         $reportType = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $reportType);
         $filename = $reportType . '_' . date('Y-m-d_H-i-s') . '.csv';

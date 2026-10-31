@@ -7,7 +7,7 @@ class MatchingScoringTestGemini extends GeminiService
     public string $response = '';
     public string $prompt = '';
 
-    public function generateContent($prompt)
+    public function generateContent(string $prompt): string|false
     {
         $this->prompt = $prompt;
         return $this->response;

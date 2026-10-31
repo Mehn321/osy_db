@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Gemini API Configuration
  */
@@ -8,6 +9,6 @@ $localConfig = file_exists($localConfigFile) ? require $localConfigFile : [];
 
 return [
     'api_key' => $localConfig['gemini']['api_key'] ?? '',
-    'model' => $localConfig['gemini']['model'] ?? 'gemini-1.5-flash',
+    'model' => $localConfig['gemini']['model'] ?? 'gemini-3.8-flash',
     'api_url' => $localConfig['gemini']['api_url'] ?? 'https://generativelanguage.googleapis.com/v1beta/models/'
 ];

@@ -7,12 +7,13 @@
  */
 class GeminiService
 {
-    private $apiKey;
-    private $model;
-    private $apiUrl;
-    private $db;
+    private string $apiKey;
+    private string $model;
+    private string $apiUrl;
+    private Database $db;
+    private ?string $lastError = null;
 
-    public function __construct($database)
+    public function __construct(Database $database)
     {
         $this->db = $database;
         $config = require __DIR__ . '/../config/gemini.php';
@@ -27,8 +28,9 @@ class GeminiService
      * @param string $prompt The prompt to send to the AI
      * @return string|false The AI response or false on failure
      */
-    public function generateContent($prompt)
+    public function generateContent(string $prompt): string|false
     {
+        $this->lastError = null;
         $url = $this->apiUrl . $this->model . ':generateContent?key=' . $this->apiKey;
 
         $data = [
@@ -61,7 +63,6 @@ class GeminiService
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
-        curl_close($ch);
 
         // Log usage regardless of outcome
         $promptTokens = 0;
@@ -72,14 +73,14 @@ class GeminiService
 
         if (!$error && $httpCode === 200) {
             $result = json_decode($response, true);
-            
+
             // Extract token usage from metadata if available
             if (isset($result['usageMetadata'])) {
                 $promptTokens = $result['usageMetadata']['promptTokenCount'] ?? 0;
                 $responseTokens = $result['usageMetadata']['candidatesTokenCount'] ?? 0;
                 $totalTokens = $result['usageMetadata']['totalTokenCount'] ?? 0;
             }
-            
+
             if (isset($result['candidates'][0]['content']['parts'][0]['text'])) {
                 $responseText = trim($result['candidates'][0]['content']['parts'][0]['text']);
                 $success = true;
@@ -102,26 +103,42 @@ class GeminiService
 
         if ($error) {
             error_log('Gemini API cURL Error: ' . $error);
+            $this->lastError = 'Unable to reach the Gemini API. Please try again later.';
             return false;
         }
 
         if ($httpCode !== 200) {
             error_log('Gemini API Error (HTTP ' . $httpCode . '): ' . $response);
+            $errorResponse = json_decode($response, true);
+            $providerMessage = trim((string) ($errorResponse['error']['message'] ?? ''));
+            if (stripos($providerMessage, 'reported as leaked') !== false) {
+                $this->lastError = 'Gemini rejected the configured API key because it was reported as leaked. Revoke it in Google AI Studio, create a replacement, and update the Gemini API key in config/local.php.';
+            } else {
+                $this->lastError = $providerMessage !== ''
+                    ? 'Gemini API request failed (HTTP ' . $httpCode . '): ' . $providerMessage
+                    : 'Gemini API request failed (HTTP ' . $httpCode . ').';
+            }
             return false;
         }
 
         if (!$responseText) {
             error_log('Gemini API Unexpected Response Format: ' . $response);
+            $this->lastError = 'Gemini returned an unexpected response. Please try again later.';
             return false;
         }
 
         return $responseText;
     }
 
+    public function getLastError(): ?string
+    {
+        return $this->lastError;
+    }
+
     /**
      * Log an API call to the usage tracking table
      */
-    private function logUsage($promptTokens, $responseTokens, $totalTokens, $httpStatus, $success)
+    private function logUsage(int $promptTokens, int $responseTokens, int $totalTokens, int $httpStatus, bool $success): void
     {
         try {
             $this->db->execute(
@@ -139,7 +156,7 @@ class GeminiService
     /**
      * Helper to format a prompt for match analysis
      */
-    public function formatMatchPrompt($osy, $opportunity)
+    public function formatMatchPrompt(array $osy, array $opportunity): string
     {
         return "Act as a professional career counselor. Analyze the match between this Youth Profile and Opportunity.
         
@@ -191,11 +208,13 @@ class GeminiService
         }
 
         $result = [];
-        foreach ([
-            'required_skill_indices' => count($requiredSkills),
-            'profile_skill_indices' => count($profileSkills),
-            'interest_indices' => count($interests),
-        ] as $key => $limit) {
+        foreach (
+            [
+                'required_skill_indices' => count($requiredSkills),
+                'profile_skill_indices' => count($profileSkills),
+                'interest_indices' => count($interests),
+            ] as $key => $limit
+        ) {
             $indices = $decoded[$key] ?? null;
             if (!is_array($indices)) {
                 error_log('Gemini semantic match response did not contain a valid ' . $key . ' array.');
@@ -303,8 +322,12 @@ class GeminiService
                 'hourly' => [],
                 'last_call' => null,
                 'rate_limits' => [
-                    'daily_limit' => 1500, 'daily_used' => 0, 'daily_pct' => 0,
-                    'minute_limit' => 15, 'minute_used' => 0, 'resets_at' => date('M d, Y', strtotime('tomorrow')),
+                    'daily_limit' => 1500,
+                    'daily_used' => 0,
+                    'daily_pct' => 0,
+                    'minute_limit' => 15,
+                    'minute_used' => 0,
+                    'resets_at' => date('M d, Y', strtotime('tomorrow')),
                 ],
                 'model' => $this->model,
             ];

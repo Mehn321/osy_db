@@ -1,4 +1,5 @@
 <?php
+
 /**
  * api/ai_analyze_match.php
  * 
@@ -63,7 +64,7 @@ try {
 
     // 2. Generate Insight via Gemini
     $gemini = new GeminiService($database);
-    
+
     // Explicitly separate data for cleaner prompt generation
     $osyData = [
         'primary_skill' => $match['primary_skill'],
@@ -71,19 +72,19 @@ try {
         'interests' => $match['interests'],
         'education_level' => $match['education_level']
     ];
-    
+
     $oppData = [
         'title' => $match['title'],
         'description' => $match['description'],
         'certification' => $match['certification']
     ];
-    
+
     $prompt = $gemini->formatMatchPrompt($osyData, $oppData);
-    
+
     $insight = $gemini->generateContent($prompt);
 
     if (!$insight) {
-        throw new Exception("AI was unable to generate a response. Please try again later.");
+        throw new Exception($gemini->getLastError() ?: 'AI was unable to generate a response. Please try again later.');
     }
 
     // 3. Save to database for caching
@@ -98,7 +99,6 @@ try {
         'insight' => $insight,
         'cached' => false
     ]);
-
 } catch (Exception $e) {
     echo json_encode([
         'success' => false,
