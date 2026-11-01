@@ -342,12 +342,12 @@ require_once __DIR__ . '/../includes/header.php';
                 const trainingTransitions = {
                     Pending: [
                         { value: 'Pending', label: 'Pending' },
-                        { value: 'Accepted', label: 'Accept' },
-                        { value: 'Rejected', label: 'Reject' }
+                        { value: 'Accepted', label: 'Accepted' },
+                        { value: 'Rejected', label: 'Rejected' }
                     ],
                     Accepted: [
                         { value: 'Accepted', label: 'Accepted' },
-                        { value: 'Cancelled', label: 'Cancel application' }
+                        { value: 'Cancelled', label: 'Cancelled' }
                     ]
                 };
                 return trainingTransitions[status] || [{ value: status, label: status }];
@@ -357,12 +357,12 @@ require_once __DIR__ . '/../includes/header.php';
                 const transitions = {
                     Pending: [
                         { value: 'Pending', label: 'Pending' },
-                        { value: 'Accepted', label: 'Accept' },
-                        { value: 'Rejected', label: 'Reject' }
+                        { value: 'Accepted', label: 'Accepted' },
+                        { value: 'Rejected', label: 'Rejected' }
                     ],
                     Accepted: [
                         { value: 'Accepted', label: 'Accepted' },
-                        { value: 'Rejected', label: 'Reject' },
+                        { value: 'Rejected', label: 'Rejected' },
                         { value: 'Hired', label: 'Hired' }
                     ],
                     Hired: [
@@ -371,7 +371,7 @@ require_once __DIR__ . '/../includes/header.php';
                     ],
                     Fired: [
                         { value: 'Fired', label: 'Fired' },
-                        { value: 'Hired', label: 'Rehire' }
+                        { value: 'Hired', label: 'Hired' }
                     ]
                 };
                 return transitions[status] || [{ value: status, label: status }];
@@ -381,16 +381,21 @@ require_once __DIR__ . '/../includes/header.php';
 
         function renderStatusControl(app) {
             const options = getStatusOptions(app.status);
+            const statusClass = app.status === 'Accepted' || app.status === 'Hired' ?
+                'border-emerald-300 bg-emerald-50 text-emerald-800 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200' :
+                (app.status === 'Rejected' || app.status === 'Cancelled' || app.status === 'Fired' ?
+                    'border-rose-300 bg-rose-50 text-rose-800 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200' :
+                    'border-amber-300 bg-amber-50 text-amber-800 focus:border-amber-500 focus:ring-amber-500/20 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200');
             if (isYouth || options.length <= 1) {
-                const statusClass = app.status === 'Accepted' || app.status === 'Hired' ?
+                const badgeClass = app.status === 'Accepted' || app.status === 'Hired' ?
                     'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' :
                     (app.status === 'Rejected' || app.status === 'Cancelled' || app.status === 'Fired' ?
                         'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300' :
                         'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300');
-                return `<span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full ${statusClass}">${escapeHtml(app.status)}</span>`;
+                return `<span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full ${badgeClass}">${escapeHtml(app.status)}</span>`;
             }
 
-            return `<div class="min-w-36"><select class="application-status-select w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" data-match-id="${app.id}" data-current-status="${escapeHtml(app.status)}" aria-label="Change application status for ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}">${options.map(option => `<option value="${option.value}" ${app.status === option.value ? 'selected' : ''}>${option.label}</option>`).join('')}</select><span class="status-feedback mt-1 block text-[11px]" role="status"></span></div>`;
+            return `<div class="min-w-36"><select class="application-status-select w-full cursor-pointer appearance-none rounded-lg border px-3 py-2 text-xs font-bold shadow-sm outline-none transition focus:ring-2 disabled:cursor-wait disabled:opacity-60 ${statusClass}" data-match-id="${app.id}" data-current-status="${escapeHtml(app.status)}" aria-label="Change application status for ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}">${options.map(option => `<option value="${option.value}" ${app.status === option.value ? 'selected' : ''}>${option.label}</option>`).join('')}</select><span class="status-feedback mt-1 block text-[11px]" role="status"></span></div>`;
         }
 
         function updateRecipientCount() {
