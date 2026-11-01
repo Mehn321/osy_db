@@ -486,15 +486,15 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
                 <div class="px-6 py-4 bg-slate-100 dark:bg-slate-700 flex gap-2">
-                    <button onclick="viewOpportunityDetail(${opp.id})" class="flex-1 py-2 px-3 bg-indigo-900 text-white rounded-lg text-sm font-semibold hover:bg-indigo-800 transition-colors flex items-center justify-center gap-2">
+                    <button type="button" data-program-action="view" data-opportunity-id="${opp.id}" class="flex-1 py-2 px-3 bg-indigo-900 text-white rounded-lg text-sm font-semibold hover:bg-indigo-800 transition-colors flex items-center justify-center gap-2">
                         <span class="material-symbols-outlined text-base">visibility</span> View Details
                     </button>`;
                     
         if (userRole !== 'lydo') {
-            html += `<button onclick="openEditModal(${opp.id})" class="py-2 px-3 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors"><span class="material-symbols-outlined">edit</span></button>`;
+            html += `<button type="button" data-program-action="edit" data-opportunity-id="${opp.id}" class="py-2 px-3 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors"><span class="material-symbols-outlined">edit</span></button>`;
         }
         html += `
-                    <button onclick="deleteOpportunity(${opp.id})" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>
+                    <button type="button" data-program-action="delete" data-opportunity-id="${opp.id}" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>
                 </div>
             </div>`;
         return html;
@@ -544,6 +544,23 @@ require_once __DIR__ . '/../includes/header.php';
     }
 
     (function() {
+        const cardsContainer = document.getElementById('progCardsGrid');
+        cardsContainer?.addEventListener('click', event => {
+            const button = event.target.closest('[data-program-action]');
+            if (!button || !cardsContainer.contains(button)) return;
+
+            const opportunityId = Number(button.dataset.opportunityId);
+            if (!Number.isInteger(opportunityId) || opportunityId <= 0) return;
+
+            const actions = {
+                view: viewOpportunityDetail,
+                edit: openEditModal,
+                delete: deleteOpportunity
+            };
+            const action = actions[button.dataset.programAction];
+            if (action) action(opportunityId);
+        });
+
         loadProgs();
         
         var searchEl = document.getElementById('train_search');
