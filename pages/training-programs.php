@@ -531,6 +531,28 @@ require_once __DIR__ . '/../includes/header.php';
                 }
                 
                 container.innerHTML = res.opportunities.map(renderProgCard).join('');
+                container.querySelectorAll('[data-program-action]').forEach(button => {
+                    button.addEventListener('click', event => {
+                        event.preventDefault();
+                        const opportunityId = Number(button.dataset.opportunityId);
+                        if (!Number.isInteger(opportunityId) || !opportunitiesData[opportunityId]) {
+                            console.error('Training program data is unavailable for this action.');
+                            return;
+                        }
+
+                        switch (button.dataset.programAction) {
+                            case 'view':
+                                viewOpportunityDetail(opportunityId);
+                                break;
+                            case 'edit':
+                                openEditModal(opportunityId);
+                                break;
+                            case 'delete':
+                                deleteOpportunity(opportunityId);
+                                break;
+                        }
+                    });
+                });
             })
             .catch(err => {
                 console.error('Failed to load training programs:', err);
@@ -544,23 +566,6 @@ require_once __DIR__ . '/../includes/header.php';
     }
 
     (function() {
-        const cardsContainer = document.getElementById('progCardsGrid');
-        cardsContainer?.addEventListener('click', event => {
-            const button = event.target.closest('[data-program-action]');
-            if (!button || !cardsContainer.contains(button)) return;
-
-            const opportunityId = Number(button.dataset.opportunityId);
-            if (!Number.isInteger(opportunityId) || opportunityId <= 0) return;
-
-            const actions = {
-                view: viewOpportunityDetail,
-                edit: openEditModal,
-                delete: deleteOpportunity
-            };
-            const action = actions[button.dataset.programAction];
-            if (action) action(opportunityId);
-        });
-
         loadProgs();
         
         var searchEl = document.getElementById('train_search');

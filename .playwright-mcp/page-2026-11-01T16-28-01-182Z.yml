@@ -1,0 +1,46 @@
+- main [ref=e3]:
+  - generic [ref=e6]:
+    - generic [ref=e7]:
+      - generic [ref=e11]:
+        - generic [ref=e12]:
+          - generic [ref=e13]: school
+          - generic [ref=e15]: Youth Portal
+        - heading "Your Future, Starts Here." [level=1] [ref=e16]: Your Future,Starts Here.
+        - paragraph [ref=e17]: Discover exclusive job openings, enroll in skill-building training programs, and unlock your true potential in our community.
+      - generic [ref=e19]:
+        - generic [ref=e20]: rocket_launch
+        - generic [ref=e22]:
+          - paragraph [ref=e23]: Career Growth
+          - paragraph [ref=e24]: Access matching algorithms that find the perfect opportunity for your skillset.
+    - generic [ref=e25]:
+      - link "arrow_back Back" [ref=e26] [cursor=pointer]:
+        - /url: ../index.php
+        - generic [ref=e27]: arrow_back
+        - text: Back
+      - generic [ref=e28]:
+        - heading "Welcome Back" [level=2] [ref=e29]
+        - paragraph [ref=e30]: Enter your account credentials to access the portal.
+      - generic [ref=e31]:
+        - generic [ref=e32]:
+          - generic [ref=e33]: Username
+          - generic [ref=e34]:
+            - generic: person
+            - textbox "Username" [ref=e35]
+        - generic [ref=e36]:
+          - generic [ref=e37]:
+            - generic [ref=e38]: Password
+            - link "Forgot?" [ref=e39] [cursor=pointer]:
+              - /url: forgot-password.php?return=youth
+          - generic [ref=e40]:
+            - textbox "••••••••" [ref=e41]
+            - button "visibility" [ref=e42] [cursor=pointer]
+        - button "login Sign In" [ref=e44] [cursor=pointer]:
+          - generic [ref=e45]:
+            - generic [ref=e46]: login
+            - text: Sign In
+      - generic [ref=e48]:
+        - paragraph [ref=e49]: Are you a youth looking for opportunities?
+        - link "person_add Youth Sign Up" [ref=e50] [cursor=pointer]:
+          - /url: youth-signup.php
+          - generic [ref=e51]: person_add
+          - text: Youth Sign Up

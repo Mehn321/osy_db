@@ -171,3 +171,5 @@
 2026-11-01 14:29:01 | Brevo API | HTTP 201 | To: dummyseeker22+testyouth@gmail.com | Subject: Your Login Verification Code
 2026-11-01 14:30:19 | Brevo API | HTTP 201 | To: dummyseeker22+testyouth@gmail.com | Subject: Security Alert: New Login Activity
 2026-11-01 15:34:12 | Brevo API | HTTP 201 | To: dummyseeker22+testyouth@gmail.com | Subject: Your Login Verification Code
+2026-11-01 16:28:31 | Brevo API | HTTP 201 | To: dummyseeker22+test_provider@gmail.com | Subject: Your Login Verification Code
+2026-11-01 16:29:28 | Brevo API | HTTP 201 | To: dummyseeker22+test_provider@gmail.com | Subject: Security Alert: New Login Activity
