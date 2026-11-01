@@ -486,15 +486,15 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
                 <div class="px-6 py-4 bg-slate-100 dark:bg-slate-700 flex gap-2">
-                    <button type="button" data-program-action="view" data-opportunity-id="${opp.id}" class="flex-1 py-2 px-3 bg-indigo-900 text-white rounded-lg text-sm font-semibold hover:bg-indigo-800 transition-colors flex items-center justify-center gap-2">
+                    <button type="button" onclick="window.viewTrainingProgram(${Number(opp.id)})" class="flex-1 py-2 px-3 bg-indigo-900 text-white rounded-lg text-sm font-semibold hover:bg-indigo-800 transition-colors flex items-center justify-center gap-2">
                         <span class="material-symbols-outlined text-base">visibility</span> View Details
                     </button>`;
                     
         if (userRole !== 'lydo') {
-            html += `<button type="button" data-program-action="edit" data-opportunity-id="${opp.id}" class="py-2 px-3 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors"><span class="material-symbols-outlined">edit</span></button>`;
+            html += `<button type="button" onclick="window.editTrainingProgram(${Number(opp.id)})" class="py-2 px-3 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors"><span class="material-symbols-outlined">edit</span></button>`;
         }
         html += `
-                    <button type="button" data-program-action="delete" data-opportunity-id="${opp.id}" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>
+                    <button type="button" onclick="window.deleteTrainingProgram(${Number(opp.id)})" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>
                 </div>
             </div>`;
         return html;
@@ -531,28 +531,6 @@ require_once __DIR__ . '/../includes/header.php';
                 }
                 
                 container.innerHTML = res.opportunities.map(renderProgCard).join('');
-                container.querySelectorAll('[data-program-action]').forEach(button => {
-                    button.addEventListener('click', event => {
-                        event.preventDefault();
-                        const opportunityId = Number(button.dataset.opportunityId);
-                        if (!Number.isInteger(opportunityId) || !opportunitiesData[opportunityId]) {
-                            console.error('Training program data is unavailable for this action.');
-                            return;
-                        }
-
-                        switch (button.dataset.programAction) {
-                            case 'view':
-                                viewOpportunityDetail(opportunityId);
-                                break;
-                            case 'edit':
-                                openEditModal(opportunityId);
-                                break;
-                            case 'delete':
-                                deleteOpportunity(opportunityId);
-                                break;
-                        }
-                    });
-                });
             })
             .catch(err => {
                 console.error('Failed to load training programs:', err);
@@ -673,6 +651,16 @@ require_once __DIR__ . '/../includes/header.php';
         function closeDeleteModal() {
             document.getElementById('deleteModal').classList.add('hidden');
         }
+
+        window.viewTrainingProgram = function(id) {
+            viewOpportunityDetail(id);
+        };
+        window.editTrainingProgram = function(id) {
+            openEditModal(id);
+        };
+        window.deleteTrainingProgram = function(id) {
+            deleteOpportunity(id);
+        };
     </script>
 <style>.skeleton-pulse { background: linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; display: block; } .dark .skeleton-pulse { background: linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%); background-size: 200% 100%; } @keyframes skeleton-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}</style>
 
