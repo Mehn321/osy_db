@@ -953,6 +953,7 @@ $minScore = $filters['min_score'];
         async function updateMatchStatus(matchId, status, reload = true) {
             const card = document.getElementById('matchCard-' + matchId);
             const actionBtns = document.getElementById('actionBtns-' + matchId);
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
             if (card) {
                 card.style.opacity = '0.5';
                 card.style.pointerEvents = 'none';
@@ -965,7 +966,8 @@ $minScore = $filters['min_score'];
                     },
                     body: JSON.stringify({
                         match_id: matchId,
-                        status: status
+                        status: status,
+                        csrf_token: csrfToken
                     })
                 });
                 const data = await res.json();

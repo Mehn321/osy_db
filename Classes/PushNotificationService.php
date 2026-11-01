@@ -6,6 +6,7 @@ use Minishlink\WebPush\WebPush;
 class PushNotificationService
 {
     private Database $db;
+    private static bool $deliveryTableReady = false;
 
     public function __construct(Database $database)
     {
@@ -80,22 +81,22 @@ class PushNotificationService
         }
     }
 
-    public function sendToUser(int $userId, string $title, string $message, ?string $url = null): void
+    public function sendToUser(int $userId, string $title, string $message, ?string $url = null): bool
     {
         if (!$this->isConfigured()) {
-            return;
-        }
-
-        $subscriptions = $this->db->fetchAll(
-            'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?',
-            [$userId],
-            'i'
-        );
-        if (!$subscriptions) {
-            return;
+            return false;
         }
 
         try {
+            $subscriptions = $this->db->fetchAll(
+                'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?',
+                [$userId],
+                'i'
+            );
+            if (!$subscriptions) {
+                return false;
+            }
+
             $webPush = new WebPush([
                 'VAPID' => [
                     'subject' => $this->configurationValue('VAPID_SUBJECT'),
@@ -118,12 +119,15 @@ class PushNotificationService
                 );
             }
 
+            $delivered = false;
             $subscriptionIds = [];
             foreach ($subscriptions as $subscription) {
                 $subscriptionIds[$subscription['endpoint']] = (int) $subscription['id'];
             }
             foreach ($webPush->flush() as $report) {
-                if (!$report->isSuccess() && $report->isSubscriptionExpired()) {
+                if ($report->isSuccess()) {
+                    $delivered = true;
+                } elseif ($report->isSubscriptionExpired()) {
                     $subscriptionId = $subscriptionIds[$report->getEndpoint()] ?? 0;
                     if ($subscriptionId < 1) {
                         continue;
@@ -135,8 +139,151 @@ class PushNotificationService
                     );
                 }
             }
+            return $delivered;
         } catch (Throwable $e) {
             error_log('Push delivery failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    public function sendNotificationOnce(
+        int $notificationId,
+        int $userId,
+        string $title,
+        string $message,
+        ?string $url = null
+    ): bool {
+        if ($notificationId < 1 || $userId < 1 || !$this->isConfigured()) {
+            return false;
+        }
+
+        try {
+            $this->ensureDeliveryTable();
+            $this->db->execute(
+                "DELETE FROM push_notification_deliveries
+                 WHERE notification_id = ? AND user_id = ? AND status = 'processing'
+                   AND updated_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
+                [$notificationId, $userId],
+                'ii'
+            );
+            $claimed = $this->db->execute(
+                "INSERT IGNORE INTO push_notification_deliveries
+                    (notification_id, user_id, status, updated_at)
+                 VALUES (?, ?, 'processing', NOW())",
+                [$notificationId, $userId],
+                'ii'
+            );
+            if ($claimed !== 1) {
+                return false;
+            }
+
+            if (!$this->sendToUser($userId, $title, $message, $url)) {
+                $this->releaseDeliveryClaim($notificationId, $userId);
+                return false;
+            }
+
+            $this->db->execute(
+                "UPDATE push_notification_deliveries
+                 SET status = 'sent', updated_at = NOW()
+                 WHERE notification_id = ? AND user_id = ?",
+                [$notificationId, $userId],
+                'ii'
+            );
+            return true;
+        } catch (Throwable $e) {
+            error_log('Unable to deliver pending push notification: ' . $e->getMessage());
+            $this->releaseDeliveryClaim($notificationId, $userId);
+            return false;
+        }
+    }
+
+    public function sendUnreadNotifications(int $userId, string $role): int
+    {
+        if ($userId < 1 || !$this->isConfigured()) {
+            return 0;
+        }
+
+        $this->ensureDeliveryTable();
+        $this->db->execute(
+            "DELETE FROM push_notification_deliveries
+             WHERE user_id = ? AND status = 'processing'
+               AND updated_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
+            [$userId],
+            'i'
+        );
+
+        $audienceCondition = $role === 'youth'
+            ? "OR n.recipient_type = 'OSY'"
+            : "OR n.recipient_type = 'All'";
+        $notifications = $this->db->fetchAll(
+            "SELECT n.id, n.title, n.message
+             FROM notifications n
+             WHERE n.status = 'Sent'
+               AND NOT EXISTS (
+                   SELECT 1 FROM notification_reads nr
+                   WHERE nr.notification_id = n.id AND nr.user_id = ?
+               )
+               AND NOT EXISTS (
+                   SELECT 1 FROM push_notification_deliveries pd
+                   WHERE pd.notification_id = n.id AND pd.user_id = ?
+               )
+               AND (
+                   (n.recipient_type = 'Specific' AND n.recipient_id = ?)
+                   {$audienceCondition}
+               )
+             ORDER BY n.created_at ASC, n.id ASC",
+            [$userId, $userId, $userId],
+            'iii'
+        );
+
+        $delivered = 0;
+        foreach ($notifications as $notification) {
+            if ($this->sendNotificationOnce(
+                (int) $notification['id'],
+                $userId,
+                (string) $notification['title'],
+                (string) $notification['message']
+            )) {
+                $delivered++;
+            }
+        }
+        return $delivered;
+    }
+
+    private function ensureDeliveryTable(): void
+    {
+        if (self::$deliveryTableReady) {
+            return;
+        }
+
+        $this->db->execute(
+            "CREATE TABLE IF NOT EXISTS push_notification_deliveries (
+                notification_id INT NOT NULL,
+                user_id INT NOT NULL,
+                status ENUM('processing', 'sent') NOT NULL DEFAULT 'processing',
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (notification_id, user_id),
+                KEY idx_push_delivery_user (user_id, status),
+                CONSTRAINT fk_push_delivery_notification
+                    FOREIGN KEY (notification_id) REFERENCES notifications(id) ON DELETE CASCADE,
+                CONSTRAINT fk_push_delivery_user
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+        self::$deliveryTableReady = true;
+    }
+
+    private function releaseDeliveryClaim(int $notificationId, int $userId): void
+    {
+        try {
+            $this->db->execute(
+                "DELETE FROM push_notification_deliveries
+                 WHERE notification_id = ? AND user_id = ? AND status = 'processing'",
+                [$notificationId, $userId],
+                'ii'
+            );
+        } catch (Throwable $e) {
+            error_log('Unable to release push delivery claim: ' . $e->getMessage());
         }
     }
 

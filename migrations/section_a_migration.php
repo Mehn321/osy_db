@@ -63,6 +63,24 @@ try {
 }
 
 try {
+    $database->execute("CREATE TABLE IF NOT EXISTS `push_notification_deliveries` (
+        `notification_id` INT NOT NULL,
+        `user_id` INT NOT NULL,
+        `status` ENUM('processing', 'sent') NOT NULL DEFAULT 'processing',
+        `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (`notification_id`, `user_id`),
+        KEY `idx_push_delivery_user` (`user_id`, `status`),
+        CONSTRAINT `fk_push_delivery_notification`
+            FOREIGN KEY (`notification_id`) REFERENCES `notifications` (`id`) ON DELETE CASCADE,
+        CONSTRAINT `fk_push_delivery_user`
+            FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    echo "✓ push_notification_deliveries table created/ready\n";
+} catch (Exception $e) {
+    echo "- push_notification_deliveries table error: " . $e->getMessage() . "\n";
+}
+
+try {
     $database->execute("ALTER TABLE `push_subscriptions` ADD COLUMN `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER `created_at`");
     echo "✓ push_subscriptions updated_at column added\n";
 } catch (Exception $e) {

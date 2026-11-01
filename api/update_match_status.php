@@ -22,8 +22,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $input = json_decode(file_get_contents('php://input'), true);
 $match_id = $input['match_id'] ?? $_POST['match_id'] ?? null;
 $status = $input['status'] ?? $_POST['status'] ?? null;
+$csrfToken = $input['csrf_token'] ?? $_POST['csrf_token'] ?? '';
 
-if (!$match_id || !in_array($status, ['Accepted', 'Rejected', 'Pending', 'Hired', 'Fired'], true)) {
+if (!is_string($csrfToken) || !validateCsrfToken($csrfToken)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid security token. Refresh the page and try again.']);
+    exit;
+}
+
+if (!$match_id || !in_array($status, ['Accepted', 'Rejected', 'Pending', 'Cancelled', 'Hired', 'Fired'], true)) {
     echo json_encode(['success' => false, 'message' => 'Invalid parameters']);
     exit;
 }

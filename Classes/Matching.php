@@ -914,12 +914,15 @@ class Matching
     public function updateMatchStatus(int $match_id, string $status): array
     {
         try {
-            if (!in_array($status, ['Pending', 'Accepted', 'Rejected', 'Hired', 'Fired'], true)) {
+            if (!in_array($status, ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Hired', 'Fired'], true)) {
                 throw new Exception('Invalid application status.');
             }
 
             $match = $this->db->fetchOne(
-                "SELECT m.id, o.provider_id FROM {$this->table} m JOIN opportunities o ON o.id = m.opportunity_id WHERE m.id = ? LIMIT 1",
+                "SELECT m.id, m.status, o.provider_id, o.type AS opportunity_type
+                 FROM {$this->table} m
+                 JOIN opportunities o ON o.id = m.opportunity_id
+                 WHERE m.id = ? LIMIT 1",
                 [$match_id],
                 'i'
             );
@@ -934,6 +937,26 @@ class Matching
                 ($role !== 'lydo' && (int) $match['provider_id'] !== $userId)
             ) {
                 throw new Exception('You do not have permission to update this application.');
+            }
+
+            if ($role === 'training_provider') {
+                if ($match['opportunity_type'] === 'Job Opening') {
+                    throw new Exception('Training providers can only update training and scholarship applications.');
+                }
+
+                $allowedTransitions = [
+                    'Pending' => ['Accepted', 'Rejected'],
+                    'Accepted' => ['Cancelled'],
+                ];
+                $currentStatus = (string) $match['status'];
+                if (
+                    $currentStatus === $status
+                    || !in_array($status, $allowedTransitions[$currentStatus] ?? [], true)
+                ) {
+                    throw new Exception('That status change is not available for this application.');
+                }
+            } elseif ($status === 'Cancelled') {
+                throw new Exception('Only training providers can cancel accepted applications.');
             }
 
             $query = "UPDATE {$this->table} SET status = ?, updated_at = NOW() WHERE id = ?";

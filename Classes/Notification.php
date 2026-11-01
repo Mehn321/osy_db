@@ -51,7 +51,8 @@ class Notification
             ], "sssssi");
 
             if (($data['recipient_type'] ?? 'All') === 'Specific' && $recipientId) {
-                (new PushNotificationService($this->db))->sendToUser(
+                (new PushNotificationService($this->db))->sendNotificationOnce(
+                    (int) $this->db->lastInsertId(),
                     (int) $recipientId,
                     (string) $data['title'],
                     (string) $data['message']

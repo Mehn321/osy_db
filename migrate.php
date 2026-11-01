@@ -1,10 +1,15 @@
 <?php
 
 /**
- * migrate.php – idempotent migrations, safe to run every request.
- * Included by init.php automatically. $database must already be defined.
+ * migrate.php – idempotent schema migrations.
+ * Can be run directly or included after $database is initialized.
  */
-if (!isset($database)) return;
+if (!isset($database)) {
+    require_once __DIR__ . '/init.php';
+}
+if (!isset($database)) {
+    throw new RuntimeException('Database initialization failed; migrations cannot run.');
+}
 
 try {
     $conn = $database->getConnection();
@@ -323,6 +328,12 @@ try {
     $matchCols = array_column($database->fetchAll("SHOW COLUMNS FROM `osy_matches`"), 'Field');
     if (!in_array('ai_insight', $matchCols)) {
         $conn->query("ALTER TABLE `osy_matches` ADD COLUMN `ai_insight` TEXT DEFAULT NULL AFTER `notes`");
+    }
+    $matchStatusColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_matches` LIKE 'status'");
+    if ($matchStatusColumn && strpos((string) $matchStatusColumn['Type'], "'Cancelled'") === false) {
+        $conn->query("ALTER TABLE `osy_matches`
+            MODIFY COLUMN `status` ENUM('Pending','Accepted','Rejected','Cancelled','In Progress','Completed','Hired','Fired')
+            DEFAULT 'Pending'");
     }
 
     // ── 7. Seed sample notification templates if none exist ───────────────────

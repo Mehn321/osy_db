@@ -121,6 +121,28 @@
         }
     }
 
+    async function pushUnreadNotificationsOnOpen() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+        if (Notification.permission !== 'granted') return;
+
+        try {
+            const registration = await navigator.serviceWorker.getRegistration((window.PANAON_PUSH_BASE || '') + '/');
+            if (!registration || !(await registration.pushManager.getSubscription())) return;
+
+            const response = await fetch(apiUrl('push_unread_notifications.php'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: '{}'
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Unable to check unread notifications.');
+            }
+        } catch (error) {
+            console.warn('Unable to deliver unread push notifications:', error);
+        }
+    }
+
     window.enablePushNotifications = enablePush;
     window.disablePushNotifications = disablePush;
 
@@ -163,5 +185,6 @@
         }
     }
 
+    pushUnreadNotificationsOnOpen();
     initializePushControls();
 })();

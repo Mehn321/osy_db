@@ -58,24 +58,6 @@ if ($opportunityId <= 0) {
     exit;
 }
 
-// Handle applicant status updates submitted via POST
-$updateMessage = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
-        $updateMessage = 'Invalid form submission.';
-    } else {
-        $matchId   = intval($_POST['match_id'] ?? 0);
-        $newStatus = $_POST['new_status'] ?? '';
-        if ($matchId > 0 && in_array($newStatus, ['Accepted', 'Rejected', 'Hired', 'Fired'], true)) {
-            $matching = new Matching($database);
-            $result   = $matching->updateMatchStatus($matchId, $newStatus);
-            $updateMessage = $result['message'];
-        } else {
-            $updateMessage = 'Invalid data provided.';
-        }
-    }
-}
-
 // Fetch opportunity details (optional, for header)
 $opportunity = $database->fetchOne('SELECT * FROM opportunities WHERE id = ?', [$opportunityId], 'i');
 if (!$opportunity) {
@@ -231,14 +213,6 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     <?php endif; ?>
 
-    <?php if (!empty($updateMessage)): ?>
-        <div class="p-4 mb-4 <?= strpos($updateMessage, 'success') !== false ? 'bg-green-100 border border-green-200' : 'bg-red-100 border border-red-200' ?> rounded-xl">
-            <p class="text-sm <?= strpos($updateMessage, 'success') !== false ? 'text-green-800' : 'text-red-800' ?>">
-                <?= htmlspecialchars($updateMessage) ?>
-            </p>
-        </div>
-    <?php endif; ?>
-
     <!-- Extended Filters -->
     <div class="mb-6 bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -258,6 +232,11 @@ require_once __DIR__ . '/../includes/header.php';
                     <option value="Pending">Pending</option>
                     <option value="Accepted">Accepted</option>
                     <option value="Rejected">Rejected</option>
+                    <option value="Cancelled">Cancelled</option>
+                    <?php if ($isEmployer): ?>
+                        <option value="Hired">Hired</option>
+                        <option value="Fired">Fired</option>
+                    <?php endif; ?>
                 </select>
             </div>
             <div>
@@ -304,9 +283,6 @@ require_once __DIR__ . '/../includes/header.php';
                     <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Details</th>
                     <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Primary Skill</th>
                     <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Status</th>
-                    <?php if ($_SESSION['role'] !== 'youth'): ?>
-                        <th class="px-4 py-3 text-center text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Action</th>
-                    <?php endif; ?>
                 </tr>
             </thead>
             <tbody id="applicationsTableBody">
@@ -325,12 +301,6 @@ require_once __DIR__ . '/../includes/header.php';
                         <td class="px-4 py-2">
                             <div class="skeleton-pulse h-6 w-16 rounded"></div>
                         </td>
-                        <?php if ($_SESSION['role'] !== 'youth'): ?>
-                            <td class="px-4 py-2 flex justify-center gap-2">
-                                <div class="skeleton-pulse h-6 w-12 rounded"></div>
-                                <div class="skeleton-pulse h-6 w-12 rounded"></div>
-                            </td>
-                        <?php endif; ?>
                     </tr>
                 <?php endfor; ?>
             </tbody>
@@ -345,9 +315,12 @@ require_once __DIR__ . '/../includes/header.php';
     (function() {
         const oppId = <?php echo $opportunityId; ?>;
         const isYouth = <?php echo $_SESSION['role'] === 'youth' ? 'true' : 'false'; ?>;
+        const isTrainingProvider = <?php echo $isTrainingProvider ? 'true' : 'false'; ?>;
+        const currentRole = <?php echo json_encode((string) $_SESSION['role']); ?>;
         const csrfToken = "<?php echo htmlspecialchars(getCsrfToken()); ?>";
         let formNonce = "<?php echo htmlspecialchars(getFormNonce()); ?>";
         const canSendProviderNotifications = <?php echo in_array($_SESSION['role'], ['employer', 'training_provider'], true) ? 'true' : 'false'; ?>;
+        const tableColumnCount = isYouth ? 4 : (canSendProviderNotifications ? 5 : 4);
         let allApps = [];
 
         function escapeHtml(str) {
@@ -363,6 +336,62 @@ require_once __DIR__ . '/../includes/header.php';
         const countLabel = document.getElementById('providerRecipientCount');
         const headerBadge = document.getElementById('headerSelectedBadge');
         const selectAllCb = document.getElementById('selectAllApplicants');
+
+        function getStatusOptions(status) {
+            if (isTrainingProvider) {
+                const trainingTransitions = {
+                    Pending: [
+                        { value: 'Pending', label: 'Pending' },
+                        { value: 'Accepted', label: 'Accept' },
+                        { value: 'Rejected', label: 'Reject' }
+                    ],
+                    Accepted: [
+                        { value: 'Accepted', label: 'Accepted' },
+                        { value: 'Cancelled', label: 'Cancel application' }
+                    ]
+                };
+                return trainingTransitions[status] || [{ value: status, label: status }];
+            }
+
+            if (currentRole === 'employer' || currentRole === 'lydo') {
+                const transitions = {
+                    Pending: [
+                        { value: 'Pending', label: 'Pending' },
+                        { value: 'Accepted', label: 'Accept' },
+                        { value: 'Rejected', label: 'Reject' }
+                    ],
+                    Accepted: [
+                        { value: 'Accepted', label: 'Accepted' },
+                        { value: 'Rejected', label: 'Reject' },
+                        { value: 'Hired', label: 'Hired' }
+                    ],
+                    Hired: [
+                        { value: 'Hired', label: 'Hired' },
+                        { value: 'Fired', label: 'Fired' }
+                    ],
+                    Fired: [
+                        { value: 'Fired', label: 'Fired' },
+                        { value: 'Hired', label: 'Rehire' }
+                    ]
+                };
+                return transitions[status] || [{ value: status, label: status }];
+            }
+            return [{ value: status, label: status }];
+        }
+
+        function renderStatusControl(app) {
+            const options = getStatusOptions(app.status);
+            if (isYouth || options.length <= 1) {
+                const statusClass = app.status === 'Accepted' || app.status === 'Hired' ?
+                    'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' :
+                    (app.status === 'Rejected' || app.status === 'Cancelled' || app.status === 'Fired' ?
+                        'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300' :
+                        'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300');
+                return `<span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full ${statusClass}">${escapeHtml(app.status)}</span>`;
+            }
+
+            return `<div class="min-w-36"><select class="application-status-select w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" data-match-id="${app.id}" data-current-status="${escapeHtml(app.status)}" aria-label="Change application status for ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}">${options.map(option => `<option value="${option.value}" ${app.status === option.value ? 'selected' : ''}>${option.label}</option>`).join('')}</select><span class="status-feedback mt-1 block text-[11px]" role="status"></span></div>`;
+        }
 
         function updateRecipientCount() {
             const checkedBoxes = document.querySelectorAll('.provider-recipient:checked');
@@ -423,18 +452,13 @@ require_once __DIR__ . '/../includes/header.php';
             }
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-gray-500">No applications or recommendations match your criteria.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-gray-500">No applications or recommendations match your criteria.</td></tr>`;
                 updateRecipientCount();
                 return;
             }
 
             let html = '';
             filtered.forEach(app => {
-                const statusClass = app.status === 'Accepted' || app.status === 'Hired' ?
-                    'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' :
-                    (app.status === 'Rejected' || app.status === 'Fired' ?
-                        'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300' :
-                        'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300');
                 const isApplication = Number(app.is_application) === 1;
                 const score = Number(app.match_score || 0);
                 const eligibleForAudience = document.getElementById('providerAudience')?.value === 'matched' ?
@@ -444,62 +468,7 @@ require_once __DIR__ . '/../includes/header.php';
                     `<td class="px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" ${eligibleForAudience ? '' : 'disabled'} aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
                     '';
 
-                let actions = '<span class="text-slate-400">—</span>';
-                if (!isYouth && app.status === 'Pending') {
-                    actions = `
-                <div class="flex items-center justify-center gap-2">
-                    <form method="POST" class="inline m-0">
-                        <input type="hidden" name="csrf_token" value="${csrfToken}">
-                        <input type="hidden" name="form_nonce" value="${formNonce}">
-                        <input type="hidden" name="match_id" value="${app.id}">
-                        <input type="hidden" name="new_status" value="Accepted">
-                        <button type="submit" class="px-2.5 py-1 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 text-xs shadow-sm transition-all">Accept</button>
-                    </form>
-                    <form method="POST" class="inline m-0">
-                        <input type="hidden" name="csrf_token" value="${csrfToken}">
-                        <input type="hidden" name="form_nonce" value="${formNonce}">
-                        <input type="hidden" name="match_id" value="${app.id}">
-                        <input type="hidden" name="new_status" value="Rejected">
-                        <button type="submit" class="px-2.5 py-1 bg-rose-600 text-white font-medium rounded-lg hover:bg-rose-700 text-xs shadow-sm transition-all">Reject</button>
-                    </form>
-                </div>`;
-                } else if (!isYouth && app.status === 'Accepted') {
-                    actions = `
-                <div class="flex items-center justify-center gap-2">
-                    <form method="POST" class="inline m-0">
-                        <input type="hidden" name="csrf_token" value="${csrfToken}">
-                        <input type="hidden" name="form_nonce" value="${formNonce}">
-                        <input type="hidden" name="match_id" value="${app.id}">
-                        <input type="hidden" name="new_status" value="Rejected">
-                        <button type="submit" class="px-2.5 py-1 bg-rose-600 text-white font-medium rounded-lg hover:bg-rose-700 text-xs shadow-sm transition-all">Reject</button>
-                    </form>
-                    <form method="POST" class="inline m-0">
-                        <input type="hidden" name="csrf_token" value="${csrfToken}">
-                        <input type="hidden" name="form_nonce" value="${formNonce}">
-                        <input type="hidden" name="match_id" value="${app.id}">
-                        <input type="hidden" name="new_status" value="Hired">
-                        <button type="submit" class="px-2.5 py-1 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 text-xs shadow-sm transition-all">Hired</button>
-                    </form>
-                </div>`;
-                } else if (!isYouth && app.status === 'Hired') {
-                    actions = `
-                <form method="POST" class="inline m-0">
-                    <input type="hidden" name="csrf_token" value="${csrfToken}">
-                    <input type="hidden" name="form_nonce" value="${formNonce}">
-                    <input type="hidden" name="match_id" value="${app.id}">
-                    <input type="hidden" name="new_status" value="Fired">
-                    <button type="submit" class="px-2.5 py-1 bg-rose-600 text-white font-medium rounded-lg hover:bg-rose-700 text-xs shadow-sm transition-all">Fired</button>
-                </form>`;
-                } else if (!isYouth && app.status === 'Fired') {
-                    actions = `
-                <form method="POST" class="inline m-0">
-                    <input type="hidden" name="csrf_token" value="${csrfToken}">
-                    <input type="hidden" name="form_nonce" value="${formNonce}">
-                    <input type="hidden" name="match_id" value="${app.id}">
-                    <input type="hidden" name="new_status" value="Hired">
-                    <button type="submit" class="px-2.5 py-1 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 text-xs shadow-sm transition-all">Rehire</button>
-                </form>`;
-                }
+                const statusControl = renderStatusControl(app);
 
                 const appliedStr = (app.applied_at || app.created_at || '').substring(0, 10);
 
@@ -522,10 +491,7 @@ require_once __DIR__ . '/../includes/header.php';
                     ${appliedStr ? `<div class="text-slate-400 text-[11px] pt-0.5">Applied: ${escapeHtml(appliedStr)}</div>` : ''}
                 </td>
                 <td class="px-4 py-3 text-sm font-medium text-slate-800 dark:text-slate-200">${escapeHtml(app.primary_skill || '—')}</td>
-                <td class="px-4 py-3">
-                    <span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full ${statusClass}">${escapeHtml(app.status)}</span>
-                </td>
-                ${!isYouth ? `<td class="px-4 py-3 text-center">${actions}</td>` : ''}
+                <td class="px-4 py-3">${statusControl}</td>
             </tr>`;
             });
             tbody.innerHTML = html;
@@ -536,17 +502,74 @@ require_once __DIR__ . '/../includes/header.php';
         fetch(`../api/get_matching_data.php?opportunity_id=${oppId}`)
             .then(r => r.json())
             .then(res => {
-                if (res.success && res.matches) {
-                    allApps = res.matches;
+                if (res.success && (res.matches || res.data)) {
+                    allApps = res.matches || res.data;
                     renderApps();
                 } else {
                     const message = res.message || 'Failed to load data.';
-                    document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-red-500">${escapeHtml(message)}</td></tr>`;
+                    document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-red-500">${escapeHtml(message)}</td></tr>`;
                 }
             })
             .catch((err) => {
                 console.error('Fetch matching data error:', err);
-                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${isYouth ? 4 : (canSendProviderNotifications ? 6 : 5)}" class="px-4 py-8 text-center text-red-500">Failed to load applicants. Please refresh or try again.</td></tr>`;
+                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-red-500">Failed to load applicants. Please refresh or try again.</td></tr>`;
+            });
+
+            document.getElementById('applicationsTableBody')?.addEventListener('change', async event => {
+                const select = event.target.closest('.application-status-select');
+                if (!select) return;
+
+                const matchId = Number(select.dataset.matchId);
+                const previousStatus = select.dataset.currentStatus;
+                const newStatus = select.value;
+                const feedback = select.parentElement.querySelector('.status-feedback');
+                if (newStatus === previousStatus) return;
+                if (
+                    isTrainingProvider &&
+                    previousStatus === 'Accepted' &&
+                    newStatus === 'Cancelled' &&
+                    !window.confirm('Cancel this accepted applicant?')
+                ) {
+                    select.value = previousStatus;
+                    return;
+                }
+
+                select.disabled = true;
+                if (feedback) {
+                    feedback.textContent = 'Saving…';
+                    feedback.classList.remove('text-rose-600', 'dark:text-rose-400');
+                    feedback.classList.add('text-slate-500', 'dark:text-slate-400');
+                }
+
+                try {
+                    const response = await fetch('../api/update_match_status.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            match_id: matchId,
+                            status: newStatus,
+                            csrf_token: csrfToken
+                        })
+                    });
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.message || 'Unable to update application status.');
+                    }
+
+                    const app = allApps.find(item => Number(item.id) === matchId);
+                    if (app) {
+                        app.status = newStatus;
+                        select.parentElement.outerHTML = renderStatusControl(app);
+                    }
+                } catch (error) {
+                    select.disabled = false;
+                    select.value = previousStatus;
+                    if (feedback) {
+                        feedback.textContent = error.message || 'Unable to update application status.';
+                        feedback.classList.remove('text-slate-500', 'dark:text-slate-400');
+                        feedback.classList.add('text-rose-600', 'dark:text-rose-400');
+                    }
+                }
             });
 
         // Filter event listeners
