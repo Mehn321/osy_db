@@ -30,7 +30,16 @@ if (!is_string($csrfToken) || !validateCsrfToken($csrfToken)) {
     exit;
 }
 
-if (!$match_id || !in_array($status, ['Accepted', 'Rejected', 'Pending', 'Cancelled', 'Hired', 'Fired'], true)) {
+if (!$match_id || !in_array($status, [
+    'Accepted',
+    'Rejected',
+    'Pending',
+    'Cancelled',
+    'Training Started',
+    'Training Completed',
+    'Hired',
+    'Fired',
+], true)) {
     echo json_encode(['success' => false, 'message' => 'Invalid parameters']);
     exit;
 }

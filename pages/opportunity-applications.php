@@ -70,6 +70,7 @@ if ($_SESSION['role'] !== 'lydo' && (int) $opportunity['provider_id'] !== (int) 
     http_response_code(403);
     exit('Access denied. You can only view applications for your own postings.');
 }
+$isTrainingOpportunity = $opportunity['type'] !== 'Job Opening';
 
 // Retrieve applications query removed, using AJAX now
 require_once __DIR__ . '/../Classes/Reference.php';
@@ -233,6 +234,10 @@ require_once __DIR__ . '/../includes/header.php';
                     <option value="Accepted">Accepted</option>
                     <option value="Rejected">Rejected</option>
                     <option value="Cancelled">Cancelled</option>
+                    <?php if ($isTrainingOpportunity): ?>
+                        <option value="Training Started">Training Started</option>
+                        <option value="Training Completed">Training Completed</option>
+                    <?php endif; ?>
                     <?php if ($isEmployer): ?>
                         <option value="Hired">Hired</option>
                         <option value="Fired">Fired</option>
@@ -316,6 +321,7 @@ require_once __DIR__ . '/../includes/header.php';
         const oppId = <?php echo $opportunityId; ?>;
         const isYouth = <?php echo $_SESSION['role'] === 'youth' ? 'true' : 'false'; ?>;
         const isTrainingProvider = <?php echo $isTrainingProvider ? 'true' : 'false'; ?>;
+        const isTrainingOpportunity = <?php echo $isTrainingOpportunity ? 'true' : 'false'; ?>;
         const currentRole = <?php echo json_encode((string) $_SESSION['role']); ?>;
         const csrfToken = "<?php echo htmlspecialchars(getCsrfToken()); ?>";
         let formNonce = "<?php echo htmlspecialchars(getFormNonce()); ?>";
@@ -338,7 +344,7 @@ require_once __DIR__ . '/../includes/header.php';
         const selectAllCb = document.getElementById('selectAllApplicants');
 
         function getStatusOptions(status) {
-            if (isTrainingProvider) {
+            if (isTrainingOpportunity) {
                 const trainingTransitions = {
                     Pending: [
                         { value: 'Pending', label: 'Pending' },
@@ -347,7 +353,12 @@ require_once __DIR__ . '/../includes/header.php';
                     ],
                     Accepted: [
                         { value: 'Accepted', label: 'Accepted' },
+                        { value: 'Training Started', label: 'Training Started' },
                         { value: 'Cancelled', label: 'Cancelled' }
+                    ],
+                    'Training Started': [
+                        { value: 'Training Started', label: 'Training Started' },
+                        { value: 'Training Completed', label: 'Training Completed' }
                     ]
                 };
                 return trainingTransitions[status] || [{ value: status, label: status }];
@@ -381,17 +392,21 @@ require_once __DIR__ . '/../includes/header.php';
 
         function renderStatusControl(app) {
             const options = getStatusOptions(app.status);
-            const statusClass = app.status === 'Accepted' || app.status === 'Hired' ?
+            const statusClass = app.status === 'Accepted' || app.status === 'Hired' || app.status === 'Training Completed' ?
                 'border-emerald-300 bg-emerald-50 text-emerald-800 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200' :
                 (app.status === 'Rejected' || app.status === 'Cancelled' || app.status === 'Fired' ?
                     'border-rose-300 bg-rose-50 text-rose-800 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200' :
-                    'border-amber-300 bg-amber-50 text-amber-800 focus:border-amber-500 focus:ring-amber-500/20 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200');
+                    (app.status === 'Training Started' ?
+                        'border-sky-300 bg-sky-50 text-sky-800 focus:border-sky-500 focus:ring-sky-500/20 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-200' :
+                        'border-amber-300 bg-amber-50 text-amber-800 focus:border-amber-500 focus:ring-amber-500/20 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200'));
             if (isYouth || options.length <= 1) {
-                const badgeClass = app.status === 'Accepted' || app.status === 'Hired' ?
+                const badgeClass = app.status === 'Accepted' || app.status === 'Hired' || app.status === 'Training Completed' ?
                     'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' :
                     (app.status === 'Rejected' || app.status === 'Cancelled' || app.status === 'Fired' ?
                         'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300' :
-                        'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300');
+                        (app.status === 'Training Started' ?
+                            'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300' :
+                            'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300'));
                 return `<span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full ${badgeClass}">${escapeHtml(app.status)}</span>`;
             }
 
@@ -529,7 +544,7 @@ require_once __DIR__ . '/../includes/header.php';
                 const newStatus = select.value;
                 if (newStatus === previousStatus) return;
                 if (
-                    isTrainingProvider &&
+                    isTrainingOpportunity &&
                     previousStatus === 'Accepted' &&
                     newStatus === 'Cancelled'
                 ) {

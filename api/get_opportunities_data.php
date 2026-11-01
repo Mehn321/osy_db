@@ -97,8 +97,12 @@ try {
                     'i'
                 );
                 foreach ($matches as $m) {
-                    if ($m['opportunity_type'] !== 'Job Opening' && $m['status'] === 'In Progress') {
-                        $m['status'] = 'Pending';
+                    if ($m['opportunity_type'] !== 'Job Opening') {
+                        if ($m['status'] === 'In Progress') {
+                            $m['status'] = 'Pending';
+                        } elseif ($m['status'] === 'Completed') {
+                            $m['status'] = 'Training Completed';
+                        }
                     }
                     $youthMatches[(int)$m['opportunity_id']] = $m;
                 }

@@ -109,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <!-- Right Side: Login Form -->
             <div class="p-8 md:p-16 flex flex-col justify-center">
                 <div class="mb-10">
-                    <a href="../index.php" class="inline-flex items-center gap-2 self-start mb-6 text-sm font-semibold text-slate-600 hover:text-blue-900 transition" onclick="if (history.length > 1) { history.back(); return false; }">
+                    <a href="../index.php" class="inline-flex items-center gap-2 self-start mb-6 text-sm font-semibold text-slate-600 hover:text-blue-900 transition">
                         <span class="material-symbols-outlined text-lg">arrow_back</span>
                         Back
                     </a>

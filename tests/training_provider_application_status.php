@@ -44,6 +44,20 @@ $database->match = [
 $cancelled = $matching->updateMatchStatus(42, 'Cancelled');
 assertTrainingStatus($cancelled['success'] && $database->updates, 'An accepted training application should be cancellable.');
 
+$database->updates = [];
+$trainingStarted = $matching->updateMatchStatus(42, 'Training Started');
+assertTrainingStatus($trainingStarted['success'] && $database->updates, 'An accepted training application should be markable as Training Started.');
+
+$database->match['status'] = 'Training Started';
+$database->updates = [];
+$trainingCompleted = $matching->updateMatchStatus(42, 'Training Completed');
+assertTrainingStatus($trainingCompleted['success'] && $database->updates, 'A started training should be markable as Training Completed.');
+
+$database->updates = [];
+$cancelledAfterStart = $matching->updateMatchStatus(42, 'Cancelled');
+assertTrainingStatus(!$cancelledAfterStart['success'], 'A training application cannot be cancelled after training has started.');
+assertTrainingStatus(!$database->updates, 'Cancellation after training starts must not be written.');
+
 $database->match['status'] = 'In Progress';
 $database->updates = [];
 $acceptedLegacyApplication = $matching->updateMatchStatus(42, 'Accepted');

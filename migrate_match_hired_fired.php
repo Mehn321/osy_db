@@ -6,7 +6,18 @@ if (!$statusColumn) {
     throw new RuntimeException('The osy_matches.status column was not found.');
 }
 
-$allowedStatuses = ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'In Progress', 'Completed', 'Hired', 'Fired'];
+$allowedStatuses = [
+    'Pending',
+    'Accepted',
+    'Rejected',
+    'Cancelled',
+    'Training Started',
+    'Training Completed',
+    'In Progress',
+    'Completed',
+    'Hired',
+    'Fired',
+];
 $currentType = (string) ($statusColumn['Type'] ?? '');
 $missingStatuses = array_filter(
     $allowedStatuses,
@@ -25,8 +36,10 @@ if ($missingStatuses) {
 
 $updatedColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_matches` LIKE 'status'");
 $updatedType = (string) ($updatedColumn['Type'] ?? '');
-if (strpos($updatedType, "'Cancelled'") === false) {
-    throw new RuntimeException('The Cancelled match status could not be added to the database.');
+foreach (['Cancelled', 'Training Started', 'Training Completed'] as $requiredStatus) {
+    if (strpos($updatedType, "'" . $requiredStatus . "'") === false) {
+        throw new RuntimeException($requiredStatus . ' match status could not be added to the database.');
+    }
 }
 
-echo "Application statuses are available, including Cancelled.\n";
+echo "Application statuses are available, including training lifecycle statuses.\n";

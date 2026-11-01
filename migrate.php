@@ -330,9 +330,17 @@ try {
         $conn->query("ALTER TABLE `osy_matches` ADD COLUMN `ai_insight` TEXT DEFAULT NULL AFTER `notes`");
     }
     $matchStatusColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_matches` LIKE 'status'");
-    if ($matchStatusColumn && strpos((string) $matchStatusColumn['Type'], "'Cancelled'") === false) {
+    $matchStatusType = (string) ($matchStatusColumn['Type'] ?? '');
+    if (
+        $matchStatusColumn
+        && (
+            strpos($matchStatusType, "'Cancelled'") === false
+            || strpos($matchStatusType, "'Training Started'") === false
+            || strpos($matchStatusType, "'Training Completed'") === false
+        )
+    ) {
         $conn->query("ALTER TABLE `osy_matches`
-            MODIFY COLUMN `status` ENUM('Pending','Accepted','Rejected','Cancelled','In Progress','Completed','Hired','Fired')
+            MODIFY COLUMN `status` ENUM('Pending','Accepted','Rejected','Cancelled','Training Started','Training Completed','In Progress','Completed','Hired','Fired')
             DEFAULT 'Pending'");
     }
 

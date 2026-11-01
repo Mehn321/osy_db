@@ -872,8 +872,12 @@ class Matching
     private function normalizeTrainingApplicationStatuses(array $matches): array
     {
         foreach ($matches as &$match) {
-            if (($match['type'] ?? '') !== 'Job Opening' && ($match['status'] ?? '') === 'In Progress') {
-                $match['status'] = 'Pending';
+            if (($match['type'] ?? '') !== 'Job Opening') {
+                if (($match['status'] ?? '') === 'In Progress') {
+                    $match['status'] = 'Pending';
+                } elseif (($match['status'] ?? '') === 'Completed') {
+                    $match['status'] = 'Training Completed';
+                }
             }
         }
         unset($match);
@@ -930,7 +934,16 @@ class Matching
     public function updateMatchStatus(int $match_id, string $status): array
     {
         try {
-            if (!in_array($status, ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Hired', 'Fired'], true)) {
+            if (!in_array($status, [
+                'Pending',
+                'Accepted',
+                'Rejected',
+                'Cancelled',
+                'Training Started',
+                'Training Completed',
+                'Hired',
+                'Fired',
+            ], true)) {
                 throw new Exception('Invalid application status.');
             }
 
@@ -955,18 +968,20 @@ class Matching
                 throw new Exception('You do not have permission to update this application.');
             }
 
-            if ($role === 'training_provider') {
-                if ($match['opportunity_type'] === 'Job Opening') {
-                    throw new Exception('Training providers can only update training and scholarship applications.');
+            if ($match['opportunity_type'] !== 'Job Opening') {
+                if (!in_array($role, ['training_provider', 'lydo'], true)) {
+                    throw new Exception('Only training providers can update training application statuses.');
                 }
-
                 $allowedTransitions = [
                     'Pending' => ['Accepted', 'Rejected'],
-                    'Accepted' => ['Cancelled'],
+                    'Accepted' => ['Cancelled', 'Training Started'],
+                    'Training Started' => ['Training Completed'],
                 ];
                 $currentStatus = (string) $match['status'];
                 if ($currentStatus === 'In Progress') {
                     $currentStatus = 'Pending';
+                } elseif ($currentStatus === 'Completed') {
+                    $currentStatus = 'Training Completed';
                 }
                 if (
                     $currentStatus === $status
@@ -974,8 +989,10 @@ class Matching
                 ) {
                     throw new Exception('That status change is not available for this application.');
                 }
-            } elseif ($status === 'Cancelled') {
-                throw new Exception('Only training providers can cancel accepted applications.');
+            } elseif ($role === 'training_provider') {
+                throw new Exception('Training providers can only update training applications.');
+            } elseif ($status === 'Cancelled' || $status === 'Training Started' || $status === 'Training Completed') {
+                throw new Exception('Training lifecycle statuses are only valid for training applications.');
             }
 
             $query = "UPDATE {$this->table} SET status = ?, updated_at = NOW() WHERE id = ?";
