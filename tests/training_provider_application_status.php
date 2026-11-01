@@ -44,7 +44,16 @@ $database->match = [
 $cancelled = $matching->updateMatchStatus(42, 'Cancelled');
 assertTrainingStatus($cancelled['success'] && $database->updates, 'An accepted training application should be cancellable.');
 
+$database->match['status'] = 'In Progress';
 $database->updates = [];
+$acceptedLegacyApplication = $matching->updateMatchStatus(42, 'Accepted');
+assertTrainingStatus(
+    $acceptedLegacyApplication['success'] && $database->updates,
+    'A legacy training application marked In Progress should be treated as Pending.'
+);
+
+$database->updates = [];
+$database->match['status'] = 'Accepted';
 $rejectedAfterAcceptance = $matching->updateMatchStatus(42, 'Rejected');
 assertTrainingStatus(!$rejectedAfterAcceptance['success'], 'An accepted training application must not be rejectable.');
 assertTrainingStatus(!$database->updates, 'Rejected status must not be written after acceptance.');

@@ -88,8 +88,18 @@ try {
 
                 // Fetch matches
                 $youthMatches = [];
-                $matches = $database->fetchAll("SELECT opportunity_id, status, match_score FROM osy_matches WHERE osy_id = ?", [$profile['id']], 'i');
+                $matches = $database->fetchAll(
+                    "SELECT m.opportunity_id, m.status, m.match_score, o.type AS opportunity_type
+                     FROM osy_matches m
+                     JOIN opportunities o ON o.id = m.opportunity_id
+                     WHERE m.osy_id = ?",
+                    [$profile['id']],
+                    'i'
+                );
                 foreach ($matches as $m) {
+                    if ($m['opportunity_type'] !== 'Job Opening' && $m['status'] === 'In Progress') {
+                        $m['status'] = 'Pending';
+                    }
                     $youthMatches[(int)$m['opportunity_id']] = $m;
                 }
                 

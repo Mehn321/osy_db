@@ -864,7 +864,21 @@ class Matching
                  WHERE m.osy_id = ? AND m.match_score >= ?
                  ORDER BY m.match_score DESC";
 
-        return $this->db->fetchAll($query, [$osy_id, $min_score], "ii");
+        return $this->normalizeTrainingApplicationStatuses(
+            $this->db->fetchAll($query, [$osy_id, $min_score], "ii")
+        );
+    }
+
+    private function normalizeTrainingApplicationStatuses(array $matches): array
+    {
+        foreach ($matches as &$match) {
+            if (($match['type'] ?? '') !== 'Job Opening' && ($match['status'] ?? '') === 'In Progress') {
+                $match['status'] = 'Pending';
+            }
+        }
+        unset($match);
+
+        return $matches;
     }
 
     /**
@@ -895,7 +909,9 @@ class Matching
             $params[] = $offset;
             $types .= "i";
         }
-        return $this->db->fetchAll($query, $params, $types);
+        return $this->normalizeTrainingApplicationStatuses(
+            $this->db->fetchAll($query, $params, $types)
+        );
     }
 
     /**
@@ -949,6 +965,9 @@ class Matching
                     'Accepted' => ['Cancelled'],
                 ];
                 $currentStatus = (string) $match['status'];
+                if ($currentStatus === 'In Progress') {
+                    $currentStatus = 'Pending';
+                }
                 if (
                     $currentStatus === $status
                     || !in_array($status, $allowedTransitions[$currentStatus] ?? [], true)
