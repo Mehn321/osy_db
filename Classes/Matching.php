@@ -602,7 +602,12 @@ class Matching
         return null;
     }
 
-    public function calculateProfileBreakdown(array $profile, array $opportunity, array $requiredSkills): array
+    public function calculateProfileBreakdown(
+        array $profile,
+        array $opportunity,
+        array $requiredSkills,
+        bool $useSemanticMatching = true
+    ): array
     {
         $semanticMatches = [
             'required_skill_indices' => [],
@@ -610,35 +615,37 @@ class Matching
             'interest_indices' => [],
             'available' => false,
         ];
-        try {
-            require_once __DIR__ . '/GeminiService.php';
-            $gemini = new GeminiService($this->db);
-            $profileSkills = $this->splitTerms((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? ''));
-            $interests = $this->splitTerms((string) ($profile['interests'] ?? ''));
-            $requiredSkillNames = array_values(array_filter(array_map(
-                static fn($item) => trim((string) ($item['skill'] ?? '')),
-                $requiredSkills
-            )));
-            $listingText = trim(
-                (string) ($opportunity['title'] ?? '') . "\n"
-                    . (string) ($opportunity['description'] ?? '') . "\n"
-                    . (string) ($opportunity['certification'] ?? '')
-            );
-            if ($profileSkills || $requiredSkillNames || $interests) {
-                $matches = $gemini->matchProfileItemsSemantically(
-                    $profileSkills,
-                    $requiredSkillNames,
-                    $interests,
-                    $listingText
+        if ($useSemanticMatching) {
+            try {
+                require_once __DIR__ . '/GeminiService.php';
+                $gemini = new GeminiService($this->db);
+                $profileSkills = $this->splitTerms((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? ''));
+                $interests = $this->splitTerms((string) ($profile['interests'] ?? ''));
+                $requiredSkillNames = array_values(array_filter(array_map(
+                    static fn($item) => trim((string) ($item['skill'] ?? '')),
+                    $requiredSkills
+                )));
+                $listingText = trim(
+                    (string) ($opportunity['title'] ?? '') . "\n"
+                        . (string) ($opportunity['description'] ?? '') . "\n"
+                        . (string) ($opportunity['certification'] ?? '')
                 );
-                if ($matches !== false) {
-                    $semanticMatches = $matches;
-                } else {
-                    error_log('Semantic match lookup failed; exact text matches are being used.');
+                if ($profileSkills || $requiredSkillNames || $interests) {
+                    $matches = $gemini->matchProfileItemsSemantically(
+                        $profileSkills,
+                        $requiredSkillNames,
+                        $interests,
+                        $listingText
+                    );
+                    if ($matches !== false) {
+                        $semanticMatches = $matches;
+                    } else {
+                        error_log('Semantic match lookup failed; exact text matches are being used.');
+                    }
                 }
+            } catch (Throwable $e) {
+                error_log('Semantic match lookup failed; exact text matches are being used: ' . $e->getMessage());
             }
-        } catch (Throwable $e) {
-            error_log('Semantic match lookup failed; exact text matches are being used: ' . $e->getMessage());
         }
 
         return $this->calculateBreakdown($profile, $opportunity, $requiredSkills, $semanticMatches);

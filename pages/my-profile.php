@@ -644,7 +644,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
     <?php else: ?>
         <div class="bg-gradient-to-br from-blue-900 to-blue-700 rounded-2xl p-6 sm:p-8 text-white mb-6 shadow-lg">
             <div class="flex flex-col sm:flex-row gap-6 items-start sm:items-center">
-                <div class="w-28 h-28 rounded-full overflow-hidden border-4 border-white/20 bg-white/10 flex items-center justify-center shrink-0">
+                <div id="profilePhotoContainer" class="w-28 h-28 rounded-full overflow-hidden border-4 border-white/20 bg-white/10 flex items-center justify-center shrink-0">
                     <?php if ($photoSrc): ?>
                         <img src="<?php echo htmlspecialchars($photoSrc); ?>" alt="Profile photo" class="w-full h-full object-cover">
                     <?php else: ?>
@@ -974,6 +974,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                             }
                         }
                     } else {
+                        var photoContainer = document.getElementById('profilePhotoContainer');
+                        var photoSrc = data.photoSrc;
+                        if (photoContainer && photoSrc) {
+                            var profilePhoto = photoContainer.querySelector('img');
+                            if (!profilePhoto) {
+                                profilePhoto = document.createElement('img');
+                                profilePhoto.alt = 'Profile photo';
+                                profilePhoto.className = 'w-full h-full object-cover';
+                                photoContainer.replaceChildren(profilePhoto);
+                            }
+                            profilePhoto.onerror = function() {
+                                var placeholder = document.createElement('span');
+                                placeholder.className = 'material-symbols-outlined text-5xl text-white/70';
+                                placeholder.textContent = 'person';
+                                photoContainer.replaceChildren(placeholder);
+                            };
+                            profilePhoto.src = photoSrc;
+                        }
+
                         var dts = document.querySelectorAll('#real-content dt');
                         for (var i = 0; i < dts.length; i++) {
                             var dt = dts[i];

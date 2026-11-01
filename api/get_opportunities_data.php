@@ -126,7 +126,8 @@ try {
                         $breakdown = $matching->calculateProfileBreakdown(
                             $profile,
                             $opp,
-                            $requiredSkillsByOpportunity[$oppId] ?? []
+                            $requiredSkillsByOpportunity[$oppId] ?? [],
+                            false
                         );
                         $opp['match_score'] = $breakdown['score'];
                         $opp['match_factors'] = $breakdown['factors'];

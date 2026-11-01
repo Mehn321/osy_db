@@ -168,3 +168,5 @@
 2026-09-30 01:10:16 | Brevo API | HTTP 201 | To: aclonhemday@gmail.com | Subject: [Youth Profiling System] hello problem
 2026-10-05 08:24:02 | Brevo API | HTTP 201 | To: dummyseeker22+testyouth10@gmail.com | Subject: Your Login Verification Code
 2026-10-05 08:25:15 | Brevo API | HTTP 201 | To: dummyseeker22+testyouth10@gmail.com | Subject: Security Alert: New Login Activity
+2026-11-01 14:29:01 | Brevo API | HTTP 201 | To: dummyseeker22+testyouth@gmail.com | Subject: Your Login Verification Code
+2026-11-01 14:30:19 | Brevo API | HTTP 201 | To: dummyseeker22+testyouth@gmail.com | Subject: Security Alert: New Login Activity

@@ -65,6 +65,18 @@ foreach ($noAgeBreakdown['factors'] as $factor) {
     assertMatching(abs($factor['weight'] - 33.3) < 0.2, 'Expected weights to rebalance equally across remaining factors.');
 }
 
+$matchingWithoutDatabase = (new ReflectionClass(Matching::class))->newInstanceWithoutConstructor();
+$localBreakdown = $matchingWithoutDatabase->calculateProfileBreakdown(
+    $profile,
+    $opportunity,
+    [['skill' => 'Food preparation']],
+    false
+);
+assertMatching(
+    $localBreakdown['semantic_available'] === false,
+    'Expected local-only profile scoring to skip semantic matching.'
+);
+
 $profile['date_of_birth'] = (new DateTimeImmutable('today'))->modify('-30 years')->format('Y-m-d');
 $profile['age'] = 1;
 $opportunity['age_min'] = 18;
