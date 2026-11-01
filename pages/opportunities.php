@@ -639,7 +639,9 @@ $filters = [
         }
 
         const typeDisplay = opp.type === 'Vocational Training' ? 'Training Opportunity' : opp.type;
-        const statusColor = opp.status === 'Open' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700';
+        const statusColor = opp.status === 'Open' ? 'bg-green-100 text-green-700' :
+            (opp.status === 'Training Started' ? 'bg-sky-100 text-sky-800' :
+                (opp.status === 'Training Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'));
 
         let desc = opp.description ?
             `<p class="text-sm text-slate-600 dark:text-slate-300 line-clamp-2">${opp.description}</p>` : '';

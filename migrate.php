@@ -323,6 +323,19 @@ try {
             $conn->query($sql);
         }
     }
+    $opportunityStatusColumn = $database->fetchOne("SHOW COLUMNS FROM `opportunities` LIKE 'status'");
+    $opportunityStatusType = (string) ($opportunityStatusColumn['Type'] ?? '');
+    if (
+        $opportunityStatusColumn
+        && (
+            strpos($opportunityStatusType, "'Training Started'") === false
+            || strpos($opportunityStatusType, "'Training Completed'") === false
+        )
+    ) {
+        $conn->query("ALTER TABLE `opportunities`
+            MODIFY COLUMN `status` ENUM('Open','Closed','Pending','Training Started','Training Completed')
+            DEFAULT 'Open'");
+    }
 
     // ── 8. osy_matches – AI insights column ──────────────────────────────────
     $matchCols = array_column($database->fetchAll("SHOW COLUMNS FROM `osy_matches`"), 'Field');

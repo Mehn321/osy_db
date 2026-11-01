@@ -388,7 +388,7 @@ CREATE TABLE `opportunities` (
   `description` text DEFAULT NULL,
   `total_slots` int(5) DEFAULT 10,
   `deadline` date DEFAULT NULL,
-  `status` enum('Open','Closed','Pending') DEFAULT 'Open',
+  `status` enum('Open','Closed','Pending','Training Started','Training Completed') DEFAULT 'Open',
   `created_by` int(11) DEFAULT NULL,
   `provider_id` int(11) DEFAULT NULL,
   `created_at` datetime DEFAULT current_timestamp(),

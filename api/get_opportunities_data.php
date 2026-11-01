@@ -186,7 +186,7 @@ try {
     };
     // Youth results include personal application states, so they must reflect
     // cancellations and reapplications immediately rather than using stale cache entries.
-    $data = $role === 'youth'
+    $data = in_array($role, ['youth', 'training_provider', 'employer'], true)
         ? $loadData()
         : $cache->remember($cacheKey, $loadData, 60);
 

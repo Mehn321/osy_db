@@ -251,6 +251,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <option value="All">All Status</option>
                 <option value="Open">Open</option>
                 <option value="Closed">Closed</option>
+                <option value="Training Started">Training Started</option>
+                <option value="Training Completed">Training Completed</option>
             </select>
         </div>
         <div class="flex gap-3">
@@ -370,6 +372,8 @@ require_once __DIR__ . '/../includes/header.php';
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                         <option value="Open">Open</option>
                         <option value="Closed">Closed</option>
+                        <option value="Training Started">Training Started</option>
+                        <option value="Training Completed">Training Completed</option>
                     </select>
                 </div>
 
@@ -440,7 +444,13 @@ require_once __DIR__ . '/../includes/header.php';
     var userRole = <?php echo json_encode($_SESSION['role']); ?>;
 
     function renderProgCard(opp) {
-        const statusCls = opp.status === 'Open' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
+        const statusClasses = {
+            Open: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+            Closed: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+            'Training Started': 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
+            'Training Completed': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
+        };
+        const statusCls = statusClasses[opp.status] || 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
         const deadline = opp.deadline ? new Date(opp.deadline).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : 'No deadline';
         
         let html = `

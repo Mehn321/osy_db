@@ -130,7 +130,16 @@ class Opportunity
             if ($_SESSION['role'] !== 'lydo' && $opportunity['provider_id'] != $_SESSION['user_id']) {
                 throw new Exception("You can only update your own opportunities");
             }
-            $this->assertRoleCanManageOpportunityType($data['type'] ?? $opportunity['type']);
+            $opportunityType = $data['type'] ?? $opportunity['type'];
+            $this->assertRoleCanManageOpportunityType($opportunityType);
+            if (isset($data['status'])) {
+                $allowedStatuses = $opportunityType === 'Job Opening'
+                    ? ['Open', 'Closed', 'Pending']
+                    : ['Open', 'Closed', 'Pending', 'Training Started', 'Training Completed'];
+                if (!in_array($data['status'], $allowedStatuses, true)) {
+                    throw new Exception('Invalid status for this opportunity type.');
+                }
+            }
             $updates = [];
             $params = [];
             $types = '';
@@ -148,6 +157,8 @@ class Opportunity
             $types .= 'i';
             $query = "UPDATE {$this->table} SET " . implode(', ', $updates) . ", updated_at = NOW() WHERE id = ?";
             $this->db->execute($query, $params, $types);
+            require_once __DIR__ . '/Cache.php';
+            (new Cache())->forgetPrefix('opportunities_');
             return ['success' => true, 'message' => 'Opportunity updated successfully'];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
