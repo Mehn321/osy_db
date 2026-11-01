@@ -44,7 +44,7 @@ try {
 
     $cacheKey = 'opportunities_' . md5($role . $userId . serialize($filters));
 
-    $data = $cache->remember($cacheKey, function () use ($opportunity, $role, $userId, $filters, $database) {
+    $loadData = function () use ($opportunity, $role, $userId, $filters, $database) {
         if (in_array($role, ['employer', 'training_provider'])) {
             // Provider sees only their own postings
             $postings = $opportunity->getByProvider($userId);
@@ -179,7 +179,12 @@ try {
             // LYDO sees everything
             return $opportunity->getAll($filters);
         }
-    }, 60);
+    };
+    // Youth results include personal application states, so they must reflect
+    // cancellations and reapplications immediately rather than using stale cache entries.
+    $data = $role === 'youth'
+        ? $loadData()
+        : $cache->remember($cacheKey, $loadData, 60);
 
     echo json_encode(['success' => true, 'opportunities' => $data, 'total' => count($data)]);
 

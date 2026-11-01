@@ -68,4 +68,17 @@ $employerPosting = $matching->updateMatchStatus(42, 'Accepted');
 assertTrainingStatus(!$employerPosting['success'], 'Training providers must not update job applications.');
 assertTrainingStatus(!$database->updates, 'Job application status must remain unchanged.');
 
+$database->match['opportunity_type'] = 'Vocational Training';
+$database->match['status'] = 'Cancelled';
+$reapplied = $matching->createMatchFromArray([
+    'profile_id' => 17,
+    'opportunity_id' => 30,
+    'status' => 'Pending',
+]);
+assertTrainingStatus($reapplied['success'], 'A cancelled training application should be re-applicable.');
+assertTrainingStatus(
+    strpos($database->updates[0][0], 'SET is_application = 1, status = ?') !== false,
+    'Reapplication should reset the existing application to Pending.'
+);
+
 echo "Training provider application status checks passed.\n";

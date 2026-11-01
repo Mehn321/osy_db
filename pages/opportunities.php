@@ -510,8 +510,14 @@ $filters = [
         const currentButton = document.getElementById(`apply-btn-${id}`) || document.getElementById(`cancel-btn-${id}`);
         if (!currentButton) return;
 
-        if (status === 'Pending') {
+        const opportunityCard = document.querySelector(`.opp-card[data-opportunity-id="${id}"]`);
+        const isTrainingOpportunity = opportunityCard?.dataset.opportunityType !== 'Job Opening';
+        if (status === 'Pending' || (isTrainingOpportunity && status === 'Accepted')) {
             currentButton.outerHTML = `<button id="cancel-btn-${id}" onclick="cancelApplication(${id})" class="py-2 px-3 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base">cancel</span> Cancel Application</button>`;
+        } else if (isTrainingOpportunity && status === 'Cancelled' && opportunityCard?.dataset.opportunityStatus === 'Open') {
+            currentButton.outerHTML = `<button id="apply-btn-${id}" onclick="applyToOpportunity(${id})" class="py-2 px-3 bg-green-600 text-white rounded-lg text-sm font-semibold hover:bg-green-700 transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base">send</span> Apply</button>`;
+        } else if (isTrainingOpportunity && status === 'Cancelled') {
+            currentButton.outerHTML = `<div class="py-2 px-3 bg-slate-200 dark:bg-slate-600 text-slate-500 dark:text-slate-400 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-not-allowed"><span class="material-symbols-outlined text-base">block</span> Closed</div>`;
         } else {
             currentButton.outerHTML = `<button id="apply-btn-${id}" onclick="applyToOpportunity(${id})" class="py-2 px-3 bg-green-600 text-white rounded-lg text-sm font-semibold hover:bg-green-700 transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base">send</span> Apply</button>`;
         }
@@ -593,7 +599,7 @@ $filters = [
             .then(data => {
                 if (data.success) {
                     showToast(data.message || 'Application cancelled successfully.', 'success');
-                    updateApplicationButton(id, 'Available');
+                    updateApplicationButton(id, 'Cancelled');
                 } else {
                     restoreButton();
                     showToast(data.message || 'Unable to cancel application.', 'error');
@@ -659,10 +665,13 @@ $filters = [
                 <button onclick="deleteOpportunity(${opp.id})" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>
                 <button onclick="viewApplications(${opp.id})" class="py-2 px-3 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors"><span class="material-symbols-outlined">people</span></button>`;
         } else if (sessionRole === 'youth') {
-            if (!opp.application_status && opp.status === 'Open') {
+            const isTrainingOpportunity = opp.type !== 'Job Opening';
+            const canApply = !opp.application_status ||
+                (isTrainingOpportunity && opp.application_status === 'Cancelled');
+            if (canApply && opp.status === 'Open') {
                 buttons +=
                     `<button id="apply-btn-${opp.id}" onclick="applyToOpportunity(${opp.id})" class="py-2 px-3 bg-green-600 text-white rounded-lg text-sm font-semibold hover:bg-green-700 transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base">send</span> Apply</button>`;
-            } else if (opp.application_status === 'Pending') {
+            } else if (opp.application_status === 'Pending' || (isTrainingOpportunity && opp.application_status === 'Accepted')) {
                 buttons +=
                     `<button id="cancel-btn-${opp.id}" onclick="cancelApplication(${opp.id})" class="py-2 px-3 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base">cancel</span> Cancel Application</button>`;
             } else if (opp.application_status === 'Hired') {
@@ -671,6 +680,9 @@ $filters = [
             } else if (opp.application_status === 'Fired') {
                 buttons +=
                     `<div class="py-2 px-3 bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 rounded-lg text-sm font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-base">person_off</span> Fired</div>`;
+            } else if (isTrainingOpportunity && opp.application_status === 'Cancelled') {
+                buttons +=
+                    `<div class="py-2 px-3 bg-slate-200 dark:bg-slate-600 text-slate-500 dark:text-slate-400 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-not-allowed"><span class="material-symbols-outlined text-base">block</span> Closed</div>`;
             } else if (opp.application_status) {
                 buttons +=
                     `<div class="py-2 px-3 bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-not-allowed"><span class="material-symbols-outlined text-base">check_circle</span> Applied (${opp.application_status})</div>`;
@@ -684,7 +696,7 @@ $filters = [
         }
 
         return `
-        <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all opp-card">
+        <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all opp-card" data-opportunity-id="${opp.id}" data-opportunity-type="${opp.type}" data-opportunity-status="${opp.status}">
             <div class="p-6 border-b border-slate-200 dark:border-slate-700">
                 ${scoreBadge}
                 <div class="flex items-start justify-between mb-3">

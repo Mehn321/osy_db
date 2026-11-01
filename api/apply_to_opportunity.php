@@ -30,11 +30,21 @@ if ($_SESSION['role'] !== 'youth' || $_SESSION['status'] !== 'Active') {
 require_once __DIR__ . '/../Classes/Matching.php';
 $matching = new Matching($database);
 
+// Cancellation remains available for an existing application even after closure.
+$opportunityDetails = $database->fetchOne(
+    "SELECT id, type FROM opportunities WHERE id = ? LIMIT 1",
+    [(int) $opportunity_id],
+    'i'
+);
+if (!$opportunityDetails) {
+    echo json_encode(['success' => false, 'message' => 'Opportunity not found.']);
+    exit;
+}
+
 // A youth may apply only to a currently open listing from an active provider.
-// Cancellation remains available for an existing pending application even after closure.
 if ($action === 'apply') {
     $opportunity = $database->fetchOne(
-        "SELECT o.id FROM opportunities o JOIN users u ON u.id = o.provider_id
+        "SELECT o.id, o.type FROM opportunities o JOIN users u ON u.id = o.provider_id
          WHERE o.id = ? AND o.status = 'Open' AND (o.deadline IS NULL OR o.deadline >= CURDATE())
            AND u.status = 'Active' AND u.is_active = 1 AND o.type <> 'Scholarship' LIMIT 1",
         [(int) $opportunity_id],
@@ -62,12 +72,35 @@ if ($action === 'cancel') {
         echo json_encode(['success' => false, 'message' => 'No application found to cancel']);
         exit;
     }
-    if ($existingMatch['status'] !== 'Pending') {
-        echo json_encode(['success' => false, 'message' => 'Only pending applications can be cancelled']);
-        exit;
+
+    if ($opportunityDetails['type'] !== 'Job Opening') {
+        if (empty($existingMatch['is_application'])) {
+            echo json_encode(['success' => false, 'message' => 'Only submitted applications can be cancelled.']);
+            exit;
+        }
+        $currentStatus = $existingMatch['status'] === 'In Progress' ? 'Pending' : $existingMatch['status'];
+        if (!in_array($currentStatus, ['Pending', 'Accepted'], true)) {
+            echo json_encode(['success' => false, 'message' => 'Only pending or accepted training applications can be cancelled.']);
+            exit;
+        }
+        $database->execute(
+            "UPDATE osy_matches SET status = 'Cancelled', updated_at = NOW()
+             WHERE id = ? AND osy_id = ? AND is_application = 1",
+            [(int) $existingMatch['id'], (int) $profile['id']],
+            'ii'
+        );
+    } else {
+        if ($existingMatch['status'] !== 'Pending') {
+            echo json_encode(['success' => false, 'message' => 'Only pending job applications can be cancelled']);
+            exit;
+        }
+        $database->execute(
+            "DELETE FROM osy_matches WHERE id = ? AND osy_id = ?",
+            [(int) $existingMatch['id'], (int) $profile['id']],
+            'ii'
+        );
     }
-    $database->execute("DELETE FROM osy_matches WHERE id = ?", [$existingMatch['id']], 'i');
-    
+
     // Log cancellation
     $auditLog = new AuditLog($database);
     $auditLog->logAction($_SESSION['user_id'], $_SESSION['role'], 'cancelled_application', 'opportunity', $opportunity_id, ['action' => 'youth_cancellation']);
@@ -76,7 +109,11 @@ if ($action === 'cancel') {
     exit;
 }
 
-if ($existingMatch && !empty($existingMatch['is_application'])) {
+if (
+    $existingMatch
+    && !empty($existingMatch['is_application'])
+    && !($opportunityDetails['type'] !== 'Job Opening' && $existingMatch['status'] === 'Cancelled')
+) {
     echo json_encode(['success' => false, 'message' => 'You have already applied to this opportunity']);
     exit;
 }
