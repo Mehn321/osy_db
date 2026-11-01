@@ -527,18 +527,39 @@ require_once __DIR__ . '/../includes/header.php';
                 const matchId = Number(select.dataset.matchId);
                 const previousStatus = select.dataset.currentStatus;
                 const newStatus = select.value;
-                const feedback = select.parentElement.querySelector('.status-feedback');
                 if (newStatus === previousStatus) return;
                 if (
                     isTrainingProvider &&
                     previousStatus === 'Accepted' &&
-                    newStatus === 'Cancelled' &&
-                    !window.confirm('Cancel this accepted applicant?')
+                    newStatus === 'Cancelled'
                 ) {
-                    select.value = previousStatus;
+                    if (typeof window.customConfirm !== 'function') {
+                        select.value = previousStatus;
+                        console.error('The application cancellation confirmation dialog is unavailable.');
+                        return;
+                    }
+                    window.customConfirm(
+                        'Cancel this accepted applicant?',
+                        confirmed => {
+                            if (confirmed) {
+                                saveApplicationStatus(select, matchId, previousStatus, newStatus);
+                            } else {
+                                select.value = previousStatus;
+                            }
+                        },
+                        'Cancel Accepted Applicant',
+                        'event_busy',
+                        'bg-rose-600 hover:bg-rose-700',
+                        'Cancel Application'
+                    );
                     return;
                 }
 
+                await saveApplicationStatus(select, matchId, previousStatus, newStatus);
+            });
+
+            async function saveApplicationStatus(select, matchId, previousStatus, newStatus) {
+                const feedback = select.parentElement.querySelector('.status-feedback');
                 select.disabled = true;
                 if (feedback) {
                     feedback.textContent = 'Saving…';
@@ -575,7 +596,7 @@ require_once __DIR__ . '/../includes/header.php';
                         feedback.classList.add('text-rose-600', 'dark:text-rose-400');
                     }
                 }
-            });
+            }
 
         // Filter event listeners
         ['applicant_search', 'applicant_status', 'applicant_barangay', 'applicant_education', 'applicant_date'].forEach(id => {
