@@ -237,12 +237,8 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Type</label>
-            <input type="text" id="train_type" placeholder="All Types" list="train_types_list"
+            <input type="text" id="train_type" placeholder="Filter by type..."
                 class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all" />
-            <datalist id="train_types_list">
-                <option value="Vocational Training">
-                <option value="Scholarship">
-            </datalist>
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Status</label>
@@ -277,165 +273,159 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <!-- Create/Edit Training Program Modal -->
-<div id="opportunityModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-    <div class="flex items-center justify-center min-h-screen p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div class="p-6 border-b border-slate-200 dark:border-slate-700">
-                <h3 id="modalTitle" class="text-xl font-bold text-slate-900 dark:text-white">Create New Training Program</h3>
+<div id="opportunityModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 overflow-y-auto p-3 sm:p-4 md:p-6 flex items-center justify-center" onclick="if(event.target === this) closeModal()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden transform transition-all">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between flex-shrink-0 bg-slate-50 dark:bg-slate-700/50">
+            <h3 id="modalTitle" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Create New Training Program</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg transition-colors">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <form id="opportunityForm" method="POST" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+            <input type="hidden" id="opportunityId" name="opportunity_id">
+            <input type="hidden" id="isUpdate" name="update_opportunity" value="0">
+
+            <div>
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Title</label>
+                <input type="text" name="title" id="opp_title" required
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
             </div>
-            <form id="opportunityForm" method="POST" class="p-6 space-y-4">
-                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
-                <input type="hidden" id="opportunityId" name="opportunity_id">
-                <input type="hidden" id="isUpdate" name="update_opportunity" value="0">
+            <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
 
+            <div>
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
+                <input type="text" name="type" id="opp_type" required placeholder="e.g., Vocational Training, Scholarship, Technical Skills..."
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+            </div>
+
+            <div>
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Location</label>
+                <input type="text" name="location" id="opp_location" required
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Title</label>
-                    <input type="text" name="title" id="opp_title" required
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Total Slots</label>
+                    <input type="number" name="total_slots" id="opp_total_slots" min="1" required
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
-                <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
-
                 <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
-                    <input type="text" name="type" id="opp_type" required placeholder="e.g., Vocational Training, Scholarship, Technical Skills..." list="form_train_types"
-                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    <datalist id="form_train_types">
-                        <option value="Vocational Training">
-                        <option value="Scholarship">
-                    </datalist>
-                </div>
-
-                <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Location</label>
-                    <input type="text" name="location" id="opp_location" required
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Deadline</label>
+                    <input type="date" name="deadline" id="opp_deadline" required
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
+            </div>
 
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Total
-                            Slots</label>
-                        <input type="number" name="total_slots" id="opp_total_slots" min="1" required
-                            class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Deadline</label>
-                        <input type="date" name="deadline" id="opp_deadline" required
-                            class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    </div>
-                </div>
+            <div>
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Training Provider / Sponsor</label>
+                <input type="text" name="training_provider" id="opp_training_provider"
+                    placeholder="e.g., TESDA, LGU Mayor's Office, DOLE"
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+            </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Training Provider /
-                        Sponsor</label>
-                    <input type="text" name="training_provider" id="opp_training_provider"
-                        placeholder="e.g., TESDA, LGU Mayor's Office, DOLE"
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Duration</label>
+                    <input type="text" name="duration" id="opp_duration" placeholder="e.g., 6 Months, 4 Weeks"
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
-
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Duration</label>
-                        <input type="text" name="duration" id="opp_duration" placeholder="e.g., 6 Months, 4 Weeks"
-                            class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Modality</label>
-                        <select name="modality" id="opp_modality"
-                            class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                            <option value="">Select Modality</option>
-                            <option value="Face-to-Face">Face-to-Face</option>
-                            <option value="Online">Online</option>
-                            <option value="Blended">Blended (Online + On-site)</option>
-                        </select>
-                    </div>
-                </div>
-
                 <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Certification
-                        Granted</label>
-                    <input type="text" name="certification" id="opp_certification" placeholder="e.g., TESDA NCII"
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Modality</label>
+                    <select name="modality" id="opp_modality"
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                </div>
-
-                <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Program
-                        Description</label>
-                    <textarea name="description" id="opp_description" rows="3"
-                        placeholder="Details about the training program..."
-                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
-                </div>
-
-                <div id="statusContainer" class="hidden">
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Status</label>
-                    <select name="status" id="opp_status"
-                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                        <option value="Open">Open</option>
-                        <option value="Closed">Closed</option>
-                        <option value="Training Started">Training Started</option>
-                        <option value="Training Completed">Training Completed</option>
+                        <option value="">Select Modality</option>
+                        <option value="Face-to-Face">Face-to-Face</option>
+                        <option value="Online">Online</option>
+                        <option value="Blended">Blended (Online + On-site)</option>
                     </select>
                 </div>
+            </div>
 
-                <div class="flex justify-end gap-3 pt-4">
-                    <button type="button" onclick="closeModal()"
-                        class="px-6 py-3 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600">
-                        Cancel
-                    </button>
-                    <button type="submit" id="submitBtn"
-                        class="px-6 py-3 bg-blue-900 text-white rounded-xl font-bold text-sm hover:bg-blue-800">
-                        Create Training Program
-                    </button>
-                </div>
-            </form>
-        </div>
+            <div>
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Certification Granted</label>
+                <input type="text" name="certification" id="opp_certification" placeholder="e.g., TESDA NCII"
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+            </div>
+
+            <div>
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Program Description</label>
+                <textarea name="description" id="opp_description" rows="3"
+                    placeholder="Details about the training program..."
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
+            </div>
+
+            <div id="statusContainer" class="hidden">
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Status</label>
+                <select name="status" id="opp_status"
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                    <option value="Open">Open</option>
+                    <option value="Closed">Closed</option>
+                    <option value="Training Started">Training Started</option>
+                    <option value="Training Completed">Training Completed</option>
+                </select>
+            </div>
+
+            <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700/50">
+                <button type="button" onclick="closeModal()"
+                    class="w-full sm:w-auto px-6 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                    Cancel
+                </button>
+                <button type="submit" id="submitBtn"
+                    class="w-full sm:w-auto px-6 py-2.5 bg-blue-900 text-white rounded-xl font-bold text-sm hover:bg-blue-800 transition-colors">
+                    Create Training Program
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
 <!-- View Detail Modal -->
-<div id="detailModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-    <div class="flex items-center justify-center min-h-screen p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full">
-            <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-                <h3 class="text-xl font-bold text-slate-900 dark:text-white">Training Program Details</h3>
-                <button onclick="document.getElementById('detailModal').classList.add('hidden')"
-                    class="text-slate-400 hover:text-slate-600"><span
-                        class="material-symbols-outlined">close</span></button>
-            </div>
-            <div class="p-6 space-y-4" id="detailContent"></div>
+<div id="detailModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 overflow-y-auto p-3 sm:p-4 md:p-6 flex items-center justify-center" onclick="if(event.target === this) document.getElementById('detailModal').classList.add('hidden')">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] my-auto flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden transform transition-all">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between flex-shrink-0 bg-slate-50 dark:bg-slate-700/50">
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span class="material-symbols-outlined text-blue-600 dark:text-blue-400">school</span>
+                Training Program Details
+            </h3>
+            <button type="button" onclick="document.getElementById('detailModal').classList.add('hidden')"
+                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg transition-colors">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <div class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 break-words min-w-0" id="detailContent"></div>
+        <div class="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 flex justify-end flex-shrink-0">
+            <button type="button" onclick="document.getElementById('detailModal').classList.add('hidden')"
+                class="w-full sm:w-auto px-5 py-2.5 bg-slate-200 dark:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-xl text-sm font-semibold hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors">
+                Close
+            </button>
         </div>
     </div>
 </div>
 
 <!-- Delete Confirmation Modal -->
-<div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-    <div class="flex items-center justify-center min-h-screen p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full">
-            <div class="p-6">
-                <div
-                    class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/30 rounded-full mb-4">
-                    <span class="material-symbols-outlined text-red-600 dark:text-red-400">warning</span>
-                </div>
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Delete Training Program
-                </h3>
-                <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">Are you sure you want to delete this training program? This action
-                    cannot be undone.</p>
-                <form method="POST" class="flex gap-3">
-                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
-                    <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
-                    <input type="hidden" id="deleteOpportunityId" name="opportunity_id">
-                    <input type="hidden" name="delete_opportunity" value="1">
-                    <button type="button" onclick="closeDeleteModal()"
-                        class="flex-1 px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg font-bold text-sm hover:bg-slate-200">
-                        Cancel
-                    </button>
-                    <button type="submit"
-                        class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-sm hover:bg-red-700">
-                        Delete
-                    </button>
-                </form>
-            </div>
+<div id="deleteModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 overflow-y-auto p-3 sm:p-4 md:p-6 flex items-center justify-center" onclick="if(event.target === this) closeDeleteModal()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full my-auto shadow-2xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6 transform transition-all">
+        <div class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/30 rounded-full mb-4">
+            <span class="material-symbols-outlined text-red-600 dark:text-red-400">warning</span>
         </div>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Delete Training Program</h3>
+        <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">Are you sure you want to delete this training program? This action cannot be undone.</p>
+        <form method="POST" class="flex flex-col-reverse sm:flex-row gap-3">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+            <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <input type="hidden" id="deleteOpportunityId" name="opportunity_id">
+            <input type="hidden" name="delete_opportunity" value="1">
+            <button type="button" onclick="closeDeleteModal()"
+                class="w-full sm:flex-1 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                Cancel
+            </button>
+            <button type="submit"
+                class="w-full sm:flex-1 px-4 py-2.5 bg-red-600 text-white rounded-xl font-bold text-sm hover:bg-red-700 transition-colors">
+                Delete
+            </button>
+        </form>
     </div>
 </div>
 
@@ -611,29 +601,50 @@ require_once __DIR__ . '/../includes/header.php';
                 return;
             }
             let html = `
-                <div><p class="text-xs font-bold text-slate-500 uppercase">Title</p><p class="font-bold text-slate-900 dark:text-white text-lg">${opp.title}</p></div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div><p class="text-xs font-bold text-slate-500 uppercase">Type</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.type}</p></div>
-                    <div><p class="text-xs font-bold text-slate-500 uppercase">Status</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.status}</p></div>
+                <div class="space-y-1">
+                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Title</p>
+                    <p class="font-bold text-slate-900 dark:text-white text-lg sm:text-xl leading-snug break-words">${opp.title}</p>
                 </div>
-                <div><p class="text-xs font-bold text-slate-500 uppercase">Location</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.location}</p></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-3 border-t border-slate-100 dark:border-slate-700/50">
+                    <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                        <p class="text-xs font-bold text-slate-500 uppercase">Type</p>
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-200 mt-0.5 break-words">${opp.type}</p>
+                    </div>
+                    <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                        <p class="text-xs font-bold text-slate-500 uppercase">Status</p>
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-200 mt-0.5">${opp.status}</p>
+                    </div>
+                </div>
+                <div class="pt-1">
+                    <p class="text-xs font-bold text-slate-500 uppercase">Location</p>
+                    <p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 flex items-start gap-1 break-words">
+                        <span class="material-symbols-outlined text-base flex-shrink-0 text-slate-400 mt-0.5">location_on</span>
+                        <span>${opp.location}</span>
+                    </p>
+                </div>
             `;
             if (opp.training_provider) html +=
-                `<div><p class="text-xs font-bold text-slate-500 uppercase">Training Provider</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.training_provider}</p></div>`;
+                `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Training Provider</p><p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-0.5 break-words">${opp.training_provider}</p></div>`;
             if (opp.duration || opp.modality) {
-                html += `<div class="grid grid-cols-2 gap-4 pt-2">
-                    <div><p class="text-xs font-bold text-slate-500 uppercase">Duration</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.duration || 'N/A'}</p></div>
-                    <div><p class="text-xs font-bold text-slate-500 uppercase">Modality</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.modality || 'N/A'}</p></div>
+                html += `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-2">
+                    <div><p class="text-xs font-bold text-slate-500 uppercase">Duration</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.duration || 'N/A'}</p></div>
+                    <div><p class="text-xs font-bold text-slate-500 uppercase">Modality</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.modality || 'N/A'}</p></div>
                 </div>`;
             }
             if (opp.certification) html +=
-                `<div><p class="text-xs font-bold text-slate-500 uppercase">Certification Granted</p><p class="text-sm font-bold text-blue-900 dark:text-blue-400">${opp.certification}</p></div>`;
+                `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Certification Granted</p><p class="text-sm font-bold text-blue-900 dark:text-blue-400 mt-0.5 break-words">${opp.certification}</p></div>`;
             if (opp.description) html +=
-                `<div><p class="text-xs font-bold text-slate-500 uppercase">Program Description</p><p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">${opp.description}</p></div>`;
+                `<div class="pt-2"><p class="text-xs font-bold text-slate-500 uppercase mb-1">Program Description</p><div class="text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-700/30 p-3.5 rounded-xl border border-slate-100 dark:border-slate-700/50 whitespace-pre-wrap break-words leading-relaxed max-h-48 overflow-y-auto">${opp.description}</div></div>`;
             html += `
-                <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-200 dark:border-slate-700">
-                    <div><p class="text-xs font-bold text-slate-500 uppercase">Slots</p><p class="text-sm font-bold text-slate-900 dark:text-white">${opp.total_slots}</p></div>
-                    <div><p class="text-xs font-bold text-slate-500 uppercase">Deadline</p><p class="text-sm font-bold text-slate-900 dark:text-white">${opp.deadline}</p></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+                    <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                        <p class="text-xs font-bold text-slate-500 uppercase">Slots Available</p>
+                        <p class="text-base font-bold text-slate-900 dark:text-white mt-0.5">${opp.total_slots}</p>
+                    </div>
+                    <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                        <p class="text-xs font-bold text-slate-500 uppercase">Deadline</p>
+                        <p class="text-base font-bold text-red-600 dark:text-red-400 mt-0.5">${opp.deadline}</p>
+                    </div>
                 </div>
             `;
             document.getElementById('detailContent').innerHTML = html;

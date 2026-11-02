@@ -268,6 +268,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'SK Chairmen',        'icon' => 'supervisor_account', 'path' => 'manage-sk-chairmen.php'],
                         ['name' => 'Provider Approvals', 'icon' => 'how_to_reg',         'path' => 'provider-approvals.php'],
 
+                        ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'sk_chairman') {
@@ -276,6 +277,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'My Barangay Youth',  'icon' => 'groups',             'path' => 'sk-barangay-youth.php'],
                         ['name' => 'Verify Youth',       'icon' => 'verified_user',      'path' => 'verify-youth.php'],
                         ['name' => 'Reports',             'icon' => 'assessment',          'path' => 'reports.php'],
+                        ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'employer') {
@@ -284,6 +286,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'Job Openings',        'icon' => 'work',               'path' => 'job-openings.php'],
                         ['name' => 'Skills Matching',    'icon' => 'psychology',         'path' => 'matching.php'],
                         ['name' => 'Reports',             'icon' => 'assessment',         'path' => 'provider-reports.php'],
+                        ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'training_provider') {
@@ -292,6 +295,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'Training Programs',  'icon' => 'school',             'path' => 'training-programs.php'],
                         ['name' => 'Program Applicants', 'icon' => 'groups',             'path' => 'opportunity-applications.php'],
                         ['name' => 'Reports',             'icon' => 'assessment',          'path' => 'provider-reports.php'],
+                        ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'youth') {
@@ -304,6 +308,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                 } else {
                     $navItems = [
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
+                        ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 }
@@ -389,7 +394,6 @@ $basePath = $basePath === '/' ? '' : $basePath;
                 <?php
                 $profileHref = match ($userRole) {
                     'youth' => 'my-profile.php',
-                    'lydo' => 'settings.php?tab=profile',
                     default => 'account.php',
                 };
                 ?>

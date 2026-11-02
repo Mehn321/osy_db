@@ -244,8 +244,8 @@ $minScore = $filters['min_score'];
 </section>
 
 <!-- Broadcast Modal -->
-<div id="broadcastModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+<div id="broadcastModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto" onclick="if(event.target === this) document.getElementById('broadcastModal').classList.add('hidden')">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-700">
         <div class="p-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 rounded-t-2xl">
             <h3 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2"><span
                     class="material-symbols-outlined text-blue-600">campaign</span> Send Notification</h3>
@@ -484,17 +484,17 @@ $minScore = $filters['min_score'];
 </section>
 
 <!-- Details Modal -->
-<div id="detailsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
-        <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
-            <h3 class="text-xl font-bold text-slate-900 dark:text-white">Candidate Details</h3>
+<div id="detailsModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto" onclick="if(event.target === this) document.getElementById('detailsModal').classList.add('hidden')">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] my-auto overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-700">
+        <div class="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Candidate Details</h3>
             <button onclick="document.getElementById('detailsModal').classList.add('hidden')"
-                class="text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg transition-colors">
                 <span class="material-symbols-outlined">close</span>
             </button>
         </div>
-        <div class="p-6 space-y-4">
-            <div class="grid grid-cols-2 gap-4 text-sm">
+        <div class="p-5 sm:p-6 space-y-4 break-words">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-sm">
                 <div><span class="block text-slate-500 text-xs">Name</span> <span id="mdlName"
                         class="font-bold text-slate-900 dark:text-white"></span></div>
                 <div><span class="block text-slate-500 text-xs">Age</span> <span id="mdlAge"

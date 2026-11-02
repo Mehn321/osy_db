@@ -130,6 +130,10 @@ try {
         $conn->query("ALTER TABLE `users` ADD COLUMN `phone` varchar(20) DEFAULT NULL AFTER `email`");
     }
 
+    if (!in_array('image_path', $existingUserCols)) {
+        $conn->query("ALTER TABLE `users` ADD COLUMN `image_path` varchar(255) DEFAULT NULL");
+    }
+
     if (!in_array('email_verified_at', $existingUserCols)) {
         $conn->query("ALTER TABLE `users` ADD COLUMN `email_verified_at` datetime DEFAULT NULL AFTER `phone`");
     }
@@ -149,6 +153,30 @@ try {
     if (!in_array('created_by', $existingUserCols)) {
         $conn->query("ALTER TABLE `users` ADD COLUMN `created_by` int(11) DEFAULT NULL AFTER `approval_remark`");
     }
+
+    $conn->query("CREATE TABLE IF NOT EXISTS `user_role_profiles` (
+        `user_id` int(11) NOT NULL,
+        `role` varchar(32) NOT NULL,
+        `job_title` varchar(150) DEFAULT NULL,
+        `department` varchar(150) DEFAULT NULL,
+        `office_location` varchar(255) DEFAULT NULL,
+        `bio` text DEFAULT NULL,
+        `official_position` varchar(150) DEFAULT NULL,
+        `term_start` date DEFAULT NULL,
+        `term_end` date DEFAULT NULL,
+        `office_contact` varchar(50) DEFAULT NULL,
+        `organization_name` varchar(180) DEFAULT NULL,
+        `industry` varchar(120) DEFAULT NULL,
+        `organization_address` varchar(255) DEFAULT NULL,
+        `website` varchar(255) DEFAULT NULL,
+        `hiring_focus` text DEFAULT NULL,
+        `accreditation` varchar(180) DEFAULT NULL,
+        `training_specializations` text DEFAULT NULL,
+        `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (`user_id`),
+        KEY `idx_user_role_profiles_role` (`role`),
+        CONSTRAINT `fk_user_role_profiles_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     if (!in_array('updated_at', $existingUserCols)) {
         $conn->query("ALTER TABLE `users` ADD COLUMN `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER `created_at`");

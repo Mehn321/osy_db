@@ -219,14 +219,16 @@ $filters = [
 <div id="opportunitiesLoading" class="hidden flex items-center justify-center gap-2 mt-4 text-sm text-slate-500">
     <span class="material-symbols-outlined text-base animate-spin">refresh</span> Loading opportunities…
 </div>
-<!-- Create/Edit Opportunity Modal (unchanged) -->
-<div id="opportunityModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-    <div class="flex items-center justify-center min-h-screen p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div class="p-6 border-b border-slate-200 dark:border-slate-700">
-                <h3 id="modalTitle" class="text-xl font-bold text-slate-900 dark:text-white">Create New Opportunity</h3>
-            </div>
-            <form id="opportunityForm" method="POST" class="p-6 space-y-4">
+<!-- Create/Edit Opportunity Modal (Improved) -->
+<div id="opportunityModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 overflow-y-auto p-3 sm:p-4 md:p-6 flex items-center justify-center" onclick="if(event.target === this) closeModal()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden transform transition-all">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between flex-shrink-0 bg-slate-50 dark:bg-slate-700/50">
+            <h3 id="modalTitle" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Create New Opportunity</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg transition-colors">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <form id="opportunityForm" method="POST" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
                 <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
                 <input type="hidden" id="opportunityId" name="opportunity_id">
@@ -255,19 +257,18 @@ $filters = [
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
 
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Total
-                            Slots</label>
-                        <input type="number" name="total_slots" id="opp_total_slots" min="1" required
-                            class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Deadline</label>
-                        <input type="date" name="deadline" id="opp_deadline" required
-                            class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Total Slots</label>
+                    <input type="number" name="total_slots" id="opp_total_slots" min="1" required
+                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
+                <div>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Deadline</label>
+                    <input type="date" name="deadline" id="opp_deadline" required
+                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                </div>
+            </div>
 
                 <div>
                     <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Compensation</label>
@@ -297,98 +298,85 @@ $filters = [
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Minimum
-                            Age</label>
-                        <input type="number" name="age_min" id="opp_age_min" min="1"
-                            class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Maximum
-                            Age</label>
-                        <input type="number" name="age_max" id="opp_age_max" min="1"
-                            class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    </div>
-                </div>
-
-                <div id="statusContainer" class="hidden">
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Status</label>
-                    <select name="status" id="opp_status"
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Minimum Age</label>
+                    <input type="number" name="age_min" id="opp_age_min" min="1"
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                        <option value="Open">Open</option>
-                        <option value="Closed">Closed</option>
-                    </select>
                 </div>
+                <div>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Maximum Age</label>
+                    <input type="number" name="age_max" id="opp_age_max" min="1"
+                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                </div>
+            </div>
 
-                <div class="flex justify-end gap-3 pt-4">
-                    <button type="button" onclick="closeModal()"
-                        class="px-6 py-3 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600">
-                        Cancel
-                    </button>
-                    <button type="submit" id="submitBtn"
-                        class="px-6 py-3 bg-blue-900 text-white rounded-xl font-bold text-sm hover:bg-blue-800">
-                        Create Opportunity
-                    </button>
-                </div>
+            <div id="statusContainer" class="hidden">
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Status</label>
+                <select name="status" id="opp_status"
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                    <option value="Open">Open</option>
+                    <option value="Closed">Closed</option>
+                </select>
+            </div>
+
+            <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700/50">
+                <button type="button" onclick="closeModal()"
+                    class="w-full sm:w-auto px-6 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                    Cancel
+                </button>
+                <button type="submit" id="submitBtn"
+                    class="w-full sm:w-auto px-6 py-2.5 bg-blue-900 text-white rounded-xl font-bold text-sm hover:bg-blue-800 transition-colors">
+                    Create Opportunity
+                </button>
+            </div>
             </form>
         </div>
     </div>
 </div>
 
 <!-- View Detail Modal (Improved) -->
-<div id="detailModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-    <div class="flex items-center justify-center min-h-screen p-4">
-        <div
-            class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl transform transition-all">
-            <div
-                class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-slate-700/50">
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span class="material-symbols-outlined text-blue-600 dark:text-blue-400">info</span>
-                    Opportunity Details
-                </h3>
-                <button onclick="document.getElementById('detailModal').classList.add('hidden')"
-                    class="text-slate-400 hover:text-slate-600 transition-colors"><span
-                        class="material-symbols-outlined">close</span></button>
-            </div>
-            <div class="p-6 space-y-5" id="detailContent"></div>
-            <div
-                class="px-6 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 flex justify-end">
-                <button onclick="document.getElementById('detailModal').classList.add('hidden')"
-                    class="px-4 py-2 bg-slate-200 dark:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-lg text-sm font-semibold hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors">Close</button>
-            </div>
+<div id="detailModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 overflow-y-auto p-3 sm:p-4 md:p-6 flex items-center justify-center" onclick="if(event.target === this) document.getElementById('detailModal').classList.add('hidden')">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] my-auto flex flex-col overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-700 transform transition-all">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between flex-shrink-0 bg-slate-50 dark:bg-slate-700/50">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span class="material-symbols-outlined text-blue-600 dark:text-blue-400">info</span>
+                Opportunity Details
+            </h3>
+            <button type="button" onclick="document.getElementById('detailModal').classList.add('hidden')"
+                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg transition-colors"><span
+                    class="material-symbols-outlined">close</span></button>
+        </div>
+        <div class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 break-words min-w-0" id="detailContent"></div>
+        <div class="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 flex justify-end flex-shrink-0">
+            <button type="button" onclick="document.getElementById('detailModal').classList.add('hidden')"
+                class="w-full sm:w-auto px-5 py-2.5 bg-slate-200 dark:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-xl text-sm font-semibold hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors">Close</button>
         </div>
     </div>
 </div>
 
-<!-- Delete Confirmation Modal (unchanged) -->
-<div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-    <div class="flex items-center justify-center min-h-screen p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full">
-            <div class="p-6">
-                <div
-                    class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/30 rounded-full mb-4">
-                    <span class="material-symbols-outlined text-red-600 dark:text-red-400">warning</span>
-                </div>
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Delete Opportunity</h3>
-                <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">Are you sure? This action cannot
-                    be undone.</p>
-                <form method="POST" class="flex gap-3">
-                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
-                    <input type="hidden" id="deleteOpportunityId" name="opportunity_id">
-                    <input type="hidden" name="delete_opportunity" value="1">
-                    <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
-                    <button type="button" onclick="closeDeleteModal()"
-                        class="flex-1 px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg font-bold text-sm hover:bg-slate-200">
-                        Cancel
-                    </button>
-                    <button type="submit"
-                        class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-sm hover:bg-red-700">
-                        Delete
-                    </button>
-                </form>
-            </div>
+<!-- Delete Confirmation Modal (Improved) -->
+<div id="deleteModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 overflow-y-auto p-3 sm:p-4 md:p-6 flex items-center justify-center" onclick="if(event.target === this) closeDeleteModal()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full my-auto shadow-2xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6 transform transition-all">
+        <div class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/30 rounded-full mb-4">
+            <span class="material-symbols-outlined text-red-600 dark:text-red-400">warning</span>
         </div>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Delete Opportunity</h3>
+        <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">Are you sure? This action cannot be undone.</p>
+        <form method="POST" class="flex flex-col-reverse sm:flex-row gap-3">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+            <input type="hidden" id="deleteOpportunityId" name="opportunity_id">
+            <input type="hidden" name="delete_opportunity" value="1">
+            <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <button type="button" onclick="closeDeleteModal()"
+                class="w-full sm:flex-1 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                Cancel
+            </button>
+            <button type="submit"
+                class="w-full sm:flex-1 px-4 py-2.5 bg-red-600 text-white rounded-xl font-bold text-sm hover:bg-red-700 transition-colors">
+                Delete
+            </button>
+        </form>
     </div>
 </div>
 
@@ -447,12 +435,12 @@ $filters = [
                     <span class="inline-block mt-2 px-3 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 rounded-full text-xs font-bold">${opp.type}</span>
                 </div>
                 
-                <div class="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-700/50">
-                    <div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-3 border-t border-slate-100 dark:border-slate-700/50">
+                    <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">location_on</span> Location</p>
-                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1">${opp.location}</p>
+                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1 break-words">${opp.location}</p>
                     </div>
-                    <div>
+                    <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">check_circle</span> Status</p>
                         <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1">${opp.status}</p>
                     </div>
@@ -462,27 +450,27 @@ $filters = [
                 html += `
                     <div class="bg-slate-50 dark:bg-slate-900/30 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Description</p>
-                        <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">${opp.description}</p>
+                        <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap">${opp.description}</p>
                     </div>
                 `;
             }
             if (opp.compensation || opp.benefits || opp.certification) {
                 html += `<div class="space-y-3">`;
                 if (opp.compensation) html +=
-                    `<div><p class="text-xs font-semibold text-slate-500 uppercase">Compensation</p><p class="text-sm font-medium text-slate-900 dark:text-white">${opp.compensation}</p></div>`;
+                    `<div><p class="text-xs font-semibold text-slate-500 uppercase">Compensation</p><p class="text-sm font-medium text-slate-900 dark:text-white break-words">${opp.compensation}</p></div>`;
                 if (opp.benefits) html +=
-                    `<div><p class="text-xs font-semibold text-slate-500 uppercase">Benefits</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.benefits}</p></div>`;
+                    `<div><p class="text-xs font-semibold text-slate-500 uppercase">Benefits</p><p class="text-sm text-slate-700 dark:text-slate-300 break-words whitespace-pre-wrap">${opp.benefits}</p></div>`;
                 if (opp.certification) html +=
-                    `<div><p class="text-xs font-semibold text-slate-500 uppercase">Certification Required</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.certification}</p></div>`;
+                    `<div><p class="text-xs font-semibold text-slate-500 uppercase">Certification Required</p><p class="text-sm text-slate-700 dark:text-slate-300 break-words">${opp.certification}</p></div>`;
                 html += `</div>`;
             }
             html += `
-                <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-slate-700/50">
-                    <div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-4 border-t border-slate-100 dark:border-slate-700/50">
+                    <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase">Total Slots</p>
                         <p class="text-sm font-bold text-slate-900 dark:text-white mt-1">${opp.total_slots} available</p>
                     </div>
-                    <div>
+                    <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase">Deadline</p>
                         <p class="text-sm font-bold text-red-600 dark:text-red-400 mt-1">${opp.deadline ? new Date(opp.deadline).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}) : 'No deadline'}</p>
                     </div>

@@ -631,7 +631,7 @@ class User
     /**
      * Update user profile
      */
-    public function updateProfile(int $user_id, string $fullname, string $email)
+    public function updateProfile(int $user_id, string $fullname, string $email, ?string $phone = null)
     {
         try {
             $existing = $this->db->fetchOne(
@@ -640,8 +640,13 @@ class User
                 "i"
             );
 
-            $query = "UPDATE users SET fullname = ?, email = ? WHERE id = ?";
-            $this->db->execute($query, [$fullname, $email, $user_id], "ssi");
+            if ($phone === null) {
+                $query = "UPDATE users SET fullname = ?, email = ? WHERE id = ?";
+                $this->db->execute($query, [$fullname, $email, $user_id], "ssi");
+            } else {
+                $query = "UPDATE users SET fullname = ?, email = ?, phone = ? WHERE id = ?";
+                $this->db->execute($query, [$fullname, $email, $phone, $user_id], "sssi");
+            }
 
             if ($existing && isset($existing['email']) && strcasecmp((string) $existing['email'], (string) $email) !== 0) {
                 $this->sendActivityAlertEmail(
@@ -668,6 +673,61 @@ class User
     }
 
     /**
+     * Save details that are specific to a non-youth account role.
+     */
+    public function updateRoleProfile(int $user_id, string $role, array $data): array
+    {
+        $roleFields = [
+            'admin' => ['job_title', 'department', 'office_location', 'bio'],
+            'lydo' => ['job_title', 'department', 'office_location', 'bio'],
+            'sk_chairman' => ['official_position', 'term_start', 'term_end', 'office_contact'],
+            'employer' => ['organization_name', 'industry', 'organization_address', 'website', 'hiring_focus'],
+            'training_provider' => ['organization_name', 'accreditation', 'organization_address', 'website', 'training_specializations'],
+        ];
+
+        if (!isset($roleFields[$role])) {
+            return ['success' => false, 'message' => 'This role cannot edit role-specific profile details.'];
+        }
+
+        try {
+            $currentUser = $this->db->fetchOne(
+                "SELECT role FROM users WHERE id = ? LIMIT 1",
+                [$user_id],
+                'i'
+            );
+            if (!$currentUser || $currentUser['role'] !== $role) {
+                throw new Exception('The account role changed. Refresh the page and try again.');
+            }
+
+            $fields = $roleFields[$role];
+            $values = array_map(
+                static fn(string $field) => ($data[$field] ?? '') === '' ? null : $data[$field],
+                $fields
+            );
+            $columns = implode(', ', array_map(static fn(string $field) => "`{$field}`", $fields));
+            $placeholders = implode(', ', array_fill(0, count($fields), '?'));
+            $updates = implode(', ', array_map(
+                static fn(string $field) => "`{$field}` = VALUES(`{$field}`)",
+                $fields
+            ));
+
+            $query = "INSERT INTO `user_role_profiles` (`user_id`, `role`, {$columns})
+                      VALUES (?, ?, {$placeholders})
+                      ON DUPLICATE KEY UPDATE `role` = VALUES(`role`), {$updates}";
+            $this->db->execute(
+                $query,
+                array_merge([$user_id, $role], $values),
+                'is' . str_repeat('s', count($fields))
+            );
+
+            return ['success' => true, 'message' => 'Role profile details saved successfully.'];
+        } catch (Exception $e) {
+            error_log('Role profile update failed: ' . $e->getMessage());
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
      * Upload and update user profile image
      */
     public function updateProfileImage(int $user_id, array $file): array
@@ -684,7 +744,15 @@ class User
             }
 
             $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
-            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+            $allowedImageTypes = [
+                'image/jpeg' => ['jpg', 'jpeg'],
+                'image/png' => ['png'],
+                'image/gif' => ['gif'],
+                'image/webp' => ['webp'],
+            ];
+            $fileInfo = new finfo(FILEINFO_MIME_TYPE);
+            $mimeType = $fileInfo->file($file['tmp_name'] ?? '');
+            if (!isset($allowedImageTypes[$mimeType]) || !in_array($ext, $allowedImageTypes[$mimeType], true)) {
                 throw new Exception('Invalid image format. Allowed formats: JPG, PNG, GIF, WEBP.');
             }
 
