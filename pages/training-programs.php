@@ -390,55 +390,55 @@ require_once __DIR__ . '/../includes/header.php';
             </form>
         </div>
     </div>
+</div>
 
-    <!-- View Detail Modal -->
-    <div id="detailModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-        <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full">
-                <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">Training Program Details</h3>
-                    <button onclick="document.getElementById('detailModal').classList.add('hidden')"
-                        class="text-slate-400 hover:text-slate-600"><span
-                            class="material-symbols-outlined">close</span></button>
+<!-- View Detail Modal -->
+<div id="detailModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full">
+            <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                <h3 class="text-xl font-bold text-slate-900 dark:text-white">Training Program Details</h3>
+                <button onclick="document.getElementById('detailModal').classList.add('hidden')"
+                    class="text-slate-400 hover:text-slate-600"><span
+                        class="material-symbols-outlined">close</span></button>
+            </div>
+            <div class="p-6 space-y-4" id="detailContent"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full">
+            <div class="p-6">
+                <div
+                    class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/30 rounded-full mb-4">
+                    <span class="material-symbols-outlined text-red-600 dark:text-red-400">warning</span>
                 </div>
-                <div class="p-6 space-y-4" id="detailContent"></div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Delete Training Program
+                </h3>
+                <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">Are you sure you want to delete this training program? This action
+                    cannot be undone.</p>
+                <form method="POST" class="flex gap-3">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+                    <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+                    <input type="hidden" id="deleteOpportunityId" name="opportunity_id">
+                    <input type="hidden" name="delete_opportunity" value="1">
+                    <button type="button" onclick="closeDeleteModal()"
+                        class="flex-1 px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg font-bold text-sm hover:bg-slate-200">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-sm hover:bg-red-700">
+                        Delete
+                    </button>
+                </form>
             </div>
         </div>
     </div>
+</div>
 
-    <!-- Delete Confirmation Modal -->
-    <div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-        <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full">
-                <div class="p-6">
-                    <div
-                        class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/30 rounded-full mb-4">
-                        <span class="material-symbols-outlined text-red-600 dark:text-red-400">warning</span>
-                    </div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Delete Training Program
-                    </h3>
-                    <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">Are you sure you want to delete this training program? This action
-                        cannot be undone.</p>
-                    <form method="POST" class="flex gap-3">
-                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
-                        <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
-                        <input type="hidden" id="deleteOpportunityId" name="opportunity_id">
-                        <input type="hidden" name="delete_opportunity" value="1">
-                        <button type="button" onclick="closeDeleteModal()"
-                            class="flex-1 px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg font-bold text-sm hover:bg-slate-200">
-                            Cancel
-                        </button>
-                        <button type="submit"
-                            class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-sm hover:bg-red-700">
-                            Delete
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    
 <script>
     var opportunitiesData = {};
     var userRole = <?php echo json_encode($_SESSION['role']); ?>;
