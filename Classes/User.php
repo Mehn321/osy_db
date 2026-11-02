@@ -794,6 +794,19 @@ class User
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 
+    public function ensureProviderDocumentSchema(): void
+    {
+        $column = $this->db->fetchOne("SHOW COLUMNS FROM `users` LIKE 'provider_document_path'");
+        if (!$column) {
+            $this->db->execute("ALTER TABLE `users` ADD COLUMN `provider_document_path` TEXT DEFAULT NULL AFTER `provider_type`");
+            return;
+        }
+
+        if (stripos((string) ($column['Type'] ?? ''), 'text') === false) {
+            $this->db->execute("ALTER TABLE `users` MODIFY COLUMN `provider_document_path` TEXT DEFAULT NULL");
+        }
+    }
+
     /**
      * Upload and update user profile image
      */

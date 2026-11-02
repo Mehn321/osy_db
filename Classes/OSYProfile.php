@@ -18,6 +18,13 @@ class OSYProfile
     public function __construct(Database $database)
     {
         $this->db = $database;
+        $documentColumn = $this->db->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'identity_document_path'");
+        if (!$documentColumn) {
+            $this->db->execute("ALTER TABLE `osy_profiles` ADD COLUMN `identity_document_path` TEXT DEFAULT NULL");
+        } elseif (stripos((string) ($documentColumn['Type'] ?? ''), 'text') === false) {
+            $this->db->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `identity_document_path` TEXT DEFAULT NULL");
+        }
+
         // Create upload directory if it doesn't exist
         if (!is_dir($this->uploadDir)) {
             mkdir($this->uploadDir, 0755, true);

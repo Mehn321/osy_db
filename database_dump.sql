@@ -726,7 +726,7 @@ CREATE TABLE `users` (
   `status` enum('Active','Pending','Declined','Suspended','Action Required') DEFAULT 'Active',
   `barangay` varchar(100) DEFAULT NULL,
   `provider_type` enum('employer','training_provider') DEFAULT NULL,
-  `provider_document_path` varchar(255) DEFAULT NULL,
+  `provider_document_path` text DEFAULT NULL,
   `temp_password_required` tinyint(1) DEFAULT 0,
   `approval_remark` text DEFAULT NULL,
   `created_by` int(11) DEFAULT NULL,

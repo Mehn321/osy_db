@@ -210,24 +210,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
 
                     container.innerHTML = res.profiles.map(profile => {
                         const profImg = profile.image_path ? `../${profile.image_path.replace(/^\//, '')}` : '';
-                        const idImg = profile.govt_id_image ? `youth-document.php?type=govt_id&profile_id=${profile.id}` : '';
-                        const certImg = profile.identity_document_path ? `youth-document.php?type=certification&profile_id=${profile.id}` : '';
+                        const govtIdImage = profile.govt_id_image || '';
+                        const idDocument = govtIdImage ? `youth-document.php?type=govt_id&profile_id=${profile.id}` : '';
+                        const idIsImage = /\.(jpe?g|png|gif)$/i.test(govtIdImage);
+                        let certificationPaths = [];
+                        if (profile.identity_document_path) {
+                            try {
+                                const storedPaths = JSON.parse(profile.identity_document_path);
+                                certificationPaths = Array.isArray(storedPaths) ? storedPaths : [profile.identity_document_path];
+                            } catch (error) {
+                                certificationPaths = [profile.identity_document_path];
+                            }
+                        }
 
                         let docsHtml = '';
-                        if (profImg || idImg || certImg) {
+                        if (profImg || idDocument || certificationPaths.length) {
                             docsHtml = `<div class="rounded-3xl border border-slate-200 bg-slate-50 dark:bg-slate-900 p-4"><p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Uploaded files</p><div class="mt-4 space-y-4">`;
 
                             if (profImg) {
                                 docsHtml += `<div class="rounded-2xl border border-slate-200 bg-white p-3"><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Profile Photo</p>`;
-                                if (profImg.match(/\.(jpg|jpeg|png|gif|webp)$/i)) docsHtml += `<img src="${profImg}" class="max-h-48 w-full rounded-xl object-cover border border-slate-200">`;
+                                if (profImg.match(/\.(jpg|jpeg|png|gif|webp)$/i)) docsHtml += `<img src="${profImg}" alt="Youth profile photo" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 object-contain">`;
                                 else docsHtml += `<a href="${profImg}" target="_blank" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">Open document</a>`;
                                 docsHtml += `</div>`;
                             }
-                            if (idImg) {
-                                docsHtml += `<div class="rounded-2xl border border-slate-200 bg-white p-3"><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Government ID</p><a href="${idImg}" target="_blank" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">Open document</a></div>`;
+                            if (idDocument) {
+                                docsHtml += `<div class="rounded-2xl border border-slate-200 bg-white p-3"><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Government ID</p>`;
+                                docsHtml += idIsImage
+                                    ? `<img src="${idDocument}" alt="Government ID document" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 object-contain">`
+                                    : `<a href="${idDocument}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">Open PDF</a>`;
+                                docsHtml += `</div>`;
                             }
-                            if (certImg) {
-                                docsHtml += `<div class="rounded-2xl border border-slate-200 bg-white p-3"><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Certification / Document</p><a href="${certImg}" target="_blank" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">Open document</a></div>`;
+                            if (certificationPaths.length) {
+                                docsHtml += `<div class="rounded-2xl border border-slate-200 bg-white p-3"><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Certification / Supporting Documents</p><div class="grid gap-3 sm:grid-cols-2">`;
+                                certificationPaths.forEach((_, index) => {
+                                    const documentUrl = `youth-document.php?type=certification&profile_id=${profile.id}&index=${index}`;
+                                    const isImage = /\.(jpe?g|png|gif)$/i.test(certificationPaths[index]);
+                                    docsHtml += isImage
+                                        ? `<img src="${documentUrl}" alt="Certification or supporting document ${index + 1}" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 bg-white object-contain">`
+                                        : `<a href="${documentUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">Open PDF document ${index + 1}</a>`;
+                                });
+                                docsHtml += `</div></div>`;
                             }
                             docsHtml += `</div></div>`;
                         }
@@ -296,6 +318,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
         loadPendingYouth();
     })();
 </script>
+<script src="../assets/js/approval-image-viewer.js"></script>
 <style>
     .skeleton-pulse {
         background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);

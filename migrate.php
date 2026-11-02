@@ -123,7 +123,12 @@ try {
     }
 
     if (!in_array('provider_document_path', $existingUserCols)) {
-        $conn->query("ALTER TABLE `users` ADD COLUMN `provider_document_path` varchar(255) DEFAULT NULL AFTER `provider_type`");
+        $conn->query("ALTER TABLE `users` ADD COLUMN `provider_document_path` TEXT DEFAULT NULL AFTER `provider_type`");
+    } else {
+        $providerDocumentColumn = $database->fetchOne("SHOW COLUMNS FROM `users` LIKE 'provider_document_path'");
+        if ($providerDocumentColumn && stripos($providerDocumentColumn['Type'], 'text') === false) {
+            $conn->query("ALTER TABLE `users` MODIFY COLUMN `provider_document_path` TEXT DEFAULT NULL");
+        }
     }
 
     if (!in_array('phone', $existingUserCols)) {
@@ -255,7 +260,12 @@ try {
     }
 
     if (!in_array('identity_document_path', $existingProfileCols)) {
-        $conn->query("ALTER TABLE `osy_profiles` ADD COLUMN `identity_document_path` varchar(255) DEFAULT NULL AFTER `consent_accepted`");
+        $conn->query("ALTER TABLE `osy_profiles` ADD COLUMN `identity_document_path` TEXT DEFAULT NULL AFTER `consent_accepted`");
+    } else {
+        $identityDocumentColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'identity_document_path'");
+        if ($identityDocumentColumn && stripos($identityDocumentColumn['Type'], 'text') === false) {
+            $conn->query("ALTER TABLE `osy_profiles` MODIFY COLUMN `identity_document_path` TEXT DEFAULT NULL");
+        }
     }
 
     if (!in_array('approved_by', $existingProfileCols)) {

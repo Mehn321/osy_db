@@ -182,9 +182,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         $profileImageUploadFile = null;
         $certificationUploadFile = null;
 
-        if (!empty($_FILES['govt_id_image']['name']) || !empty($_FILES['profile_image']['name']) || !empty($_FILES['certification_file']['name'])) {
+        $hasUpload = static function (array $file): bool {
+            $names = $file['name'] ?? '';
+            if (is_array($names)) {
+                foreach ($names as $name) {
+                    if (is_string($name) && $name !== '') {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            return is_string($names) && $names !== '';
+        };
+        $hasGovtIdUpload = $hasUpload($_FILES['govt_id_image'] ?? []);
+        $hasProfileImageUpload = $hasUpload($_FILES['profile_image'] ?? []);
+        $hasCertificationUpload = $hasUpload($_FILES['certification_file'] ?? []);
+
+        if ($hasGovtIdUpload || $hasProfileImageUpload || $hasCertificationUpload) {
             // At least one document must be uploaded
-            if (!empty($_FILES['govt_id_image']['name'])) {
+            if ($hasGovtIdUpload) {
                 if ($_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK) {
                     $idUploadFile = $_FILES['govt_id_image'];
                     if (empty($govtIdType)) {
@@ -198,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 }
             }
 
-            if (!empty($_FILES['profile_image']['name'])) {
+            if ($hasProfileImageUpload) {
                 if ($_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
                     $profileImageUploadFile = $_FILES['profile_image'];
                 } elseif ($_FILES['profile_image']['error'] !== UPLOAD_ERR_NO_FILE) {
@@ -206,10 +222,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 }
             }
 
-            if (!empty($_FILES['certification_file']['name'])) {
-                if ($_FILES['certification_file']['error'] === UPLOAD_ERR_OK) {
+            if ($hasCertificationUpload) {
+                $certificationErrors = $_FILES['certification_file']['error'] ?? UPLOAD_ERR_NO_FILE;
+                if (is_array($certificationErrors) || $certificationErrors === UPLOAD_ERR_OK) {
                     $certificationUploadFile = $_FILES['certification_file'];
-                } elseif ($_FILES['certification_file']['error'] !== UPLOAD_ERR_NO_FILE) {
+                } elseif ($certificationErrors !== UPLOAD_ERR_NO_FILE) {
                     $errors[] = 'Error uploading certification document.';
                 }
             }
@@ -435,6 +452,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                             <input type="hidden" name="signup" value="1">
                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
                             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+                            <p class="text-sm text-slate-600"><span class="font-bold text-red-600" aria-hidden="true">*</span> Required information</p>
 
                             <!-- STEP 1: Account Credentials -->
                             <div>
@@ -547,7 +565,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                                 onchange="updateAge()">
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Age *</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Age <span class="font-bold text-red-600" aria-hidden="true">*</span></label>
                                             <input type="number" name="age"
                                                 value="<?php echo htmlspecialchars($age); ?>" readonly
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -664,11 +682,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Certification
                                             Document</label>
-                                        <input type="file" name="certification_file"
+                                        <input type="file" name="certification_file[]"
                                             accept="image/jpeg,image/png,image/gif,application/pdf"
+                                            multiple
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                         <p class="text-xs text-slate-500 mt-1">Upload your certification file if
-                                            available. Accepted: JPG, PNG, GIF, PDF (Max 5MB).</p>
+                                            available. You may select multiple files. Accepted: JPG, PNG, GIF, PDF (max 5MB each).</p>
                                     </div>
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Reason Not in
@@ -707,7 +726,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                             <div class="border-t border-slate-200 pt-6">
                                 <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                                     <span class="material-symbols-outlined text-blue-700">id_card</span>
-                                    Document Verification (Required)
+                                    Document Verification <span class="text-red-600" aria-hidden="true">*</span>
                                 </h3>
                                 <p class="text-sm text-slate-600 mb-4">Upload at least one document for identity
                                     verification. You can upload a government ID or certificate of residency.</p>
@@ -723,8 +742,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                                         <div class="space-y-3 ml-6">
                                             <div>
-                                                <label class="block text-sm font-semibold text-slate-700 mb-2">ID
-                                                    Type</label>
+                                                <label class="block text-sm font-semibold text-slate-700 mb-2">ID Type
+                                                    <span class="font-bold text-red-600" aria-hidden="true">*</span>
+                                                    <span class="text-xs font-normal text-slate-500">(if uploading a government ID)</span></label>
                                                 <select name="govt_id_type"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                     <option value="">Select ID type</option>
@@ -749,8 +769,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                                 </select>
                                             </div>
                                             <div>
-                                                <label class="block text-sm font-semibold text-slate-700 mb-2">ID
-                                                    Number</label>
+                                                <label class="block text-sm font-semibold text-slate-700 mb-2">ID Number
+                                                    <span class="font-bold text-red-600" aria-hidden="true">*</span>
+                                                    <span class="text-xs font-normal text-slate-500">(if uploading a government ID)</span></label>
                                                 <input type="text" name="govt_id_number"
                                                     value="<?php echo htmlspecialchars($govtIdNumber); ?>"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -861,6 +882,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
                                         <input type="checkbox" name="data_privacy_accepted"
                                             <?php echo $dataPrivacyAccepted ? 'checked' : ''; ?>
+                                            required
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
                                             <strong>I acknowledge and consent</strong> to the collection, processing,
@@ -874,6 +896,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
                                         <input type="checkbox" name="consent_accepted"
                                             <?php echo $consentAccepted ? 'checked' : ''; ?>
+                                            required
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
                                             <strong>I understand and accept</strong> the terms and conditions of the
@@ -956,6 +979,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
         document.addEventListener('DOMContentLoaded', function() {
             updateAge();
+
+            const signupForm = document.querySelector('form[enctype="multipart/form-data"]');
+            if (signupForm) {
+                signupForm.querySelectorAll('input[required], select[required], textarea[required]').forEach((field) => {
+                    let label = field.id ? signupForm.querySelector(`label[for="${field.id}"]`) : null;
+                    if (!label) label = field.closest('label');
+                    if (!label) {
+                        let parent = field.parentElement;
+                        while (parent && parent !== signupForm && !label) {
+                            const previous = parent.previousElementSibling;
+                            if (previous && previous.tagName === 'LABEL') label = previous;
+                            parent = parent.parentElement;
+                        }
+                    }
+                    if (!label || label.querySelector('.required-indicator, span[aria-hidden="true"]')) return;
+
+                    const textNodes = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+                    let textNode;
+                    while ((textNode = textNodes.nextNode())) {
+                        textNode.nodeValue = textNode.nodeValue.replace(/\s*\*\s*$/, '');
+                    }
+                    const indicator = document.createElement('span');
+                    indicator.className = 'required-indicator ml-1 font-bold text-red-600';
+                    indicator.setAttribute('aria-hidden', 'true');
+                    indicator.textContent = '*';
+                    label.appendChild(indicator);
+                });
+            }
+
             const dobInput = document.querySelector('[name="date_of_birth"]');
             if (dobInput) {
                 dobInput.addEventListener('change', updateAge);

@@ -9,6 +9,7 @@
  */
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/Cache.php';
+require_once __DIR__ . '/../Classes/User.php';
 
 header('Content-Type: application/json');
 
@@ -49,20 +50,43 @@ try {
     if ($view === 'provider_approvals') {
         if ($role !== 'lydo') { echo json_encode(['success' => false, 'message' => 'Unauthorized']); exit; }
 
+        $userModel = new User($database);
+        $userModel->ensureAccountProfileSchema();
+        $userModel->ensureProviderDocumentSchema();
         $status   = $_GET['status'] ?? 'Pending';
         $cacheKey = 'provider_approvals_' . $status;
 
         $data = $cache->remember($cacheKey, function () use ($database, $status) {
-            return $database->fetchAll(
-                "SELECT u.id, u.username, u.fullname, u.email, u.role, u.status,
-                        u.organization_name, u.created_at, u.document_path
+            $providers = $database->fetchAll(
+                "SELECT u.id, u.username, u.fullname, u.email, u.phone, u.role, u.status,
+                        u.barangay, u.provider_type, u.provider_document_path, u.created_at,
+                        rp.organization_name, rp.industry, rp.organization_address, rp.website,
+                        rp.hiring_focus, rp.accreditation, rp.training_specializations
                  FROM users u
+                 LEFT JOIN user_role_profiles rp ON rp.user_id = u.id AND rp.role = u.role
                  WHERE u.role IN ('employer','training_provider')
                    AND (? = '' OR u.status = ?)
                  ORDER BY u.created_at DESC",
                 [$status, $status],
                 'ss'
             );
+            foreach ($providers as &$provider) {
+                $storedPaths = (string) ($provider['provider_document_path'] ?? '');
+                $decodedPaths = json_decode($storedPaths, true);
+                $paths = is_array($decodedPaths)
+                    ? array_values(array_filter($decodedPaths, static fn($path) => is_string($path) && $path !== ''))
+                    : ($storedPaths !== '' ? [$storedPaths] : []);
+                $provider['documents'] = array_map(static function (string $path, int $index): array {
+                    return [
+                        'index' => $index,
+                        'is_image' => (bool) preg_match('/\.(jpe?g|png)$/i', $path),
+                    ];
+                }, $paths, array_keys($paths));
+                unset($provider['provider_document_path']);
+            }
+            unset($provider);
+
+            return $providers;
         }, 60);
 
         echo json_encode(['success' => true, 'providers' => $data]);

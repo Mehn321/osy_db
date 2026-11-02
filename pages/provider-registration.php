@@ -66,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
                 }
             }
             $userModel->ensureAccountProfileSchema();
+            $userModel->ensureProviderDocumentSchema();
             // Validate password fields
             $password = $_POST['password'] ?? '';
             $confirmPassword = $_POST['confirm_password'] ?? '';
@@ -86,42 +87,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
                 throw new Exception('Phone number is required.');
             }
 
-            $documentPath = null;
-            if (!empty($_FILES['provider_document']['name'])) {
-                $allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
-                if ($_FILES['provider_document']['error'] !== UPLOAD_ERR_OK) {
+            $providerFiles = $_FILES['provider_document'] ?? [];
+            $fileNames = $providerFiles['name'] ?? [];
+            $fileIndexes = is_array($fileNames) ? array_keys($fileNames) : [0];
+            $filesToSave = [];
+            $allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
+            $fileInfo = new finfo(FILEINFO_MIME_TYPE);
+
+            foreach ($fileIndexes as $index) {
+                $fileName = is_array($fileNames) ? ($fileNames[$index] ?? '') : $fileNames;
+                if ($fileName === '') {
+                    continue;
+                }
+
+                $file = [
+                    'name' => $fileName,
+                    'tmp_name' => is_array($providerFiles['tmp_name'] ?? null) ? ($providerFiles['tmp_name'][$index] ?? '') : ($providerFiles['tmp_name'] ?? ''),
+                    'error' => is_array($providerFiles['error'] ?? null) ? ($providerFiles['error'][$index] ?? UPLOAD_ERR_NO_FILE) : ($providerFiles['error'] ?? UPLOAD_ERR_NO_FILE),
+                    'size' => is_array($providerFiles['size'] ?? null) ? ($providerFiles['size'][$index] ?? 0) : ($providerFiles['size'] ?? 0),
+                ];
+
+                if ($file['error'] !== UPLOAD_ERR_OK) {
                     throw new Exception('Error uploading proof of legitimacy document.');
                 }
-                $fileInfo = new finfo(FILEINFO_MIME_TYPE);
-                $detectedType = $fileInfo->file($_FILES['provider_document']['tmp_name']);
+                $detectedType = $fileInfo->file($file['tmp_name']);
                 if (!in_array($detectedType, $allowedTypes, true)) {
-                    throw new Exception('Document must be a PDF, PNG, or JPEG file.');
+                    throw new Exception('Each proof document must be a PDF, PNG, or JPEG file.');
                 }
-                if ($_FILES['provider_document']['size'] > 5 * 1024 * 1024) {
-                    throw new Exception('Document must be smaller than 5MB.');
+                if ($file['size'] > 5 * 1024 * 1024) {
+                    throw new Exception('Each proof document must be smaller than 5MB.');
                 }
+                $filesToSave[] = ['file' => $file, 'mime' => $detectedType];
+            }
 
-                $uploadDir = __DIR__ . '/../uploads/providers';
-                if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0755, true);
-                }
-
-                $extensions = [
-                    'image/jpeg' => 'jpg',
-                    'image/png' => 'png',
-                    'application/pdf' => 'pdf',
-                ];
-                $extension = $extensions[$detectedType];
-                $filename = 'provider_doc_' . time() . '_' . uniqid() . '.' . $extension;
-                $targetPath = $uploadDir . '/' . $filename;
-
-                if (!move_uploaded_file($_FILES['provider_document']['tmp_name'], $targetPath)) {
-                    throw new Exception('Failed to save the uploaded document.');
-                }
-
-                $documentPath = '/uploads/providers/' . $filename;
-            } else {
+            if (!$filesToSave) {
                 throw new Exception('Please upload a proof of legitimacy document.');
+            }
+
+            $uploadDir = __DIR__ . '/../uploads/providers';
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+                throw new Exception('Unable to prepare the document upload directory.');
+            }
+
+            $extensions = [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'application/pdf' => 'pdf',
+            ];
+            $documentPaths = [];
+            foreach ($filesToSave as $upload) {
+                $filename = 'provider_doc_' . time() . '_' . bin2hex(random_bytes(8)) . '.' . $extensions[$upload['mime']];
+                if (!move_uploaded_file($upload['file']['tmp_name'], $uploadDir . '/' . $filename)) {
+                    throw new Exception('Failed to save an uploaded proof document.');
+                }
+                $documentPaths[] = '/uploads/providers/' . $filename;
+            }
+            $documentPath = json_encode($documentPaths, JSON_UNESCAPED_SLASHES);
+            if ($documentPath === false) {
+                throw new Exception('Unable to prepare the uploaded document paths.');
             }
 
             $data = [
@@ -241,6 +264,7 @@ if ($user->isLoggedIn()) {
                 <div class="mb-10">
                     <h2 class="text-3xl font-bold text-slate-900 mb-2">Provider Registration</h2>
                     <p class="text-slate-600 font-medium">Create your account to start posting opportunities.</p>
+                    <p class="mt-2 text-sm text-slate-600"><span class="font-bold text-red-600" aria-hidden="true">*</span> Required information</p>
                 </div>
 
                 <?php if ($message): ?>
@@ -269,7 +293,7 @@ if ($user->isLoggedIn()) {
 
                     <!-- Provider Type Selection -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Provider Type</label>
+                        <label class="block text-sm font-bold text-slate-700">Provider Type <span class="text-red-600" aria-hidden="true">*</span></label>
                         <div class="space-y-2">
                             <label class="flex items-center gap-3 cursor-pointer">
                                 <input type="radio" name="provider_type" value="employer" <?php echo $providerType === 'employer' ? 'checked' : ''; ?> class="w-4 h-4 text-blue-900">
@@ -368,8 +392,8 @@ if ($user->isLoggedIn()) {
                     <!-- Proof of Legitimacy Document -->
                     <div class="space-y-2">
                         <label class="block text-sm font-bold text-slate-700">Proof of Legitimacy</label>
-                        <input type="file" name="provider_document" accept="application/pdf,image/png,image/jpeg" required class="w-full text-sm text-slate-900">
-                        <p class="text-xs text-slate-500">Upload a business permit, training certification, or other valid document (PDF, JPEG, PNG).</p>
+                        <input type="file" name="provider_document[]" accept="application/pdf,image/png,image/jpeg" multiple required class="w-full text-sm text-slate-900">
+                        <p class="text-xs text-slate-500">Upload one or more business permits, training certificates, or other valid proof documents (PDF, JPEG, PNG; up to 5MB each).</p>
                     </div>
 
                     <!-- Submit Button -->
@@ -390,6 +414,28 @@ if ($user->isLoggedIn()) {
     </main>
 
     <script>
+        const providerSignupForm = document.querySelector('form[enctype="multipart/form-data"]');
+        if (providerSignupForm) {
+            providerSignupForm.querySelectorAll('input[required], select[required], textarea[required]').forEach((field) => {
+                let label = field.id ? providerSignupForm.querySelector(`label[for="${field.id}"]`) : null;
+                if (!label) label = field.closest('label');
+                if (!label) {
+                    let parent = field.parentElement;
+                    while (parent && parent !== providerSignupForm && !label) {
+                        const previous = parent.previousElementSibling;
+                        if (previous && previous.tagName === 'LABEL') label = previous;
+                        parent = parent.parentElement;
+                    }
+                }
+                if (!label || label.querySelector('.required-indicator, span[aria-hidden="true"]')) return;
+                const indicator = document.createElement('span');
+                indicator.className = 'required-indicator ml-1 font-bold text-red-600';
+                indicator.setAttribute('aria-hidden', 'true');
+                indicator.textContent = '*';
+                label.appendChild(indicator);
+            });
+        }
+
         const providerTypeInputs = document.querySelectorAll('input[name="provider_type"]');
         const employerProfileFields = document.getElementById('employer-profile-fields');
         const trainingProfileFields = document.getElementById('training-profile-fields');

@@ -168,7 +168,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
 
                 $profileImageFile = !empty($_FILES['profile_image']['name']) ? $_FILES['profile_image'] : null;
                 $govtIdImageFile = !empty($_FILES['govt_id_image']['name']) ? $_FILES['govt_id_image'] : null;
-                $certificationFile = !empty($_FILES['certification_file']['name']) ? $_FILES['certification_file'] : null;
+                $certificationNames = $_FILES['certification_file']['name'] ?? [];
+                $hasCertificationFiles = is_array($certificationNames)
+                    ? count(array_filter($certificationNames, static fn($name) => is_string($name) && $name !== '')) > 0
+                    : (is_string($certificationNames) && $certificationNames !== '');
+                $certificationFile = $hasCertificationFiles ? $_FILES['certification_file'] : null;
 
                 $result = $osyProfile->update($profile['id'], $data, $profileImageFile, $govtIdImageFile, $certificationFile);
                 if ($result['success']) {

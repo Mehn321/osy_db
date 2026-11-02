@@ -288,12 +288,24 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php
                     $pendingProfileImage = !empty($p['image_path']) ? '../' . ltrim($p['image_path'], '/') : '';
                     $pendingGovtIdImage = !empty($p['govt_id_image']) ? 'youth-document.php?type=govt_id&profile_id=' . intval($p['id']) : '';
-                    $pendingCertDoc = !empty($p['identity_document_path']) ? 'youth-document.php?type=certification&profile_id=' . intval($p['id']) : '';
-                    $pendingDocs = array_filter([
+                    $pendingDocs = [
                         ['label' => 'Profile Photo', 'path' => $pendingProfileImage, 'isImage' => true],
-                        ['label' => 'Government ID', 'path' => $pendingGovtIdImage, 'isImage' => false],
-                        ['label' => 'Certification / Document', 'path' => $pendingCertDoc, 'isImage' => false],
-                    ], fn($doc) => !empty($doc['path']));
+                        ['label' => 'Government ID', 'path' => $pendingGovtIdImage, 'isImage' => !empty($p['govt_id_image']) && (bool) preg_match('/\.(jpe?g|png|gif)$/i', (string) $p['govt_id_image'])],
+                    ];
+                    if (!empty($p['identity_document_path'])) {
+                        $storedCertificationPaths = json_decode((string) $p['identity_document_path'], true);
+                        $certificationPaths = is_array($storedCertificationPaths)
+                            ? array_values(array_filter($storedCertificationPaths, static fn($path) => is_string($path) && $path !== ''))
+                            : [(string) $p['identity_document_path']];
+                        foreach ($certificationPaths as $index => $certificationPath) {
+                            $pendingDocs[] = [
+                                'label' => 'Certification / Document ' . ($index + 1),
+                                'path' => 'youth-document.php?type=certification&profile_id=' . intval($p['id']) . '&index=' . $index,
+                                'isImage' => (bool) preg_match('/\.(jpe?g|png|gif)$/i', $certificationPath),
+                            ];
+                        }
+                    }
+                    $pendingDocs = array_filter($pendingDocs, static fn($doc) => !empty($doc['path']));
                     ?>
                     <?php if (!empty($pendingDocs) || !empty($p['govt_id_type']) || !empty($p['govt_id_number'])): ?>
                         <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/30 border-t border-slate-100 dark:border-slate-700">
@@ -311,8 +323,8 @@ require_once __DIR__ . '/../includes/header.php';
                                     <?php foreach ($pendingDocs as $doc): ?>
                                         <div class="rounded-xl border border-slate-200 bg-white dark:bg-slate-800 p-3">
                                             <p class="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400"><?= htmlspecialchars($doc['label']) ?></p>
-                                            <?php if ($doc['isImage'] && preg_match('/\.(jpg|jpeg|png|gif|webp)$/i', $doc['path'])): ?>
-                                                <img src="<?= htmlspecialchars($doc['path']) ?>" alt="<?= htmlspecialchars($doc['label']) ?>" class="h-28 w-full rounded-lg object-cover border border-slate-200 dark:border-slate-700">
+                                            <?php if ($doc['isImage']): ?>
+                                                <img src="<?= htmlspecialchars($doc['path']) ?>" alt="<?= htmlspecialchars($doc['label']) ?>" data-approval-image role="button" tabindex="0" class="h-28 w-full cursor-zoom-in rounded-lg border border-slate-200 bg-white object-contain dark:border-slate-700">
                                             <?php else: ?>
                                                 <a href="<?= htmlspecialchars($doc['path']) ?>" target="_blank" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline">
                                                     <span class="material-symbols-outlined text-base">description</span>
@@ -509,4 +521,5 @@ require_once __DIR__ . '/../includes/header.php';
 @keyframes skeleton-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 </style>
 
+<script src="../assets/js/approval-image-viewer.js"></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
