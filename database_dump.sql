@@ -717,8 +717,10 @@ CREATE TABLE `users` (
   `id` int(11) NOT NULL,
   `username` varchar(50) NOT NULL,
   `email` varchar(100) NOT NULL,
+  `phone` varchar(20) DEFAULT NULL,
   `password` varchar(255) NOT NULL,
   `fullname` varchar(100) NOT NULL,
+  `image_path` varchar(255) DEFAULT NULL,
   `role` enum('admin','lydo','sk_chairman','youth','employer','training_provider') DEFAULT 'lydo',
   `is_active` tinyint(1) DEFAULT 1,
   `status` enum('Active','Pending','Declined','Suspended','Action Required') DEFAULT 'Active',
@@ -731,6 +733,29 @@ CREATE TABLE `users` (
   `last_login` datetime DEFAULT NULL,
   `created_at` datetime DEFAULT current_timestamp(),
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `user_role_profiles` (
+  `user_id` int(11) NOT NULL,
+  `role` varchar(32) NOT NULL,
+  `job_title` varchar(150) DEFAULT NULL,
+  `department` varchar(150) DEFAULT NULL,
+  `office_location` varchar(255) DEFAULT NULL,
+  `bio` text DEFAULT NULL,
+  `official_position` varchar(150) DEFAULT NULL,
+  `term_start` date DEFAULT NULL,
+  `term_end` date DEFAULT NULL,
+  `office_contact` varchar(50) DEFAULT NULL,
+  `organization_name` varchar(180) DEFAULT NULL,
+  `industry` varchar(120) DEFAULT NULL,
+  `organization_address` varchar(255) DEFAULT NULL,
+  `website` varchar(255) DEFAULT NULL,
+  `hiring_focus` text DEFAULT NULL,
+  `accreditation` varchar(180) DEFAULT NULL,
+  `training_specializations` text DEFAULT NULL,
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`user_id`),
+  KEY `idx_user_role_profiles_role` (`role`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --

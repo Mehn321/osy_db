@@ -174,8 +174,7 @@ try {
         `training_specializations` text DEFAULT NULL,
         `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (`user_id`),
-        KEY `idx_user_role_profiles_role` (`role`),
-        CONSTRAINT `fk_user_role_profiles_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+        KEY `idx_user_role_profiles_role` (`role`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     if (!in_array('updated_at', $existingUserCols)) {

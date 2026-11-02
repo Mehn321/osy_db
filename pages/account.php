@@ -10,6 +10,14 @@ if (!$user->isLoggedIn()) {
 $supportedRoles = ['admin', 'lydo', 'sk_chairman', 'employer', 'training_provider'];
 requireRole($supportedRoles);
 
+try {
+    $user->ensureAccountProfileSchema();
+} catch (Exception $e) {
+    error_log('Account profile schema unavailable: ' . $e->getMessage());
+    http_response_code(503);
+    exit('Account profiles are temporarily unavailable. Please contact support.');
+}
+
 $userId = (int) ($_SESSION['user_id'] ?? 0);
 $account = $database->fetchOne(
     'SELECT u.username, u.email, u.fullname, u.phone, u.role, u.barangay, u.image_path,

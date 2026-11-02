@@ -728,6 +728,73 @@ class User
     }
 
     /**
+     * Ensure the schema required by non-youth account profiles is available.
+     */
+    public function ensureAccountProfileSchema(): void
+    {
+        $userColumns = array_column($this->db->fetchAll("SHOW COLUMNS FROM `users`"), 'Field');
+        if (!in_array('phone', $userColumns, true)) {
+            $this->db->execute("ALTER TABLE `users` ADD COLUMN `phone` varchar(20) DEFAULT NULL AFTER `email`");
+        }
+        if (!in_array('image_path', $userColumns, true)) {
+            $this->db->execute("ALTER TABLE `users` ADD COLUMN `image_path` varchar(255) DEFAULT NULL");
+        }
+
+        $roleProfileTable = $this->db->fetchOne("SHOW TABLES LIKE 'user_role_profiles'");
+        if ($roleProfileTable) {
+            $profileColumns = array_column($this->db->fetchAll("SHOW COLUMNS FROM `user_role_profiles`"), 'Field');
+            $missingColumnDefinitions = [
+                'role' => "varchar(32) NOT NULL DEFAULT ''",
+                'job_title' => 'varchar(150) DEFAULT NULL',
+                'department' => 'varchar(150) DEFAULT NULL',
+                'office_location' => 'varchar(255) DEFAULT NULL',
+                'bio' => 'text DEFAULT NULL',
+                'official_position' => 'varchar(150) DEFAULT NULL',
+                'term_start' => 'date DEFAULT NULL',
+                'term_end' => 'date DEFAULT NULL',
+                'office_contact' => 'varchar(50) DEFAULT NULL',
+                'organization_name' => 'varchar(180) DEFAULT NULL',
+                'industry' => 'varchar(120) DEFAULT NULL',
+                'organization_address' => 'varchar(255) DEFAULT NULL',
+                'website' => 'varchar(255) DEFAULT NULL',
+                'hiring_focus' => 'text DEFAULT NULL',
+                'accreditation' => 'varchar(180) DEFAULT NULL',
+                'training_specializations' => 'text DEFAULT NULL',
+                'updated_at' => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP',
+            ];
+            foreach ($missingColumnDefinitions as $column => $definition) {
+                if (!in_array($column, $profileColumns, true)) {
+                    $this->db->execute("ALTER TABLE `user_role_profiles` ADD COLUMN `{$column}` {$definition}");
+                }
+            }
+            return;
+        }
+
+        $this->db->execute("CREATE TABLE IF NOT EXISTS `user_role_profiles` (
+            `user_id` int(11) NOT NULL,
+            `role` varchar(32) NOT NULL,
+            `job_title` varchar(150) DEFAULT NULL,
+            `department` varchar(150) DEFAULT NULL,
+            `office_location` varchar(255) DEFAULT NULL,
+            `bio` text DEFAULT NULL,
+            `official_position` varchar(150) DEFAULT NULL,
+            `term_start` date DEFAULT NULL,
+            `term_end` date DEFAULT NULL,
+            `office_contact` varchar(50) DEFAULT NULL,
+            `organization_name` varchar(180) DEFAULT NULL,
+            `industry` varchar(120) DEFAULT NULL,
+            `organization_address` varchar(255) DEFAULT NULL,
+            `website` varchar(255) DEFAULT NULL,
+            `hiring_focus` text DEFAULT NULL,
+            `accreditation` varchar(180) DEFAULT NULL,
+            `training_specializations` text DEFAULT NULL,
+            `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (`user_id`),
+            KEY `idx_user_role_profiles_role` (`role`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    }
+
+    /**
      * Upload and update user profile image
      */
     public function updateProfileImage(int $user_id, array $file): array
