@@ -54,7 +54,10 @@ try {
                 $postings = array_values(array_filter($postings, fn($o) => $o['type'] === 'Job Opening'));
             }
             if (!empty($filters['type']) && $filters['type'] !== 'All') {
-                $postings = array_values(array_filter($postings, fn($o) => $o['type'] === $filters['type']));
+                $searchType = strtolower(trim($filters['type']));
+                $postings = array_values(array_filter($postings, fn($o) =>
+                    strpos(strtolower($o['type'] ?? ''), $searchType) !== false
+                ));
             }
             if (!empty($filters['status']) && $filters['status'] !== 'All') {
                 $postings = array_values(array_filter($postings, fn($o) => $o['status'] === $filters['status']));

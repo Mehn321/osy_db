@@ -323,6 +323,11 @@ try {
             $conn->query($sql);
         }
     }
+    $opportunityTypeColumn = $database->fetchOne("SHOW COLUMNS FROM `opportunities` LIKE 'type'");
+    $opportunityColType = (string) ($opportunityTypeColumn['Type'] ?? '');
+    if ($opportunityTypeColumn && stripos($opportunityColType, 'enum') !== false) {
+        $conn->query("ALTER TABLE `opportunities` MODIFY COLUMN `type` VARCHAR(100) NOT NULL");
+    }
     $opportunityStatusColumn = $database->fetchOne("SHOW COLUMNS FROM `opportunities` LIKE 'status'");
     $opportunityStatusType = (string) ($opportunityStatusColumn['Type'] ?? '');
     if (

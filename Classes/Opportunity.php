@@ -81,16 +81,16 @@ class Opportunity
         $query = "SELECT o.*, u.fullname as provider_name, u.provider_type as provider_type FROM {$this->table} o LEFT JOIN users u ON o.created_by = u.id WHERE 1=1";
         $params = [];
         $types = '';
-        if (isset($filters['type']) && $filters['type'] != 'All') {
-            $query .= " AND type = ?";
-            $params[] = $filters['type'];
+        if (isset($filters['type']) && $filters['type'] !== '' && $filters['type'] !== 'All') {
+            $query .= " AND type LIKE ?";
+            $params[] = '%' . $filters['type'] . '%';
             $types .= 's';
         }
         if (isset($filters['category'])) {
             if ($filters['category'] === 'jobs') {
                 $query .= " AND type = 'Job Opening'";
             } elseif ($filters['category'] === 'training') {
-                $query .= " AND type IN ('Vocational Training', 'Scholarship')";
+                $query .= " AND type != 'Job Opening'";
             }
         }
         if (isset($filters['status']) && $filters['status'] != 'All') {
@@ -244,15 +244,23 @@ class Opportunity
     private function assertRoleCanManageOpportunityType(string $type): void
     {
         $role = $_SESSION['role'] ?? null;
-        $allowedTypes = [
-            'lydo' => ['Job Opening', 'Vocational Training', 'Scholarship'],
-            'employer' => ['Job Opening'],
-            'training_provider' => ['Vocational Training', 'Scholarship'],
-        ];
-
-        if (!isset($allowedTypes[$role]) || !in_array($type, $allowedTypes[$role], true)) {
-            throw new Exception('Your account type is not permitted to manage this opportunity type.');
+        if ($role === 'lydo') {
+            return;
         }
+        if ($role === 'employer') {
+            if ($type !== 'Job Opening') {
+                throw new Exception('Your account type is not permitted to manage this opportunity type.');
+            }
+            return;
+        }
+        if ($role === 'training_provider') {
+            if ($type === 'Job Opening') {
+                throw new Exception('Your account type is not permitted to manage this opportunity type.');
+            }
+            return;
+        }
+
+        throw new Exception('Your account type is not permitted to manage this opportunity type.');
     }
 
     /**

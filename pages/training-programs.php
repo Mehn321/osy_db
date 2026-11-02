@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = 'Training opportunity not found.';
             } elseif ($_SESSION['role'] !== 'lydo' && (int) $opp['provider_id'] !== (int) $_SESSION['user_id']) {
                 $message = 'You can only send broadcasts for your own training programs.';
-            } elseif (!in_array($opp['type'], ['Vocational Training', 'Scholarship'], true)) {
+            } elseif ($opp['type'] === 'Job Opening') {
                 $message = 'Broadcasts can only be sent for training programs or scholarships.';
             } else {
                 $message_text = $_POST['custom_message'];
@@ -173,7 +173,7 @@ if ($_SESSION['role'] === 'lydo') {
     $opportunities = $opportunity->getAll($filters);
 } else {
     $opportunities = array_filter($opportunity->getByProvider($_SESSION['user_id']), function ($opp) use ($filters) {
-        if ($opp['type'] !== 'Vocational Training' && $opp['type'] !== 'Scholarship') {
+        if ($opp['type'] === 'Job Opening') {
             return false;
         }
         if ($filters['type'] !== 'All' && $opp['type'] !== $filters['type']) {
@@ -237,12 +237,12 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Type</label>
-            <select id="train_type" data-target=".train-card" data-filter-type="exact" data-filter-attr="type"
-                class="client-filter w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all">
-                <option value="All">All Types</option>
-                <option value="Vocational Training">Vocational Training</option>
-                <option value="Scholarship">Scholarship</option>
-            </select>
+            <input type="text" id="train_type" placeholder="All Types" list="train_types_list"
+                class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all" />
+            <datalist id="train_types_list">
+                <option value="Vocational Training">
+                <option value="Scholarship">
+            </datalist>
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Status</label>
@@ -297,12 +297,12 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <div>
                     <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
-                    <select name="type" id="opp_type" required
+                    <input type="text" name="type" id="opp_type" required placeholder="e.g., Vocational Training, Scholarship, Technical Skills..." list="form_train_types"
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                        <option value="">Select Type</option>
-                        <option value="Vocational Training">Vocational Training</option>
-                        <option value="Scholarship">Scholarship</option>
-                    </select>
+                    <datalist id="form_train_types">
+                        <option value="Vocational Training">
+                        <option value="Scholarship">
+                    </datalist>
                 </div>
 
                 <div>
@@ -546,13 +546,16 @@ require_once __DIR__ . '/../includes/header.php';
     (function() {
         loadProgs();
         
+        let debounce;
         var searchEl = document.getElementById('train_search');
         if (searchEl) {
-            let debounce;
             searchEl.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(loadProgs, 400); });
         }
         var typeEl = document.getElementById('train_type');
-        if (typeEl) typeEl.addEventListener('change', loadProgs);
+        if (typeEl) {
+            typeEl.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(loadProgs, 400); });
+            typeEl.addEventListener('change', loadProgs);
+        }
         var statusEl = document.getElementById('train_status');
         if (statusEl) statusEl.addEventListener('change', loadProgs);
         
