@@ -644,12 +644,18 @@ require_once __DIR__ . '/../includes/header.php';
         
 
         function deleteOpportunity(id) {
+            const modal = document.getElementById('deleteModal');
+            if (!modal.classList.contains('hidden')) {
+                return;
+            }
+
             document.getElementById('deleteOpportunityId').value = id;
-            document.getElementById('deleteModal').classList.remove('hidden');
+            modal.classList.remove('hidden');
         }
 
         function closeDeleteModal() {
             document.getElementById('deleteModal').classList.add('hidden');
+            document.getElementById('deleteOpportunityId').value = '';
         }
 
     </script>
