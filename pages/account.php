@@ -84,9 +84,13 @@ $roleFields = $roleFieldDefinitions[$role];
 $hasSubmittedProfile = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile']);
 if (in_array($role, ['employer', 'training_provider'], true)
     && $account['role_profile_user_id'] === null
-    && !$hasSubmittedProfile
-    && empty($account['organization_address'])) {
-    $account['organization_address'] = $account['barangay'] ?? '';
+    && !$hasSubmittedProfile) {
+    if (empty($account['organization_name'])) {
+        $account['organization_name'] = $account['fullname'] ?? '';
+    }
+    if (empty($account['organization_address'])) {
+        $account['organization_address'] = $account['barangay'] ?? '';
+    }
 }
 
 $message = '';
@@ -196,27 +200,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="max-w-4xl mx-auto">
-    <div class="mb-8">
-        <p class="text-xs font-bold uppercase tracking-widest text-blue-700 dark:text-blue-400 mb-2">Account</p>
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
-                <h1 class="text-3xl font-extrabold text-slate-900 dark:text-white"><?php echo $isEditing ? 'Edit Profile' : 'My Profile'; ?></h1>
-                <p class="text-slate-600 dark:text-slate-400 mt-2"><?php echo $isEditing ? 'Update your contact information and role-specific details.' : 'Review your account and role-specific information.'; ?></p>
+<div class="mx-auto max-w-5xl">
+    <section class="relative isolate mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-800 p-6 text-white shadow-xl shadow-blue-950/15 sm:p-8">
+        <div class="pointer-events-none absolute -right-10 -top-24 h-64 w-64 rounded-full bg-cyan-300/15 blur-3xl"></div>
+        <div class="relative flex flex-wrap items-center gap-5">
+            <div class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/25 bg-white/10 shadow-lg">
+                <?php if (!empty($account['image_path'])): ?>
+                    <img src="../<?php echo htmlspecialchars(ltrim($account['image_path'], '/')); ?>" alt="Profile photo" class="h-full w-full object-cover">
+                <?php else: ?>
+                    <span class="material-symbols-outlined text-5xl text-white/90">account_circle</span>
+                <?php endif; ?>
+            </div>
+            <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold uppercase tracking-[0.2em] text-blue-200"><?php echo htmlspecialchars($roleLabels[$role]); ?> account</p>
+                <h1 class="mt-1 break-words text-2xl font-extrabold tracking-tight sm:text-3xl"><?php echo htmlspecialchars($account['fullname'] ?? 'My Profile'); ?></h1>
+                <p class="mt-1 text-sm text-blue-100"><?php echo $isEditing ? 'Update your contact information and role-specific details.' : 'Your contact information and role-specific profile.'; ?></p>
             </div>
             <?php if ($isEditing): ?>
-                <a href="account.php" class="inline-flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-slate-700 px-5 py-3 font-bold text-slate-800 dark:text-white">
+                <a href="account.php" class="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-bold text-white transition hover:bg-white/20">
                     <span class="material-symbols-outlined text-base">arrow_back</span>
                     Back to profile
                 </a>
             <?php else: ?>
-                <a href="account.php?edit=1" class="inline-flex items-center gap-2 rounded-xl bg-blue-900 px-5 py-3 font-bold text-white hover:bg-blue-800">
+                <a href="account.php?edit=1" class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-blue-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-50">
                     <span class="material-symbols-outlined text-base">edit</span>
                     Edit Profile
                 </a>
             <?php endif; ?>
         </div>
-    </div>
+    </section>
 
     <?php if ($message): ?>
         <div class="mb-6 p-4 rounded-xl <?php echo $messageType === 'success' ? 'bg-green-50 border border-green-200 text-green-800' : 'bg-red-50 border border-red-200 text-red-800'; ?>">
@@ -225,20 +237,15 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 
     <?php if (!$isEditing): ?>
-        <div class="grid gap-6 lg:grid-cols-[220px_1fr]">
-            <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm text-center">
-                <?php if (!empty($account['image_path'])): ?>
-                    <img src="../<?php echo htmlspecialchars(ltrim($account['image_path'], '/')); ?>" alt="Profile photo" class="mx-auto h-32 w-32 rounded-full object-cover">
-                <?php else: ?>
-                    <div class="mx-auto flex h-32 w-32 items-center justify-center rounded-full bg-blue-100 text-blue-900 dark:bg-blue-900 dark:text-blue-200">
-                        <span class="material-symbols-outlined text-6xl">account_circle</span>
+        <div class="grid gap-6">
+            <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-8">
+                <div class="mb-6 flex items-center gap-3">
+                    <span class="material-symbols-outlined flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-900 dark:bg-blue-900/30 dark:text-blue-300">contact_page</span>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Contact and Account Details</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Your account identity and preferred contact information.</p>
                     </div>
-                <?php endif; ?>
-                <p class="mt-4 font-bold text-slate-900 dark:text-white"><?php echo htmlspecialchars($roleLabels[$role]); ?></p>
-            </section>
-
-            <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-5">Contact and Account Details</h2>
+                </div>
                 <dl class="grid gap-4 sm:grid-cols-2">
                     <?php foreach ([
                         'Full name' => $account['fullname'] ?? '',
@@ -260,7 +267,13 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
                 </dl>
 
-                <h2 class="mt-8 text-lg font-bold text-slate-900 dark:text-white mb-5"><?php echo htmlspecialchars($roleLabels[$role]); ?> Details</h2>
+                <div class="mb-5 mt-8 flex items-center gap-3">
+                    <span class="material-symbols-outlined flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300">badge</span>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white"><?php echo htmlspecialchars($roleLabels[$role]); ?> Details</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Details tailored to your role in the portal.</p>
+                    </div>
+                </div>
                 <dl class="grid gap-4 sm:grid-cols-2">
                     <?php foreach ($roleFields as $field): ?>
                         <?php
@@ -269,7 +282,7 @@ require_once __DIR__ . '/../includes/header.php';
                             $value = date('F j, Y', strtotime($value));
                         }
                         ?>
-                        <div class="<?php echo $field['type'] === 'textarea' ? 'sm:col-span-2' : ''; ?>">
+                        <div class="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-900/40 <?php echo $field['type'] === 'textarea' ? 'sm:col-span-2' : ''; ?>">
                             <dt class="text-xs font-bold uppercase tracking-wide text-slate-500"><?php echo htmlspecialchars($field['label']); ?></dt>
                             <dd class="mt-1 break-words whitespace-pre-line font-semibold text-slate-900 dark:text-white"><?php echo htmlspecialchars($value !== '' ? $value : 'Not provided'); ?></dd>
                         </div>
@@ -279,11 +292,30 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     <?php else: ?>
         <div class="space-y-6">
-            <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-5">Profile Photo</h2>
+            <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-8">
+                <div class="mb-6 flex items-center gap-3">
+                    <span class="material-symbols-outlined flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-50 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300">photo_camera</span>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Profile Photo</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">This photo also appears beside your name in the top navigation.</p>
+                    </div>
+                </div>
                 <form method="POST" enctype="multipart/form-data" class="flex flex-wrap items-end gap-4">
                     <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
                     <input type="hidden" name="update_photo" value="1">
+                    <div class="flex w-full items-center gap-4 rounded-2xl bg-slate-50 p-4 dark:bg-slate-900/50 sm:w-auto">
+                        <div id="profile-photo-preview" class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+                            <?php if (!empty($account['image_path'])): ?>
+                                <img src="../<?php echo htmlspecialchars(ltrim($account['image_path'], '/')); ?>" alt="Current profile photo" class="h-full w-full object-cover">
+                            <?php else: ?>
+                                <span class="material-symbols-outlined text-4xl text-slate-400">account_circle</span>
+                            <?php endif; ?>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-slate-900 dark:text-white">Current photo</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Choose a new photo to preview it here.</p>
+                        </div>
+                    </div>
                     <div class="min-w-[220px] flex-1">
                         <label for="profile_image" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Choose a photo (JPG, PNG, GIF, or WEBP; up to 5 MB)</label>
                         <input id="profile_image" name="profile_image" type="file" accept=".jpg,.jpeg,.png,.gif,.webp" required class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
@@ -293,8 +325,14 @@ require_once __DIR__ . '/../includes/header.php';
             </section>
 
             <div class="grid gap-6 lg:grid-cols-2">
-                <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-                    <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-5">Contact and Role Details</h2>
+                <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-8">
+                    <div class="mb-6 flex items-center gap-3">
+                        <span class="material-symbols-outlined flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-900 dark:bg-blue-900/30 dark:text-blue-300">edit_note</span>
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Contact and Role Details</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Keep your information current.</p>
+                        </div>
+                    </div>
                     <form method="POST" class="space-y-4">
                         <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
                         <input type="hidden" name="update_profile" value="1">
@@ -340,8 +378,14 @@ require_once __DIR__ . '/../includes/header.php';
                     </form>
                 </section>
 
-                <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-                    <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-5">Change Password</h2>
+                <section class="h-fit rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-8">
+                    <div class="mb-6 flex items-center gap-3">
+                        <span class="material-symbols-outlined flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">lock</span>
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Change Password</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Protect your account with a strong password.</p>
+                        </div>
+                    </div>
                     <form method="POST" class="space-y-4">
                         <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
                         <input type="hidden" name="change_password" value="1">
@@ -364,5 +408,24 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     <?php endif; ?>
 </div>
+
+<script>
+    const profilePhotoInput = document.getElementById('profile_image');
+    const profilePhotoPreview = document.getElementById('profile-photo-preview');
+    if (profilePhotoInput && profilePhotoPreview) {
+        profilePhotoInput.addEventListener('change', () => {
+            const file = profilePhotoInput.files && profilePhotoInput.files[0];
+            if (!file || !file.type.startsWith('image/')) return;
+            const previewUrl = URL.createObjectURL(file);
+            profilePhotoPreview.replaceChildren();
+            const previewImage = document.createElement('img');
+            previewImage.src = previewUrl;
+            previewImage.alt = 'Selected profile photo preview';
+            previewImage.className = 'h-full w-full object-cover';
+            previewImage.onload = () => URL.revokeObjectURL(previewUrl);
+            profilePhotoPreview.appendChild(previewImage);
+        });
+    }
+</script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

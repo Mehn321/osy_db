@@ -100,6 +100,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
             $email = trim($_POST['email']);
             $fullname = trim($_POST['fullname']);
             $barangay = trim($_POST['barangay']);
+            $officialPosition = trim((string) ($_POST['official_position'] ?? ''));
+            $termStart = trim((string) ($_POST['term_start'] ?? ''));
+            $termEnd = trim((string) ($_POST['term_end'] ?? ''));
+            $officeContact = trim((string) ($_POST['office_contact'] ?? ''));
+
+            foreach (['Term start' => $termStart, 'Term end' => $termEnd] as $label => $termDate) {
+                if ($termDate === '') {
+                    continue;
+                }
+                $date = DateTimeImmutable::createFromFormat('!Y-m-d', $termDate);
+                $dateErrors = DateTimeImmutable::getLastErrors();
+                if (!$date
+                    || $date->format('Y-m-d') !== $termDate
+                    || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))) {
+                    throw new Exception("Enter a valid {$label} date.");
+                }
+            }
+            if (strlen($officialPosition) > 150 || strlen($officeContact) > 50) {
+                throw new Exception('Position or office contact exceeds the allowed length.');
+            }
+            if ($termStart !== '' && $termEnd !== '' && $termStart > $termEnd) {
+                throw new Exception('The term end date must be on or after the term start date.');
+            }
 
             // CHECK: Prevent duplicate SK Chairman per barangay
             $existingChairman = $database->fetchOne(
@@ -111,6 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
                 throw new Exception("A SK Chairman is already assigned to Barangay " . htmlspecialchars($barangay) . ". Please deactivate or delete the existing chairman first.");
             }
 
+            $userModel->ensureAccountProfileSchema();
             $result = $userModel->createUser([
                 'username' => $username,
                 'email' => $email,
@@ -119,7 +143,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
                 'status' => 'Active',
                 'barangay' => $barangay,
                 'temp_password_required' => 1,
-                'created_by' => $_SESSION['user_id']
+                'created_by' => $_SESSION['user_id'],
+                'role_profile' => [
+                    'official_position' => $officialPosition,
+                    'term_start' => $termStart,
+                    'term_end' => $termEnd,
+                    'office_contact' => $officeContact,
+                ],
             ]);
 
             if ($result['success']) {
@@ -247,6 +277,24 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
                             <option value="<?php echo htmlspecialchars($barangay); ?>"><?php echo htmlspecialchars($barangay); ?></option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+                <div>
+                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Official Position</label>
+                    <input name="official_position" maxlength="150" class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="e.g. SK Chairperson">
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Term Start</label>
+                        <input type="date" name="term_start" class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Term End</label>
+                        <input type="date" name="term_end" class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">SK Office Contact</label>
+                    <input type="tel" name="office_contact" maxlength="50" class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="Optional office phone number">
                 </div>
                 <button type="submit" class="inline-flex items-center justify-center rounded-2xl bg-blue-900 text-white py-3 px-6 text-sm font-semibold hover:bg-blue-800 transition">Create SK Chairman</button>
             </form>

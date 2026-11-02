@@ -15,6 +15,13 @@ $username = '';
 $email = '';
 $phone = '';
 $address = '';
+$providerProfile = [
+    'industry' => '',
+    'website' => '',
+    'hiring_focus' => '',
+    'accreditation' => '',
+    'training_specializations' => '',
+];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider'])) {
 
@@ -25,6 +32,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
     $email = trim($_POST['email'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
     $address = trim($_POST['address'] ?? '');
+    foreach ($providerProfile as $field => $default) {
+        $providerProfile[$field] = trim((string) ($_POST[$field] ?? $default));
+    }
 
     // Prevent duplicate submissions using server-side form nonce
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
@@ -36,6 +46,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
             if (!in_array($providerType, ['employer', 'training_provider'], true)) {
                 throw new Exception('Please select a valid provider type.');
             }
+            $profileFieldLimits = [
+                'industry' => 120,
+                'website' => 255,
+                'hiring_focus' => 1000,
+                'accreditation' => 180,
+                'training_specializations' => 1000,
+            ];
+            foreach ($profileFieldLimits as $field => $limit) {
+                $length = function_exists('mb_strlen') ? mb_strlen($providerProfile[$field], 'UTF-8') : strlen($providerProfile[$field]);
+                if ($length > $limit) {
+                    throw new Exception(ucfirst(str_replace('_', ' ', $field)) . " must be no more than {$limit} characters.");
+                }
+            }
+            if ($providerProfile['website'] !== '') {
+                $websiteScheme = strtolower((string) parse_url($providerProfile['website'], PHP_URL_SCHEME));
+                if (!filter_var($providerProfile['website'], FILTER_VALIDATE_URL) || !in_array($websiteScheme, ['http', 'https'], true)) {
+                    throw new Exception('Enter a valid website address beginning with http:// or https://.');
+                }
+            }
+            $userModel->ensureAccountProfileSchema();
             // Validate password fields
             $password = $_POST['password'] ?? '';
             $confirmPassword = $_POST['confirm_password'] ?? '';
@@ -103,7 +133,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
                 'role' => $providerType,
                 'barangay' => $address,
                 'provider_type' => $providerType,
-                'provider_document_path' => $documentPath
+                'provider_document_path' => $documentPath,
+                'role_profile' => $providerType === 'employer'
+                    ? [
+                        'organization_name' => $fullname,
+                        'industry' => $providerProfile['industry'],
+                        'organization_address' => $address,
+                        'website' => $providerProfile['website'],
+                        'hiring_focus' => $providerProfile['hiring_focus'],
+                    ]
+                    : [
+                        'organization_name' => $fullname,
+                        'accreditation' => $providerProfile['accreditation'],
+                        'organization_address' => $address,
+                        'website' => $providerProfile['website'],
+                        'training_specializations' => $providerProfile['training_specializations'],
+                    ],
             ];
 
             $result = $userModel->createUser($data);
@@ -289,6 +334,37 @@ if ($user->isLoggedIn()) {
                         <input type="text" name="address" value="<?php echo htmlspecialchars($address); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Enter your address">
                     </div>
 
+                    <div class="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                        <div>
+                            <h3 class="font-bold text-slate-900">Organization Profile</h3>
+                            <p class="mt-1 text-xs text-slate-600">These details will be added to your profile. You can update them later.</p>
+                        </div>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-bold text-slate-700">Website (optional)</label>
+                            <input type="url" name="website" maxlength="255" value="<?php echo htmlspecialchars($providerProfile['website']); ?>" class="w-full rounded-xl border-0 bg-white px-4 py-3 text-sm text-slate-900 focus:ring-2 focus:ring-blue-900" placeholder="https://example.com">
+                        </div>
+                        <div id="employer-profile-fields" class="<?php echo $providerType === 'employer' ? 'space-y-4' : 'hidden space-y-4'; ?>">
+                            <div class="space-y-2">
+                                <label class="block text-sm font-bold text-slate-700">Industry (optional)</label>
+                                <input type="text" name="industry" maxlength="120" value="<?php echo htmlspecialchars($providerProfile['industry']); ?>" class="w-full rounded-xl border-0 bg-white px-4 py-3 text-sm text-slate-900 focus:ring-2 focus:ring-blue-900" placeholder="e.g. Retail, Agriculture, Hospitality">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="block text-sm font-bold text-slate-700">Roles or skills you hire for (optional)</label>
+                                <textarea name="hiring_focus" maxlength="1000" rows="3" class="w-full rounded-xl border-0 bg-white px-4 py-3 text-sm text-slate-900 focus:ring-2 focus:ring-blue-900" placeholder="Describe the roles or skills your organization hires for"><?php echo htmlspecialchars($providerProfile['hiring_focus']); ?></textarea>
+                            </div>
+                        </div>
+                        <div id="training-profile-fields" class="<?php echo $providerType === 'training_provider' ? 'space-y-4' : 'hidden space-y-4'; ?>">
+                            <div class="space-y-2">
+                                <label class="block text-sm font-bold text-slate-700">Accreditation or provider category (optional)</label>
+                                <input type="text" name="accreditation" maxlength="180" value="<?php echo htmlspecialchars($providerProfile['accreditation']); ?>" class="w-full rounded-xl border-0 bg-white px-4 py-3 text-sm text-slate-900 focus:ring-2 focus:ring-blue-900" placeholder="e.g. TESDA-accredited training center">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="block text-sm font-bold text-slate-700">Training specializations (optional)</label>
+                                <textarea name="training_specializations" maxlength="1000" rows="3" class="w-full rounded-xl border-0 bg-white px-4 py-3 text-sm text-slate-900 focus:ring-2 focus:ring-blue-900" placeholder="List your main training areas"><?php echo htmlspecialchars($providerProfile['training_specializations']); ?></textarea>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Proof of Legitimacy Document -->
                     <div class="space-y-2">
                         <label class="block text-sm font-bold text-slate-700">Proof of Legitimacy</label>
@@ -314,6 +390,16 @@ if ($user->isLoggedIn()) {
     </main>
 
     <script>
+        const providerTypeInputs = document.querySelectorAll('input[name="provider_type"]');
+        const employerProfileFields = document.getElementById('employer-profile-fields');
+        const trainingProfileFields = document.getElementById('training-profile-fields');
+        const updateProviderProfileFields = () => {
+            const selectedType = document.querySelector('input[name="provider_type"]:checked')?.value;
+            employerProfileFields.classList.toggle('hidden', selectedType !== 'employer');
+            trainingProfileFields.classList.toggle('hidden', selectedType !== 'training_provider');
+        };
+        providerTypeInputs.forEach((input) => input.addEventListener('change', updateProviderProfileFields));
+
         // Auto-generate username from fullname
         document.querySelector('input[name="fullname"]').addEventListener('input', function() {
             const fullname = this.value;

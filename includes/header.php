@@ -195,7 +195,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
         // Get dynamic user notification count
         $notifCount = 0;
         $messageCount = 0;
-        $headerProfileImage = '';
+        $headerProfileImage = (string) ($_SESSION['image_path'] ?? '');
         try {
             if (isset($_SESSION['user_id'])) {
                 $uid = (int) $_SESSION['user_id'];
@@ -215,7 +215,10 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         'i'
                     );
                 }
-                $headerProfileImage = (string) ($profileImage['image_path'] ?? '');
+                if (!empty($profileImage['image_path'])) {
+                    $headerProfileImage = (string) $profileImage['image_path'];
+                    $_SESSION['image_path'] = $headerProfileImage;
+                }
             }
 
             $messageCount = (int) (function () use ($database) {
@@ -416,6 +419,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         <p class="font-semibold text-slate-900 dark:text-white"><?php echo htmlspecialchars($_SESSION['fullname'] ?? 'User'); ?></p>
                         <p class="text-xs text-slate-500 dark:text-slate-400"><?php
                                                                                 $roleLabels = [
+                                                                                    'admin'             => 'Administrator',
                                                                                     'lydo'              => 'LYDO / Administrator',
                                                                                     'sk_chairman'       => 'SK Chairman',
                                                                                     'employer'          => 'Employer',

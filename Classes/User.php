@@ -1030,6 +1030,13 @@ class User
                 $createdId = $this->db->lastInsertId();
                 $this->rememberPassword((int) $createdId, $hashedPassword);
 
+                if (isset($data['role_profile']) && is_array($data['role_profile'])) {
+                    $profileResult = $this->updateRoleProfile((int) $createdId, $role, $data['role_profile']);
+                    if (!$profileResult['success']) {
+                        throw new Exception($profileResult['message']);
+                    }
+                }
+
                 $this->db->commit();
             } catch (Exception $inner) {
                 $this->db->rollback();
