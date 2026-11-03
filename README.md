@@ -265,6 +265,27 @@ For issues or questions, please contact the development team.
 
 ---
 
+## Local Philippine Demo Data
+
+`seed_demo_data.php` provides repeatable, synthetic data using fictional people and organizations, Philippine pesos, and Panaon barangay names. It covers LYDO, SK Chairman, youth (OSY and Regular), employer, and training-provider accounts; pending provider review; job, training, and scholarship listings; matches and applications; notifications, templates, and in-app LYDO/youth messages.
+
+Preview the seed plan without inserting demo records:
+
+```powershell
+php .\seed_demo_data.php
+```
+
+To apply it, use a local/development database only. Set the database-confirmation variable to the exact database name from your local configuration, and choose a unique demo password that is at least 12 characters with uppercase and lowercase letters, a number, and a symbol:
+
+```powershell
+$env:DEMO_SEED_CONFIRM_DATABASE = "<your-local-database-name>"
+$env:DEMO_SEED_PASSWORD = "<your-local-demo-password>"
+php .\seed_demo_data.php --apply
+Remove-Item Env:\DEMO_SEED_CONFIRM_DATABASE, Env:\DEMO_SEED_PASSWORD
+```
+
+The script is CLI-only, requires explicit database confirmation to write, and can be rerun to refresh its `demo_` accounts and related records. Demo accounts use reserved `.test` email addresses and share the password supplied in `DEMO_SEED_PASSWORD`. The pending employer remains pending, no real provider documents are supplied, and the seeder does not send email, SMS, push notifications, or AI requests. Use the existing signup pages separately when testing contact verification.
+
 **Created**: April 2024  
 **Version**: 1.0  
 **License**: MIT

@@ -1,174 +1,204 @@
-%% Standalone Mermaid ER diagram: Youth And Users
-%% Portrait layout. A, B, and C are grouped cross-file connectors.
-%% Cross-file connectors are grouped last to keep the portrait layout compact.
+%% ==============================================================================
+%% Mermaid ER Diagram - Part 1: Youth Profiling & User Accounts (Normalized)
+%% ==============================================================================
+%% No fourth column (comments removed for clean 3-column table display).
+%% Entities ordered hierarchically; no self-referencing loop connections.
 erDiagram
-    direction LR
+    direction TB
 
-    %% TABLES IN THIS SECTION
+    %% -------------------------------------------------------------------------
+    %% 1. GEOGRAPHIC & USER MANAGEMENT CLUSTER
+    %% -------------------------------------------------------------------------
     barangays {
-        int id "PK"
-        varchar name "NOT NULL"
-        boolean is_active "NOT NULL"
+        int id PK
+        varchar name UK
+        boolean is_active
         datetime created_at
     }
 
-
-
-
-    profile_types {
-        int id "PK"
-        varchar name "NOT NULL"
-    }
-    genders {
-        int id "PK"
-        varchar name "NOT NULL"
-    }
-    civil_statuses {
-        int id "PK"
-        varchar name "NOT NULL"
-    }
-    education_levels {
-        int id "PK"
-        varchar name "NOT NULL"
-        int sort_order "NOT NULL"
-        boolean is_active "NOT NULL"
-    }
-    profile_statuses {
-        int id "PK"
-        varchar name "NOT NULL"
-    }
-    registration_statuses {
-        int id "PK"
-        varchar name "NOT NULL"
-    }
-    verification_statuses {
-        int id "PK"
-        varchar name "NOT NULL"
-    }
-    skills {
-        int id "PK"
-        varchar name "NOT NULL"
-        varchar category
-        boolean is_active "NOT NULL"
-    }
-    interests {
-        int id "PK"
-        varchar name "NOT NULL"
-        boolean is_active "NOT NULL"
-    }
-    government_id_types {
-        int id "PK"
-        varchar name "NOT NULL"
-        boolean is_active "NOT NULL"
-    }
-
-    youth_profiles {
-        int id "PK"
-        int profile_type_id "NOT NULL"
-        varchar first_name "NOT NULL"
-        varchar middle_name
-        varchar last_name "NOT NULL"
-        int gender_id
-        int civil_status_id
-        date date_of_birth
-        int barangay_id
-        int education_level_id
-        text reason_for_not_in_school
-        varchar engagement_status
-        int profile_status_id "NOT NULL"
-        int registration_status_id "NOT NULL"
-        int verification_status_id "NOT NULL"
-        text verification_remark
-        boolean consent_accepted "NOT NULL"
-        int approved_by
-        datetime approved_at
-        int created_by
+    users {
+        int id PK
+        varchar username UK
+        varchar email UK
+        varchar password
+        varchar fullname
+        enum role
+        enum status
+        int barangay_id FK
+        enum provider_type
+        varchar provider_document_path
+        varchar phone
+        varchar image_path
+        datetime email_verified_at
+        datetime phone_verified_at
+        boolean temp_password_required
+        text approval_remark
+        boolean is_active
+        int created_by FK
+        datetime last_login
         datetime created_at
         datetime updated_at
     }
-    youth_contacts {
-        int youth_id "PK"
+
+    %% USER EXTERNAL CONNECTORS
+    user_2fa_codes {
+
+    }
+
+    audit_logs {
+
+    }
+
+    notification_templates {
+
+    }
+
+    notifications {
+
+    }
+
+    opportunities {
+
+    }
+
+    %% -------------------------------------------------------------------------
+    %% 2. SHARED MESSAGING CONNECTOR (BETWEEN USERS & YOUTH)
+    %% -------------------------------------------------------------------------
+    messages {
+
+    }
+
+    %% -------------------------------------------------------------------------
+    %% 3. YOUTH PROFILES & LOOKUPS CLUSTER
+    %% -------------------------------------------------------------------------
+    youth_profiles {
+        int id PK
+        int user_id FK
+        enum profile_type
+        varchar first_name
+        varchar middle_name
+        varchar last_name
         varchar email
         varchar phone
-    }
-    youth_profile_images {
-        int id "PK"
-        int youth_id "NOT NULL"
-        varchar image_path "NOT NULL"
-        boolean is_primary "NOT NULL"
-        datetime created_at
-    }
-    youth_skills {
-        int youth_id "NOT NULL"
-        int skill_id "NOT NULL"
-        boolean is_primary "NOT NULL"
-        datetime created_at
-    }
-    youth_interests {
-        int youth_id "NOT NULL"
-        int interest_id "NOT NULL"
-        datetime created_at
-    }
-    youth_government_ids {
-        int id "PK"
-        int youth_id "NOT NULL"
-        int government_id_type_id "NOT NULL"
-        varchar id_number "NOT NULL"
+        enum gender
+        date date_of_birth
+        enum civil_status
+        int barangay_id FK
+        int education_level_id FK
+        text reason_for_not_in_school
+        enum engagement_status
+        enum status
         varchar image_path
+        enum registration_status
+        enum verification_status
+        text verification_remark
+        boolean consent_accepted
+        int approved_by FK
+        datetime approved_at
+        int created_by FK
+        datetime created_at
+        datetime updated_at
+    }
+
+    education_levels {
+        int id PK
+        varchar name UK
+        int sort_order
+        boolean is_active
+    }
+
+    govt_id_types {
+        int id PK
+        varchar name UK
+        boolean is_active
+    }
+
+    profile_govt_ids {
+        int id PK
+        int profile_id FK
+        int govt_id_type_id FK
+        varchar id_number
+        varchar id_image_path
         datetime verified_at
         datetime created_at
     }
-    youth_documents {
-        int id "PK"
-        int youth_id "NOT NULL"
-        varchar document_type "NOT NULL"
-        varchar document_path "NOT NULL"
-        datetime created_at
-    }
-    youth_barangay_transfers {
-        int id "PK"
-        int youth_id "NOT NULL"
-        int from_barangay_id
-        int to_barangay_id "NOT NULL"
-        varchar status "NOT NULL"
-        int requested_by
-        int approved_by
-        datetime created_at
-        datetime approved_at
+
+    interests {
+        int id PK
+        varchar name UK
+        boolean is_active
     }
 
-    %% Relationships within this file
-    barangays ||--o{ youth_barangay_transfers : "is transfer barangay"
-    barangays o|--o{ youth_profiles : "locates youth"
-    barangays o|--o{ youth_barangay_transfers : "is transfer barangay"
-    profile_types ||--o{ youth_profiles : "classifies youth profile"
-    profile_statuses ||--o{ youth_profiles : "sets profile status"
-    registration_statuses ||--o{ youth_profiles : "sets registration status"
-    verification_statuses ||--o{ youth_profiles : "sets verification status"
-    youth_profiles ||--o{ youth_contacts : "has contact details"
-    youth_profiles ||--o{ youth_profile_images : "has profile images"
-    youth_profiles ||--o{ youth_skills : "assigns skills"
-    skills ||--o{ youth_skills : "is assigned to youth"
-    youth_profiles ||--o{ youth_interests : "assigns interests"
-    interests ||--o{ youth_interests : "is selected by youth"
-    youth_profiles ||--o{ youth_government_ids : "has government IDs"
-    government_id_types ||--o{ youth_government_ids : "defines government ID type"
-    youth_profiles ||--o{ youth_documents : "has documents"
-    youth_profiles ||--o{ youth_barangay_transfers : "has barangay transfers"
-    genders o|--o{ youth_profiles : "identifies gender"
-    civil_statuses o|--o{ youth_profiles : "identifies civil status"
-    education_levels o|--o{ youth_profiles : "records education level"
+    profile_interests {
+        int profile_id PK,FK
+        int interest_id PK,FK
+        datetime created_at
+    }
 
-    %% Grouped cross-file connector boxes
-    youth_profiles ||--o{ A : "youth and opportunities"
-    youth_profiles ||--o{ B : "youth communication"
+    skills {
+        int id PK
+        varchar name UK
+        varchar category
+        boolean is_active
+    }
 
-    %% Connector index: matching letter and relationship group in the other file
-    %% A continues in opportunities_matching.mmd:
-    %% skills.id -> opportunity_skills.skill_id (required skill)
-    %% youth_profiles.id -> youth_matches.youth_id (youth relationship)
-    %% B continues in communication_system.mmd:
-    %% youth_profiles.id -> notification_youth.youth_id (youth relationship)
-    %% youth_profiles.id -> notification_group_members.youth_id (youth relationship)
-    %% youth_profiles.id -> message_participants.youth_id (youth relationship)
-    %% youth_profiles.id -> push_subscriptions.youth_id (youth relationship)
+    profile_skills {
+        int profile_id PK,FK
+        int skill_id PK,FK
+        boolean is_primary
+        datetime created_at
+    }
+
+    %% -------------------------------------------------------------------------
+    %% 4. YOUTH EXTERNAL CONNECTORS
+    %% -------------------------------------------------------------------------
+    notification_recipients {
+
+    }
+
+    opportunity_skills {
+
+    }
+
+    osy_matches {
+
+    }
+
+    %% -------------------------------------------------------------------------
+    %% RELATIONSHIPS: USER CLUSTER
+    %% -------------------------------------------------------------------------
+    barangays ||--o{ users : "locates"
+    users ||--o{ user_2fa_codes : "authenticates via"
+    users ||--o{ audit_logs : "generates"
+    users ||--o{ notification_templates : "manages"
+    users ||--o{ notifications : "dispatches"
+    users ||--o{ opportunities : "publishes"
+
+    %% -------------------------------------------------------------------------
+    %% RELATIONSHIPS: USER <-> YOUTH INTERACTION
+    %% -------------------------------------------------------------------------
+    users ||--o{ youth_profiles : "manages"
+    users ||--o{ messages : "sends or receives"
+    youth_profiles ||--o{ messages : "sends or receives"
+
+    %% -------------------------------------------------------------------------
+    %% RELATIONSHIPS: YOUTH PROFILING CLUSTER
+    %% -------------------------------------------------------------------------
+    barangays ||--o{ youth_profiles : "locates"
+    education_levels ||--o{ youth_profiles : "attains"
+
+    youth_profiles ||--o{ profile_govt_ids : "presents ID"
+    govt_id_types ||--o{ profile_govt_ids : "categorizes ID"
+
+    youth_profiles ||--o{ profile_interests : "has interest in"
+    interests ||--o{ profile_interests : "is interest of"
+
+    youth_profiles ||--o{ profile_skills : "possesses"
+    skills ||--o{ profile_skills : "is possessed by"
+
+    %% -------------------------------------------------------------------------
+    %% RELATIONSHIPS: YOUTH EXTERNAL CONNECTORS
+    %% -------------------------------------------------------------------------
+    youth_profiles ||--o{ notification_recipients : "receives"
+    skills ||--o{ opportunity_skills : "is required by"
+    youth_profiles ||--o{ osy_matches : "matched with"

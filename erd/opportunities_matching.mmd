@@ -1,103 +1,141 @@
-%% Standalone Mermaid ER diagram: Opportunities And Matching
-%% Portrait layout. A, B, and C are boxed visual connectors for grouped cross-file relationships.
-%% Cross-file connectors are grouped last to keep the portrait layout compact.
+%% ==============================================================================
+%% Mermaid ER Diagram - Part 2: Opportunities & Matching Engine (Normalized)
+%% ==============================================================================
+%% No fourth column (comments removed for clean 3-column table display).
+%% Entities ordered hierarchically to prevent crossing lines.
 erDiagram
-    direction LR
+    direction TB
 
-    %% TABLES IN THIS SECTION
-    opportunity_types {
-        int id "PK"
-        varchar name "NOT NULL"
+    %% -------------------------------------------------------------------------
+    %% 1. OPPORTUNITY CREATOR (EXTERNAL CONNECTOR FROM PART 1)
+    %% -------------------------------------------------------------------------
+    users {
+
     }
-    opportunity_statuses {
-        int id "PK"
-        varchar name "NOT NULL"
-    }
+
+    %% -------------------------------------------------------------------------
+    %% 2. BASE OPPORTUNITY ENTITY
+    %% -------------------------------------------------------------------------
     opportunities {
-        int id "PK"
-        varchar title "NOT NULL"
-        int opportunity_type_id "NOT NULL"
+        int id PK
+        varchar title
+        varchar type
         varchar location
         text description
-        int total_slots "NOT NULL"
+        int total_slots
         date deadline
-        int opportunity_status_id "NOT NULL"
-        int provider_id
-        int created_by
+        enum status
+        int provider_id FK
+        int created_by FK
         datetime created_at
         datetime updated_at
     }
-    job_opportunity_details {
-        int opportunity_id "PK"
+
+    %% -------------------------------------------------------------------------
+    %% 3. 3NF SUBTYPE TABLES (1:1 ATTRIBUTE SPECIALIZATIONS)
+    %% -------------------------------------------------------------------------
+    opportunity_job_details {
+        int opportunity_id PK,FK
         varchar compensation
         varchar employment_type
         varchar work_schedule
-        varchar experience_requirement
-        int experience_years
+        varchar experience_req
     }
-    training_opportunity_details {
-        int opportunity_id "PK"
+
+    opportunity_training_details {
+        int opportunity_id PK,FK
         varchar training_provider
         varchar duration
         varchar modality
         varchar certification
-        varchar course
     }
-    scholarship_opportunity_details {
-        int opportunity_id "PK"
+
+    opportunity_scholarship_details {
+        int opportunity_id PK,FK
         varchar coverage
         text eligibility_criteria
-        varchar sponsoring_organization
+        varchar sponsoring_org
     }
+
+    %% -------------------------------------------------------------------------
+    %% 4. OPPORTUNITY BENEFITS
+    %% -------------------------------------------------------------------------
     opportunity_benefits {
-        int opportunity_id "NOT NULL"
-        varchar benefit "NOT NULL"
+        int id PK
+        int opportunity_id FK
+        varchar benefit
     }
+
+    %% -------------------------------------------------------------------------
+    %% 5. REQUIRED SKILLS JUNCTION
+    %% -------------------------------------------------------------------------
+    skills {
+
+    }
+
     opportunity_skills {
-        int opportunity_id "NOT NULL"
-        int skill_id "NOT NULL"
-        int importance_level_id "NOT NULL"
+        int opportunity_id PK,FK
+        int skill_id PK,FK
+        enum importance
     }
-    skill_importance_levels {
-        int id "PK"
-        varchar name "NOT NULL"
+
+    %% -------------------------------------------------------------------------
+    %% 6. MATCHING ENGINE & CANDIDATES
+    %% -------------------------------------------------------------------------
+    youth_profiles {
+
     }
-    match_statuses {
-        int id "PK"
-        varchar name "NOT NULL"
-    }
-    youth_matches {
-        int id "PK"
-        int youth_id "NOT NULL"
-        int opportunity_id "NOT NULL"
-        decimal match_score "NOT NULL"
-        boolean is_application "NOT NULL"
-        int match_status_id "NOT NULL"
+
+    osy_matches {
+        int id PK
+        int profile_id FK
+        int opportunity_id FK
+        int match_score
+        enum status
         text notes
         text ai_insight
+        datetime hired_at
+        datetime fired_at
+        text hired_reason
+        text fired_reason
         datetime created_at
         datetime updated_at
     }
 
-    %% Relationships within this file
-    opportunity_types ||--o{ opportunities : "classifies opportunity"
-    opportunity_statuses ||--o{ opportunities : "sets opportunity status"
-    opportunities ||--o{ job_opportunity_details : "has job details"
-    opportunities ||--o{ training_opportunity_details : "has training details"
-    opportunities ||--o{ scholarship_opportunity_details : "has scholarship details"
-    opportunities ||--o{ opportunity_benefits : "offers benefits"
-    opportunities ||--o{ opportunity_skills : "requires skills"
-    skill_importance_levels ||--o{ opportunity_skills : "sets skill importance"
-    opportunities ||--o{ youth_matches : "has youth matches"
-    match_statuses ||--o{ youth_matches : "sets match status"
+    %% -------------------------------------------------------------------------
+    %% 7. BROADCAST ALERT TRIGGER (EXTERNAL CONNECTOR TO PART 3)
+    %% -------------------------------------------------------------------------
+    notifications {
 
-    %% Grouped cross-file connector boxes
-    youth_matches ||--o{ A : "youth and opportunities"
+    }
 
-    %% Connector index: matching letter and relationship group in the other file
-    %% A continues in youth_users.mmd:
-    %% skills.id -> opportunity_skills.skill_id (required skill)
-    %% youth_profiles.id -> youth_matches.youth_id (youth relationship)
-    %% users.id -> opportunities.provider_id (opportunity provider) [communication_system.users]
-    %% users.id -> opportunities.created_by (record creator) [communication_system.users]
+    %% -------------------------------------------------------------------------
+    %% RELATIONSHIPS: PUBLISHING
+    %% -------------------------------------------------------------------------
+    users ||--o{ opportunities : "publishes"
 
+    %% -------------------------------------------------------------------------
+    %% RELATIONSHIPS: 3NF SUBTYPES & BENEFITS
+    %% -------------------------------------------------------------------------
+    opportunities ||--o| opportunity_job_details : "has job specs"
+    opportunities ||--o| opportunity_training_details : "has training specs"
+    opportunities ||--o| opportunity_scholarship_details : "has scholarship specs"
+    opportunities ||--o{ opportunity_benefits : "provides"
+
+    %% -------------------------------------------------------------------------
+    %% RELATIONSHIPS: SKILL REQUIREMENTS
+    %% -------------------------------------------------------------------------
+    opportunities ||--o{ opportunity_skills : "requires"
+    skills ||--o{ opportunity_skills : "is required by"
+
+    %% -------------------------------------------------------------------------
+    %% RELATIONSHIPS: MATCHING & OUTCOMES
+    %% -------------------------------------------------------------------------
+    opportunities ||--o{ osy_matches : "matched to"
+    youth_profiles ||--o{ osy_matches : "matched with"
+
+    %% -------------------------------------------------------------------------
+    %% RELATIONSHIPS: NOTIFICATION TRIGGERS
+    %% -------------------------------------------------------------------------
+    opportunities ||--o{ notifications : "triggers"
+    osy_matches ||--o{ notifications : "triggers"
