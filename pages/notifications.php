@@ -6,9 +6,17 @@ requireLogin();
 requireRole('lydo');
 
 $notification = new Notification($database);
-require_once __DIR__ . '/../Classes/OSYProfile.php';
-$osyClass = new OSYProfile($database);
-$allProfiles = $osyClass->getAll();
+$accounts = $database->fetchAll(
+    "SELECT u.id, u.fullname, u.role, u.barangay, p.profile_type, p.profile_status
+     FROM users u
+     LEFT JOIN (
+        SELECT created_by, MAX(profile_type) AS profile_type, MAX(status) AS profile_status
+        FROM osy_profiles
+        GROUP BY created_by
+     ) p ON p.created_by = u.id
+     WHERE u.status = 'Active' AND COALESCE(u.is_active, 1) = 1
+     ORDER BY u.fullname"
+);
 $templates = $notification->getAllTemplates();
 
 $savedGroups = $database->fetchAll("SELECT * FROM notification_groups WHERE created_by = ? ORDER BY name ASC", [$user->getCurrentUserId()], 'i');
@@ -176,8 +184,21 @@ if (isset($_GET['deleted'])) {
                             <option value="Unemployed">Unemployed Youth</option>
                             <option value="Employed">Employed Youth</option>
                             <option value="In Training">Youth In Training</option>
+                            <option value="Role">Select Account Types...</option>
                             <option value="Specific">Specific Individuals...</option>
                         </select>
+                    </div>
+                </div>
+
+                <div id="role_recipients_container" class="hidden mt-4">
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Select account types</label>
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
+                        <?php foreach (Notification::supportedRecipientRoles() as $role): ?>
+                            <label class="flex items-center gap-2 rounded-lg bg-slate-100 dark:bg-slate-700 p-3 text-sm text-slate-800 dark:text-slate-200">
+                                <input type="checkbox" name="recipient_roles[]" value="<?php echo htmlspecialchars($role); ?>" class="recipient-role-checkbox h-4 w-4">
+                                <?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $role))); ?>
+                            </label>
+                        <?php endforeach; ?>
                     </div>
                 </div>
 
@@ -188,6 +209,12 @@ if (isset($_GET['deleted'])) {
                     <div class="flex items-center gap-2 mb-2">
                         <input type="text" id="specific_search" placeholder="Search individuals..." class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2 px-3 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white" oninput="filterSpecificRecipients()" />
                     </div>
+                    <select id="specific_role_filter" class="w-full mb-2 bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white" onchange="filterSpecificRecipients()">
+                        <option value="">All account types</option>
+                        <?php foreach (Notification::supportedRecipientRoles() as $role): ?>
+                            <option value="<?php echo htmlspecialchars($role); ?>"><?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $role))); ?></option>
+                        <?php endforeach; ?>
+                    </select>
                     <!-- Group creation UI -->
                     <div class="flex items-center gap-2 mb-2">
                         <input type="text" id="new_group_name" placeholder="Group name" class="flex-1 bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2 px-3 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white" />
@@ -216,12 +243,12 @@ if (isset($_GET['deleted'])) {
                         <span id="specificSelectedCount" class="text-xs font-bold text-blue-900 dark:text-blue-300">0 selected</span>
                     </div>
                     <div id="specific_recipients_list" class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl p-4 h-48 overflow-y-auto border border-slate-200 dark:border-slate-600 grid grid-cols-1 md:grid-cols-2 gap-2">
-                        <?php foreach ($allProfiles as $p): ?>
-                            <label class="flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors">
-                                <input type="checkbox" name="specific_ids[]" value="<?php echo $p['id']; ?>" class="w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900" onchange="syncSpecificRecipientsCount()">
+                        <?php foreach ($accounts as $account): ?>
+                            <label class="flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors" data-role="<?php echo htmlspecialchars($account['role']); ?>">
+                                <input type="checkbox" name="specific_ids[]" value="<?php echo (int) $account['id']; ?>" class="w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900" onchange="syncSpecificRecipientsCount()">
                                 <span class="text-sm text-slate-800 dark:text-slate-200 font-medium">
-                                    <?php echo htmlspecialchars($p['first_name'] . ' ' . $p['last_name']); ?>
-                                    <span class="text-xs text-slate-500">(<?php echo htmlspecialchars($p['profile_type']); ?>)</span>
+                                    <?php echo htmlspecialchars($account['fullname']); ?>
+                                    <span class="text-xs text-slate-500">(<?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $account['role']))); ?><?php echo $account['profile_type'] ? ' · ' . htmlspecialchars($account['profile_type']) : ''; ?>)</span>
                                 </span>
                             </label>
                         <?php endforeach; ?>
@@ -290,10 +317,12 @@ if (isset($_GET['deleted'])) {
                     document.getElementById('templateSelect').value = '';
                     document.getElementById('selected_template_id').value = '';
                     document.querySelectorAll('[name="specific_ids[]"]').forEach(cb => cb.checked = false);
+                    document.querySelectorAll('[name="recipient_roles[]"]').forEach(cb => cb.checked = false);
                     document.querySelector('[name="send_in_app"]').checked = true;
                     document.querySelector('[name="send_sms"]').checked = false;
                     document.querySelector('[name="send_email"]').checked = false;
                     document.getElementById('specific_recipients_container').style.display = 'none';
+                    document.getElementById('role_recipients_container').style.display = 'none';
 
                     // Show modal
                     document.getElementById('sendModal').classList.remove('hidden');
@@ -305,6 +334,7 @@ if (isset($_GET['deleted'])) {
                 window.toggleSpecificRecipients = function() {
                     const group = document.getElementById('target_group_select').value;
                     document.getElementById('specific_recipients_container').style.display = (group === 'Specific') ? 'block' : 'none';
+                    document.getElementById('role_recipients_container').style.display = (group === 'Role') ? 'block' : 'none';
                 }
 
                 window.syncSpecificRecipientsCount = function() {
@@ -341,9 +371,11 @@ if (isset($_GET['deleted'])) {
                     const list = document.getElementById('specific_recipients_list');
                     if (!list) return;
                     const labels = list.querySelectorAll('label');
+                    const selectedRole = document.getElementById('specific_role_filter').value;
                     labels.forEach(label => {
                         const text = label.textContent.toLowerCase();
-                        if (!query || text.includes(query)) {
+                        const roleMatches = !selectedRole || label.dataset.role === selectedRole;
+                        if (roleMatches && (!query || text.includes(query))) {
                             label.style.display = '';
                         } else {
                             label.style.display = 'none';
@@ -368,7 +400,7 @@ if (isset($_GET['deleted'])) {
                     }
                     const formData = new FormData();
                     formData.append('group_name', groupName);
-                    selected.forEach(id => formData.append('profile_ids[]', id));
+                    selected.forEach(id => formData.append('user_ids[]', id));
                     fetch('../api/save_notification_group.php', {
                             method: 'POST',
                             body: formData
@@ -397,6 +429,8 @@ if (isset($_GET['deleted'])) {
                     const dropdown = document.getElementById('existing_groups');
                     const groupId = dropdown.value;
                     if (!groupId) return;
+                    document.getElementById('target_group_select').value = 'Specific';
+                    toggleSpecificRecipients();
 
                     // Auto-fill the new group name input to allow easy renaming/updating
                     const selectedOption = dropdown.options[dropdown.selectedIndex];
@@ -405,11 +439,11 @@ if (isset($_GET['deleted'])) {
                     fetch('../api/get_notification_group_members.php?group_id=' + encodeURIComponent(groupId))
                         .then(r => r.json())
                         .then(data => {
-                            if (data.success && Array.isArray(data.profile_ids)) {
+                            if (data.success && Array.isArray(data.user_ids)) {
                                 // Uncheck all first
                                 document.querySelectorAll('[name="specific_ids[]"]').forEach(cb => cb.checked = false);
                                 // Check the ones in the group
-                                data.profile_ids.forEach(id => {
+                                data.user_ids.forEach(id => {
                                     const cb = document.querySelector('[name="specific_ids[]"][value="' + id + '"]');
                                     if (cb) cb.checked = true;
                                 });
@@ -428,6 +462,8 @@ if (isset($_GET['deleted'])) {
                         showNotifToast('Please load a group first to update it.', 'error');
                         return;
                     }
+                    document.getElementById('target_group_select').value = 'Specific';
+                    toggleSpecificRecipients();
 
                     const groupName = document.getElementById('new_group_name').value.trim();
                     if (!groupName) {
@@ -445,7 +481,7 @@ if (isset($_GET['deleted'])) {
                     const formData = new FormData();
                     formData.append('group_id', groupId);
                     formData.append('group_name', groupName);
-                    selected.forEach(id => formData.append('profile_ids[]', id));
+                    selected.forEach(id => formData.append('user_ids[]', id));
 
                     fetch('../api/update_notification_group.php', {
                             method: 'POST',
@@ -537,6 +573,11 @@ if (isset($_GET['deleted'])) {
                     if (groupVal === 'Specific') {
                         document.querySelectorAll('[name="specific_ids[]"]').forEach(cb => {
                             if (cb.checked) formData.append('specific_ids[]', cb.value);
+                        });
+                    }
+                    if (groupVal === 'Role') {
+                        document.querySelectorAll('[name="recipient_roles[]"]:checked').forEach(cb => {
+                            formData.append('recipient_roles[]', cb.value);
                         });
                     }
 

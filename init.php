@@ -65,6 +65,64 @@ try {
 
 try {
     $database->initializeSchema(__DIR__ . '/database_dump.sql');
+
+    $notificationColumns = $database->fetchAll("SHOW COLUMNS FROM `notifications`");
+    $notificationType = '';
+    foreach ($notificationColumns as $column) {
+        if (($column['Field'] ?? '') === 'recipient_type') {
+            $notificationType = (string) ($column['Type'] ?? '');
+            break;
+        }
+    }
+    if ($notificationType === '') {
+        throw new RuntimeException('The notifications table is missing recipient_type.');
+    }
+    if (stripos($notificationType, "'Role'") === false) {
+        $database->execute(
+            "ALTER TABLE `notifications`
+             MODIFY COLUMN `recipient_type` ENUM('All','OSY','Specific','Role') DEFAULT 'All'"
+        );
+    }
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `notification_role_recipients` (
+            `notification_id` int(11) NOT NULL,
+            `role` varchar(32) NOT NULL,
+            PRIMARY KEY (`notification_id`, `role`),
+            KEY `idx_notification_role` (`role`),
+            CONSTRAINT `fk_notification_role_notification`
+                FOREIGN KEY (`notification_id`) REFERENCES `notifications` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `notification_groups` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `name` varchar(255) NOT NULL,
+            `created_by` int(11) NOT NULL,
+            `created_at` timestamp DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `group_members` (
+            `group_id` int(11) NOT NULL,
+            `osy_id` int(11) NOT NULL,
+            PRIMARY KEY (`group_id`, `osy_id`),
+            CONSTRAINT `fk_group_members_group`
+                FOREIGN KEY (`group_id`) REFERENCES `notification_groups` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `notification_group_users` (
+            `group_id` int(11) NOT NULL,
+            `user_id` int(11) NOT NULL,
+            PRIMARY KEY (`group_id`, `user_id`),
+            KEY `idx_notification_group_user` (`user_id`),
+            CONSTRAINT `fk_notification_group_user_group`
+                FOREIGN KEY (`group_id`) REFERENCES `notification_groups` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `fk_notification_group_user_user`
+                FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
 } catch (Exception $e) {
     die('Database Initialization Error: ' . $e->getMessage());
 }

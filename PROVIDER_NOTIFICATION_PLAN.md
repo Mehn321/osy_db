@@ -8,7 +8,7 @@ Give approved opportunity providers email, SMS, and in-system inbox delivery, us
 
 - `Classes/EmailService.php` sends email through Brevo; `Classes/SmsService.php` tries Semaphore first and uses Traccar as a configured fallback.
 - `api/send_notification.php` already handles the three channels but does not enforce a sender role before processing LYDO-style broad recipient groups.
-- `pages/notifications.php` is LYDO-only and offers all-youth, status-group, and arbitrary individual targeting.
+- `pages/notifications.php` is LYDO-only and offers all-active-user, youth/status-group, multi-role, and specific active-account targeting. Specific recipients are resolved by `users.id`; saved groups use account IDs and continue to load legacy OSY-profile groups.
 - Providers review applications in `pages/opportunity-applications.php`. Youth applications trigger an in-app notification to the opportunity's provider in `api/apply_to_opportunity.php`.
 - Provider role names vary by feature (`provider`, `employer`, and `training_provider`); role normalization and approval checks need to be explicit in the implementation.
 
@@ -21,6 +21,7 @@ Give approved opportunity providers email, SMS, and in-system inbox delivery, us
 - Provider sends use a dedicated endpoint, validate all recipients before delivery, and report in-system, email, and SMS outcomes separately.
 - The selected purpose is included in the provider notification audit record.
 - LYDO's broad sender is LYDO-only. Provider sends use the opportunity-scoped flow.
+- LYDO can target one or more account roles (youth, employer, training provider, SK chairman, LYDO, or admin), or select specific active accounts across roles. Role-targeted inbox notifications and push delivery share the same persisted role audience.
 
 ## Provider-Specific Purpose and Boundaries
 

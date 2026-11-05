@@ -7,6 +7,8 @@ class NotificationAudienceTestDatabase extends Database
     public string $role = 'youth';
     public ?array $notification = null;
     public array $queries = [];
+    public bool $roleRecipientMatch = false;
+    public array $executed = [];
 
     public function __construct()
     {
@@ -20,6 +22,9 @@ class NotificationAudienceTestDatabase extends Database
         }
         if (str_contains($query, 'FROM notifications WHERE id =')) {
             return $this->notification;
+        }
+        if (str_contains($query, 'SELECT 1 AS can_access FROM notification_role_recipients')) {
+            return $this->roleRecipientMatch ? ['can_access' => 1] : null;
         }
         if (str_contains($query, 'COUNT(*) as count')) {
             return ['count' => 1];
@@ -36,7 +41,28 @@ class NotificationAudienceTestDatabase extends Database
     public function execute(string $query, array $params = [], string $types = ''): int
     {
         $this->queries[] = $query;
+        $this->executed[] = [$query, $params, $types];
         return 1;
+    }
+
+    public function beginTransaction()
+    {
+        return true;
+    }
+
+    public function commit()
+    {
+        return true;
+    }
+
+    public function rollback()
+    {
+        return true;
+    }
+
+    public function lastInsertId()
+    {
+        return 42;
     }
 }
 
@@ -50,6 +76,37 @@ function assertNotificationAudience(bool $condition, string $message): void
 $database = new NotificationAudienceTestDatabase();
 $notification = new Notification($database);
 
+$roleCreateResult = $notification->create([
+    'title' => 'Role audience',
+    'message' => 'Targeted message',
+    'type' => 'System',
+    'recipient_type' => 'Role',
+    'recipient_roles' => ['employer', 'training_provider', 'invalid-role', 'employer'],
+    'created_by' => 1,
+]);
+assertNotificationAudience($roleCreateResult['success'], 'A valid role-targeted notification should be created.');
+$roleRows = array_values(array_filter(
+    $database->executed,
+    static fn(array $call): bool => str_contains($call[0], 'INSERT INTO notification_role_recipients')
+));
+assertNotificationAudience(
+    count($roleRows) === 2
+        && $roleRows[0][1] === [42, 'employer']
+        && $roleRows[1][1] === [42, 'training_provider'],
+    'Only unique supported roles should be stored for a role-targeted notification.'
+);
+
+$database->executed = [];
+$invalidRoleCreate = $notification->create([
+    'title' => 'Missing role',
+    'message' => 'Should not be saved',
+    'type' => 'System',
+    'recipient_type' => 'Role',
+    'recipient_roles' => [],
+    'created_by' => 1,
+]);
+assertNotificationAudience(!$invalidRoleCreate['success'] && $database->executed === [], 'Role notifications without a role audience must be rejected before insertion.');
+
 $notification->getUserNotifications(12);
 assertNotificationAudience(
     str_contains(end($database->queries), "OR n.recipient_type = 'All'")
@@ -62,8 +119,26 @@ $database->role = 'training_provider';
 $notification->getUserNotifications(13);
 assertNotificationAudience(
     str_contains(end($database->queries), "OR n.recipient_type = 'All'")
-        && !str_contains(end($database->queries), "OR n.recipient_type = 'OSY'"),
-    'Member registry inboxes should include All audience notifications.'
+        && !str_contains(end($database->queries), "OR n.recipient_type = 'OSY'")
+        && str_contains(end($database->queries), "n.recipient_type = 'Role'"),
+    'Member registry inboxes should include All and matching role notifications.'
+);
+
+$database->queries = [];
+$database->notification = ['id' => 43, 'recipient_type' => 'Role', 'recipient_id' => null];
+$database->roleRecipientMatch = true;
+$roleReadResult = $notification->markAsRead(43, 13);
+assertNotificationAudience($roleReadResult['success'], 'A user in the target role should be allowed to read the notification.');
+$database->roleRecipientMatch = false;
+$nonRoleReadResult = $notification->markAsRead(43, 13);
+assertNotificationAudience(!$nonRoleReadResult['success'], 'A user outside the target roles must not mark the notification as read.');
+
+$database->notification = null;
+$database->queries = [];
+$notification->getUnreadCount(13);
+assertNotificationAudience(
+    str_contains(end($database->queries), "n.recipient_type = 'Role'"),
+    'Unread counts should include notifications targeting the account role.'
 );
 
 $database->queries = [];

@@ -51,6 +51,21 @@ class ProviderNotificationTestDatabase extends Database
     {
         return 100;
     }
+
+    public function beginTransaction()
+    {
+        return true;
+    }
+
+    public function commit()
+    {
+        return true;
+    }
+
+    public function rollback()
+    {
+        return true;
+    }
 }
 
 function assertNotificationRejected(array $result, string $expected): void

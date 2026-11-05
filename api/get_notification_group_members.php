@@ -6,7 +6,7 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/../init.php';
 
 // Ensure user is authenticated
-if (!$user->isLoggedIn()) {
+if (!$user->isLoggedIn() || ($_SESSION['role'] ?? '') !== 'lydo') {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
@@ -18,17 +18,41 @@ if (!$groupId) {
 }
 
 try {
-    $rows = $database->fetchAll('SELECT osy_id FROM group_members WHERE group_id = ?', [(int)$groupId], 'i');
-    
-    $profileIds = [];
-    if ($rows) {
-        foreach ($rows as $row) {
-            $profileIds[] = $row['osy_id'];
-        }
+    $group = $database->fetchOne(
+        'SELECT id FROM notification_groups WHERE id = ? AND created_by = ?',
+        [(int) $groupId, $user->getCurrentUserId()],
+        'ii'
+    );
+    if (!$group) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'message' => 'Group not found.']);
+        exit;
     }
-    
-    echo json_encode(['success' => true, 'profile_ids' => $profileIds]);
+
+    $rows = $database->fetchAll(
+        'SELECT user_id FROM notification_group_users WHERE group_id = ?',
+        [(int) $groupId],
+        'i'
+    );
+    $userIds = array_map('intval', array_column($rows, 'user_id'));
+
+    if (!$userIds) {
+        $legacyRows = $database->fetchAll(
+            "SELECT DISTINCT p.created_by AS user_id
+             FROM group_members gm
+             JOIN osy_profiles p ON p.id = gm.osy_id
+             JOIN users u ON u.id = p.created_by
+             WHERE gm.group_id = ?
+               AND u.status = 'Active' AND COALESCE(u.is_active, 1) = 1",
+            [(int) $groupId],
+            'i'
+        );
+        $userIds = array_map('intval', array_column($legacyRows, 'user_id'));
+    }
+
+    echo json_encode(['success' => true, 'user_ids' => $userIds]);
 } catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
+    error_log('Unable to load notification group members: ' . $e);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to load the notification group.']);
 }
-?>

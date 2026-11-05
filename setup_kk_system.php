@@ -190,7 +190,7 @@
               `title` varchar(255) NOT NULL,
               `message` text NOT NULL,
               `type` enum('Opportunity','Match','System','Reminder') DEFAULT 'System',
-              `recipient_type` enum('All','OSY','Specific') DEFAULT 'All',
+              `recipient_type` enum('All','OSY','Specific','Role') DEFAULT 'All',
               `recipient_id` int(11) DEFAULT NULL,
               `status` enum('Sent','Read','Failed') DEFAULT 'Sent',
               `created_by` int(11) DEFAULT NULL,
@@ -205,6 +205,43 @@
         } else {
             echo "✓ notifications table exists\n";
         }
+
+        $recipientTypeColumn = $conn->query("SHOW COLUMNS FROM `notifications` LIKE 'recipient_type'");
+        if ($recipientTypeColumn && ($column = $recipientTypeColumn->fetch_assoc()) && strpos($column['Type'], "'Role'") === false) {
+            $conn->query("ALTER TABLE `notifications`
+                MODIFY COLUMN `recipient_type` ENUM('All','OSY','Specific','Role') DEFAULT 'All'");
+        }
+
+        $conn->query("CREATE TABLE IF NOT EXISTS `notification_role_recipients` (
+            `notification_id` int(11) NOT NULL,
+            `role` varchar(32) NOT NULL,
+            PRIMARY KEY (`notification_id`, `role`),
+            KEY `idx_notification_role` (`role`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $conn->query("CREATE TABLE IF NOT EXISTS `notification_groups` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `name` varchar(255) NOT NULL,
+            `created_by` int(11) NOT NULL,
+            `created_at` timestamp DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $conn->query("CREATE TABLE IF NOT EXISTS `group_members` (
+            `group_id` int(11) NOT NULL,
+            `osy_id` int(11) NOT NULL,
+            PRIMARY KEY (`group_id`, `osy_id`),
+            CONSTRAINT `fk_group_members_group`
+                FOREIGN KEY (`group_id`) REFERENCES `notification_groups` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $conn->query("CREATE TABLE IF NOT EXISTS `notification_group_users` (
+            `group_id` int(11) NOT NULL,
+            `user_id` int(11) NOT NULL,
+            PRIMARY KEY (`group_id`, `user_id`),
+            KEY `idx_notification_group_user` (`user_id`),
+            CONSTRAINT `fk_notification_group_user_group`
+                FOREIGN KEY (`group_id`) REFERENCES `notification_groups` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `fk_notification_group_user_user`
+                FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
         // Create notification_reads if missing
         if (!$tableExists('notification_reads')) {

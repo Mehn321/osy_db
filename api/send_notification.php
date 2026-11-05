@@ -107,13 +107,6 @@ if (!$title || !$message_text) {
 }
 
 // ── Build recipient list ──────────────────────────────────────────────────────
-$allProfiles = [];
-if (!in_array($target_group, ['All', 'OSY'], true)) {
-  require_once __DIR__ . '/../Classes/OSYProfile.php';
-  $osyClass = new OSYProfile($database);
-  $allProfiles = $osyClass->getAll();
-}
-
 $mapRegisteredUsers = static function (array $users): array {
   return array_map(static function (array $registeredUser): array {
     $nameParts = preg_split('/\s+/', trim((string) ($registeredUser['fullname'] ?? '')), 2) ?: [];
@@ -131,54 +124,83 @@ $mapRegisteredUsers = static function (array $users): array {
   }, $users);
 };
 
+$fetchActiveUsers = static function (array $ids = [], array $roles = []) use ($database, $mapRegisteredUsers): array {
+  $query = "SELECT id, fullname, email, phone, barangay, role
+            FROM users
+            WHERE status = 'Active' AND COALESCE(is_active, 1) = 1";
+  $params = [];
+  $types = '';
+  if ($ids) {
+    $query .= ' AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+    $params = array_merge($params, $ids);
+    $types .= str_repeat('i', count($ids));
+  }
+  if ($roles) {
+    $query .= ' AND role IN (' . implode(',', array_fill(0, count($roles), '?')) . ')';
+    $params = array_merge($params, $roles);
+    $types .= str_repeat('s', count($roles));
+  }
+  return $mapRegisteredUsers($database->fetchAll($query, $params, $types));
+};
+
 $recipients        = [];
 $recipient_type_db = 'Specific';
+$recipient_roles = [];
 
 switch ($target_group) {
   case 'All':
-    $users = $database->fetchAll(
-      "SELECT id, fullname, email, phone, barangay, role
-       FROM users
-       WHERE status = 'Active' AND COALESCE(is_active, 1) = 1"
-    );
-    $recipients = $mapRegisteredUsers($users);
+    $recipients = $fetchActiveUsers();
     $recipient_type_db = 'All';
     break;
   case 'OSY':
-    $users = $database->fetchAll(
-      "SELECT id, fullname, email, phone, barangay, role
-       FROM users
-       WHERE role = 'youth' AND status = 'Active' AND COALESCE(is_active, 1) = 1"
-    );
-    $recipients = $mapRegisteredUsers($users);
+    $recipients = $fetchActiveUsers([], ['youth']);
     $recipient_type_db = 'OSY';
     break;
-  case 'Non-OSY':
-    $recipients = array_values(array_filter($allProfiles, fn($p) => $p['profile_type'] !== 'OSY'));
-    $recipient_type_db = 'OSY';
-    break;
-  case 'Unemployed':
-    $recipients = array_values(array_filter($allProfiles, fn($p) => ($p['status'] ?? '') === 'Unemployed'));
-    $recipient_type_db = 'OSY';
-    break;
-  case 'Employed':
-    $recipients = array_values(array_filter($allProfiles, fn($p) => ($p['status'] ?? '') === 'Employed'));
-    $recipient_type_db = 'OSY';
-    break;
-  case 'In Training':
-    $recipients = array_values(array_filter($allProfiles, fn($p) => ($p['status'] ?? '') === 'In Training'));
-    $recipient_type_db = 'OSY';
-    break;
-  case 'Matched':
-    $matched    = $database->fetchAll("SELECT DISTINCT osy_id FROM osy_matches WHERE match_score >= 70");
-    $matchedIds = array_column($matched, 'osy_id');
-    $recipients = array_values(array_filter($allProfiles, fn($p) => in_array($p['id'], $matchedIds)));
-    $recipient_type_db = 'OSY';
+  case 'Role':
+    $allowedRoles = Notification::supportedRecipientRoles();
+    $submittedRoles = $_POST['recipient_roles'] ?? [];
+    $recipient_roles = is_array($submittedRoles)
+      ? array_values(array_intersect($allowedRoles, array_map('strval', $submittedRoles)))
+      : [];
+    if (!$recipient_roles) {
+      echo json_encode(['success' => false, 'message' => 'Select at least one valid account type.']);
+      exit;
+    }
+    $recipients = $fetchActiveUsers([], $recipient_roles);
+    $recipient_type_db = 'Role';
     break;
   case 'Specific':
-    $specificIds = $_POST['specific_ids'] ?? [];
-    $recipients  = array_values(array_filter($allProfiles, fn($p) => in_array($p['id'], $specificIds)));
+    $submittedIds = $_POST['specific_ids'] ?? [];
+    $specificIds = is_array($submittedIds)
+      ? array_values(array_unique(array_filter(array_map('intval', $submittedIds), static fn(int $id): bool => $id > 0)))
+      : [];
+    $recipients = $specificIds ? $fetchActiveUsers($specificIds) : [];
     $recipient_type_db = 'Specific';
+    break;
+  case 'Non-OSY':
+  case 'Unemployed':
+  case 'Employed':
+  case 'In Training':
+  case 'Matched':
+    require_once __DIR__ . '/../Classes/OSYProfile.php';
+    $osyClass = new OSYProfile($database);
+    $profiles = $osyClass->getAll();
+    if ($target_group === 'Non-OSY') {
+      $profiles = array_values(array_filter($profiles, static fn(array $p): bool => ($p['profile_type'] ?? '') !== 'OSY'));
+    } elseif (in_array($target_group, ['Unemployed', 'Employed', 'In Training'], true)) {
+      $profileStatus = $target_group === 'Unemployed' ? 'Unemployed' : $target_group;
+      $profiles = array_values(array_filter($profiles, static fn(array $p): bool => ($p['status'] ?? '') === $profileStatus));
+    } else {
+      $matched = $database->fetchAll("SELECT DISTINCT osy_id FROM osy_matches WHERE match_score >= 70");
+      $matchedIds = array_map('intval', array_column($matched, 'osy_id'));
+      $profiles = array_values(array_filter($profiles, static fn(array $p): bool => in_array((int) $p['id'], $matchedIds, true)));
+    }
+    $profileUserIds = array_values(array_unique(array_filter(array_map(
+      static fn(array $profile): int => (int) ($profile['created_by'] ?? 0),
+      $profiles
+    ), static fn(int $id): bool => $id > 0)));
+    $recipients = $profileUserIds ? $fetchActiveUsers($profileUserIds) : [];
+    $recipient_type_db = 'OSY';
     break;
 }
 
@@ -298,6 +320,7 @@ $email_failed = 0;
 $in_app_sent = 0;
 $in_app_failed = 0;
 $errors = [];
+$emailSvc = null;
 
 if ($smsEnabled || $emailEnabled) {
   if ($smsEnabled) {
@@ -327,7 +350,7 @@ if ($smsEnabled || $emailEnabled) {
       }
     }
 
-    if ($emailEnabled && !empty($rec['email'])) {
+    if ($emailEnabled && $emailSvc instanceof EmailService && !empty($rec['email'])) {
       $htmlBody = buildEmailHtml($recipientName, $personalMsg, $title);
       try {
         $r = $emailSvc->send($rec['email'], $title, $htmlBody);
@@ -378,6 +401,18 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
   // Existing generic handling
   if (!$inAppEnabled) {
     $result['message'] = 'External notification sent successfully.';
+  } elseif ($target_group === 'Role' && $recipient_type_db === 'Role') {
+    $note = $notification->create([
+      'title' => $title,
+      'message' => $message_text,
+      'type' => $type,
+      'recipient_type' => 'Role',
+      'recipient_roles' => $recipient_roles,
+    ]);
+    $in_app_sent = $note['success'] ? 1 : 0;
+    $in_app_failed = $note['success'] ? 0 : 1;
+    if ($note['success']) $result['id'] = $note['id'];
+    else $result = $note;
   } elseif ($recipient_type_db === 'All' && $target_group === 'All') {
     $note = $notification->create([
       'title' => $title,
