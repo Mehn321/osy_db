@@ -859,6 +859,9 @@ class User
                 // ignore
             }
 
+            require_once __DIR__ . '/Cache.php';
+            (new Cache())->forgetProfileImageData($user_id);
+
             return [
                 'success' => true,
                 'message' => 'Profile photo updated successfully',

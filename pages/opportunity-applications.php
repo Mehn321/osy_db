@@ -481,6 +481,10 @@ require_once __DIR__ . '/../includes/header.php';
             filtered.forEach(app => {
                 const isApplication = Number(app.is_application) === 1;
                 const score = Number(app.match_score || 0);
+                const applicantInitial = String(app.first_name || '?').charAt(0).toUpperCase();
+                const applicantPhoto = app.image_path
+                    ? `<img src="../${escapeHtml(String(app.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+                    : '';
                 const notifySelector = canSendProviderNotifications ?
                     `<td class="px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
                     '';
@@ -493,13 +497,20 @@ require_once __DIR__ . '/../includes/header.php';
             <tr class="border-b border-gray-100 dark:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
                 ${notifySelector}
                 <td class="px-4 py-3">
-                    <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}</div>
+                    <div class="flex items-center gap-3">
+                        <div class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold">
+                            ${applicantPhoto}<span class="${applicantPhoto ? 'hidden' : ''}">${escapeHtml(applicantInitial)}</span>
+                        </div>
+                        <div>
+                            <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}</div>
                     <div class="mt-0.5">
                         ${isApplication
                             ? '<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 rounded">Applicant</span>'
                             : `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 rounded">Recommended · ${window.renderMatchFactorTooltip ? window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching) : score + '%'}</span>`}
                     </div>
                     <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">${escapeHtml(app.email || '')}${app.email && app.phone ? ' | ' : ''}${escapeHtml(app.phone || '')}</div>
+                        </div>
+                    </div>
                 </td>
                 <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
                     <div><span class="font-semibold text-slate-700 dark:text-slate-200">Age:</span> ${escapeHtml(String(app.age || '—'))}</div>

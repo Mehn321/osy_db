@@ -103,6 +103,17 @@ class Cache
         }
     }
 
+    public function forgetProfileImageData(?int $userId = null): void
+    {
+        foreach (['profiles_', 'verify_youth_', 'matches_opp_', 'matches_osy_'] as $prefix) {
+            $this->forgetPrefix($prefix);
+        }
+
+        if ($userId !== null && $userId > 0) {
+            $this->forget('my_profile_' . $userId);
+        }
+    }
+
     /**
      * Flush the entire cache.
      */

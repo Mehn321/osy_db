@@ -852,6 +852,9 @@ $minScore = $filters['min_score'];
             const scoreClass = match.match_score >= 85 ? 'text-green-600' : (match.match_score >= 70 ?
                 'text-yellow-600' : 'text-orange-600');
             const firstLetter = match.first_name ? match.first_name.charAt(0).toUpperCase() : '?';
+            const profilePhoto = match.image_path
+                ? `<img src="../${escapeMatchHtml(String(match.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+                : '';
             const matchData = JSON.stringify(match).replace(/"/g, '&quot;');
 
             let actionBtns = '';
@@ -907,8 +910,8 @@ $minScore = $filters['min_score'];
                 <div class="flex items-start justify-between mb-3">
                     <div class="flex items-start gap-4">
                         <input type="checkbox" value="${match.id}" data-status="${status}" aria-label="Select ${match.first_name} ${match.last_name}" class="match-select mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 cursor-pointer">
-                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-base shadow-sm">
-                            ${firstLetter}
+                        <div class="w-10 h-10 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-base shadow-sm">
+                            ${profilePhoto}<span class="${profilePhoto ? 'hidden' : ''}">${escapeMatchHtml(firstLetter)}</span>
                         </div>
                         <div>
                             <h3 class="font-bold text-sm text-slate-900 dark:text-white">${match.first_name} ${match.last_name}</h3>
@@ -930,6 +933,16 @@ $minScore = $filters['min_score'];
                 </div>
             </div>
             `;
+        }
+
+        function escapeMatchHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, char => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            })[char]);
         }
 
         window.updateScoreFilter = function(val) {
@@ -978,7 +991,8 @@ $minScore = $filters['min_score'];
                 const res = await fetch('../api/update_match_status.php', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
                     },
                     body: JSON.stringify({
                         match_id: matchId,

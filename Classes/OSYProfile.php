@@ -195,6 +195,12 @@ class OSYProfile
 
             $id = $this->db->lastInsertId();
 
+            if ($profileImagePath !== null) {
+                require_once __DIR__ . '/Cache.php';
+                $createdBy = isset($data['created_by']) ? (int) $data['created_by'] : null;
+                (new Cache())->forgetProfileImageData($createdBy);
+            }
+
             // Trigger automated AI scoring in the background
             $scriptPath = realpath(__DIR__ . '/../api/background_recalculate_scores.php');
             if ($scriptPath) {
@@ -441,6 +447,11 @@ class OSYProfile
             $query = "UPDATE {$this->table} SET " . implode(', ', $updates) . ", updated_at = NOW() WHERE id = ?";
             $this->db->execute($query, $params, $types);
             $conn->commit();
+
+            if ($profileImageFile) {
+                require_once __DIR__ . '/Cache.php';
+                (new Cache())->forgetProfileImageData($linkedUserId > 0 ? $linkedUserId : null);
+            }
 
             // Trigger automated AI scoring in the background
             $scriptPath = realpath(__DIR__ . '/../api/background_recalculate_scores.php');
