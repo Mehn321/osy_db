@@ -2,6 +2,16 @@
 require_once __DIR__ . '/../init.php';
 $basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
 $basePath = $basePath === '/' ? '' : $basePath;
+
+if (!empty($_SESSION['user_id'])) {
+    $currentStatusRow = $database->fetchOne("SELECT status, barangay FROM users WHERE id = ?", [$_SESSION['user_id']], 'i');
+    if ($currentStatusRow && isset($currentStatusRow['status'])) {
+        $_SESSION['status'] = $currentStatusRow['status'];
+        if (!empty($currentStatusRow['barangay'])) {
+            $_SESSION['barangay'] = $currentStatusRow['barangay'];
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en" class="<?php echo (isset($_SESSION['theme']) && $_SESSION['theme'] === 'dark') ? 'dark' : ''; ?>">
@@ -302,12 +312,19 @@ $basePath = $basePath === '/' ? '' : $basePath;
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'youth') {
-                    $navItems = [
-                        ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
-                        ['name' => 'My Profile',         'icon' => 'person',             'path' => 'my-profile.php'],
-                        ['name' => 'Opportunities',      'icon' => 'work',               'path' => 'opportunities.php'],
-                        ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
-                    ];
+                    if (($_SESSION['status'] ?? '') !== 'Active') {
+                        $navItems = [
+                            ['name' => 'Opportunities',      'icon' => 'work',               'path' => 'opportunities.php'],
+                            ['name' => 'My Profile',         'icon' => 'person',             'path' => 'my-profile.php'],
+                        ];
+                    } else {
+                        $navItems = [
+                            ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
+                            ['name' => 'My Profile',         'icon' => 'person',             'path' => 'my-profile.php'],
+                            ['name' => 'Opportunities',      'icon' => 'work',               'path' => 'opportunities.php'],
+                            ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
+                        ];
+                    }
                 } else {
                     $navItems = [
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],

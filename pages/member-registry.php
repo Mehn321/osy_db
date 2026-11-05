@@ -71,7 +71,7 @@ if (!in_array($statusFilter, $statuses, true)) $statusFilter = 'All';
         <div><label for="member-role" class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase mb-2">Stakeholder</label><select id="member-role" name="role" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white"><?php foreach ($roles as $role): ?><option value="<?php echo htmlspecialchars($role); ?>" <?php echo $roleFilter === $role ? 'selected' : ''; ?>><?php echo $role === 'All' ? 'All stakeholders' : ucfirst(str_replace('_', ' ', $role)); ?></option><?php endforeach; ?></select></div>
         <div><label for="member-status" class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase mb-2">Status</label><select id="member-status" name="status" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white"><?php foreach ($statuses as $status): ?><option value="<?php echo htmlspecialchars($status); ?>" <?php echo $statusFilter === $status ? 'selected' : ''; ?>><?php echo $status === 'All' ? 'All statuses' : $status; ?></option><?php endforeach; ?></select></div>
         <div><label for="member-area" class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase mb-2">Assigned area</label><input id="member-area" type="search" name="area" value="<?php echo htmlspecialchars($areaFilter); ?>" placeholder="Barangay or provider type" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white"></div>
-        <div class="md:col-span-2 xl:col-span-5 flex gap-2 justify-end"><a href="member-registry.php" class="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm font-bold">Reset</a><button type="submit" class="px-4 py-2.5 rounded-lg bg-blue-700 text-white text-sm font-bold">Apply filters</button></div>
+        <div class="md:col-span-2 xl:col-span-5 flex gap-2 justify-end"><a href="member-registry.php" class="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm font-bold">Reset</a></div>
     </form>
 </div>
 
@@ -108,27 +108,137 @@ if (!in_array($statusFilter, $statuses, true)) $statusFilter = 'All';
 </tbody>
         </table>
     </div>
+    <!-- Pagination & count bar -->
+    <div id="membersPagination" class="px-6 py-4 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60">
+        <div id="membersCountText" class="font-medium">Loading members...</div>
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5">
+                <label for="member-limit" class="text-xs font-semibold">Show:</label>
+                <select id="member-limit" class="rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs text-slate-900 dark:text-white">
+                    <option value="25" selected>25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                    <option value="all">All</option>
+                </select>
+            </div>
+            <div id="paginationButtons" class="flex items-center gap-1"></div>
+        </div>
+    </div>
 </div>
 
 
 <script>
 (function() {
-    const form = document.querySelector('form[method="GET"]');
-    if (form) {
-        form.addEventListener('submit', function(e) {
-            e.preventDefault();
-            loadMembers();
+    let currentPage = 1;
+    let debounceTimer = null;
+    function debounceLoad() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(function() {
+            currentPage = 1;
+            loadMembers(1);
+        }, 350);
+    }
+
+    ['member-role', 'member-status'].forEach(function(id) {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', function() {
+            currentPage = 1;
+            loadMembers(1);
+        });
+    });
+    ['member-search', 'member-area'].forEach(function(id) {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', debounceLoad);
+    });
+
+    const limitSelect = document.getElementById('member-limit');
+    if (limitSelect) {
+        limitSelect.addEventListener('change', function() {
+            currentPage = 1;
+            loadMembers(1);
         });
     }
 
-    function loadMembers() {
+    function renderPagination(total, totalPages, page, limit) {
+        const countText = document.getElementById('membersCountText');
+        const btnContainer = document.getElementById('paginationButtons');
+        if (!countText || !btnContainer) return;
+
+        if (total === 0) {
+            countText.textContent = 'No member accounts found';
+            btnContainer.innerHTML = '';
+            return;
+        }
+
+        if (limit === 'all') {
+            countText.textContent = `Showing all ${total} member accounts`;
+            btnContainer.innerHTML = '';
+            return;
+        }
+
+        const numericLimit = parseInt(limit, 10) || 25;
+        const start = (page - 1) * numericLimit + 1;
+        const end = Math.min(page * numericLimit, total);
+        countText.textContent = `Showing ${start}–${end} of ${total} member accounts`;
+
+        if (totalPages <= 1) {
+            btnContainer.innerHTML = '';
+            return;
+        }
+
+        let html = '';
+        const prevDisabled = page <= 1;
+        html += `<button type="button" ${prevDisabled ? 'disabled' : ''} data-page="${page - 1}" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${prevDisabled ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-700' : 'bg-white dark:bg-slate-700 hover:bg-slate-100 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600'}">‹ Prev</button>`;
+
+        let startPage = Math.max(1, page - 2);
+        let endPage = Math.min(totalPages, page + 2);
+        if (endPage - startPage < 4) {
+            if (startPage === 1) endPage = Math.min(totalPages, startPage + 4);
+            else if (endPage === totalPages) startPage = Math.max(1, endPage - 4);
+        }
+
+        if (startPage > 1) {
+            html += `<button type="button" data-page="1" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 hover:bg-slate-100 border border-slate-200 dark:border-slate-600">1</button>`;
+            if (startPage > 2) html += `<span class="px-1 text-xs text-slate-400">…</span>`;
+        }
+
+        for (let p = startPage; p <= endPage; p++) {
+            const isCurrent = p === page;
+            html += `<button type="button" data-page="${p}" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${isCurrent ? 'bg-blue-900 text-white shadow-sm' : 'bg-white dark:bg-slate-700 hover:bg-slate-100 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200'}">${p}</button>`;
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) html += `<span class="px-1 text-xs text-slate-400">…</span>`;
+            html += `<button type="button" data-page="${totalPages}" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 hover:bg-slate-100 border border-slate-200 dark:border-slate-600">${totalPages}</button>`;
+        }
+
+        const nextDisabled = page >= totalPages;
+        html += `<button type="button" ${nextDisabled ? 'disabled' : ''} data-page="${page + 1}" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${nextDisabled ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-700' : 'bg-white dark:bg-slate-700 hover:bg-slate-100 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600'}">Next ›</button>`;
+
+        btnContainer.innerHTML = html;
+
+        btnContainer.querySelectorAll('button[data-page]').forEach(function(b) {
+            b.addEventListener('click', function() {
+                const targetPage = parseInt(this.getAttribute('data-page'), 10);
+                if (targetPage && targetPage !== page) {
+                    loadMembers(targetPage);
+                }
+            });
+        });
+    }
+
+    function loadMembers(page = 1) {
+        currentPage = page;
         const search = document.getElementById('member-search')?.value || '';
         const role = document.getElementById('member-role')?.value || 'All';
         const status = document.getElementById('member-status')?.value || 'All';
         const area = document.getElementById('member-area')?.value || '';
+        const limit = document.getElementById('member-limit')?.value || '25';
         
         const params = new URLSearchParams();
         params.append('view', 'member_registry');
+        params.append('page', page);
+        params.append('limit', limit);
         if (search) params.append('search', search);
         if (role) params.append('role', role);
         if (status) params.append('status', status);
@@ -140,6 +250,7 @@ if (!in_array($statusFilter, $statuses, true)) $statusFilter = 'All';
                 const list = document.getElementById('membersList');
                 if (!res.success || !res.members || res.members.length === 0) {
                     list.innerHTML = `<tr><td colspan="5" class="px-6 py-20 text-center text-slate-500 italic">No members found matching the criteria.</td></tr>`;
+                    renderPagination(0, 0, page, limit);
                     return;
                 }
                 
@@ -198,6 +309,8 @@ if (!in_array($statusFilter, $statuses, true)) $statusFilter = 'All';
                         </td>
                     </tr>`;
                 }).join('');
+
+                renderPagination(res.total ?? res.members.length, res.totalPages ?? 1, res.page ?? page, res.limit ?? limit);
             });
     }
     
@@ -206,7 +319,7 @@ if (!in_array($statusFilter, $statuses, true)) $statusFilter = 'All';
         return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
     
-    loadMembers();
+    loadMembers(1);
 })();
 </script>
 <style>

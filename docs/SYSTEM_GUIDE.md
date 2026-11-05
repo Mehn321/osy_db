@@ -348,7 +348,7 @@ Semantic comparison and explanation generation depend on Gemini configuration an
 
 - **In-app notifications:** Stored and displayed in the portal, with read tracking.
 - **Email:** Used by verification and communication workflows when configured.
-- **SMS:** Used by contact verification and optional message/notification delivery when configured.
+- **SMS:** Used by contact verification and optional message/notification delivery when configured. Semaphore is attempted first; if it is not configured or fails to queue the message, SMS can fall back to Traccar when a Traccar SMS token is configured.
 - **Web push:** The portal includes endpoints for subscribing, removing subscriptions, retrieving push configuration, and dispatching unread notifications. Delivery depends on valid keys, browser permission, and deployment setup.
 - **Gemini:** Used for semantic comparisons and match explanations when an API key and network access are available.
 - **Spreadsheet export:** Generates youth profiling data using a Panaon workbook template.

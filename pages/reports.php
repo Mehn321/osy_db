@@ -172,22 +172,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Date Scope</label>
-                <select name="date_mode" id="date-mode" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
+                <select name="date_mode" id="date-mode" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
                     <option value="all_time" <?php echo $dateMode === 'all_time' ? 'selected' : ''; ?>>All time</option>
                     <option value="date_range" <?php echo $dateMode === 'date_range' ? 'selected' : ''; ?>>Specific date range</option>
                 </select>
             </div>
             <div id="start-date-field">
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Start Date</label>
-                <input type="date" name="start_date" id="filter-start-date" value="<?php echo htmlspecialchars($startDate); ?>" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" />
+                <input type="date" name="start_date" id="filter-start-date" value="<?php echo htmlspecialchars($startDate); ?>" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()" />
             </div>
             <div id="end-date-field">
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">End Date</label>
-                <input type="date" name="end_date" id="filter-end-date" value="<?php echo htmlspecialchars($endDate); ?>" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" />
+                <input type="date" name="end_date" id="filter-end-date" value="<?php echo htmlspecialchars($endDate); ?>" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()" />
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Barangay</label>
-                <select name="barangay" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
+                <select name="barangay" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
                     <option value="All Barangays" <?php echo $filterBarangay === 'All Barangays' ? 'selected' : ''; ?>>All Barangays</option>
                     <?php foreach ($barangays as $b): ?>
                         <option value="<?php echo htmlspecialchars($b); ?>" <?php echo $filterBarangay === $b ? 'selected' : ''; ?>><?php echo htmlspecialchars($b); ?></option>
@@ -195,16 +195,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Gender</label>
-                <select name="gender" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
-                    <option value="All Genders" <?php echo $filterGender === 'All Genders' ? 'selected' : ''; ?>>All Genders</option>
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Sex</label>
+                <select name="gender" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+                    <option value="All Genders" <?php echo $filterGender === 'All Genders' ? 'selected' : ''; ?>>All Sex</option>
                     <option value="Male" <?php echo $filterGender === 'Male' ? 'selected' : ''; ?>>Male</option>
                     <option value="Female" <?php echo $filterGender === 'Female' ? 'selected' : ''; ?>>Female</option>
                 </select>
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Classification</label>
-                <select name="profile_type" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
+                <select name="profile_type" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
                     <option value="All Types" <?php echo $filterProfileType === 'All Types' ? 'selected' : ''; ?>>All Types</option>
                     <option value="OSY" <?php echo $filterProfileType === 'OSY' ? 'selected' : ''; ?>>OSY</option>
                     <option value="Regular" <?php echo $filterProfileType === 'Regular' ? 'selected' : ''; ?>>Regular</option>
@@ -212,7 +212,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Educational Attainment</label>
-                <select name="education" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
+                <select name="education" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
                     <option value="Any Level" <?php echo $filterEducation === 'Any Level' ? 'selected' : ''; ?>>Any Level</option>
                     <?php foreach ($eduLevels as $e): ?>
                         <option value="<?php echo htmlspecialchars($e); ?>" <?php echo $filterEducation === $e ? 'selected' : ''; ?>><?php echo htmlspecialchars($e); ?></option>
@@ -221,7 +221,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Status</label>
-                <select name="status" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
+                <select name="status" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
                     <option value="All Status" <?php echo $filterStatus === 'All Status' ? 'selected' : ''; ?>>All Status</option>
                     <option value="Active" <?php echo $filterStatus === 'Active' ? 'selected' : ''; ?>>Active</option>
                     <option value="Employed" <?php echo $filterStatus === 'Employed' ? 'selected' : ''; ?>>Employed</option>
@@ -231,7 +231,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Verification</label>
-                <select name="verification_status" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
+                <select name="verification_status" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
                     <option value="All Verification" <?php echo $filterVerification === 'All Verification' ? 'selected' : ''; ?>>All Verification</option>
                     <option value="Verified" <?php echo $filterVerification === 'Verified' ? 'selected' : ''; ?>>Verified</option>
                     <option value="Pending" <?php echo $filterVerification === 'Pending' ? 'selected' : ''; ?>>Pending</option>
@@ -241,10 +241,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             </div>
         </div>
         <div class="flex flex-wrap gap-2">
-            <button type="submit" id="apply-filter-button" class="px-6 py-2 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition-colors inline-flex items-center gap-2 disabled:opacity-70 disabled:cursor-wait">
-                <span class="material-symbols-outlined text-base" aria-hidden="true">filter_alt</span>
-                <span data-filter-button-label>Apply Filter</span>
-            </button>
             <?php if (!empty($startDate) || !empty($endDate) || $filterBarangay !== 'All Barangays' || $filterGender !== 'All Genders' || $filterProfileType !== 'All Types' || $filterEducation !== 'Any Level' || $filterStatus !== 'All Status' || $filterVerification !== 'All Verification'): ?>
                 <a href="reports.php" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-sm font-semibold hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
                     Clear
@@ -456,31 +452,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
 <script>
     (function() {
         const filterForm = document.getElementById('report-filter-form');
-        const applyFilterButton = document.getElementById('apply-filter-button');
-        const filterButtonLabel = applyFilterButton?.querySelector('[data-filter-button-label]');
-
-        filterForm?.addEventListener('submit', function() {
-            if (!applyFilterButton) return;
-
-            applyFilterButton.disabled = true;
-            applyFilterButton.setAttribute('aria-busy', 'true');
-            applyFilterButton.querySelector('.material-symbols-outlined')?.remove();
-
-            const spinner = document.createElement('span');
-            spinner.className = 'inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white';
-            spinner.setAttribute('aria-hidden', 'true');
-            applyFilterButton.prepend(spinner);
-
-            if (filterButtonLabel) {
-                filterButtonLabel.textContent = 'Applying filters...';
-            }
-
-            filterForm.querySelectorAll('button, select, input').forEach(control => {
-                if (control !== applyFilterButton && control.type !== 'hidden') {
-                    control.disabled = true;
-                }
-            });
-        });
 
         const dateMode = document.getElementById('date-mode');
         const dateFields = [

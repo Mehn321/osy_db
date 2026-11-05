@@ -193,36 +193,17 @@ require_once __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <?php if (!empty($pendingTransfers)): ?>
-    <div class="mb-10 rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/60 dark:bg-violet-900/10 p-6">
-        <div class="flex items-center gap-3 mb-2">
+    <div class="mb-8 rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/60 dark:bg-violet-900/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
             <span class="material-symbols-outlined text-violet-700 dark:text-violet-300 text-2xl">swap_horiz</span>
-            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Incoming Barangay Transfers</h2>
+            <div>
+                <p class="font-bold text-slate-900 dark:text-white">You have <?= count($pendingTransfers) ?> incoming transfer <?= count($pendingTransfers) === 1 ? 'request' : 'requests' ?></p>
+                <p class="text-xs text-slate-600 dark:text-slate-400">Review and verify youth transfer requests on the Youth Verification page.</p>
+            </div>
         </div>
-        <p class="text-sm text-slate-600 dark:text-slate-300 mb-5">Review these youth before accepting them into <?= htmlspecialchars($userBarangay) ?>. Until you approve, each youth remains in their old barangay registry.</p>
-        <div class="space-y-4">
-            <?php foreach ($pendingTransfers as $transfer): ?>
-                <div class="rounded-xl bg-white dark:bg-slate-800 border border-violet-100 dark:border-violet-900 p-5">
-                    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-                        <div>
-                            <p class="font-extrabold text-slate-900 dark:text-white text-lg"><?= htmlspecialchars(trim($transfer['first_name'] . ' ' . ($transfer['middle_name'] ?? '') . ' ' . $transfer['last_name'])) ?></p>
-                            <p class="text-sm text-slate-600 dark:text-slate-300 mt-1">From <strong><?= htmlspecialchars($transfer['from_barangay']) ?></strong> · Requested <?= htmlspecialchars(date('M d, Y', strtotime($transfer['requested_at']))) ?></p>
-                            <?php if (!empty($transfer['email']) || !empty($transfer['phone'])): ?><p class="text-xs text-slate-500 mt-2"><?= htmlspecialchars($transfer['email'] ?: $transfer['phone']) ?></p><?php endif; ?>
-                            <?php if (!empty($transfer['request_remark'])): ?><p class="mt-3 text-sm text-slate-700 dark:text-slate-200"><strong>Reason:</strong> <?= htmlspecialchars($transfer['request_remark']) ?></p><?php endif; ?>
-                        </div>
-                        <form method="POST" class="w-full lg:w-96 space-y-3">
-                            <input type="hidden" name="review_transfer" value="1">
-                            <input type="hidden" name="transfer_id" value="<?= (int) $transfer['id'] ?>">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken()) ?>">
-                            <textarea name="remark" rows="2" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" placeholder="Review note (optional)"></textarea>
-                            <div class="flex gap-2">
-                                <button name="action" value="approve" class="flex-1 rounded-xl bg-violet-700 hover:bg-violet-800 text-white px-3 py-2 text-sm font-bold">Verify &amp; Transfer</button>
-                                <button name="action" value="reject" class="flex-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-2 text-sm font-bold">Decline</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        </div>
+        <a href="verify-youth.php" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold shrink-0">
+            Go to Verification Page <span class="material-symbols-outlined text-sm">arrow_forward</span>
+        </a>
     </div>
 <?php endif; ?>
 

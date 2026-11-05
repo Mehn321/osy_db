@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $error = $result['message'];
         }
-    } else {
+    } elseif (isset($_POST['verify_email']) || isset($_POST['verify_phone'])) {
         $channel = isset($_POST['verify_email']) ? 'email' : 'phone';
         $result = $user->verifySignupOtp($channel, $_POST[$channel === 'email' ? 'email_code' : 'phone_code'] ?? '');
         if (!$result['success']) {

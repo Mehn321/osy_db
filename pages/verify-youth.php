@@ -22,8 +22,48 @@ $userClass = new User($database);
 $message = '';
 $messageType = 'success';
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_transfer'])) {
+    if (!validateCsrfToken($_POST['csrf_token'] ?? '') && !consumeFormNonce($_POST['form_nonce'] ?? '')) {
+        $message = 'Duplicate or invalid form submission detected.';
+        $messageType = 'error';
+    } else {
+        $approved = ($_POST['action'] ?? '') === 'approve';
+        $result = $osyProfile->reviewBarangayTransfer(
+            (int) ($_POST['transfer_id'] ?? 0),
+            $_SESSION['barangay'],
+            $approved,
+            $_SESSION['user_id'],
+            trim($_POST['remark'] ?? '')
+        );
+        $message = $result['message'];
+        $messageType = $result['success'] ? 'success' : 'error';
+        if ($result['success'] && !empty($result['transfer']['requested_by'])) {
+            $auditLog->logAction(
+                $_SESSION['user_id'],
+                $_SESSION['role'],
+                $approved ? 'Approved youth barangay transfer' : 'Declined youth barangay transfer',
+                'OSYProfile',
+                $result['transfer']['profile_id'],
+                json_encode([
+                    'transfer_id' => (int) ($_POST['transfer_id'] ?? 0),
+                    'from_barangay' => $result['transfer']['from_barangay'],
+                    'to_barangay' => $_SESSION['barangay'],
+                    'remark' => trim($_POST['remark'] ?? '')
+                ])
+            );
+            $notification->sendToUser(
+                $result['transfer']['requested_by'],
+                $approved ? 'Barangay Transfer Approved' : 'Barangay Transfer Declined',
+                $approved ? "Your profile has been verified and transferred to Barangay {$_SESSION['barangay']}." : "Your transfer request to Barangay {$_SESSION['barangay']} was declined. " . (trim($_POST['remark'] ?? '') ?: ''),
+                'System'
+            );
+            (new Cache(30))->forgetPrefix('verify_youth_');
+        }
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
-    if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
+    if (!consumeFormNonce($_POST['form_nonce'] ?? '') && !validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $message = 'Duplicate or invalid form submission detected.';
         $messageType = 'error';
     } else {
@@ -254,41 +294,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                             docsHtml += `</div></div>`;
                         }
 
-                        return `
-                    <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8">
-                        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
-                            <div>
-                                <h2 class="text-xl font-bold text-slate-900 dark:text-white">${profile.first_name} ${profile.last_name}</h2>
-                                <p class="text-sm text-slate-500 mt-2">Barangay: ${profile.barangay}</p>
-                                <p class="text-sm text-slate-500">Profile Type: ${profile.profile_type || 'OSY'}</p>
-                                <p class="text-sm text-slate-500">Registered: ${profile.created_at || 'N/A'}</p>
-                            </div>
-                            <span class="inline-flex items-center rounded-full bg-orange-100 text-orange-800 px-3 py-1.5 text-xs font-semibold uppercase">Pending Verification</span>
-                        </div>
-                        <div class="grid gap-4 mt-6 sm:grid-cols-2 lg:grid-cols-3">
-                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Age</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${profile.age || '-'}</p></div>
-                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Educational Attainment</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${profile.education_level || '-'}</p></div>
-                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Phone</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${profile.phone || '-'}</p></div>
-                        </div>
-                        <div class="mt-6 grid gap-6 lg:grid-cols-2">
-                            <div class="rounded-3xl border border-slate-200 bg-slate-50 dark:bg-slate-900 p-4">
-                                <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Submitted information</p>
-                                <dl class="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Email</dt><dd class="text-right">${profile.email || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Gender</dt><dd class="text-right">${profile.gender || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Birthdate</dt><dd class="text-right">${profile.date_of_birth || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Civil Status</dt><dd class="text-right">${profile.civil_status || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Purok</dt><dd class="text-right">${profile.purok || profile.address || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Barangay</dt><dd class="text-right">${profile.barangay || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Occupation</dt><dd class="text-right">${profile.occupation || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Primary Skill</dt><dd class="text-right">${profile.primary_skill || 'N/A'}</dd></div>
-                                </dl>
-                            </div>
-                            ${docsHtml}
-                        </div>
-                        <div class="mt-6">
-                            <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Reviewer Note (optional &mdash; required for Reject or Return for Correction)</p>
-                            <form method="POST" class="space-y-4 mt-4">
+                        const isTransfer = Boolean(profile.is_transfer);
+                        const statusBadge = isTransfer
+                            ? `<span class="inline-flex items-center gap-1.5 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide border border-violet-300 dark:border-violet-700">
+                                <span class="material-symbols-outlined text-sm">swap_horiz</span> Transfer Request
+                               </span>`
+                            : `<span class="inline-flex items-center rounded-full bg-orange-100 text-orange-800 px-3 py-1.5 text-xs font-semibold uppercase">Pending Verification</span>`;
+
+                        const transferBanner = isTransfer
+                            ? `<div class="mb-5 p-4 rounded-2xl bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 text-sm">
+                                <div class="flex items-center gap-2 font-bold text-violet-900 dark:text-violet-200">
+                                    <span class="material-symbols-outlined text-lg">swap_horiz</span>
+                                    <span>Transfer Request: Move from Barangay <strong>${profile.from_barangay || 'Previous'}</strong> to <strong>${profile.to_barangay || profile.barangay}</strong></span>
+                                </div>
+                                ${profile.request_remark ? `<p class="mt-2 text-xs text-violet-800 dark:text-violet-300"><strong>Reason given by youth:</strong> ${profile.request_remark}</p>` : ''}
+                                <p class="mt-1 text-[11px] text-violet-600 dark:text-violet-400">Requested: ${profile.requested_at || 'Recently'}</p>
+                               </div>`
+                            : '';
+
+                        const actionFormHtml = isTransfer
+                            ? `<form method="POST" class="space-y-4 mt-4">
+                                <input type="hidden" name="csrf_token" value="${csrfToken}">
+                                <input type="hidden" name="review_transfer" value="1">
+                                <input type="hidden" name="transfer_id" value="${profile.transfer_id}">
+                                <textarea name="remark" rows="2" class="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="Review note for the youth (optional)..."></textarea>
+                                <div class="flex flex-wrap gap-3">
+                                    <button type="submit" name="action" value="approve" class="rounded-2xl bg-violet-700 hover:bg-violet-800 text-white px-6 py-3 text-sm font-semibold transition flex items-center gap-2">
+                                        <span class="material-symbols-outlined text-base">check_circle</span> Verify &amp; Transfer
+                                    </button>
+                                    <button type="submit" name="action" value="reject" class="rounded-2xl bg-slate-300 hover:bg-slate-400 text-slate-800 px-6 py-3 text-sm font-semibold transition flex items-center gap-2">
+                                        <span class="material-symbols-outlined text-base">cancel</span> Decline Transfer
+                                    </button>
+                                </div>
+                               </form>`
+                            : `<form method="POST" class="space-y-4 mt-4">
                                 <input type="hidden" name="csrf_token" value="${csrfToken}">
                                 <input type="hidden" name="verify_youth" value="1">
                                 <input type="hidden" name="profile_id" value="${profile.id}">
@@ -300,7 +339,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                                         <button type="submit" name="action" value="reject" class="rounded-2xl bg-red-700 text-white px-6 py-3 text-sm font-semibold hover:bg-red-600 transition flex items-center gap-2">Reject</button>
                                     </div>
                                 </div>
-                            </form>
+                               </form>`;
+
+                        return `
+                    <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border ${isTransfer ? 'border-violet-300 dark:border-violet-700' : 'border-slate-200 dark:border-slate-700'} p-8">
+                        ${transferBanner}
+                        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-900 dark:text-white">${profile.first_name} ${profile.last_name}</h2>
+                                <p class="text-sm text-slate-500 mt-2">Barangay: ${profile.barangay}</p>
+                                <p class="text-sm text-slate-500">Profile Type: ${profile.profile_type || 'OSY'}</p>
+                                <p class="text-sm text-slate-500">Registered: ${profile.created_at || 'N/A'}</p>
+                            </div>
+                            ${statusBadge}
+                        </div>
+                        <div class="grid gap-4 mt-6 sm:grid-cols-2 lg:grid-cols-3">
+                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Age</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${profile.age || '-'}</p></div>
+                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Educational Attainment</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${profile.education_level || '-'}</p></div>
+                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Phone</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${profile.phone || '-'}</p></div>
+                        </div>
+                        <div class="mt-6 grid gap-6 lg:grid-cols-2">
+                            <div class="rounded-3xl border border-slate-200 bg-slate-50 dark:bg-slate-900 p-4">
+                                <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Submitted information</p>
+                                <dl class="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
+                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Email</dt><dd class="text-right">${profile.email || 'N/A'}</dd></div>
+                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Sex</dt><dd class="text-right">${profile.gender || 'N/A'}</dd></div>
+                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Birthdate</dt><dd class="text-right">${profile.date_of_birth || 'N/A'}</dd></div>
+                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Civil Status</dt><dd class="text-right">${profile.civil_status || 'N/A'}</dd></div>
+                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Purok</dt><dd class="text-right">${profile.purok || profile.address || 'N/A'}</dd></div>
+                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Barangay</dt><dd class="text-right">${profile.barangay || 'N/A'}</dd></div>
+                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Occupation</dt><dd class="text-right">${profile.occupation || 'N/A'}</dd></div>
+                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Primary Skill</dt><dd class="text-right">${profile.primary_skill || 'N/A'}</dd></div>
+                                </dl>
+                            </div>
+                            ${docsHtml}
+                        </div>
+                        <div class="mt-6">
+                            <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Reviewer Note ${isTransfer ? '(optional)' : '(optional &mdash; required for Reject or Return for Correction)'}</p>
+                            ${actionFormHtml}
                         </div>
                     </div>`;
                     }).join('');

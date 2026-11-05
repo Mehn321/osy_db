@@ -7,9 +7,14 @@ if (!$user->isLoggedIn()) {
     exit;
 }
 
-if (($_SESSION['role'] ?? '') === 'youth' && ($_SESSION['status'] ?? '') === 'Action Required') {
-    header('Location: my-profile.php?edit=1');
-    exit;
+if (($_SESSION['role'] ?? '') === 'youth') {
+    if (($_SESSION['status'] ?? '') === 'Action Required') {
+        header('Location: my-profile.php?edit=1');
+        exit;
+    } elseif (($_SESSION['status'] ?? '') !== 'Active') {
+        header('Location: opportunities.php');
+        exit;
+    }
 }
 
 require_once __DIR__ . '/../includes/header.php';

@@ -21,7 +21,29 @@ $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['verify_otp'])) {
+    if (isset($_POST['resend_otp']) || isset($_POST['ajax_resend'])) {
+        $result = $user->resendEmailOtpForPendingLogin();
+        $isAjax = !empty($_POST['ajax_resend']) 
+            || (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+            || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
+
+        if ($isAjax) {
+            header('Content-Type: application/json');
+            $waitSecs = max(0, ((int)($_SESSION['pending_auth']['resend_available_at'] ?? time())) - time());
+            echo json_encode([
+                'success' => !empty($result['success']),
+                'message' => $result['message'] ?? ($result['success'] ? 'A new verification code was sent.' : 'Unable to resend verification code.'),
+                'seconds_left' => $waitSecs > 0 ? $waitSecs : 60
+            ]);
+            exit;
+        }
+
+        if (!empty($result['success'])) {
+            $success = $result['message'] ?? 'A new verification code was sent.';
+        } else {
+            $error = $result['message'] ?? 'Unable to resend verification code.';
+        }
+    } elseif (isset($_POST['verify_otp'])) {
         $otp = trim($_POST['otp_code'] ?? '');
         $result = $user->verifyEmailOtpForPendingLogin($otp);
 
@@ -35,13 +57,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $error = $result['message'] ?? 'Verification failed.';
-    } elseif (isset($_POST['resend_otp'])) {
-        $result = $user->resendEmailOtpForPendingLogin();
-        if ($result['success']) {
-            $success = $result['message'] ?? 'A new verification code was sent.';
-        } else {
-            $error = $result['message'] ?? 'Unable to resend verification code.';
-        }
     }
 }
 
@@ -87,17 +102,19 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
             <p class="text-xs text-slate-500 mt-1">For security, OTP is sent through email only.</p>
         </div>
 
-        <?php if ($error): ?>
-            <div class="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-                <?php echo htmlspecialchars($error); ?>
-            </div>
-        <?php endif; ?>
+        <div id="status-message">
+            <?php if ($error): ?>
+                <div class="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+                    <?php echo htmlspecialchars($error); ?>
+                </div>
+            <?php endif; ?>
 
-        <?php if ($success): ?>
-            <div class="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">
-                <?php echo htmlspecialchars($success); ?>
-            </div>
-        <?php endif; ?>
+            <?php if ($success): ?>
+                <div class="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">
+                    <?php echo htmlspecialchars($success); ?>
+                </div>
+            <?php endif; ?>
+        </div>
 
         <form method="POST" class="space-y-4">
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
@@ -121,7 +138,7 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
             </div>
 
             <button type="submit" name="verify_otp" class="w-full bg-gradient-to-r from-blue-900 to-blue-800 text-white py-3 rounded-lg font-semibold hover:opacity-95 transition">Verify and Continue</button>
-            <button type="submit" name="resend_otp" formnovalidate <?php echo $resendSecondsLeft > 0 ? 'disabled' : ''; ?> class="w-full border border-slate-300 text-slate-700 py-3 rounded-lg font-semibold hover:bg-slate-100 transition disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" id="resend-otp-btn" <?php echo $resendSecondsLeft > 0 ? 'disabled' : ''; ?> class="w-full border border-slate-300 text-slate-700 py-3 rounded-lg font-semibold hover:bg-slate-100 transition disabled:cursor-not-allowed disabled:opacity-50">
                 Resend Code<?php if ($resendSecondsLeft > 0): ?> (wait <span id="resend-countdown"><?php echo $resendSecondsLeft; ?></span>s)<?php endif; ?>
             </button>
         </form>
@@ -131,19 +148,70 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
         </div>
     </div>
     <script>
-        const resendButton = document.querySelector('button[name="resend_otp"]');
-        const resendCountdown = document.getElementById('resend-countdown');
-        if (resendButton && resendCountdown) {
-            let secondsLeft = Number(resendCountdown.textContent);
-            const timer = window.setInterval(() => {
+        const resendButton = document.getElementById('resend-otp-btn');
+        let countdownTimer = null;
+
+        function startTimer(seconds) {
+            if (countdownTimer) clearInterval(countdownTimer);
+            let secondsLeft = seconds;
+            resendButton.disabled = true;
+            resendButton.innerHTML = `Resend Code (wait <span id="resend-countdown">${secondsLeft}</span>s)`;
+            countdownTimer = window.setInterval(() => {
                 secondsLeft -= 1;
-                resendCountdown.textContent = String(Math.max(0, secondsLeft));
+                const countdownSpan = document.getElementById('resend-countdown');
+                if (countdownSpan) {
+                    countdownSpan.textContent = String(Math.max(0, secondsLeft));
+                }
                 if (secondsLeft <= 0) {
-                    window.clearInterval(timer);
+                    clearInterval(countdownTimer);
+                    countdownTimer = null;
                     resendButton.disabled = false;
                     resendButton.textContent = 'Resend Code';
                 }
             }, 1000);
+        }
+
+        const initialCountdown = document.getElementById('resend-countdown');
+        if (initialCountdown) {
+            startTimer(Number(initialCountdown.textContent) || 60);
+        }
+
+        if (resendButton) {
+            resendButton.addEventListener('click', async function(e) {
+                e.preventDefault();
+                if (resendButton.disabled) return;
+
+                resendButton.disabled = true;
+                resendButton.textContent = 'Sending code...';
+
+                try {
+                    const formData = new FormData();
+                    formData.append('ajax_resend', '1');
+                    formData.append('csrf_token', document.querySelector('input[name="csrf_token"]').value);
+
+                    const res = await fetch('verify-otp.php', {
+                        method: 'POST',
+                        body: formData,
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    const data = await res.json();
+                    const msgContainer = document.getElementById('status-message');
+
+                    if (data.success) {
+                        msgContainer.innerHTML = `<div class="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">${data.message}</div>`;
+                        startTimer(data.seconds_left || 60);
+                    } else {
+                        msgContainer.innerHTML = `<div class="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">${data.message}</div>`;
+                        resendButton.disabled = false;
+                        resendButton.textContent = 'Resend Code';
+                    }
+                } catch (err) {
+                    const msgContainer = document.getElementById('status-message');
+                    msgContainer.innerHTML = `<div class="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">Failed to resend verification code. Please check your network connection.</div>`;
+                    resendButton.disabled = false;
+                    resendButton.textContent = 'Resend Code';
+                }
+            });
         }
     </script>
 </body>

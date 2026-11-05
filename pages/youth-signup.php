@@ -132,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         }
 
         if (empty($gender)) {
-            $errors[] = 'Gender is required.';
+            $errors[] = 'Sex is required.';
         }
 
         if (empty($dateOfBirth)) {
@@ -542,11 +542,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                                     <div class="grid grid-cols-3 gap-4">
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Gender
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Sex
                                                 *</label>
                                             <select name="gender" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                <option value="">Select gender</option>
+                                                <option value="">Select sex</option>
                                                 <option value="Male"
                                                     <?php echo $gender === 'Male' ? 'selected' : ''; ?>>Male</option>
                                                 <option value="Female"

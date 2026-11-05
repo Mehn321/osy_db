@@ -6,11 +6,13 @@ class SmsSettingsTestDatabase extends Database
 {
     private ?string $apiKey;
     private ?string $senderName;
+    private ?string $traccarToken;
 
-    public function __construct(?string $apiKey, ?string $senderName = null)
+    public function __construct(?string $apiKey, ?string $senderName = null, ?string $traccarToken = null)
     {
         $this->apiKey = $apiKey;
         $this->senderName = $senderName;
+        $this->traccarToken = $traccarToken;
     }
 
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
@@ -21,7 +23,29 @@ class SmsSettingsTestDatabase extends Database
         if (str_contains($query, "setting_key = 'semaphore_sender_name'") && $this->senderName !== null) {
             return ['setting_value' => $this->senderName];
         }
+        if (str_contains($query, "setting_key = 'traccar_token'") && $this->traccarToken !== null) {
+            return ['setting_value' => $this->traccarToken];
+        }
         return null;
+    }
+}
+
+class SmsServiceFallbackTestDouble extends SmsService
+{
+    public array $attempts = [];
+    public array $semaphoreResult = ['success' => false, 'message' => 'Semaphore rejected the sender name.'];
+    public array $traccarResult = ['success' => true, 'message' => ''];
+
+    protected function sendSemaphoreRequest(string $number, string $message): array
+    {
+        $this->attempts[] = 'semaphore';
+        return $this->semaphoreResult;
+    }
+
+    protected function sendTraccarRequest(string $number, string $message): array
+    {
+        $this->attempts[] = 'traccar';
+        return $this->traccarResult;
     }
 }
 
@@ -66,10 +90,55 @@ assertSmsConfiguration(
 putenv('SEMAPHORE_SENDER_NAME=');
 
 putenv('SEMAPHORE_API_KEY=');
+putenv('TRACCAR_SMS_TOKEN=environment-traccar-token');
+putenv('SMS_API_TOKEN=');
+$traccarEnvironmentService = new SmsServiceFallbackTestDouble();
+$traccarEnvironmentResult = $traccarEnvironmentService->send('09123456789', 'test');
+assertSmsConfiguration(
+    $traccarEnvironmentResult['success'] && $traccarEnvironmentService->attempts === ['traccar'],
+    'SmsService should use the Traccar environment token when Semaphore is not configured.'
+);
+putenv('TRACCAR_SMS_TOKEN=');
+putenv('SMS_API_TOKEN=');
+
 $notConfigured = (new SmsService(new SmsSettingsTestDatabase(null)))->send('09123456789', 'test');
 assertSmsConfiguration(
     str_contains($notConfigured['message'], 'not configured'),
     'SmsService should clearly report missing credentials.'
+);
+
+$fallbackService = new SmsServiceFallbackTestDouble(new SmsSettingsTestDatabase('stored-key', null, 'traccar-token'));
+$fallbackResult = $fallbackService->send('09123456789', 'test');
+assertSmsConfiguration(
+    $fallbackResult['success']
+        && str_contains($fallbackResult['message'], 'Traccar fallback')
+        && $fallbackService->attempts === ['semaphore', 'traccar'],
+    'SmsService should attempt Traccar after Semaphore fails.'
+);
+
+$semaphoreFirstService = new SmsServiceFallbackTestDouble(new SmsSettingsTestDatabase('stored-key', null, 'traccar-token'));
+$semaphoreFirstService->semaphoreResult = ['success' => true, 'message' => 'SMS queued successfully via Semaphore.'];
+$semaphoreFirstResult = $semaphoreFirstService->send('09123456789', 'test');
+assertSmsConfiguration(
+    $semaphoreFirstResult['success'] && $semaphoreFirstService->attempts === ['semaphore'],
+    'SmsService should not send a duplicate through Traccar after Semaphore succeeds.'
+);
+
+$traccarOnlyService = new SmsServiceFallbackTestDouble(new SmsSettingsTestDatabase(null, null, 'traccar-token'));
+$traccarOnlyResult = $traccarOnlyService->send('09123456789', 'test');
+assertSmsConfiguration(
+    $traccarOnlyResult['success'] && $traccarOnlyService->attempts === ['traccar'],
+    'SmsService should use Traccar when Semaphore is not configured.'
+);
+
+$bothFailedService = new SmsServiceFallbackTestDouble(new SmsSettingsTestDatabase('stored-key', null, 'traccar-token'));
+$bothFailedService->traccarResult = ['success' => false, 'message' => 'Traccar SMS request failed with HTTP 401.'];
+$bothFailedResult = $bothFailedService->send('09123456789', 'test');
+assertSmsConfiguration(
+    !$bothFailedResult['success']
+        && str_contains($bothFailedResult['message'], 'Semaphore rejected the sender name.')
+        && str_contains($bothFailedResult['message'], 'Traccar SMS request failed with HTTP 401.'),
+    'SmsService should report both provider failures when the fallback also fails.'
 );
 
 $getProviderError = new ReflectionMethod(SmsService::class, 'getProviderError');

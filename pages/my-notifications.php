@@ -7,6 +7,11 @@ if (!$user->isLoggedIn()) {
     exit;
 }
 
+if (($_SESSION['role'] ?? '') === 'youth' && ($_SESSION['status'] ?? '') !== 'Active') {
+    header('Location: opportunities.php');
+    exit;
+}
+
 require_once __DIR__ . '/../includes/header.php';
 
 $notification = new Notification($database);

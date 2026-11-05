@@ -564,7 +564,8 @@ class OSYProfile
     public function getPendingTransfersToBarangay(string $barangay): array
     {
         return $this->db->fetchAll(
-            "SELECT t.*, p.first_name, p.middle_name, p.last_name, u.email, u.phone, p.image_path
+            "SELECT p.*, t.id AS transfer_id, t.from_barangay, t.to_barangay, t.request_remark, t.requested_at, 1 AS is_transfer,
+                    COALESCE(u.email, p.email) AS email, COALESCE(u.phone, p.phone) AS phone
              FROM youth_barangay_transfers t
              INNER JOIN osy_profiles p ON p.id = t.profile_id
              LEFT JOIN users u ON u.id = p.created_by

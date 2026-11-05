@@ -92,7 +92,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="flex flex-col lg:flex-row lg:items-end gap-4">
         <div>
             <label for="provider-date-mode" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Date scope</label>
-            <select name="date_mode" id="provider-date-mode" class="w-full lg:w-44 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+            <select name="date_mode" id="provider-date-mode" class="w-full lg:w-44 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm" onchange="this.form.submit()">
                 <option value="all_time" <?= $dateMode === 'all_time' ? 'selected' : '' ?>>All time</option>
                 <option value="date_range" <?= $dateMode === 'date_range' ? 'selected' : '' ?>>Date range</option>
             </select>
@@ -100,16 +100,16 @@ require_once __DIR__ . '/../includes/header.php';
         <div>
             <label for="provider-start-date" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Start date</label>
             <input type="date" name="start_date" id="provider-start-date" value="<?= htmlspecialchars($startDate) ?>"
-                class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+                class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm" onchange="this.form.submit()">
         </div>
         <div>
             <label for="provider-end-date" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">End date</label>
             <input type="date" name="end_date" id="provider-end-date" value="<?= htmlspecialchars($endDate) ?>"
-                class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+                class="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm" onchange="this.form.submit()">
         </div>
         <div>
             <label for="provider-posting-status" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Posting status</label>
-            <select name="posting_status" id="provider-posting-status" class="w-full lg:w-44 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+            <select name="posting_status" id="provider-posting-status" class="w-full lg:w-44 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm" onchange="this.form.submit()">
                 <option value="All Status" <?= $postingStatus === 'All Status' ? 'selected' : '' ?>>All statuses</option>
                 <option value="Open" <?= $postingStatus === 'Open' ? 'selected' : '' ?>>Open</option>
                 <option value="Closed" <?= $postingStatus === 'Closed' ? 'selected' : '' ?>>Closed</option>
@@ -117,7 +117,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div>
             <label for="provider-application-status" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Application status</label>
-            <select name="application_status" id="provider-application-status" class="w-full lg:w-48 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm">
+            <select name="application_status" id="provider-application-status" class="w-full lg:w-48 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm" onchange="this.form.submit()">
                 <option value="All Applications" <?= $applicationStatus === 'All Applications' ? 'selected' : '' ?>>All applications</option>
                 <option value="Accepted" <?= $applicationStatus === 'Accepted' ? 'selected' : '' ?>>Accepted</option>
                 <option value="Hired" <?= $applicationStatus === 'Hired' ? 'selected' : '' ?>>Hired</option>
@@ -126,9 +126,6 @@ require_once __DIR__ . '/../includes/header.php';
                 <option value="Rejected" <?= $applicationStatus === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
             </select>
         </div>
-        <button type="submit" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-900 text-white rounded-lg font-semibold text-sm hover:bg-blue-800">
-            <span class="material-symbols-outlined text-base">filter_alt</span> Apply filters
-        </button>
     </div>
 </form>
 
@@ -300,7 +297,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
                 <ul class="text-xs text-blue-300 space-y-1 mb-5 pl-1">
-                    <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Full name, age, gender, barangay</li>
+                    <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Full name, age, sex, barangay</li>
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Education level &amp; primary skill</li>
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Email &amp; phone number</li>
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Application status, match score &amp; date applied</li>

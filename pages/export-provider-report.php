@@ -305,7 +305,7 @@ if ($type === 'applicants') {
         'Last Name',
         'First Name',
         'Middle Name',
-        'Gender',
+        'Sex',
         'Age',
         'Date of Birth',
         'Barangay',

@@ -38,7 +38,7 @@ require_once __DIR__ . '/../includes/header.php';
     <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
         <div>
             <label for="actor_role" class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase mb-2">Role</label>
-            <select id="actor_role" name="actor_role" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2.5">
+            <select id="actor_role" name="actor_role" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2.5" onchange="this.form.submit()">
                 <option value="">All roles</option>
                 <?php foreach (['lydo', 'sk_chairman', 'employer', 'training_provider', 'youth'] as $role): ?>
                     <option value="<?php echo htmlspecialchars($role); ?>" <?php echo ($filters['actor_role'] ?? '') === $role ? 'selected' : ''; ?>>
@@ -53,9 +53,20 @@ require_once __DIR__ . '/../includes/header.php';
                 placeholder="Search actions"
                 class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2.5">
         </div>
-        <button type="submit" class="rounded-lg bg-blue-900 px-5 py-2.5 font-bold text-white hover:bg-blue-800">Apply Filters</button>
     </form>
 </div>
+<script>
+(function() {
+    const actionInput = document.getElementById('action');
+    if (actionInput) {
+        let t;
+        actionInput.addEventListener('input', function() {
+            clearTimeout(t);
+            t = setTimeout(function() { actionInput.closest('form').submit(); }, 350);
+        });
+    }
+})();
+</script>
 
 <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
     <div class="p-6 border-b border-slate-200 dark:border-slate-700">

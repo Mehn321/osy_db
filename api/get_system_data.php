@@ -111,7 +111,14 @@ try {
                 'status'              => 'All Status',
                 'search'              => '',
             ];
-            return $osyProfile->getAll($filters, 100, 0);
+            $regularProfiles = $osyProfile->getAll($filters, 100, 0);
+            
+            $transfers = [];
+            if ($verStatus === 'Pending') {
+                $transfers = $osyProfile->getPendingTransfersToBarangay($barangay);
+            }
+            
+            return array_merge($transfers, $regularProfiles);
         }, 30);
 
         echo json_encode(['success' => true, 'profiles' => $data]);
@@ -123,7 +130,9 @@ try {
         if ($role !== 'lydo') { echo json_encode(['success' => false, 'message' => 'Unauthorized']); exit; }
 
         $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
-        $limit = 10;
+        $limitParam = strtolower(trim((string)($_GET['limit'] ?? '25')));
+        $isAll = in_array($limitParam, ['all', '-1', '0'], true);
+        $limit = $isAll ? 1000 : max(1, min(500, (int)$limitParam ?: 25));
         $offset = ($page - 1) * $limit;
         
         $roleFilter = $_GET['role'] ?? 'All';
@@ -168,8 +177,13 @@ try {
         } else {
             $countRes = $database->fetchOne($countQuery, $params, $types);
         }
-        $totalMembers = $countRes['total'] ?? 0;
-        $totalPages = ceil($totalMembers / $limit);
+        $totalMembers = (int)($countRes['total'] ?? 0);
+        $totalPages = $totalMembers > 0 ? (int)ceil($totalMembers / $limit) : 1;
+        if ($isAll) {
+            $totalPages = 1;
+            $limit = max(1, $totalMembers);
+            $offset = 0;
+        }
 
         // Fetch data
         $query .= " ORDER BY created_at DESC LIMIT ? OFFSET ?";
@@ -190,7 +204,8 @@ try {
             'members' => $members,
             'total' => $totalMembers,
             'totalPages' => $totalPages,
-            'page' => $page
+            'page' => $page,
+            'limit' => $isAll ? 'all' : $limit
         ]);
         exit;
     }

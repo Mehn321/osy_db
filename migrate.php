@@ -24,9 +24,8 @@ try {
         UNIQUE KEY `uq_setting_key` (`setting_key`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-    $conn->query("DELETE FROM `system_settings` WHERE LEFT(`setting_key`, 8) = 'traccar_'");
-
     $defaultSettings = [
+        'traccar_token' => '',
         'brevo_api_key' => '',
         'brevo_sender_email' => ''
     ];

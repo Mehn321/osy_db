@@ -230,42 +230,16 @@ if ($user->isLoggedIn()) {
         <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-100 rounded-full blur-3xl opacity-50"></div>
         <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-cyan-100 rounded-full blur-3xl opacity-50"></div>
 
-        <div class="w-full max-w-[1100px] grid md:grid-cols-2 bg-white rounded-xl overflow-hidden shadow-2xl shadow-blue-200 border border-slate-200">
-            <!-- Left Side: Branding -->
-            <div class="hidden md:flex flex-col justify-between p-12 bg-gradient-to-br from-blue-900 to-blue-800 relative overflow-hidden text-white">
-                <div class="absolute inset-0 opacity-20 bg-[url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2220%22 cy=%2220%22 r=%225%22 fill=%22white%22/></svg>')]"></div>
-                <div class="relative z-10">
-                    <div class="flex items-center gap-2 mb-8">
-                        <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="w-12 h-12 rounded-lg object-contain">
-                        <span class="text-2xl font-bold tracking-tighter">Panaon KK</span>
-                    </div>
-                    <h1 class="text-4xl font-extrabold leading-tight tracking-tight mb-4">
-                        Join Our<br />Provider Network.
-                    </h1>
-                    <p class="text-blue-100 text-lg max-w-sm font-medium">
-                        Register as an employer or training provider to post opportunities and connect with qualified youth in your community.
-                    </p>
+        <div class="w-full max-w-2xl bg-white rounded-2xl overflow-hidden shadow-2xl shadow-blue-200 border border-slate-200 p-8 md:p-12 my-6">
+            <div class="mb-8">
+                <div class="flex items-center gap-3 mb-6">
+                    <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="w-10 h-10 rounded-lg object-contain">
+                    <span class="text-xl font-bold tracking-tight text-blue-950">Panaon KK</span>
                 </div>
-                <div class="relative z-10">
-                    <div class="flex items-center gap-4 p-4 rounded-xl bg-white/10 border border-white/20 backdrop-blur-md">
-                        <div class="w-12 h-12 rounded-full bg-green-400 flex items-center justify-center text-blue-900">
-                            <span class="material-symbols-outlined">verified</span>
-                        </div>
-                        <div>
-                            <p class="text-white text-sm font-semibold">Verified Providers</p>
-                            <p class="text-blue-100 text-xs">All providers undergo approval by the Local Youth Development Officer.</p>
-                        </div>
-                    </div>
-                </div>
+                <h2 class="text-3xl font-bold text-slate-900 mb-2">Provider Registration</h2>
+                <p class="text-slate-600 font-medium">Create your account to start posting opportunities.</p>
+                <p class="mt-2 text-sm text-slate-600"><span class="font-bold text-red-600" aria-hidden="true">*</span> Required information</p>
             </div>
-
-            <!-- Right Side: Registration Form -->
-            <div class="p-8 md:p-16 flex flex-col justify-center">
-                <div class="mb-10">
-                    <h2 class="text-3xl font-bold text-slate-900 mb-2">Provider Registration</h2>
-                    <p class="text-slate-600 font-medium">Create your account to start posting opportunities.</p>
-                    <p class="mt-2 text-sm text-slate-600"><span class="font-bold text-red-600" aria-hidden="true">*</span> Required information</p>
-                </div>
 
                 <?php if ($message): ?>
                     <div class="mb-6 p-4 <?php echo $messageType === 'error' ? 'bg-red-50 border border-red-200' : 'bg-green-50 border border-green-200'; ?> rounded-xl">
@@ -409,7 +383,6 @@ if ($user->isLoggedIn()) {
                         </p>
                     </div>
                 </form>
-            </div>
         </div>
     </main>
 

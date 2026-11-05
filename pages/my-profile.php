@@ -58,54 +58,24 @@ $message = '';
 $messageType = '';
 $isEditing = isset($_GET['edit']) && $_GET['edit'] === '1';
 
-$profile = [];
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $profile = $osyProfile->getByUserId($_SESSION['user_id']);
-
-    if (!$profile) {
-        echo '<div class="max-w-xl mx-auto mt-16 text-center bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-10">';
-        echo '<span class="material-symbols-outlined text-5xl text-slate-400">person_off</span>';
-        echo '<p class="mt-4 text-slate-600 dark:text-slate-300">No profile found. Please complete your registration first.</p>';
-        echo '<a href="youth-signup.php" class="mt-6 inline-block px-6 py-2.5 bg-blue-900 text-white rounded-xl font-semibold hover:bg-blue-800">Complete Registration</a>';
-        echo '</div>';
-        require_once __DIR__ . '/../includes/footer.php';
-        exit;
+// Sync session status with live database status
+$userRow = $database->fetchOne("SELECT status, barangay FROM users WHERE id = ?", [$_SESSION['user_id']], 'i');
+if ($userRow) {
+    $_SESSION['status'] = $userRow['status'];
+    if (!empty($userRow['barangay'])) {
+        $_SESSION['barangay'] = $userRow['barangay'];
     }
-} else {
-    $profile = [
-        'id' => 0,
-        'first_name' => '',
-        'middle_name' => '',
-        'last_name' => '',
-        'suffix' => '',
-        'email' => '',
-        'phone' => '',
-        'age' => '',
-        'date_of_birth' => '',
-        'gender' => '',
-        'civil_status' => '',
-        'purok' => '',
-        'address' => '',
-        'province' => Location::DEFAULT_PROVINCE,
-        'municipality' => Location::DEFAULT_MUNICIPALITY,
-        'barangay' => '',
-        'education_level' => '',
-        'occupation' => '',
-        'reason_for_not_in_school' => '',
-        'engagement_status' => '',
-        'govt_id_type' => '',
-        'govt_id_number' => '',
-        'primary_skill' => '',
-        'skills' => '',
-        'interests' => '',
-        'verification_status' => 'Pending',
-        'created_by' => $_SESSION['user_id'] ?? 0,
-        'verification_remark' => '',
-        'image_path' => '',
-        'govt_id_image' => '',
-        'identity_document_path' => '',
-        'updated_at' => null
-    ];
+}
+
+$profile = $osyProfile->getByUserId($_SESSION['user_id']);
+if (!$profile) {
+    echo '<div class="max-w-xl mx-auto mt-16 text-center bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-10">';
+    echo '<span class="material-symbols-outlined text-5xl text-slate-400">person_off</span>';
+    echo '<p class="mt-4 text-slate-600 dark:text-slate-300">No profile found. Please complete your registration first.</p>';
+    echo '<a href="youth-signup.php" class="mt-6 inline-block px-6 py-2.5 bg-blue-900 text-white rounded-xl font-semibold hover:bg-blue-800">Complete Registration</a>';
+    echo '</div>';
+    require_once __DIR__ . '/../includes/footer.php';
+    exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
@@ -300,7 +270,7 @@ $engagementOptions = osy_ref_values([
 ], $profile['engagement_status'] ?? '');
 
 $pendingTransfer = null;
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (!empty($profile['id'])) {
     try {
         $pendingTransfer = $database->fetchOne(
             "SELECT * FROM youth_barangay_transfers WHERE profile_id = ? AND status = 'Pending' LIMIT 1",
@@ -480,8 +450,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                                 <input type="number" name="age" id="profileAge" readonly value="<?php echo htmlspecialchars((string) ($profile['age'] ?? '')); ?>" class="<?php echo $inputClass; ?> bg-slate-100 dark:bg-slate-700 cursor-not-allowed">
                             </div>
                             <div>
-                                <label class="<?php echo $labelClass; ?>">Gender</label>
-                                <select name="gender" class="<?php echo $inputClass; ?>">
+                                <label class="<?php echo $labelClass; ?>">Sex <span class="text-rose-500">*</span></label>
+                                <select name="gender" required class="<?php echo $inputClass; ?>">
                                     <option value="">Select</option>
                                     <?php foreach (['Male', 'Female', 'Other'] as $genderOption): ?>
                                         <option value="<?php echo $genderOption; ?>" <?php echo (($profile['gender'] ?? '') === $genderOption) ? 'selected' : ''; ?>><?php echo $genderOption; ?></option>
@@ -707,7 +677,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                         <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['age'] ?? '')); ?></dd>
                     </div>
                     <div>
-                        <dt class="text-slate-500">Gender</dt>
+                        <dt class="text-slate-500">Sex</dt>
                         <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['gender'] ?? '')); ?></dd>
                     </div>
                     <div>
