@@ -6,6 +6,7 @@ class PushNotificationTestDatabase extends Database
 {
     public array $subscriptions = [];
     public array $notifications = [];
+    public array $audienceUsers = [];
     public array $calls = [];
     public ?array $existingSubscription = null;
     public int $claimResult = 1;
@@ -26,7 +27,17 @@ class PushNotificationTestDatabase extends Database
     public function fetchAll(string $query, array $params = [], string $types = ''): array
     {
         $this->calls[] = ['fetchAll', $query, $params];
+        if (str_contains($query, 'FROM push_subscriptions ps')) {
+            return $this->audienceUsers;
+        }
         if (str_contains($query, 'FROM push_subscriptions')) {
+            $hasUserIds = array_filter($this->subscriptions, static fn(array $row): bool => isset($row['user_id']));
+            if (isset($params[0]) && $hasUserIds) {
+                return array_values(array_filter(
+                    $this->subscriptions,
+                    static fn(array $row): bool => (int) ($row['user_id'] ?? 0) === (int) $params[0]
+                ));
+            }
             return $this->subscriptions;
         }
         if (str_contains($query, 'FROM notifications')) {
@@ -113,6 +124,11 @@ class PushNotificationTestService extends PushNotificationService
     {
         $this->subscriptionData[] = $data;
         return (object) $data;
+    }
+
+    public function runWithOptionalMathNoticeHandler(callable $factory): object
+    {
+        return $this->withOptionalMathNoticeHandler($factory);
     }
 }
 
@@ -272,5 +288,92 @@ assertPushNotification(
     $nonYouthAudienceQueryFound,
     'Non-youth unread pushes should include notifications addressed to all users.'
 );
+
+$audienceDatabase = new PushNotificationTestDatabase();
+$audienceDatabase->audienceUsers = [['user_id' => 5], ['user_id' => 6]];
+$audienceDatabase->subscriptions = [
+    [
+        'id' => 51,
+        'user_id' => 5,
+        'endpoint' => 'https://push.example.test/user-5',
+        'p256dh' => 'key-5',
+        'auth' => 'auth-5',
+    ],
+    [
+        'id' => 61,
+        'user_id' => 6,
+        'endpoint' => 'https://push.example.test/user-6',
+        'p256dh' => 'key-6',
+        'auth' => 'auth-6',
+    ],
+];
+$audienceService = new PushNotificationTestService($audienceDatabase);
+$audienceService->reports = [
+    new PushNotificationTestReport('https://push.example.test/user-5', true),
+    new PushNotificationTestReport('https://push.example.test/user-6', true),
+];
+assertPushNotification(
+    $audienceService->sendNotificationToAudience(202, 'All', null, 'All title', 'All message') === 2,
+    'An All notification should be pushed immediately to each subscribed non-youth user.'
+);
+$allAudienceQueryFound = false;
+foreach ($audienceDatabase->calls as $call) {
+    if ($call[0] === 'fetchAll' && str_contains($call[1], "COALESCE(u.role, '') <> 'youth'")) {
+        $allAudienceQueryFound = true;
+    }
+}
+assertPushNotification($allAudienceQueryFound, 'All audience push delivery should match the non-youth in-app audience.');
+
+$osyDatabase = new PushNotificationTestDatabase();
+$osyDatabase->audienceUsers = [['user_id' => 5]];
+$osyDatabase->subscriptions = [[
+    'id' => 51,
+    'user_id' => 5,
+    'endpoint' => 'https://push.example.test/user-5',
+    'p256dh' => 'key-5',
+    'auth' => 'auth-5',
+]];
+$osyService = new PushNotificationTestService($osyDatabase);
+$osyService->reports = [new PushNotificationTestReport('https://push.example.test/user-5', true)];
+assertPushNotification(
+    $osyService->sendNotificationToAudience(203, 'OSY', null, 'OSY title', 'OSY message') === 1,
+    'An OSY notification should be pushed immediately to subscribed youth users.'
+);
+$osyAudienceQueryFound = false;
+foreach ($osyDatabase->calls as $call) {
+    if ($call[0] === 'fetchAll' && str_contains($call[1], "u.role = 'youth'")) {
+        $osyAudienceQueryFound = true;
+    }
+}
+assertPushNotification($osyAudienceQueryFound, 'OSY push delivery should match the youth in-app audience.');
+
+$handledMessages = [];
+set_error_handler(static function (int $severity, string $message) use (&$handledMessages): bool {
+    $handledMessages[] = $message;
+    return true;
+});
+try {
+    $mathNoticeResult = $service->runWithOptionalMathNoticeHandler(static function (): object {
+        trigger_error(
+            'It is highly recommended to install the GMP or BCMath extension to speed up calculations.',
+            E_USER_NOTICE
+        );
+        return new stdClass();
+    });
+    assertPushNotification($mathNoticeResult instanceof stdClass, 'The optional math notice should not abort push setup.');
+    assertPushNotification($handledMessages === [], 'The optional math notice should be handled locally.');
+
+    $otherNoticeResult = $service->runWithOptionalMathNoticeHandler(static function (): object {
+        trigger_error('Unrelated notice test', E_USER_NOTICE);
+        return new stdClass();
+    });
+    assertPushNotification($otherNoticeResult instanceof stdClass, 'Unrelated notices should not abort the factory in this test.');
+    assertPushNotification(
+        $handledMessages === ['Unrelated notice test'],
+        'Unrelated notices should still reach the application error handler.'
+    );
+} finally {
+    restore_error_handler();
+}
 
 echo "Push notification service checks passed without network requests.\n";

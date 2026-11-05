@@ -50,19 +50,19 @@ class Notification
                 $createdBy
             ], "sssssi");
 
-            if (($data['recipient_type'] ?? 'All') === 'Specific' && $recipientId) {
-                (new PushNotificationService($this->db))->sendNotificationOnce(
-                    (int) $this->db->lastInsertId(),
-                    (int) $recipientId,
-                    (string) $data['title'],
-                    (string) $data['message']
-                );
-            }
+            $notificationId = (int) $this->db->lastInsertId();
+            (new PushNotificationService($this->db))->sendNotificationToAudience(
+                $notificationId,
+                (string) ($data['recipient_type'] ?? 'All'),
+                $recipientId !== null ? (int) $recipientId : null,
+                (string) $data['title'],
+                (string) $data['message']
+            );
 
             return [
                 'success' => true,
                 'message' => 'Notification sent successfully',
-                'id' => $this->db->lastInsertId()
+                'id' => $notificationId
             ];
         } catch (Exception $e) {
             return [
@@ -78,14 +78,25 @@ class Notification
     public function broadcastToMatches(int $opportunity_id, string $title, string $message)
     {
         try {
-            // Get matched OSY for this opportunity and insert one notification per candidate
-            $query = "INSERT INTO {$this->table} (title, message, type, recipient_type, recipient_id, status, created_by, created_at)
-                     SELECT ?, ?, 'Opportunity', 'Specific', p.created_by, 'Sent', ?, NOW()
+            $recipients = $this->db->fetchAll(
+                "SELECT DISTINCT p.created_by AS user_id
                      FROM osy_profiles p
                      JOIN osy_matches m ON p.id = m.osy_id
-                     WHERE m.opportunity_id = ? AND m.match_score >= 75";
-
-            $this->db->execute($query, [$title, $message, $_SESSION['user_id'], $opportunity_id], "sssi");
+                     WHERE m.opportunity_id = ? AND m.match_score >= 75
+                       AND p.created_by IS NOT NULL",
+                [$opportunity_id],
+                'i'
+            );
+            $delivery = $this->createForUsers(
+                $recipients,
+                $title,
+                $message,
+                'Opportunity',
+                isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null
+            );
+            if ($delivery['failed'] > 0) {
+                return ['success' => false, 'message' => "Failed to create {$delivery['failed']} notification(s)."];
+            }
 
             return [
                 'success' => true,
@@ -180,12 +191,21 @@ class Notification
             return ['success' => false, 'message' => 'Broadcast restricted to LYDO role only'];
         }
         try {
-            $query = "INSERT INTO {$this->table} (title, message, type, recipient_type, recipient_id, status, created_by, created_at)
-                     SELECT ?, ?, ?, 'Specific', u.id, 'Sent', ?, NOW()
-                     FROM users u
-                     WHERE u.role = ? AND u.status = 'Active'";
-
-            $this->db->execute($query, [$title, $message, $type, $_SESSION['user_id'], $role], "ssssi");
+            $recipients = $this->db->fetchAll(
+                "SELECT id AS user_id FROM users WHERE role = ? AND status = 'Active'",
+                [$role],
+                's'
+            );
+            $delivery = $this->createForUsers(
+                $recipients,
+                $title,
+                $message,
+                $type,
+                isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null
+            );
+            if ($delivery['failed'] > 0) {
+                return ['success' => false, 'message' => "Failed to create {$delivery['failed']} notification(s)."];
+            }
 
             return [
                 'success' => true,
@@ -205,12 +225,21 @@ class Notification
     public function broadcastToBarangay(string $barangay, string $title, string $message, string $type = 'System')
     {
         try {
-            $query = "INSERT INTO {$this->table} (title, message, type, recipient_type, recipient_id, status, created_by, created_at)
-                     SELECT ?, ?, ?, 'Specific', u.id, 'Sent', ?, NOW()
-                     FROM users u
-                     WHERE u.barangay = ? AND u.status = 'Active'";
-
-            $this->db->execute($query, [$title, $message, $type, $_SESSION['user_id'] ?? null, $barangay], "sssis");
+            $recipients = $this->db->fetchAll(
+                "SELECT id AS user_id FROM users WHERE barangay = ? AND status = 'Active'",
+                [$barangay],
+                's'
+            );
+            $delivery = $this->createForUsers(
+                $recipients,
+                $title,
+                $message,
+                $type,
+                isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null
+            );
+            if ($delivery['failed'] > 0) {
+                return ['success' => false, 'message' => "Failed to create {$delivery['failed']} notification(s)."];
+            }
 
             return [
                 'success' => true,
@@ -231,6 +260,28 @@ class Notification
     {
         $result = $this->db->fetchOne("SELECT role FROM users WHERE id = ? LIMIT 1", [$user_id], "i");
         return $result['role'] ?? null;
+    }
+
+    private function createForUsers(
+        array $recipients,
+        string $title,
+        string $message,
+        string $type,
+        ?int $createdBy
+    ): array {
+        $created = 0;
+        $failed = 0;
+        foreach ($recipients as $recipient) {
+            $result = $this->sendToUser(
+                (int) $recipient['user_id'],
+                $title,
+                $message,
+                $type,
+                $createdBy
+            );
+            $result['success'] ? $created++ : $failed++;
+        }
+        return ['created' => $created, 'failed' => $failed];
     }
 
     /**

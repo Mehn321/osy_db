@@ -81,4 +81,4 @@ Provider communication is transactional and opportunity-scoped, not an administr
 
 ## Remaining Operational Note
 
-Standalone mobile-app push notifications have been removed. The in-system inbox remains available for durable notifications.
+Browser push notifications accompany in-system inbox notifications for users with an active browser subscription. Delivery requires valid VAPID configuration and browser permission; no standalone mobile-app push client is included.

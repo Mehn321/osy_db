@@ -7,6 +7,7 @@ class PushNotificationService
 {
     private Database $db;
     private static bool $deliveryTableReady = false;
+    private static bool $missingMathExtensionNoticeLogged = false;
 
     public function __construct(Database $database)
     {
@@ -197,6 +198,52 @@ class PushNotificationService
         }
     }
 
+    public function sendNotificationToAudience(
+        int $notificationId,
+        string $recipientType,
+        ?int $recipientId,
+        string $title,
+        string $message,
+        ?string $url = null
+    ): int {
+        if ($notificationId < 1 || !$this->isConfigured()) {
+            return 0;
+        }
+
+        try {
+            if ($recipientType === 'Specific') {
+                $userIds = $recipientId !== null && $recipientId > 0 ? [$recipientId] : [];
+            } elseif ($recipientType === 'OSY') {
+                $userIds = array_column($this->db->fetchAll(
+                    "SELECT DISTINCT ps.user_id
+                     FROM push_subscriptions ps
+                     JOIN users u ON u.id = ps.user_id
+                     WHERE u.role = 'youth'"
+                ), 'user_id');
+            } elseif ($recipientType === 'All') {
+                $userIds = array_column($this->db->fetchAll(
+                    "SELECT DISTINCT ps.user_id
+                     FROM push_subscriptions ps
+                     JOIN users u ON u.id = ps.user_id
+                     WHERE COALESCE(u.role, '') <> 'youth'"
+                ), 'user_id');
+            } else {
+                return 0;
+            }
+
+            $delivered = 0;
+            foreach (array_unique(array_map('intval', $userIds)) as $userId) {
+                if ($this->sendNotificationOnce($notificationId, $userId, $title, $message, $url)) {
+                    $delivered++;
+                }
+            }
+            return $delivered;
+        } catch (Throwable $e) {
+            error_log('Unable to deliver push notification to its audience: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
     public function sendUnreadNotifications(int $userId, string $role): int
     {
         if ($userId < 1 || !$this->isConfigured()) {
@@ -252,7 +299,36 @@ class PushNotificationService
 
     protected function createWebPush(array $options): object
     {
-        return new WebPush($options);
+        return $this->withOptionalMathNoticeHandler(static fn(): object => new WebPush($options));
+    }
+
+    protected function withOptionalMathNoticeHandler(callable $factory): object
+    {
+        $previousHandler = null;
+        $previousHandler = set_error_handler(
+            static function (int $severity, string $message, string $file, int $line) use (&$previousHandler): bool {
+                if (
+                    $severity === E_USER_NOTICE
+                    && str_starts_with($message, 'It is highly recommended to install the GMP or BCMath extension')
+                ) {
+                    if (!self::$missingMathExtensionNoticeLogged) {
+                        error_log('Web Push is using its built-in calculator; GMP or BCMath is optional.');
+                        self::$missingMathExtensionNoticeLogged = true;
+                    }
+                    return true;
+                }
+
+                if (is_callable($previousHandler)) {
+                    return (bool) $previousHandler($severity, $message, $file, $line);
+                }
+                return false;
+            }
+        );
+        try {
+            return $factory();
+        } finally {
+            restore_error_handler();
+        }
     }
 
     protected function createSubscription(array $data): object
