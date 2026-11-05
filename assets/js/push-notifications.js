@@ -18,6 +18,7 @@
         if (!enableButton || !disableButton) return;
         enableButton.classList.toggle('hidden', enabled);
         disableButton.classList.toggle('hidden', !enabled);
+        document.getElementById('pushTestButton')?.classList.toggle('hidden', !enabled);
     }
 
     function setButtonsVisible(enable, disable) {
@@ -26,6 +27,10 @@
         if (!enableButton || !disableButton) return;
         enableButton.classList.toggle('hidden', !enable);
         disableButton.classList.toggle('hidden', !disable);
+        document.getElementById('pushTestButton')?.classList.toggle(
+            'hidden',
+            !disable || !('Notification' in window) || Notification.permission !== 'granted'
+        );
     }
 
     function setControlsVisible(visible) {
@@ -118,6 +123,29 @@
         } catch (error) {
             console.error('Push notification removal failed:', error);
             setStatus(error.message || 'Unable to disable browser notifications.', true);
+        }
+    }
+
+    async function testPush() {
+        const button = document.getElementById('pushTestButton');
+        if (button) button.disabled = true;
+        try {
+            const response = await fetch(apiUrl('test_push_notification.php'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: '{}'
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'The test push could not be delivered.');
+            }
+            setStatus(result.message || 'Test push sent.');
+        } catch (error) {
+            console.error('Test push failed:', error);
+            setStatus(error.message || 'The test push could not be delivered.', true);
+        } finally {
+            if (button) button.disabled = false;
         }
     }
 
@@ -233,6 +261,7 @@
 
     window.enablePushNotifications = enablePush;
     window.disablePushNotifications = disablePush;
+    window.testPushNotifications = testPush;
 
     async function initializePushControls() {
         const controls = document.getElementById('pushNotificationControls');
@@ -252,11 +281,6 @@
             }
 
             const permission = Notification.permission;
-            if (permission === 'granted' && !subscription) {
-                setControlsVisible(false);
-                return;
-            }
-
             setControlsVisible(true);
             if (permission === 'denied') {
                 setButtonsVisible(false, Boolean(subscription));

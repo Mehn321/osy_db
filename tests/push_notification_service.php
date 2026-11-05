@@ -79,6 +79,11 @@ class PushNotificationTestReport
     {
         return $this->endpoint;
     }
+
+    public function getReason(): string
+    {
+        return $this->success ? '' : 'Test delivery failure';
+    }
 }
 
 class PushNotificationTestWebPush

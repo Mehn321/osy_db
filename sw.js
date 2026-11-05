@@ -14,11 +14,14 @@ self.addEventListener('push', event => {
         data = { message: event.data ? event.data.text() : '' };
     }
 
+    const iconUrl = new URL('assets/images/logo.svg', self.registration.scope).href;
+    const notificationUrl = new URL(data.url || 'pages/my-notifications.php', self.registration.scope).href;
     const showNotification = self.registration.showNotification(data.title || 'Panaon Youth Portal', {
         body: data.message || 'You have a new notification.',
-        icon: './assets/images/logo.svg',
-        badge: './assets/images/logo.svg',
-        data: { url: data.url || './pages/my-notifications.php' }
+        icon: iconUrl,
+        badge: iconUrl,
+        requireInteraction: true,
+        data: { url: notificationUrl }
     });
     const updateOpenPages = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
         .then(windowClients => {

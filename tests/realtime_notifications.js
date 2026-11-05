@@ -173,6 +173,7 @@ async function main() {
             serviceWorkerEvents[type] = listener;
         },
         registration: {
+            scope: 'https://portal.example.test/osy_db/',
             showNotification(title, options) {
                 shownNotifications.push({ title, options });
                 return Promise.resolve();
@@ -203,6 +204,24 @@ async function main() {
     await pushWork;
     assert.equal(shownNotifications[0].title, 'Push title', 'The service worker should display the incoming browser push.');
     assert.equal(postedMessages[0].type, 'PANAON_NOTIFICATION_PUSH', 'The service worker should tell open pages to refresh the inbox.');
+
+    serviceWorker.clients.matchAll = async () => [];
+    serviceWorkerEvents.push({
+        data: {
+            json() {
+                return { title: 'Background push', message: 'No portal tabs are open.' };
+            }
+        },
+        waitUntil(work) {
+            pushWork = work;
+        }
+    });
+    await pushWork;
+    assert.equal(
+        shownNotifications[1].title,
+        'Background push',
+        'The service worker should display a push even when no portal tabs are open.'
+    );
     console.log('Real-time notification polling checks passed.');
 }
 

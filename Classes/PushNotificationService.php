@@ -128,16 +128,19 @@ class PushNotificationService
             foreach ($webPush->flush() as $report) {
                 if ($report->isSuccess()) {
                     $delivered = true;
-                } elseif ($report->isSubscriptionExpired()) {
-                    $subscriptionId = $subscriptionIds[$report->getEndpoint()] ?? 0;
-                    if ($subscriptionId < 1) {
-                        continue;
+                } else {
+                    error_log('Web Push delivery failed: ' . $report->getReason());
+                    if ($report->isSubscriptionExpired()) {
+                        $subscriptionId = $subscriptionIds[$report->getEndpoint()] ?? 0;
+                        if ($subscriptionId < 1) {
+                            continue;
+                        }
+                        $this->db->execute(
+                            'DELETE FROM push_subscriptions WHERE id = ?',
+                            [$subscriptionId],
+                            'i'
+                        );
                     }
-                    $this->db->execute(
-                        'DELETE FROM push_subscriptions WHERE id = ?',
-                        [$subscriptionId],
-                        'i'
-                    );
                 }
             }
             return $delivered;
