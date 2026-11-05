@@ -102,7 +102,10 @@ $roleCreateResult = $notification->create([
     'recipient_roles' => ['employer', 'training_provider', 'invalid-role', 'employer'],
     'created_by' => 1,
 ]);
-assertNotificationAudience($roleCreateResult['success'], 'A valid role-targeted notification should be created.');
+assertNotificationAudience(
+    $roleCreateResult['success'] && $roleCreateResult['push_delivered'] === 1,
+    'A valid role-targeted notification should be created and pushed through the shared audience service.'
+);
 $roleRows = array_values(array_filter(
     $database->executed,
     static fn(array $call): bool => str_contains($call[0], 'INSERT INTO notification_role_recipients')

@@ -319,6 +319,7 @@ $email_sent = 0;
 $email_failed = 0;
 $in_app_sent = 0;
 $in_app_failed = 0;
+$push_sent = 0;
 $errors = [];
 $emailSvc = null;
 
@@ -392,6 +393,7 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
       $result['id'] = $note['id'];
       $result['message'] = 'Notification sent to LYDO successfully.';
       $in_app_sent = 1;
+      $push_sent += (int) ($note['push_delivered'] ?? 0);
     } else {
       $result = $note;
       $in_app_failed = 1;
@@ -411,8 +413,12 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
     ]);
     $in_app_sent = $note['success'] ? 1 : 0;
     $in_app_failed = $note['success'] ? 0 : 1;
-    if ($note['success']) $result['id'] = $note['id'];
-    else $result = $note;
+    if ($note['success']) {
+      $result['id'] = $note['id'];
+      $push_sent += (int) ($note['push_delivered'] ?? 0);
+    } else {
+      $result = $note;
+    }
   } elseif ($recipient_type_db === 'All' && $target_group === 'All') {
     $note = $notification->create([
       'title' => $title,
@@ -422,8 +428,12 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
     ]);
     $in_app_sent = $note['success'] ? 1 : 0;
     $in_app_failed = $note['success'] ? 0 : 1;
-    if ($note['success']) $result['id'] = $note['id'];
-    else $result = $note;
+    if ($note['success']) {
+      $result['id'] = $note['id'];
+      $push_sent += (int) ($note['push_delivered'] ?? 0);
+    } else {
+      $result = $note;
+    }
   } elseif ($target_group === 'OSY' && $recipient_type_db === 'OSY') {
     $note = $notification->create([
       'title' => $title,
@@ -433,8 +443,12 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
     ]);
     $in_app_sent = $note['success'] ? 1 : 0;
     $in_app_failed = $note['success'] ? 0 : 1;
-    if ($note['success']) $result['id'] = $note['id'];
-    else $result = $note;
+    if ($note['success']) {
+      $result['id'] = $note['id'];
+      $push_sent += (int) ($note['push_delivered'] ?? 0);
+    } else {
+      $result = $note;
+    }
   } else {
     $created = 0;
     $failed = 0;
@@ -450,8 +464,10 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
         'recipient_type' => 'Specific',
         'recipient_id'   => $recipientId
       ]);
-      if ($note['success']) $created++;
-      else {
+      if ($note['success']) {
+        $created++;
+        $push_sent += (int) ($note['push_delivered'] ?? 0);
+      } else {
         $failed++;
         $errors[] = ($rec['fullname'] ?? trim(($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''))) . ': ' . $note['message'];
       }
@@ -479,6 +495,7 @@ if ($smsEnabled || $emailEnabled) {
 }
 if ($inAppEnabled) {
   $summary .= " | In-system: {$in_app_sent} created, {$in_app_failed} failed";
+  $summary .= " | Browser/device push: {$push_sent} delivered";
 }
 
 // Only consume the nonce after successful processing is complete
@@ -493,6 +510,7 @@ echo json_encode([
   'sms_failed'   => $sms_failed,
   'email_sent'   => $email_sent,
   'email_failed' => $email_failed,
+  'push_sent'    => $push_sent,
   'errors'       => array_slice($errors, 0, 5),
   'notification' => $result['success'] ? [
     'id'             => $result['id'],

@@ -75,18 +75,22 @@ class Notification
             }
             $this->db->commit();
             $transactionStarted = false;
-            $this->push->sendNotificationToAudience(
+            $pushDeliveries = $this->push->sendNotificationToAudience(
                 $notificationId,
                 $recipientType,
                 $recipientId !== null ? (int) $recipientId : null,
                 (string) $data['title'],
                 (string) $data['message']
             );
+            if ($pushDeliveries === 0 && $this->push->isConfigured()) {
+                error_log("No Web Push delivery succeeded for notification {$notificationId}; in-app delivery remains available.");
+            }
 
             return [
                 'success' => true,
                 'message' => 'Notification sent successfully',
-                'id' => $notificationId
+                'id' => $notificationId,
+                'push_delivered' => $pushDeliveries
             ];
         } catch (InvalidArgumentException $e) {
             if ($transactionStarted) {

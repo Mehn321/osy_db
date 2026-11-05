@@ -249,8 +249,25 @@ class PushNotificationService
 
             $delivered = 0;
             foreach (array_unique(array_map('intval', $userIds)) as $userId) {
-                if ($this->sendNotificationOnce($notificationId, $userId, $title, $message, $url)) {
-                    $delivered++;
+                if (!$this->sendToUser($userId, $title, $message, $url)) {
+                    continue;
+                }
+
+                $delivered++;
+                try {
+                    $this->db->execute(
+                        "INSERT INTO push_notification_deliveries
+                            (notification_id, user_id, status, updated_at)
+                         VALUES (?, ?, 'sent', NOW())
+                         ON DUPLICATE KEY UPDATE status = 'sent', updated_at = NOW()",
+                        [$notificationId, $userId],
+                        'ii'
+                    );
+                } catch (Throwable $e) {
+                    error_log(
+                        "Push was delivered for notification {$notificationId} to user {$userId}, "
+                        . 'but delivery tracking could not be saved: ' . $e->getMessage()
+                    );
                 }
             }
             return $delivered;

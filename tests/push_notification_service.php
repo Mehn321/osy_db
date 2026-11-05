@@ -334,13 +334,14 @@ $audienceDatabase->subscriptions = [
     ],
 ];
 $audienceService = new PushNotificationTestService($audienceDatabase);
+$audienceDatabase->claimResult = 0;
 $audienceService->reports = [
     new PushNotificationTestReport('https://push.example.test/user-5', true),
     new PushNotificationTestReport('https://push.example.test/user-6', true),
 ];
 assertPushNotification(
     $audienceService->sendNotificationToAudience(202, 'All', null, 'All title', 'All message') === 2,
-    'An All notification should be pushed immediately to every active subscribed user.'
+    'An All notification should use the direct push path for every active subscribed user even when a delivery claim is unavailable.'
 );
 $allAudienceQueryFound = false;
 foreach ($audienceDatabase->calls as $call) {
@@ -349,6 +350,18 @@ foreach ($audienceDatabase->calls as $call) {
     }
 }
 assertPushNotification($allAudienceQueryFound, 'All audience push delivery should include active users of every role.');
+$audiencePushCount = count(array_filter(
+    $audienceDatabase->calls,
+    static fn(array $call): bool => $call[0] === 'fetchAll' && str_contains($call[1], 'FROM push_subscriptions WHERE user_id = ?')
+));
+$audienceTrackingCount = count(array_filter(
+    $audienceDatabase->calls,
+    static fn(array $call): bool => $call[0] === 'execute' && str_contains($call[1], "VALUES (?, ?, 'sent', NOW())")
+));
+assertPushNotification(
+    $audiencePushCount === 2 && $audienceTrackingCount === 2,
+    'Audience pushes should call the same direct send method as the test push and then record successful delivery.'
+);
 
 $osyDatabase = new PushNotificationTestDatabase();
 $osyDatabase->audienceUsers = [['user_id' => 5]];
