@@ -269,13 +269,17 @@ if (!in_array($statusFilter, $statuses, true)) $statusFilter = 'All';
                     const btnClass = nextStatus === 'Active' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700';
                     const btnIcon = nextStatus === 'Active' ? 'check_circle' : 'block';
                     const btnText = nextStatus === 'Active' ? 'Activate' : 'Deactivate';
+                    const profilePhoto = member.image_path
+                        ? `<img src="../${escapeHtml(String(member.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+                        : '';
                     
                     return `
                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
                         <td class="px-6 py-4">
                             <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-500">
-                                    <span class="material-symbols-outlined">person</span>
+                                <div class="w-10 h-10 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-500">
+                                    ${profilePhoto}
+                                    <span class="material-symbols-outlined ${profilePhoto ? 'hidden' : ''}">person</span>
                                 </div>
                                 <div>
                                     <p class="font-bold text-slate-900 dark:text-white">${escapeHtml(member.fullname)}</p>

@@ -1,12 +1,7 @@
 <?php
-$pageTitle = 'Opportunity Applications';
-require_once __DIR__ . '/../init.php';
-require_once __DIR__ . '/../includes/rate_limit.php'; // rate limiting helper
-
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+$queryString = !empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
+header('Location: pages/opportunity-applications.php' . $queryString);
+exit;
 
 // Ensure only providers, LYDO, or SK Chairman can access this page
 requireRole(['training_provider', 'employer', 'lydo', 'sk_chairman']);

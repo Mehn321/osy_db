@@ -581,10 +581,22 @@ require_once __DIR__ . '/../includes/header.php';
             : 'bg-yellow-100 text-yellow-700';
         return `<span class="inline-flex px-3 py-1 rounded-full text-xs font-bold ${cls}">${status}</span>`;
     }
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, char => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        })[char]);
+    }
     function renderRow(p) {
+        const profilePhoto = p.image_path
+            ? `<img src="../${escapeHtml(String(p.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+            : '';
         return `<tr class="profile-row hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
-            <td class="px-6 py-4"><div class="w-10 h-10 rounded-full bg-blue-200 flex items-center justify-center text-blue-900 font-bold">${(p.first_name||'?')[0].toUpperCase()}</div></td>
-            <td class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white">${p.first_name} ${p.last_name}</p><p class="text-xs text-slate-500">${p.email||''}</p></td>
+            <td class="px-6 py-4"><div class="w-10 h-10 shrink-0 overflow-hidden rounded-full bg-blue-200 flex items-center justify-center text-blue-900 font-bold">${profilePhoto}<span class="${profilePhoto ? 'hidden' : ''}">${escapeHtml((p.first_name||'?')[0].toUpperCase())}</span></div></td>
+            <td class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white">${escapeHtml(`${p.first_name || ''} ${p.last_name || ''}`)}</p><p class="text-xs text-slate-500">${escapeHtml(p.email || '')}</p></td>
             <td class="px-6 py-4">${typeBadge(p.profile_type)}</td>
             <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${p.age}</td>
             <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${p.barangay||''}</td>

@@ -409,7 +409,7 @@ $minScore = $filters['min_score'];
                         class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-bold text-white">Reject selected</button>
                 </div>
             </div>
-            <div id="rejectedSelectionControls" class="hidden flex-wrap items-center justify-between gap-2 mb-3">
+            <div id="rejectedSelectionControls" class="hidden flex flex-wrap items-center justify-between gap-2 mb-3">
                 <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                     <input type="checkbox" id="selectAllRejected" onchange="toggleStageSelection('Rejected', this.checked)"
                         class="h-4 w-4 rounded border-slate-300 text-blue-600">
@@ -454,7 +454,7 @@ $minScore = $filters['min_score'];
                         class="rounded-md bg-green-600 px-3 py-1.5 text-xs font-bold text-white">Hire selected</button>
                 </div>
             </div>
-            <div id="hiredSelectionControls" class="hidden flex-wrap items-center justify-between gap-2 mb-3">
+            <div id="hiredSelectionControls" class="hidden flex flex-wrap items-center justify-between gap-2 mb-3">
                 <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                     <input type="checkbox" id="selectAllHired" onchange="toggleStageSelection('Hired', this.checked)"
                         class="h-4 w-4 rounded border-slate-300 text-blue-600">
@@ -463,7 +463,7 @@ $minScore = $filters['min_score'];
                 <button type="button" onclick="bulkUpdateStage('Hired', 'Fired')"
                     class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-bold text-white">Fire selected</button>
             </div>
-            <div id="firedSelectionControls" class="hidden flex-wrap items-center justify-between gap-2 mb-3">
+            <div id="firedSelectionControls" class="hidden flex flex-wrap items-center justify-between gap-2 mb-3">
                 <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                     <input type="checkbox" id="selectAllFired" onchange="toggleStageSelection('Fired', this.checked)"
                         class="h-4 w-4 rounded border-slate-300 text-blue-600">
@@ -540,6 +540,7 @@ $minScore = $filters['min_score'];
             }
             document.getElementById('pendingSelectionControls').classList.toggle('hidden', tab !== 'shortlisted');
             document.getElementById('rejectedSelectionControls').classList.toggle('hidden', tab !== 'rejected');
+            syncSelectAllCheckboxes();
         }
 
         window.switchOutcomeTab = function(status) {
@@ -551,6 +552,7 @@ $minScore = $filters['min_score'];
                 document.getElementById(`col${stage}`).classList.toggle('hidden', !active);
                 document.getElementById(`${stage.toLowerCase()}SelectionControls`).classList.toggle('hidden', !active);
             });
+            syncSelectAllCheckboxes();
         }
 
         window.showDetailsModal = function(match) {
@@ -572,8 +574,12 @@ $minScore = $filters['min_score'];
 
         window.toggleStageSelection = function(status, checked) {
             document.querySelectorAll(`.match-select[data-status="${status}"]`).forEach((input) => {
-                if (input.closest('.match-card')?.style.display !== 'none') input.checked = checked;
+                const card = input.closest('.match-card');
+                if (card && card.style.display !== 'none' && !card.classList.contains('hidden')) {
+                    input.checked = checked;
+                }
             });
+            syncSelectAllCheckboxes();
         }
 
         window.selectTopShortlist = function() {
@@ -612,6 +618,7 @@ $minScore = $filters['min_score'];
             });
 
             updateCounts();
+            syncSelectAllCheckboxes();
             const statusMessage = document.getElementById('applicantSearchStatus');
             if (query && matchingCards.length) {
                 matchingCards.sort((first, second) => {
@@ -643,9 +650,17 @@ $minScore = $filters['min_score'];
             ]
             .forEach(([status, id]) => {
                 const visible = Array.from(document.querySelectorAll(`.match-select[data-status="${status}"]`))
-                    .filter((input) => input.closest('.match-card')?.style.display !== 'none');
+                    .filter((input) => {
+                        const card = input.closest('.match-card');
+                        const col = card?.parentElement;
+                        return card && card.style.display !== 'none' && !card.classList.contains('hidden') && !col?.classList.contains('hidden');
+                    });
                 const master = document.getElementById(id);
-                if (master) master.checked = visible.length > 0 && visible.every((input) => input.checked);
+                if (master) {
+                    const checkedCount = visible.filter((input) => input.checked).length;
+                    master.checked = visible.length > 0 && checkedCount === visible.length;
+                    master.indeterminate = visible.length > 0 && checkedCount > 0 && checkedCount < visible.length;
+                }
             });
         }
 
@@ -814,6 +829,8 @@ $minScore = $filters['min_score'];
                 if (window.autoSelectShortlistAfterLoad) {
                     window.autoSelectShortlistAfterLoad = false;
                     selectTopShortlist();
+                } else {
+                    syncSelectAllCheckboxes();
                 }
             } catch (e) {
                 console.error('Failed to load matches:', e);
@@ -889,7 +906,7 @@ $minScore = $filters['min_score'];
             <div id="matchCard-${match.id}" class="match-card bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-visible group" data-score="${match.match_score}">
                 <div class="flex items-start justify-between mb-3">
                     <div class="flex items-start gap-4">
-                        <input type="checkbox" value="${match.id}" data-status="${status}" aria-label="Select ${match.first_name} ${match.last_name}" class="match-select mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600">
+                        <input type="checkbox" value="${match.id}" data-status="${status}" aria-label="Select ${match.first_name} ${match.last_name}" class="match-select mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 cursor-pointer">
                         <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-base shadow-sm">
                             ${firstLetter}
                         </div>

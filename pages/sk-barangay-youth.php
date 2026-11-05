@@ -398,6 +398,16 @@ require_once __DIR__ . '/../includes/header.php';
 
 <script>
 (function() {
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, char => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        })[char]);
+    }
+
     let currentPage = 1;
     
     function loadRegistry(page = 1) {
@@ -431,17 +441,21 @@ require_once __DIR__ . '/../includes/header.php';
                     else if (vStatus === 'Action Required') badgeClass = 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400';
                     
                     const typeClass = person.profile_type === 'OSY' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700';
+                    const profilePhoto = person.image_path
+                        ? `<img src="../${escapeHtml(String(person.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+                        : '';
                     
                     return `
                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
                         <td class="px-6 py-4">
                             <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
-                                    <span class="material-symbols-outlined text-slate-400 text-sm">person</span>
+                                <div class="w-9 h-9 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
+                                    ${profilePhoto}
+                                    <span class="material-symbols-outlined text-slate-400 text-sm ${profilePhoto ? 'hidden' : ''}">person</span>
                                 </div>
                                 <div>
-                                    <p class="font-bold text-slate-900 dark:text-white">${person.last_name}, ${person.first_name}</p>
-                                    <p class="text-xs text-slate-400">${person.age || '-'} yrs · ${person.gender || '-'}</p>
+                                    <p class="font-bold text-slate-900 dark:text-white">${escapeHtml(person.last_name || '')}, ${escapeHtml(person.first_name || '')}</p>
+                                    <p class="text-xs text-slate-400">${escapeHtml(person.age || '-')} yrs · ${escapeHtml(person.gender || '-')}</p>
                                 </div>
                             </div>
                         </td>

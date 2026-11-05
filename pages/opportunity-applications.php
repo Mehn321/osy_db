@@ -415,7 +415,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         function updateRecipientCount() {
             const checkedBoxes = document.querySelectorAll('.provider-recipient:checked');
-            const activeBoxes = document.querySelectorAll('.provider-recipient:not(:disabled)');
+            const totalBoxes = document.querySelectorAll('.provider-recipient');
             const count = checkedBoxes.length;
 
             if (countLabel) {
@@ -430,7 +430,7 @@ require_once __DIR__ . '/../includes/header.php';
                 }
             }
             if (selectAllCb) {
-                if (activeBoxes.length > 0 && checkedBoxes.length === activeBoxes.length) {
+                if (totalBoxes.length > 0 && checkedBoxes.length === totalBoxes.length) {
                     selectAllCb.checked = true;
                     selectAllCb.indeterminate = false;
                 } else if (count > 0) {
@@ -481,11 +481,8 @@ require_once __DIR__ . '/../includes/header.php';
             filtered.forEach(app => {
                 const isApplication = Number(app.is_application) === 1;
                 const score = Number(app.match_score || 0);
-                const eligibleForAudience = document.getElementById('providerAudience')?.value === 'matched' ?
-                    !isApplication && score >= 70 :
-                    isApplication;
                 const notifySelector = canSendProviderNotifications ?
-                    `<td class="px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" ${eligibleForAudience ? '' : 'disabled'} aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
+                    `<td class="px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
                     '';
 
                 const statusControl = renderStatusControl(app);
@@ -585,7 +582,10 @@ require_once __DIR__ . '/../includes/header.php';
                 try {
                     const response = await fetch('../api/update_match_status.php', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-Token': csrfToken
+                        },
                         body: JSON.stringify({
                             match_id: matchId,
                             status: newStatus,
@@ -682,8 +682,8 @@ require_once __DIR__ . '/../includes/header.php';
             // Select all checkbox
             if (selectAllCb) {
                 selectAllCb.addEventListener('change', () => {
-                    const eligibleCheckboxes = document.querySelectorAll('.provider-recipient:not(:disabled)');
-                    eligibleCheckboxes.forEach(cb => {
+                    const checkboxes = document.querySelectorAll('.provider-recipient');
+                    checkboxes.forEach(cb => {
                         cb.checked = selectAllCb.checked;
                     });
                     updateRecipientCount();
@@ -720,7 +720,6 @@ require_once __DIR__ . '/../includes/header.php';
                 updatePurposeOptions();
                 audienceSelect.addEventListener('change', () => {
                     updatePurposeOptions();
-                    renderApps();
                     updateRecipientCount();
                     const submitBtn = notificationForm?.querySelector('button[type="submit"]');
                     if (submitBtn) {

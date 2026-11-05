@@ -214,7 +214,11 @@ if ($serverRequestMethod === 'POST' && !$isPublicPage) {
 
     $contentType = $_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '';
     if (stripos($contentType, 'application/json') !== false) {
-        $input = json_decode(file_get_contents('php://input'), true);
+        // Cache the raw body globally so API files that require init.php can still read it
+        if (!isset($GLOBALS['_RAW_INPUT'])) {
+            $GLOBALS['_RAW_INPUT'] = file_get_contents('php://input');
+        }
+        $input = json_decode($GLOBALS['_RAW_INPUT'], true);
         if (is_array($input) && isset($input['csrf_token']) && is_string($input['csrf_token'])) {
             $csrfCandidates[] = $input['csrf_token'];
         }

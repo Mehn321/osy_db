@@ -208,10 +208,17 @@ if (isset($_GET['deleted'])) {
                             <span class="material-symbols-outlined text-sm block">delete</span>
                         </button>
                     </div>
-                    <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl p-4 h-48 overflow-y-auto border border-slate-200 dark:border-slate-600 grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="selectAllSpecific" class="w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900" onchange="toggleSelectAllSpecific(this.checked)">
+                            <span>Select all visible</span>
+                        </label>
+                        <span id="specificSelectedCount" class="text-xs font-bold text-blue-900 dark:text-blue-300">0 selected</span>
+                    </div>
+                    <div id="specific_recipients_list" class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl p-4 h-48 overflow-y-auto border border-slate-200 dark:border-slate-600 grid grid-cols-1 md:grid-cols-2 gap-2">
                         <?php foreach ($allProfiles as $p): ?>
                             <label class="flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors">
-                                <input type="checkbox" name="specific_ids[]" value="<?php echo $p['id']; ?>" class="w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900">
+                                <input type="checkbox" name="specific_ids[]" value="<?php echo $p['id']; ?>" class="w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900" onchange="syncSpecificRecipientsCount()">
                                 <span class="text-sm text-slate-800 dark:text-slate-200 font-medium">
                                     <?php echo htmlspecialchars($p['first_name'] . ' ' . $p['last_name']); ?>
                                     <span class="text-xs text-slate-500">(<?php echo htmlspecialchars($p['profile_type']); ?>)</span>
@@ -300,19 +307,49 @@ if (isset($_GET['deleted'])) {
                     document.getElementById('specific_recipients_container').style.display = (group === 'Specific') ? 'block' : 'none';
                 }
 
+                window.syncSpecificRecipientsCount = function() {
+                    const list = document.getElementById('specific_recipients_list');
+                    if (!list) return;
+                    const checked = list.querySelectorAll('input[type="checkbox"]:checked');
+                    const visible = Array.from(list.querySelectorAll('label')).filter(l => l.style.display !== 'none');
+                    const visibleChecked = visible.filter(l => l.querySelector('input[type="checkbox"]')?.checked);
+                    const countEl = document.getElementById('specificSelectedCount');
+                    if (countEl) countEl.textContent = `${checked.length} selected`;
+                    const master = document.getElementById('selectAllSpecific');
+                    if (master) {
+                        master.checked = visible.length > 0 && visibleChecked.length === visible.length;
+                        master.indeterminate = visible.length > 0 && visibleChecked.length > 0 && visibleChecked.length < visible.length;
+                    }
+                }
+
+                window.toggleSelectAllSpecific = function(checked) {
+                    const list = document.getElementById('specific_recipients_list');
+                    if (!list) return;
+                    const labels = list.querySelectorAll('label');
+                    labels.forEach(label => {
+                        if (label.style.display !== 'none') {
+                            const cb = label.querySelector('input[type="checkbox"]');
+                            if (cb) cb.checked = checked;
+                        }
+                    });
+                    syncSpecificRecipientsCount();
+                }
+
                 // Filter specific recipients list based on search input
                 window.filterSpecificRecipients = function() {
-                    const query = document.getElementById('specific_search').value.toLowerCase();
-                    const container = document.getElementById('specific_recipients_container');
-                    const labels = container.querySelectorAll('label');
+                    const query = document.getElementById('specific_search').value.toLowerCase().trim();
+                    const list = document.getElementById('specific_recipients_list');
+                    if (!list) return;
+                    const labels = list.querySelectorAll('label');
                     labels.forEach(label => {
                         const text = label.textContent.toLowerCase();
-                        if (text.includes(query)) {
+                        if (!query || text.includes(query)) {
                             label.style.display = '';
                         } else {
                             label.style.display = 'none';
                         }
                     });
+                    syncSpecificRecipientsCount();
                 }
 
                 // Save a new group of selected individuals
@@ -376,6 +413,7 @@ if (isset($_GET['deleted'])) {
                                     const cb = document.querySelector('[name="specific_ids[]"][value="' + id + '"]');
                                     if (cb) cb.checked = true;
                                 });
+                                syncSpecificRecipientsCount();
                             } else {
                                 showNotifToast(data.message || 'Failed to load group.', 'error');
                             }

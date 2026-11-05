@@ -19,10 +19,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // Read JSON input or standard POST data
-$input = json_decode(file_get_contents('php://input'), true);
+// Use cached raw body from init.php (php://input can only be read once)
+$rawBody = $GLOBALS['_RAW_INPUT'] ?? file_get_contents('php://input');
+$input = json_decode($rawBody, true);
 $match_id = $input['match_id'] ?? $_POST['match_id'] ?? null;
 $status = $input['status'] ?? $_POST['status'] ?? null;
-$csrfToken = $input['csrf_token'] ?? $_POST['csrf_token'] ?? '';
+$csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? $input['csrf_token'] ?? $_POST['csrf_token'] ?? '';
 
 if (!is_string($csrfToken) || !validateCsrfToken($csrfToken)) {
     http_response_code(403);
