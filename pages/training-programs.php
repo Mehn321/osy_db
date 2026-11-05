@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'title' => 'Training Broadcast: ' . $opp['title'],
                         'message' => $message_text,
                         'type' => 'Opportunity',
-                        'recipient_type' => $target_group === 'All' ? 'All' : 'OSY'
+                        'recipient_type' => 'OSY'
                     ]);
                 }
 

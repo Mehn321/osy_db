@@ -9,16 +9,31 @@
  */
 header('Content-Type: application/json');
 
-// Suppress default error output and catch all errors
-set_error_handler(function ($errno, $errstr, $errfile, $errline) {
-  echo json_encode(['success' => false, 'message' => 'Server error: ' . $errstr]);
-  exit;
+ini_set('display_errors', '0');
+set_error_handler(function (int $severity, string $message, string $file, int $line): bool {
+  if (!(error_reporting() & $severity)) {
+    return false;
+  }
+
+  if (in_array($severity, [E_NOTICE, E_USER_NOTICE, E_DEPRECATED, E_USER_DEPRECATED, E_STRICT], true)) {
+    error_log("Notification endpoint notice: {$message} in {$file}:{$line}");
+    return true;
+  }
+
+  throw new ErrorException($message, 0, $severity, $file, $line);
 });
 
 // Catch uncaught exceptions
-set_exception_handler(function ($exception) {
-  echo json_encode(['success' => false, 'message' => 'Server error: ' . $exception->getMessage()]);
-  exit;
+set_exception_handler(function (Throwable $exception): void {
+  error_log('Notification broadcast failed: ' . $exception);
+  if (!headers_sent()) {
+    http_response_code(500);
+    header('Content-Type: application/json');
+  }
+  echo json_encode([
+    'success' => false,
+    'message' => 'Unable to send the notification because of a server error. Please try again or contact support.'
+  ]);
 });
 
 require_once __DIR__ . '/../init.php';
@@ -60,6 +75,10 @@ $smsEnabled   = !empty($_POST['send_sms']);
 $emailEnabled = !empty($_POST['send_email']);
 $inAppEnabled = !empty($_POST['send_in_app']);
 
+if (!$smsEnabled && !$emailEnabled && !$inAppEnabled) {
+  echo json_encode(['success' => false, 'message' => 'Select at least one notification delivery method.']);
+  exit;
+}
 
 // ── Broadcast-wide template variables (same for all recipients) ───────────────
 $tplOpportunity = trim($_POST['tpl_opportunity'] ?? '');
@@ -88,20 +107,50 @@ if (!$title || !$message_text) {
 }
 
 // ── Build recipient list ──────────────────────────────────────────────────────
-require_once __DIR__ . '/../Classes/OSYProfile.php';
-$osyClass    = new OSYProfile($database);
-$allProfiles = $osyClass->getAll();
+$allProfiles = [];
+if (!in_array($target_group, ['All', 'OSY'], true)) {
+  require_once __DIR__ . '/../Classes/OSYProfile.php';
+  $osyClass = new OSYProfile($database);
+  $allProfiles = $osyClass->getAll();
+}
+
+$mapRegisteredUsers = static function (array $users): array {
+  return array_map(static function (array $registeredUser): array {
+    $nameParts = preg_split('/\s+/', trim((string) ($registeredUser['fullname'] ?? '')), 2) ?: [];
+    return [
+      'id' => (int) $registeredUser['id'],
+      'created_by' => (int) $registeredUser['id'],
+      'first_name' => $nameParts[0] ?? '',
+      'last_name' => $nameParts[1] ?? '',
+      'fullname' => trim((string) ($registeredUser['fullname'] ?? '')),
+      'email' => $registeredUser['email'] ?? '',
+      'phone' => $registeredUser['phone'] ?? '',
+      'barangay' => $registeredUser['barangay'] ?? '',
+      'profile_type' => $registeredUser['role'] ?? '',
+    ];
+  }, $users);
+};
 
 $recipients        = [];
 $recipient_type_db = 'Specific';
 
 switch ($target_group) {
   case 'All':
-    $recipients = $allProfiles;
+    $users = $database->fetchAll(
+      "SELECT id, fullname, email, phone, barangay, role
+       FROM users
+       WHERE status = 'Active' AND COALESCE(is_active, 1) = 1"
+    );
+    $recipients = $mapRegisteredUsers($users);
     $recipient_type_db = 'All';
     break;
   case 'OSY':
-    $recipients = array_values(array_filter($allProfiles, fn($p) => $p['profile_type'] === 'OSY'));
+    $users = $database->fetchAll(
+      "SELECT id, fullname, email, phone, barangay, role
+       FROM users
+       WHERE role = 'youth' AND status = 'Active' AND COALESCE(is_active, 1) = 1"
+    );
+    $recipients = $mapRegisteredUsers($users);
     $recipient_type_db = 'OSY';
     break;
   case 'Non-OSY':
@@ -139,13 +188,18 @@ if (!empty($target_barangay)) {
   $recipient_type_db = 'Barangay';
 }
 
+if (!$recipients) {
+  echo json_encode(['success' => false, 'message' => 'No active recipients were found for the selected target.']);
+  exit;
+}
+
 /**
  * Replace all template variables in a message string for a given recipient.
  */
 function replaceTemplateVars(string $text, array $rec, array $broadcastVars): string
 {
   // Per-recipient (personalized)
-  $fullName = trim(($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''));
+  $fullName = trim((string) ($rec['fullname'] ?? (($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''))));
   global $notification;
   $rendered = $notification->renderTemplate(['body' => $text], [
     'name' => $fullName ?: ($rec['first_name'] ?? ''),
@@ -241,6 +295,8 @@ $sms_sent = 0;
 $sms_failed = 0;
 $email_sent = 0;
 $email_failed = 0;
+$in_app_sent = 0;
+$in_app_failed = 0;
 $errors = [];
 
 if ($smsEnabled || $emailEnabled) {
@@ -255,20 +311,33 @@ if ($smsEnabled || $emailEnabled) {
 
   foreach ($recipients as $rec) {
     $personalMsg  = replaceTemplateVars($message_text, $rec, $broadcastVars);
-    $recipientName = trim(($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''));
+    $recipientName = trim((string) ($rec['fullname'] ?? (($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''))));
 
     if ($smsEnabled && !empty($rec['phone'])) {
       // SMS: strip HTML and send plain text
       $smsText = strip_tags($personalMsg);
-      $r = $sms->send($rec['phone'], $smsText);
-      $r['success'] ? $sms_sent++ : $sms_failed++;
+      try {
+        $r = $sms->send($rec['phone'], $smsText);
+        $r['success'] ? $sms_sent++ : $sms_failed++;
+        if (!$r['success']) $errors[] = ($recipientName ?: $rec['phone']) . ': ' . $r['message'];
+      } catch (Throwable $e) {
+        $sms_failed++;
+        $errors[] = ($recipientName ?: $rec['phone']) . ': SMS delivery failed.';
+        error_log('SMS broadcast delivery failed: ' . $e);
+      }
     }
 
     if ($emailEnabled && !empty($rec['email'])) {
       $htmlBody = buildEmailHtml($recipientName, $personalMsg, $title);
-      $r = $emailSvc->send($rec['email'], $title, $htmlBody);
-      $r['success'] ? $email_sent++ : $email_failed++;
-      if (!$r['success']) $errors[] = $rec['email'] . ': ' . $r['message'];
+      try {
+        $r = $emailSvc->send($rec['email'], $title, $htmlBody);
+        $r['success'] ? $email_sent++ : $email_failed++;
+        if (!$r['success']) $errors[] = $rec['email'] . ': ' . $r['message'];
+      } catch (Throwable $e) {
+        $email_failed++;
+        $errors[] = $rec['email'] . ': Email delivery failed.';
+        error_log('Email broadcast delivery failed: ' . $e);
+      }
     }
   }
 }
@@ -299,52 +368,70 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
     if ($note['success']) {
       $result['id'] = $note['id'];
       $result['message'] = 'Notification sent to LYDO successfully.';
+      $in_app_sent = 1;
     } else {
       $result = $note;
+      $in_app_failed = 1;
     }
   }
 } else {
   // Existing generic handling
   if (!$inAppEnabled) {
     $result['message'] = 'External notification sent successfully.';
-  } elseif ($recipient_type_db === 'Specific' && $target_group === 'Specific') {
-    $created = 0;
-    foreach ($recipients as $rec) {
-      $recipientId = $rec['created_by'] ?? null;
-      if (!$recipientId) continue;
-      $note = $notification->create([
-        'title'          => $title,
-        'message'        => replaceTemplateVars($message_text, $rec, $broadcastVars),
-        'type'           => $type,
-        'recipient_type' => 'Specific',
-        'recipient_id'   => $recipientId
-      ]);
-      if ($note['success']) $created++;
-    }
-    $result['id'] = $created > 0 ? 1 : null;
-    $result['message'] = "Notification broadcast successfully to {$created} specific recipient(s).";
-  } elseif ($recipient_type_db === 'Barangay') {
-    $created = 0;
-    foreach ($recipients as $rec) {
-      $recipientId = $rec['created_by'] ?? null;
-      if (!$recipientId) continue;
-      $note = $notification->create([
-        'title'          => $title,
-        'message'        => replaceTemplateVars($message_text, $rec, $broadcastVars),
-        'type'           => $type,
-        'recipient_type' => 'Specific',
-        'recipient_id'   => $recipientId
-      ]);
-      if ($note['success']) $created++;
-    }
-    $result = ['success' => true, 'message' => "Notification broadcast successfully to {$created} recipient(s).", 'id' => $created > 0 ? 1 : null];
-  } else {
-    $result = $notification->create([
-      'title'          => $title,
-      'message'        => $message_text,
-      'type'           => $type,
-      'recipient_type' => $recipient_type_db,
+  } elseif ($recipient_type_db === 'All' && $target_group === 'All') {
+    $note = $notification->create([
+      'title' => $title,
+      'message' => $message_text,
+      'type' => $type,
+      'recipient_type' => 'All',
     ]);
+    $in_app_sent = $note['success'] ? 1 : 0;
+    $in_app_failed = $note['success'] ? 0 : 1;
+    if ($note['success']) $result['id'] = $note['id'];
+    else $result = $note;
+  } elseif ($target_group === 'OSY' && $recipient_type_db === 'OSY') {
+    $note = $notification->create([
+      'title' => $title,
+      'message' => $message_text,
+      'type' => $type,
+      'recipient_type' => 'OSY',
+    ]);
+    $in_app_sent = $note['success'] ? 1 : 0;
+    $in_app_failed = $note['success'] ? 0 : 1;
+    if ($note['success']) $result['id'] = $note['id'];
+    else $result = $note;
+  } else {
+    $created = 0;
+    $failed = 0;
+    $seenRecipients = [];
+    foreach ($recipients as $rec) {
+      $recipientId = $rec['created_by'] ?? null;
+      if (!$recipientId || isset($seenRecipients[$recipientId])) continue;
+      $seenRecipients[$recipientId] = true;
+      $note = $notification->create([
+        'title'          => $title,
+        'message'        => replaceTemplateVars($message_text, $rec, $broadcastVars),
+        'type'           => $type,
+        'recipient_type' => 'Specific',
+        'recipient_id'   => $recipientId
+      ]);
+      if ($note['success']) $created++;
+      else {
+        $failed++;
+        $errors[] = ($rec['fullname'] ?? trim(($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''))) . ': ' . $note['message'];
+      }
+    }
+    $in_app_sent = $created;
+    $in_app_failed = $failed;
+    $result['id'] = $created > 0 ? 1 : null;
+    if ($created === 0) {
+      $result['success'] = false;
+      $result['message'] = "In-system notification delivery failed for {$failed} recipient(s).";
+    } else {
+      $result['message'] = $failed > 0
+        ? "In-system notification created for {$created} recipient(s); {$failed} failed."
+        : "In-system notification created for {$created} recipient(s).";
+    }
   }
 }
 
@@ -354,6 +441,9 @@ if ($smsEnabled || $emailEnabled) {
   if ($smsEnabled)   $parts[] = "SMS: {$sms_sent} sent, {$sms_failed} failed";
   if ($emailEnabled) $parts[] = "Email: {$email_sent} sent, {$email_failed} failed";
   $summary .= ' | ' . implode(' | ', $parts);
+}
+if ($inAppEnabled) {
+  $summary .= " | In-system: {$in_app_sent} created, {$in_app_failed} failed";
 }
 
 // Only consume the nonce after successful processing is complete

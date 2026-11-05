@@ -64,10 +64,11 @@ class Notification
                 'message' => 'Notification sent successfully',
                 'id' => $notificationId
             ];
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
+            error_log('Unable to create in-system notification: ' . $e);
             return [
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Unable to save the in-system notification. Please try again or contact support.'
             ];
         }
     }
@@ -305,9 +306,8 @@ class Notification
 
         if ($role === 'youth') {
             $query .= " OR n.recipient_type = 'OSY'";
-        } else {
-            $query .= " OR n.recipient_type = 'All'";
         }
+        $query .= " OR n.recipient_type = 'All'";
 
         $query .= ") ORDER BY n.created_at DESC LIMIT ?";
         $params[] = $limit;
@@ -330,7 +330,7 @@ class Notification
             $role = $this->getUserRole($user_id);
             $canAccess = false;
 
-            if ($notification['recipient_type'] === 'All' && $role !== 'youth') {
+            if ($notification['recipient_type'] === 'All') {
                 $canAccess = true;
             } elseif ($notification['recipient_type'] === 'Specific' && $notification['recipient_id'] == $user_id) {
                 $canAccess = true;
@@ -378,9 +378,8 @@ class Notification
 
         if ($role === 'youth') {
             $query .= " OR n.recipient_type = 'OSY'";
-        } else {
-            $query .= " OR n.recipient_type = 'All'";
         }
+        $query .= " OR n.recipient_type = 'All'";
 
         $query .= ")";
 

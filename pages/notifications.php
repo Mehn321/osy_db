@@ -69,7 +69,7 @@ if (isset($_GET['deleted'])) {
 <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
     <div>
         <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">Notifications Management</h2>
-        <p class="text-slate-600 dark:text-slate-400">Manage and broadcast notifications to OSY and staff members.</p>
+        <p class="text-slate-600 dark:text-slate-400">Broadcast notifications to youth and active member-registry accounts.</p>
     </div>
     <button onclick="openSendNotificationModal()" class="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-900 to-blue-800 text-white rounded-xl font-bold shadow-lg hover:shadow-xl transition-all active:scale-[0.98]">
         <span class="material-symbols-outlined">add_circle</span>
@@ -169,7 +169,7 @@ if (isset($_GET['deleted'])) {
                     <div>
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Recipients Target</label>
                         <select name="target_group" id="target_group_select" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white" onchange="toggleSpecificRecipients()">
-                            <option value="All">All Youth Members</option>
+                            <option value="All">All Active Users (Youth + Registry)</option>
                             <option value="OSY">All OSY Only</option>
                             <option value="Non-OSY">Non-OSY Only</option>
                             <option value="Matched">Matched OSY (High Score)</option>

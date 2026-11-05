@@ -218,14 +218,17 @@ class PushNotificationService
                     "SELECT DISTINCT ps.user_id
                      FROM push_subscriptions ps
                      JOIN users u ON u.id = ps.user_id
-                     WHERE u.role = 'youth'"
+                     WHERE u.role = 'youth'
+                       AND u.status = 'Active'
+                       AND COALESCE(u.is_active, 1) = 1"
                 ), 'user_id');
             } elseif ($recipientType === 'All') {
                 $userIds = array_column($this->db->fetchAll(
                     "SELECT DISTINCT ps.user_id
                      FROM push_subscriptions ps
                      JOIN users u ON u.id = ps.user_id
-                     WHERE COALESCE(u.role, '') <> 'youth'"
+                     WHERE u.status = 'Active'
+                       AND COALESCE(u.is_active, 1) = 1"
                 ), 'user_id');
             } else {
                 return 0;
@@ -260,7 +263,7 @@ class PushNotificationService
         );
 
         $audienceCondition = $role === 'youth'
-            ? "OR n.recipient_type = 'OSY'"
+            ? "OR n.recipient_type IN ('OSY', 'All')"
             : "OR n.recipient_type = 'All'";
         $notifications = $this->db->fetchAll(
             "SELECT n.id, n.title, n.message

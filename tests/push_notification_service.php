@@ -265,7 +265,7 @@ assertPushNotification(
 );
 $youthAudienceQueryFound = false;
 foreach ($unreadDatabase->calls as $call) {
-    if ($call[0] === 'fetchAll' && str_contains($call[1], "OR n.recipient_type = 'OSY'")) {
+    if ($call[0] === 'fetchAll' && str_contains($call[1], "OR n.recipient_type IN ('OSY', 'All')")) {
         $youthAudienceQueryFound = true;
     }
 }
@@ -288,6 +288,27 @@ assertPushNotification(
     $nonYouthAudienceQueryFound,
     'Non-youth unread pushes should include notifications addressed to all users.'
 );
+
+$allForYouthDatabase = new PushNotificationTestDatabase();
+$allForYouthDatabase->subscriptions = $database->subscriptions;
+$allForYouthDatabase->notifications = [[
+    'id' => 102,
+    'title' => 'All users title',
+    'message' => 'All users message',
+]];
+$allForYouthService = new PushNotificationTestService($allForYouthDatabase);
+$allForYouthService->reports = [new PushNotificationTestReport('https://push.example.test/subscription', true)];
+assertPushNotification(
+    $allForYouthService->sendUnreadNotifications(5, 'youth') === 1,
+    'All-audience notifications should be delivered to youth subscribers too.'
+);
+$allYouthAudienceQueryFound = false;
+foreach ($allForYouthDatabase->calls as $call) {
+    if ($call[0] === 'fetchAll' && str_contains($call[1], "recipient_type IN ('OSY', 'All')")) {
+        $allYouthAudienceQueryFound = true;
+    }
+}
+assertPushNotification($allYouthAudienceQueryFound, 'Youth unread push query should include both OSY and All audiences.');
 
 $audienceDatabase = new PushNotificationTestDatabase();
 $audienceDatabase->audienceUsers = [['user_id' => 5], ['user_id' => 6]];
@@ -314,15 +335,15 @@ $audienceService->reports = [
 ];
 assertPushNotification(
     $audienceService->sendNotificationToAudience(202, 'All', null, 'All title', 'All message') === 2,
-    'An All notification should be pushed immediately to each subscribed non-youth user.'
+    'An All notification should be pushed immediately to every active subscribed user.'
 );
 $allAudienceQueryFound = false;
 foreach ($audienceDatabase->calls as $call) {
-    if ($call[0] === 'fetchAll' && str_contains($call[1], "COALESCE(u.role, '') <> 'youth'")) {
+    if ($call[0] === 'fetchAll' && str_contains($call[1], "u.status = 'Active'")) {
         $allAudienceQueryFound = true;
     }
 }
-assertPushNotification($allAudienceQueryFound, 'All audience push delivery should match the non-youth in-app audience.');
+assertPushNotification($allAudienceQueryFound, 'All audience push delivery should include active users of every role.');
 
 $osyDatabase = new PushNotificationTestDatabase();
 $osyDatabase->audienceUsers = [['user_id' => 5]];
