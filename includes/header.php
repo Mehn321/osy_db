@@ -68,6 +68,8 @@ if (!empty($_SESSION['user_id'])) {
     <?php if ($user->isLoggedIn()): ?>
         <script>
             window.PANAON_PUSH_BASE = <?php echo json_encode($basePath); ?>;
+            window.PANAON_PUSH_USER_ID = <?php echo json_encode((int) $_SESSION['user_id']); ?>;
+            window.PANAON_PUSH_LOGIN_KEY = <?php echo json_encode(hash('sha256', session_id())); ?>;
         </script>
         <script src="<?php echo $basePath; ?>/assets/js/push-notifications.js" defer></script>
     <?php endif; ?>

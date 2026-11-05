@@ -5,38 +5,7 @@
         return (window.PANAON_PUSH_BASE || '') + '/api/' + path;
     }
 
-    function setStatus(message, isError) {
-        const status = document.getElementById('pushNotificationStatus');
-        if (!status) return;
-        status.textContent = message;
-        status.className = 'mt-2 text-xs ' + (isError ? 'text-red-600' : 'text-slate-500');
-    }
-
-    function setButtonState(enabled) {
-        const enableButton = document.getElementById('pushEnableButton');
-        const disableButton = document.getElementById('pushDisableButton');
-        if (!enableButton || !disableButton) return;
-        enableButton.classList.toggle('hidden', enabled);
-        disableButton.classList.toggle('hidden', !enabled);
-        document.getElementById('pushTestButton')?.classList.toggle('hidden', !enabled);
-    }
-
-    function setButtonsVisible(enable, disable) {
-        const enableButton = document.getElementById('pushEnableButton');
-        const disableButton = document.getElementById('pushDisableButton');
-        if (!enableButton || !disableButton) return;
-        enableButton.classList.toggle('hidden', !enable);
-        disableButton.classList.toggle('hidden', !disable);
-        document.getElementById('pushTestButton')?.classList.toggle(
-            'hidden',
-            !disable || !('Notification' in window) || Notification.permission !== 'granted'
-        );
-    }
-
-    function setControlsVisible(visible) {
-        const controls = document.getElementById('pushNotificationControls');
-        if (controls) controls.classList.toggle('hidden', !visible);
-    }
+    let permissionPromptShown = false;
 
     function base64ToBytes(value) {
         const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -56,96 +25,125 @@
         return navigator.serviceWorker.ready;
     }
 
-    async function enablePush() {
-        try {
-            if (!('Notification' in window)) {
-                throw new Error('This browser does not support notifications.');
-            }
-            if (Notification.permission === 'denied') {
-                setButtonsVisible(false, false);
-                setStatus('Notifications are blocked. Allow them for this site in your browser settings, then reload.', true);
-                return;
-            }
+    async function subscribeForPush() {
+        const configResponse = await fetch(apiUrl('push_config.php'), { credentials: 'same-origin' });
+        const config = await configResponse.json();
+        if (!configResponse.ok || !config.enabled || !config.public_key) {
+            throw new Error(config.message || 'Push notifications are not configured on the server.');
+        }
 
-            const configResponse = await fetch(apiUrl('push_config.php'));
-            const config = await configResponse.json();
-            if (!config.enabled || !config.public_key) {
-                throw new Error('Push notifications are not configured on the server yet.');
-            }
-            const permission = Notification.permission === 'granted'
-                ? 'granted'
-                : await Notification.requestPermission();
-            if (permission !== 'granted') {
-                throw new Error('Browser notification permission was not granted.');
-            }
-            const registration = await getRegistration();
-            let subscription = await registration.pushManager.getSubscription();
-            if (!subscription) {
-                subscription = await registration.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey: base64ToBytes(config.public_key)
-                });
-            }
-            const response = await fetch(apiUrl('save_push_subscription.php'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(subscription.toJSON())
+        const registration = await getRegistration();
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: base64ToBytes(config.public_key)
             });
-            const result = await response.json();
-            if (!result.success) throw new Error(result.message || 'Unable to save push subscription.');
-            setButtonState(true);
-            setStatus('Browser notifications are enabled.');
-        } catch (error) {
-            console.error('Push notification setup failed:', error);
-            setStatus(error.message || 'Unable to enable browser notifications.', true);
+        }
+
+        const response = await fetch(apiUrl('save_push_subscription.php'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(subscription.toJSON())
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Unable to save the browser push subscription.');
         }
     }
 
-    async function disablePush() {
-        try {
-            const registration = await navigator.serviceWorker.ready;
-            const subscription = await registration.pushManager.getSubscription();
-            if (!subscription) {
-                setButtonState(false);
-                setStatus('Browser notifications are already disabled.');
-                return;
+    function showPermissionPrompt() {
+        if (permissionPromptShown) return;
+        permissionPromptShown = true;
+
+        const overlay = document.createElement('div');
+        overlay.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4';
+        overlay.setAttribute('role', 'presentation');
+
+        const dialog = document.createElement('section');
+        dialog.className = 'w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-800';
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'pushPermissionTitle');
+
+        const title = document.createElement('h2');
+        title.id = 'pushPermissionTitle';
+        title.className = 'text-xl font-bold text-slate-900 dark:text-white';
+        title.textContent = 'Get notifications';
+
+        const message = document.createElement('p');
+        message.className = 'mt-2 text-sm text-slate-600 dark:text-slate-300';
+        message.textContent = 'Allow notifications to receive updates from Panaon Youth Portal on this device.';
+
+        const errorMessage = document.createElement('p');
+        errorMessage.className = 'mt-3 hidden text-sm text-red-600';
+        errorMessage.setAttribute('role', 'alert');
+
+        const actions = document.createElement('div');
+        actions.className = 'mt-6 flex justify-end gap-3';
+        const laterButton = document.createElement('button');
+        laterButton.type = 'button';
+        laterButton.className = 'rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700';
+        laterButton.textContent = 'Not now';
+        const allowButton = document.createElement('button');
+        allowButton.type = 'button';
+        allowButton.className = 'rounded-xl bg-blue-900 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800';
+        allowButton.textContent = 'Allow notifications';
+
+        laterButton.addEventListener('click', () => overlay.remove());
+        allowButton.addEventListener('click', async () => {
+            allowButton.disabled = true;
+            errorMessage.classList.add('hidden');
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission !== 'granted') {
+                    overlay.remove();
+                    return;
+                }
+                await subscribeForPush();
+                overlay.remove();
+            } catch (error) {
+                console.error('Automatic push subscription setup failed:', error);
+                errorMessage.textContent = error.message || 'Unable to enable notifications right now.';
+                errorMessage.classList.remove('hidden');
+                allowButton.disabled = false;
+                allowButton.textContent = 'Retry';
             }
-            const response = await fetch(apiUrl('remove_push_subscription.php'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ endpoint: subscription.endpoint })
-            });
-            const result = await response.json();
-            if (!result.success) throw new Error(result.message || 'Unable to disable notifications.');
-            await subscription.unsubscribe();
-            setButtonState(false);
-            setStatus('Browser notifications are disabled.');
-        } catch (error) {
-            console.error('Push notification removal failed:', error);
-            setStatus(error.message || 'Unable to disable browser notifications.', true);
-        }
+        });
+
+        actions.append(laterButton, allowButton);
+        dialog.append(title, message, errorMessage, actions);
+        overlay.append(dialog);
+        document.body.append(overlay);
+        allowButton.focus();
     }
 
-    async function testPush() {
-        const button = document.getElementById('pushTestButton');
-        if (button) button.disabled = true;
+    function shouldPromptForPermission() {
+        const loginKey = window.PANAON_PUSH_LOGIN_KEY;
+        if (!loginKey) return true;
+
+        const promptKey = 'panaon-push-prompt-' + (window.PANAON_PUSH_USER_ID || 'user');
         try {
-            const response = await fetch(apiUrl('test_push_notification.php'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'same-origin',
-                body: '{}'
-            });
-            const result = await response.json();
-            if (!response.ok || !result.success) {
-                throw new Error(result.message || 'The test push could not be delivered.');
-            }
-            setStatus(result.message || 'Test push sent.');
+            if (window.localStorage.getItem(promptKey) === loginKey) return false;
+            window.localStorage.setItem(promptKey, loginKey);
         } catch (error) {
-            console.error('Test push failed:', error);
-            setStatus(error.message || 'The test push could not be delivered.', true);
-        } finally {
-            if (button) button.disabled = false;
+            console.warn('Unable to persist notification prompt state:', error);
+        }
+        return true;
+    }
+
+    function initializePushForLogin() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+
+        if (Notification.permission === 'granted') {
+            subscribeForPush().catch(error => {
+                console.error('Unable to restore the browser push subscription:', error);
+            });
+            return;
+        }
+        if (Notification.permission === 'default' && shouldPromptForPermission()) {
+            showPermissionPrompt();
         }
     }
 
@@ -196,30 +194,6 @@
         }
     }
 
-    function showInAppNotification(notification) {
-        let toast = document.getElementById('realtimeNotificationToast');
-        if (!toast) {
-            toast = document.createElement('div');
-            toast.id = 'realtimeNotificationToast';
-            toast.setAttribute('role', 'status');
-            toast.setAttribute('aria-live', 'polite');
-            toast.className = 'fixed bottom-6 right-6 z-[100] max-w-sm rounded-xl bg-slate-900 px-5 py-4 text-white shadow-xl dark:bg-slate-700';
-            document.body.appendChild(toast);
-        }
-
-        toast.replaceChildren();
-        const title = document.createElement('strong');
-        title.className = 'block text-sm font-bold';
-        title.textContent = notification.title || 'New notification';
-        const message = document.createElement('span');
-        message.className = 'mt-1 block text-sm';
-        message.textContent = notification.message || '';
-        toast.append(title, message);
-
-        window.clearTimeout(toast.hideTimer);
-        toast.hideTimer = window.setTimeout(() => toast.remove(), 7000);
-    }
-
     let knownNotificationIds = null;
     let notificationPollInProgress = false;
 
@@ -242,7 +216,6 @@
                 const newNotifications = result.notifications.filter(notification =>
                     !knownNotificationIds.has(String(notification.id))
                 );
-                newNotifications.reverse().forEach(showInAppNotification);
                 if (newNotifications.length > 0) {
                     window.dispatchEvent(new CustomEvent('panaon:notifications-received', {
                         detail: { notifications: newNotifications, unreadCount: Number(result.unread_count) || 0 }
@@ -259,47 +232,6 @@
         }
     }
 
-    window.enablePushNotifications = enablePush;
-    window.disablePushNotifications = disablePush;
-    window.testPushNotifications = testPush;
-
-    async function initializePushControls() {
-        const controls = document.getElementById('pushNotificationControls');
-        if (!controls) return;
-
-        try {
-            if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-                setControlsVisible(false);
-                return;
-            }
-
-            let subscription = null;
-            const registration = await navigator.serviceWorker.getRegistration((window.PANAON_PUSH_BASE || '') + '/');
-            if (registration) {
-                await registration.update();
-                subscription = await registration.pushManager.getSubscription();
-            }
-
-            const permission = Notification.permission;
-            setControlsVisible(true);
-            if (permission === 'denied') {
-                setButtonsVisible(false, Boolean(subscription));
-                setStatus('Notifications are blocked. Allow them for this site in your browser settings, then reload.', true);
-            } else {
-                setButtonState(Boolean(subscription));
-                if (permission === 'granted' && subscription) {
-                    setStatus('Browser notifications are enabled.');
-                } else if (permission === 'granted') {
-                    setStatus('Browser permission is allowed. Enable alerts for this account.');
-                }
-            }
-        } catch (error) {
-            console.warn('Unable to determine push notification state:', error);
-            setControlsVisible(true);
-            setButtonState(false);
-        }
-    }
-
     pollNotifications();
     window.setInterval(pollNotifications, 15000);
     document.addEventListener('visibilitychange', () => {
@@ -310,5 +242,5 @@
             if (event.data?.type === 'PANAON_NOTIFICATION_PUSH') pollNotifications();
         });
     }
-    initializePushControls();
+    initializePushForLogin();
 })();

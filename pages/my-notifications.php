@@ -51,8 +51,6 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
     <p class="text-slate-600 mt-2 max-w-2xl">Stay updated with the latest announcements, approvals, and opportunities.</p>
 </div>
 
-<?php require __DIR__ . '/../includes/push-notification-controls.php'; ?>
-
 <?php if ($message): ?>
     <div class="mb-6 p-4 bg-green-50 border border-green-200 rounded-xl">
         <p class="text-green-800 flex items-center gap-2">

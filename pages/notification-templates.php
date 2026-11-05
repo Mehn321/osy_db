@@ -96,8 +96,6 @@ if (isset($_GET['success'])) {
     </div>
 <?php endif; ?>
 
-<?php require __DIR__ . '/../includes/push-notification-controls.php'; ?>
-
 <!-- Templates Grid -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="templatesGrid">
     <?php for ($i=0; $i<4; $i++): ?>

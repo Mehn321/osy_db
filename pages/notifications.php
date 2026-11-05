@@ -97,8 +97,6 @@ if (isset($_GET['deleted'])) {
     </div>
 <?php endif; ?>
 
-<?php require __DIR__ . '/../includes/push-notification-controls.php'; ?>
-
 <!-- Notifications List Filter -->
 <div class="mb-6">
     <div class="relative max-w-md">
