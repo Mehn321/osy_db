@@ -418,10 +418,10 @@ if (!empty($_SESSION['user_id'])) {
                 };
                 ?>
 
-                <a href="<?php echo $basePath; ?>/pages/my-notifications.php" class="relative inline-flex items-center text-slate-600 dark:text-slate-400 hover:text-blue-900 transition-colors">
+                <a id="notificationBell" href="<?php echo $basePath; ?>/pages/my-notifications.php" class="relative inline-flex items-center text-slate-600 dark:text-slate-400 hover:text-blue-900 transition-colors">
                     <span class="material-symbols-outlined">notifications</span>
                     <?php if (!empty($notifCount) && $notifCount > 0): ?>
-                        <span class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full w-5 h-5 flex items-center justify-center font-bold shadow-sm border-2 border-white dark:border-slate-900"><?php echo $notifCount > 99 ? '99+' : $notifCount; ?></span>
+                        <span data-notification-count class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full w-5 h-5 flex items-center justify-center font-bold shadow-sm border-2 border-white dark:border-slate-900"><?php echo $notifCount > 99 ? '99+' : $notifCount; ?></span>
                     <?php endif; ?>
                 </a>
                 <div class="flex items-center gap-3 border-l border-slate-200 dark:border-slate-700 pl-4">

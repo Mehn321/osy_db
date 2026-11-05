@@ -14,12 +14,19 @@ self.addEventListener('push', event => {
         data = { message: event.data ? event.data.text() : '' };
     }
 
-    event.waitUntil(self.registration.showNotification(data.title || 'Panaon Youth Portal', {
+    const showNotification = self.registration.showNotification(data.title || 'Panaon Youth Portal', {
         body: data.message || 'You have a new notification.',
         icon: './assets/images/logo.svg',
         badge: './assets/images/logo.svg',
         data: { url: data.url || './pages/my-notifications.php' }
-    }));
+    });
+    const updateOpenPages = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        .then(windowClients => {
+            windowClients.forEach(client => client.postMessage({ type: 'PANAON_NOTIFICATION_PUSH' }));
+        })
+        .catch(error => console.error('Unable to refresh open notification views:', error));
+
+    event.waitUntil(Promise.all([showNotification, updateOpenPages]));
 });
 
 self.addEventListener('notificationclick', event => {

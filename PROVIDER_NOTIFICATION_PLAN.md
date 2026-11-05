@@ -81,4 +81,4 @@ Provider communication is transactional and opportunity-scoped, not an administr
 
 ## Remaining Operational Note
 
-Browser push notifications accompany in-system inbox notifications for users with an active browser subscription. Delivery requires valid VAPID configuration and browser permission; no standalone mobile-app push client is included.
+Browser push notifications accompany in-system inbox notifications for users with an active browser subscription. Push events refresh open inbox views immediately, with a 15-second polling fallback for in-system updates and missed push deliveries. Delivery requires valid VAPID configuration and browser permission; no standalone mobile-app push client is included.

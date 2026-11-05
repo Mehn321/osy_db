@@ -143,6 +143,94 @@
         }
     }
 
+    function updateNotificationCount(count) {
+        const bell = document.getElementById('notificationBell');
+        if (bell) {
+            let badge = bell.querySelector('[data-notification-count]');
+            if (count > 0) {
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.dataset.notificationCount = '';
+                    badge.className = 'absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full w-5 h-5 flex items-center justify-center font-bold shadow-sm border-2 border-white dark:border-slate-900';
+                    bell.appendChild(badge);
+                }
+                badge.textContent = count > 99 ? '99+' : String(count);
+            } else {
+                badge?.remove();
+            }
+        }
+
+        const pageBadge = document.getElementById('unread-badge-container');
+        if (pageBadge) {
+            pageBadge.innerHTML = count > 0
+                ? '<span class="inline-flex items-center gap-2 rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-sm font-semibold"><span class="material-symbols-outlined text-base">notifications_active</span>' + count + ' unread</span>'
+                : '';
+        }
+    }
+
+    function showInAppNotification(notification) {
+        let toast = document.getElementById('realtimeNotificationToast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'realtimeNotificationToast';
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+            toast.className = 'fixed bottom-6 right-6 z-[100] max-w-sm rounded-xl bg-slate-900 px-5 py-4 text-white shadow-xl dark:bg-slate-700';
+            document.body.appendChild(toast);
+        }
+
+        toast.replaceChildren();
+        const title = document.createElement('strong');
+        title.className = 'block text-sm font-bold';
+        title.textContent = notification.title || 'New notification';
+        const message = document.createElement('span');
+        message.className = 'mt-1 block text-sm';
+        message.textContent = notification.message || '';
+        toast.append(title, message);
+
+        window.clearTimeout(toast.hideTimer);
+        toast.hideTimer = window.setTimeout(() => toast.remove(), 7000);
+    }
+
+    let knownNotificationIds = null;
+    let notificationPollInProgress = false;
+
+    async function pollNotifications() {
+        if (notificationPollInProgress || document.visibilityState === 'hidden') return;
+        notificationPollInProgress = true;
+        try {
+            const response = await fetch(apiUrl('get_notifications_data.php?view=inbox&limit=50'), {
+                cache: 'no-store',
+                credentials: 'same-origin'
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success || !Array.isArray(result.notifications)) {
+                throw new Error(result.message || 'Unable to refresh notifications.');
+            }
+
+            updateNotificationCount(Number(result.unread_count) || 0);
+            const currentIds = new Set(result.notifications.map(notification => String(notification.id)));
+            if (knownNotificationIds !== null) {
+                const newNotifications = result.notifications.filter(notification =>
+                    !knownNotificationIds.has(String(notification.id))
+                );
+                newNotifications.reverse().forEach(showInAppNotification);
+                if (newNotifications.length > 0) {
+                    window.dispatchEvent(new CustomEvent('panaon:notifications-received', {
+                        detail: { notifications: newNotifications, unreadCount: Number(result.unread_count) || 0 }
+                    }));
+                }
+            }
+            knownNotificationIds = currentIds;
+
+            await pushUnreadNotificationsOnOpen();
+        } catch (error) {
+            console.warn('Unable to refresh real-time notifications:', error);
+        } finally {
+            notificationPollInProgress = false;
+        }
+    }
+
     window.enablePushNotifications = enablePush;
     window.disablePushNotifications = disablePush;
 
@@ -158,7 +246,10 @@
 
             let subscription = null;
             const registration = await navigator.serviceWorker.getRegistration((window.PANAON_PUSH_BASE || '') + '/');
-            if (registration) subscription = await registration.pushManager.getSubscription();
+            if (registration) {
+                await registration.update();
+                subscription = await registration.pushManager.getSubscription();
+            }
 
             const permission = Notification.permission;
             if (permission === 'granted' && !subscription) {
@@ -185,6 +276,15 @@
         }
     }
 
-    pushUnreadNotificationsOnOpen();
+    pollNotifications();
+    window.setInterval(pollNotifications, 15000);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') pollNotifications();
+    });
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', event => {
+            if (event.data?.type === 'PANAON_NOTIFICATION_PUSH') pollNotifications();
+        });
+    }
     initializePushControls();
 })();

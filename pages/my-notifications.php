@@ -119,7 +119,7 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
                         form.remove();
 
                         // Update notification badges in top bar
-                        const badgeTop = document.querySelector('a[href*="my-notifications.php"] span.absolute');
+                        const badgeTop = document.querySelector('#notificationBell [data-notification-count]');
                         const badgePage = document.getElementById('unread-badge-container');
 
                         const count = data.unread_count;
@@ -176,7 +176,7 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
                     // Update unread count
                     const count = res.unread_count || 0;
                     const badgePage = document.getElementById('unread-badge-container');
-                    const badgeTop = document.querySelector('a[href*="my-notifications.php"] span.absolute');
+                    const badgeTop = document.querySelector('#notificationBell [data-notification-count]');
 
                     if (count > 0) {
                         if (badgePage) {
@@ -261,6 +261,7 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
             return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
+        window.addEventListener('panaon:notifications-received', loadMyNotifications);
         loadMyNotifications();
     })();
 </script>
