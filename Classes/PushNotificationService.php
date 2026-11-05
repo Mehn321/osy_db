@@ -97,7 +97,7 @@ class PushNotificationService
                 return false;
             }
 
-            $webPush = new WebPush([
+            $webPush = $this->createWebPush([
                 'VAPID' => [
                     'subject' => $this->configurationValue('VAPID_SUBJECT'),
                     'publicKey' => $this->configurationValue('VAPID_PUBLIC_KEY'),
@@ -106,7 +106,7 @@ class PushNotificationService
             ]);
             foreach ($subscriptions as $subscription) {
                 $webPush->queueNotification(
-                    Subscription::create([
+                    $this->createSubscription([
                         'endpoint' => $subscription['endpoint'],
                         'publicKey' => $subscription['p256dh'],
                         'authToken' => $subscription['auth'],
@@ -248,6 +248,16 @@ class PushNotificationService
             }
         }
         return $delivered;
+    }
+
+    protected function createWebPush(array $options): object
+    {
+        return new WebPush($options);
+    }
+
+    protected function createSubscription(array $data): object
+    {
+        return Subscription::create($data);
     }
 
     private function ensureDeliveryTable(): void

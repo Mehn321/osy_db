@@ -1,0 +1,276 @@
+<?php
+require_once __DIR__ . '/../Classes/Database.php';
+require_once __DIR__ . '/../Classes/PushNotificationService.php';
+
+class PushNotificationTestDatabase extends Database
+{
+    public array $subscriptions = [];
+    public array $notifications = [];
+    public array $calls = [];
+    public ?array $existingSubscription = null;
+    public int $claimResult = 1;
+
+    public function __construct()
+    {
+    }
+
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        $this->calls[] = ['fetchOne', $query, $params];
+        if (str_contains($query, 'FROM push_subscriptions')) {
+            return $this->existingSubscription;
+        }
+        return null;
+    }
+
+    public function fetchAll(string $query, array $params = [], string $types = ''): array
+    {
+        $this->calls[] = ['fetchAll', $query, $params];
+        if (str_contains($query, 'FROM push_subscriptions')) {
+            return $this->subscriptions;
+        }
+        if (str_contains($query, 'FROM notifications')) {
+            return $this->notifications;
+        }
+        return [];
+    }
+
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        $this->calls[] = ['execute', $query, $params];
+        if (str_contains($query, 'INSERT IGNORE INTO push_notification_deliveries')) {
+            return $this->claimResult;
+        }
+        return 1;
+    }
+}
+
+class PushNotificationTestReport
+{
+    public function __construct(
+        private string $endpoint,
+        private bool $success,
+        private bool $expired = false
+    ) {
+    }
+
+    public function isSuccess(): bool
+    {
+        return $this->success;
+    }
+
+    public function isSubscriptionExpired(): bool
+    {
+        return $this->expired;
+    }
+
+    public function getEndpoint(): string
+    {
+        return $this->endpoint;
+    }
+}
+
+class PushNotificationTestWebPush
+{
+    public array $queued = [];
+
+    public function __construct(public array $reports)
+    {
+    }
+
+    public function queueNotification(object $subscription, string $payload): void
+    {
+        $this->queued[] = [$subscription, $payload];
+    }
+
+    public function flush(): array
+    {
+        return $this->reports;
+    }
+}
+
+class PushNotificationTestService extends PushNotificationService
+{
+    public bool $configured = true;
+    public array $reports = [];
+    public array $webPushOptions = [];
+    public array $subscriptionData = [];
+    public ?PushNotificationTestWebPush $webPush = null;
+
+    public function isConfigured(): bool
+    {
+        return $this->configured;
+    }
+
+    protected function createWebPush(array $options): object
+    {
+        $this->webPushOptions = $options;
+        $this->webPush = new PushNotificationTestWebPush($this->reports);
+        return $this->webPush;
+    }
+
+    protected function createSubscription(array $data): object
+    {
+        $this->subscriptionData[] = $data;
+        return (object) $data;
+    }
+}
+
+function assertPushNotification(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+$database = new PushNotificationTestDatabase();
+$service = new PushNotificationTestService($database);
+$invalidSubscription = $service->saveSubscription(5, ['endpoint' => '']);
+assertPushNotification(!$invalidSubscription['success'], 'Invalid push subscriptions must be rejected.');
+assertPushNotification($database->calls === [], 'Invalid subscriptions must not access the database.');
+
+$unconfiguredDatabase = new PushNotificationTestDatabase();
+$unconfiguredService = new PushNotificationTestService($unconfiguredDatabase);
+$unconfiguredService->configured = false;
+assertPushNotification(
+    !$unconfiguredService->sendToUser(5, 'Title', 'Message')
+        && $unconfiguredDatabase->calls === [],
+    'Push delivery should be skipped when the service is not configured.'
+);
+
+$database->existingSubscription = ['id' => 17];
+$updatedSubscription = $service->saveSubscription(5, [
+    'endpoint' => 'https://push.example.test/subscription',
+    'keys' => ['p256dh' => 'updated-public-key', 'auth' => 'updated-auth-token'],
+]);
+assertPushNotification($updatedSubscription['success'], 'An existing subscription should be refreshed.');
+$subscriptionUpdated = false;
+foreach ($database->calls as $call) {
+    if ($call[0] === 'execute' && str_contains($call[1], 'UPDATE push_subscriptions SET p256dh = ?, auth = ?')) {
+        $subscriptionUpdated = true;
+    }
+}
+assertPushNotification($subscriptionUpdated, 'Existing subscription keys should be updated.');
+$database->existingSubscription = null;
+
+$database->subscriptions = [[
+    'id' => 17,
+    'endpoint' => 'https://push.example.test/subscription',
+    'p256dh' => 'test-public-key',
+    'auth' => 'test-auth-token',
+]];
+$service->reports = [new PushNotificationTestReport('https://push.example.test/subscription', true)];
+$sent = $service->sendToUser(5, 'Test title', 'Test message', '/test-target');
+assertPushNotification($sent, 'A successful Web Push report should count as delivered.');
+assertPushNotification(count($service->subscriptionData) === 1, 'The saved subscription should be used for delivery.');
+assertPushNotification(
+    isset($service->webPushOptions['VAPID']['subject'], $service->webPushOptions['VAPID']['publicKey'], $service->webPushOptions['VAPID']['privateKey']),
+    'The Web Push client should receive VAPID configuration.'
+);
+$payload = json_decode($service->webPush->queued[0][1], true);
+assertPushNotification(
+    $payload === ['title' => 'Test title', 'message' => 'Test message', 'url' => '/test-target'],
+    'The Web Push payload should contain the expected title, message, and URL.'
+);
+
+$failedDatabase = new PushNotificationTestDatabase();
+$failedDatabase->subscriptions = $database->subscriptions;
+$failedService = new PushNotificationTestService($failedDatabase);
+$failedService->reports = [new PushNotificationTestReport('https://push.example.test/subscription', false)];
+assertPushNotification(
+    !$failedService->sendToUser(5, 'Title', 'Message'),
+    'A failed Web Push report should not count as delivered.'
+);
+
+$noSubscriptionsDatabase = new PushNotificationTestDatabase();
+$noSubscriptionsService = new PushNotificationTestService($noSubscriptionsDatabase);
+assertPushNotification(
+    !$noSubscriptionsService->sendToUser(5, 'Title', 'Message'),
+    'Sending to a user with no subscriptions should return false.'
+);
+
+$expiredDatabase = new PushNotificationTestDatabase();
+$expiredDatabase->subscriptions = [[
+    'id' => 22,
+    'endpoint' => 'https://push.example.test/expired',
+    'p256dh' => 'test-public-key',
+    'auth' => 'test-auth-token',
+]];
+$expiredService = new PushNotificationTestService($expiredDatabase);
+$expiredService->reports = [new PushNotificationTestReport('https://push.example.test/expired', false, true)];
+assertPushNotification(
+    !$expiredService->sendToUser(5, 'Title', 'Message'),
+    'Expired subscriptions should not count as delivered.'
+);
+$expiredSubscriptionRemoved = false;
+foreach ($expiredDatabase->calls as $call) {
+    if ($call[0] === 'execute' && str_contains($call[1], 'DELETE FROM push_subscriptions WHERE id = ?') && $call[2] === [22]) {
+        $expiredSubscriptionRemoved = true;
+    }
+}
+assertPushNotification($expiredSubscriptionRemoved, 'Expired subscriptions should be removed from storage.');
+
+$onceDatabase = new PushNotificationTestDatabase();
+$onceDatabase->subscriptions = $database->subscriptions;
+$onceService = new PushNotificationTestService($onceDatabase);
+$onceService->reports = [new PushNotificationTestReport('https://push.example.test/subscription', true)];
+assertPushNotification(
+    $onceService->sendNotificationOnce(101, 5, 'Once title', 'Once message'),
+    'A successfully delivered notification should be marked as sent.'
+);
+$sentClaimUpdated = false;
+foreach ($onceDatabase->calls as $call) {
+    if ($call[0] === 'execute' && str_contains($call[1], "SET status = 'sent'")) {
+        $sentClaimUpdated = true;
+    }
+}
+assertPushNotification($sentClaimUpdated, 'A successful send should mark its delivery claim as sent.');
+
+$duplicateDatabase = new PushNotificationTestDatabase();
+$duplicateDatabase->claimResult = 0;
+$duplicateService = new PushNotificationTestService($duplicateDatabase);
+assertPushNotification(
+    !$duplicateService->sendNotificationOnce(101, 5, 'Duplicate', 'Must not be resent'),
+    'An existing delivery claim should prevent duplicate push notifications.'
+);
+
+$unreadDatabase = new PushNotificationTestDatabase();
+$unreadDatabase->subscriptions = $database->subscriptions;
+$unreadDatabase->notifications = [[
+    'id' => 101,
+    'title' => 'Unread title',
+    'message' => 'Unread message',
+]];
+$unreadService = new PushNotificationTestService($unreadDatabase);
+$unreadService->reports = [new PushNotificationTestReport('https://push.example.test/subscription', true)];
+assertPushNotification(
+    $unreadService->sendUnreadNotifications(5, 'youth') === 1,
+    'Unread notifications should be sent to a configured subscriber.'
+);
+$youthAudienceQueryFound = false;
+foreach ($unreadDatabase->calls as $call) {
+    if ($call[0] === 'fetchAll' && str_contains($call[1], "OR n.recipient_type = 'OSY'")) {
+        $youthAudienceQueryFound = true;
+    }
+}
+assertPushNotification($youthAudienceQueryFound, 'Youth unread pushes should include OSY-targeted notifications.');
+
+$nonYouthDatabase = new PushNotificationTestDatabase();
+$nonYouthDatabase->notifications = [];
+$nonYouthService = new PushNotificationTestService($nonYouthDatabase);
+assertPushNotification(
+    $nonYouthService->sendUnreadNotifications(8, 'training_provider') === 0,
+    'A user with no matching unread notifications should receive zero pushes.'
+);
+$nonYouthAudienceQueryFound = false;
+foreach ($nonYouthDatabase->calls as $call) {
+    if ($call[0] === 'fetchAll' && str_contains($call[1], "OR n.recipient_type = 'All'")) {
+        $nonYouthAudienceQueryFound = true;
+    }
+}
+assertPushNotification(
+    $nonYouthAudienceQueryFound,
+    'Non-youth unread pushes should include notifications addressed to all users.'
+);
+
+echo "Push notification service checks passed without network requests.\n";
