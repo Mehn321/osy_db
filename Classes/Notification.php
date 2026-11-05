@@ -11,11 +11,13 @@ require_once __DIR__ . '/PushNotificationService.php';
 class Notification
 {
     private Database $db;
+    private PushNotificationService $push;
     private $table = 'notifications';
 
-    public function __construct(Database $database)
+    public function __construct(Database $database, ?PushNotificationService $push = null)
     {
         $this->db = $database;
+        $this->push = $push ?? new PushNotificationService($database);
     }
 
     /**
@@ -73,7 +75,7 @@ class Notification
             }
             $this->db->commit();
             $transactionStarted = false;
-            (new PushNotificationService($this->db))->sendNotificationToAudience(
+            $this->push->sendNotificationToAudience(
                 $notificationId,
                 $recipientType,
                 $recipientId !== null ? (int) $recipientId : null,

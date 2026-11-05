@@ -20,6 +20,8 @@ self.addEventListener('push', event => {
         body: data.message || 'You have a new notification.',
         icon: iconUrl,
         badge: iconUrl,
+        silent: false,
+        vibrate: [200, 100, 200],
         requireInteraction: true,
         data: { url: notificationUrl }
     });

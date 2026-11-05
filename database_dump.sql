@@ -918,6 +918,20 @@ ALTER TABLE `users`
   ADD KEY `idx_user_role` (`role`);
 
 --
+-- Push delivery deduplication
+--
+CREATE TABLE `push_notification_deliveries` (
+  `notification_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `status` enum('processing','sent') NOT NULL DEFAULT 'processing',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`notification_id`,`user_id`),
+  KEY `idx_push_delivery_user` (`user_id`,`status`),
+  CONSTRAINT `fk_push_delivery_notification` FOREIGN KEY (`notification_id`) REFERENCES `notifications` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_push_delivery_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
 -- AUTO_INCREMENT for dumped tables
 --
 

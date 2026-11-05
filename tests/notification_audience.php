@@ -66,6 +66,23 @@ class NotificationAudienceTestDatabase extends Database
     }
 }
 
+class NotificationAudienceTestPushService extends PushNotificationService
+{
+    public array $dispatched = [];
+
+    public function sendNotificationToAudience(
+        int $notificationId,
+        string $recipientType,
+        ?int $recipientId,
+        string $title,
+        string $message,
+        ?string $url = null
+    ): int {
+        $this->dispatched[] = [$notificationId, $recipientType, $recipientId, $title, $message];
+        return 1;
+    }
+}
+
 function assertNotificationAudience(bool $condition, string $message): void
 {
     if (!$condition) {
@@ -74,7 +91,8 @@ function assertNotificationAudience(bool $condition, string $message): void
 }
 
 $database = new NotificationAudienceTestDatabase();
-$notification = new Notification($database);
+$pushService = new NotificationAudienceTestPushService($database);
+$notification = new Notification($database, $pushService);
 
 $roleCreateResult = $notification->create([
     'title' => 'Role audience',
@@ -95,8 +113,13 @@ assertNotificationAudience(
         && $roleRows[1][1] === [42, 'training_provider'],
     'Only unique supported roles should be stored for a role-targeted notification.'
 );
+assertNotificationAudience(
+    $pushService->dispatched === [[42, 'Role', null, 'Role audience', 'Targeted message']],
+    'Creating a role-targeted notification should dispatch it through the shared push audience path.'
+);
 
 $database->executed = [];
+$pushService->dispatched = [];
 $invalidRoleCreate = $notification->create([
     'title' => 'Missing role',
     'message' => 'Should not be saved',
@@ -105,7 +128,33 @@ $invalidRoleCreate = $notification->create([
     'recipient_roles' => [],
     'created_by' => 1,
 ]);
-assertNotificationAudience(!$invalidRoleCreate['success'] && $database->executed === [], 'Role notifications without a role audience must be rejected before insertion.');
+assertNotificationAudience(
+    !$invalidRoleCreate['success'] && $database->executed === [] && $pushService->dispatched === [],
+    'Role notifications without a role audience must be rejected before insertion or push dispatch.'
+);
+
+$notification->create([
+    'title' => 'All users',
+    'message' => 'Shared audience',
+    'type' => 'System',
+    'recipient_type' => 'All',
+    'created_by' => 1,
+]);
+$notification->create([
+    'title' => 'One user',
+    'message' => 'Specific audience',
+    'type' => 'System',
+    'recipient_type' => 'Specific',
+    'recipient_id' => 12,
+    'created_by' => 1,
+]);
+assertNotificationAudience(
+    $pushService->dispatched === [
+        [42, 'All', null, 'All users', 'Shared audience'],
+        [42, 'Specific', 12, 'One user', 'Specific audience'],
+    ],
+    'All and specific notifications should use the same push audience dispatcher as role notifications.'
+);
 
 $notification->getUserNotifications(12);
 assertNotificationAudience(

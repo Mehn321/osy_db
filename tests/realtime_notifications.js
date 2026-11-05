@@ -203,6 +203,12 @@ async function main() {
     });
     await pushWork;
     assert.equal(shownNotifications[0].title, 'Push title', 'The service worker should display the incoming browser push.');
+    assert.equal(shownNotifications[0].options.silent, false, 'The service worker should allow the platform default notification sound.');
+    assert.deepEqual(
+        Array.from(shownNotifications[0].options.vibrate),
+        [200, 100, 200],
+        'The service worker should request vibration on supported devices.'
+    );
     assert.equal(postedMessages[0].type, 'PANAON_NOTIFICATION_PUSH', 'The service worker should tell open pages to refresh the inbox.');
 
     serviceWorker.clients.matchAll = async () => [];
