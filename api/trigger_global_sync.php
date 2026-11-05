@@ -26,14 +26,30 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
 
 $scriptPath = realpath(__DIR__ . '/background_global_sync.php');
 
-if ($scriptPath) {
-    // Windows background process
-    pclose(popen("start /B php " . escapeshellarg($scriptPath), "r"));
+if ($scriptPath && function_exists('exec')) {
+    $phpBinary = escapeshellarg(PHP_BINARY);
+    $escapedScript = escapeshellarg($scriptPath);
+    if (PHP_OS_FAMILY === 'Windows') {
+        $command = 'start /B "" ' . $phpBinary . ' ' . $escapedScript . ' >NUL 2>&1';
+    } else {
+        $command = 'nohup ' . $phpBinary . ' ' . $escapedScript . ' >/dev/null 2>&1 </dev/null &';
+    }
+
+    $startupOutput = [];
+    $startupStatus = 0;
+    exec($command, $startupOutput, $startupStatus);
+    if ($startupStatus !== 0) {
+        error_log('Unable to launch global matching sync: ' . implode("\n", $startupOutput));
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'The background synchronization process could not be started.']);
+        exit;
+    }
 
     echo json_encode([
         'success' => true,
-        'message' => 'Global AI Sync has been started in the background. This may take several minutes to complete depending on the number of profiles.'
+        'message' => 'Global matching sync was started. Completion and failures are recorded in the server logs.'
     ]);
 } else {
-    echo json_encode(['success' => false, 'message' => 'Could not find background script.']);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'The background synchronization process is unavailable on this server.']);
 }

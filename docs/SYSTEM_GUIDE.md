@@ -344,6 +344,8 @@ Do not conflate the following:
 
 Semantic comparison and explanation generation depend on Gemini configuration and network/service availability. When semantic matching fails, the system can fall back to text-based comparisons. A successful response is not a substitute for human review.
 
+Automatic match-score synchronization is stored in the `system_settings` table. In the Docker deployment, a background scheduler checks the setting every minute and starts a full synchronization at most once every 10 minutes while enabled; it does not depend on a LYDO browser session. This scheduler runs only while the application container is running. Non-Docker deployments need an operating-system scheduled task to invoke `php api/background_global_sync.php --automatic` once per minute.
+
 ## 9. Communications and external integrations
 
 - **In-app notifications:** Stored and displayed in the portal, with read tracking.

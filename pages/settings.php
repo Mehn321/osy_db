@@ -21,6 +21,7 @@ $raw_settings = $database->fetchAll("SELECT * FROM system_settings");
 foreach ($raw_settings as $s) {
     $sys_settings[$s['setting_key']] = $s['setting_value'];
 }
+$automaticMatchingSyncEnabled = ($sys_settings['automatic_matching_sync'] ?? '0') === '1';
 $brevoEnvironmentApiKey = trim((string) (getenv('BREVO_API_KEY') ?: ($_ENV['BREVO_API_KEY'] ?? $_SERVER['BREVO_API_KEY'] ?? '')));
 $brevoEnvironmentSenderEmail = trim((string) (getenv('BREVO_SENDER_EMAIL') ?: ($_ENV['BREVO_SENDER_EMAIL'] ?? $_SERVER['BREVO_SENDER_EMAIL'] ?? '')));
 $semaphoreEnvironmentSenderName = trim((string) (getenv('SEMAPHORE_SENDER_NAME') ?: ($_ENV['SEMAPHORE_SENDER_NAME'] ?? $_SERVER['SEMAPHORE_SENDER_NAME'] ?? '')));
@@ -889,10 +890,11 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <p class="text-sm text-amber-800 dark:text-amber-300"><strong><?php echo (int)$syncStats['missing_matches']; ?></strong> potential matches need scores.</p>
                         </div>
                         <label class="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-300">
-                            <input id="autoSyncToggle" type="checkbox" class="rounded" /> Automatic
+                            <input id="autoSyncToggle" type="checkbox" class="rounded" <?php echo $automaticMatchingSyncEnabled ? 'checked' : ''; ?> /> Automatic
                         </label>
                         <button type="button" id="syncNowButton" class="px-4 py-2.5 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700">Sync now</button>
                     </div>
+                    <p class="mt-3 text-xs text-slate-600 dark:text-slate-400">Automatic mode is saved on the server and checks for work every minute, syncing at most once every 10 minutes without requiring a LYDO to stay logged in.</p>
                     <p id="syncStatus" class="hidden mt-3 text-sm text-blue-800 dark:text-blue-300"></p>
                 </div>
             </div>
@@ -996,7 +998,7 @@ $scoringPct = $syncStats['total_possible'] > 0
             const button = document.getElementById('syncNowButton');
             if (button) button.disabled = true;
             if (status) {
-                status.textContent = 'Synchronization started. Scores will update in the background.';
+                status.textContent = 'Starting synchronization. The server will report completion in its logs.';
                 status.classList.remove('hidden');
             }
             try {
@@ -1024,14 +1026,34 @@ $scoringPct = $syncStats['total_possible'] > 0
         }
     }
 
-    let autoSyncTimer = null;
-
-    function configureAutoSync(enabled) {
-        localStorage.setItem('matchingAutoSync', enabled ? '1' : '0');
-        if (autoSyncTimer) clearInterval(autoSyncTimer);
-        if (enabled) {
-            triggerGlobalSync(false);
-            autoSyncTimer = setInterval(() => triggerGlobalSync(false), 600000);
+    async function configureAutoSync(enabled) {
+        const toggle = document.getElementById('autoSyncToggle');
+        const status = document.getElementById('syncStatus');
+        if (toggle) toggle.disabled = true;
+        try {
+            const response = await fetch('../api/update_matching_sync_setting.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled })
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Unable to save automatic synchronization.');
+            }
+            if (status) {
+                status.textContent = enabled
+                    ? 'Automatic synchronization is enabled on the server. It runs every 10 minutes without a LYDO session.'
+                    : 'Automatic synchronization is disabled.';
+                status.classList.remove('hidden');
+            }
+        } catch (error) {
+            if (toggle) toggle.checked = !enabled;
+            if (status) {
+                status.textContent = error.message || 'Unable to save automatic synchronization.';
+                status.classList.remove('hidden');
+            }
+        } finally {
+            if (toggle) toggle.disabled = false;
         }
     }
 
@@ -1039,11 +1061,6 @@ $scoringPct = $syncStats['total_possible'] > 0
     document.getElementById('autoSyncToggle')?.addEventListener('change', function() {
         configureAutoSync(this.checked);
     });
-    const autoSyncToggle = document.getElementById('autoSyncToggle');
-    if (autoSyncToggle) {
-        autoSyncToggle.checked = localStorage.getItem('matchingAutoSync') === '1';
-        if (autoSyncToggle.checked) configureAutoSync(true);
-    }
 </script>
 
 
