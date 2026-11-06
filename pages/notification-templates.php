@@ -8,8 +8,6 @@ if (!$user->isLoggedIn()) {
 }
 requireRole('lydo');
 
-require_once __DIR__ . '/../includes/header.php';
-
 $notification = new Notification($database);
 
 // Handle form submissions
@@ -64,6 +62,7 @@ if (isset($_GET['success'])) {
     $messageType = 'success';
 }
 
+require_once __DIR__ . '/../includes/header.php';
 
 ?>
 
@@ -81,7 +80,7 @@ if (isset($_GET['success'])) {
     <a href="notifications.php" class="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 px-5 py-3 text-sm font-bold text-blue-900 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
         <span class="material-symbols-outlined text-base">campaign</span> Notifications
     </a>
-    <button onclick="openCreateModal()" class="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-900 to-blue-800 text-white px-6 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all active:scale-[0.98]">
+    <button type="button" onclick="openCreateModal()" class="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-900 to-blue-800 text-white px-6 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all active:scale-[0.98]">
         <span class="material-symbols-outlined">add</span>
         Create Template
     </button>
@@ -158,7 +157,7 @@ if (isset($_GET['success'])) {
         <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full">
             <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <h3 class="text-xl font-bold text-slate-900 dark:text-white">Template Preview</h3>
-                <button onclick="document.getElementById('testModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600"><span class="material-symbols-outlined">close</span></button>
+                <button type="button" onclick="document.getElementById('testModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600"><span class="material-symbols-outlined">close</span></button>
             </div>
             <div class="p-6 space-y-4">
                 <div id="testSubjectContainer" class="hidden">
@@ -167,17 +166,16 @@ if (isset($_GET['success'])) {
                 </div>
                 <div>
                     <p class="text-xs font-bold text-slate-500 uppercase mb-2">Message Preview</p>
-                    <div id="testBody" class="bg-slate-50 dark:bg-slate-700 p-4 rounded-xl text-sm text-slate-700 dark:text-slate-300 leading-relaxed"></div>
+                    <div id="testBody" class="bg-slate-50 dark:bg-slate-700 p-4 rounded-xl text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap"></div>
                 </div>
                 <p class="text-xs text-slate-400 italic">Variables replaced with sample data for preview.</p>
             </div>
         </div>
     </div>
 </div>
-
 <script>
 (function() {
-    
+    window.templatesData = {};
 
     window.openCreateModal = function() {
         document.getElementById('tmplModalTitle').textContent = 'Create New Template';
@@ -188,62 +186,81 @@ if (isset($_GET['success'])) {
     }
 
     window.openEditModal = function(id) {
-        const t = templatesData[id];
-        if (t) {
-            document.getElementById('tmplModalTitle').textContent = 'Edit Template';
-            document.getElementById('tmplAction').name = 'update_template';
-            document.getElementById('tmplSubmitBtn').textContent = 'Update Template';
-            document.getElementById('tmplId').value = id;
-            document.getElementById('tmplName').value = t.name;
-            document.getElementById('tmplType').value = t.type;
-            document.getElementById('tmplSubject').value = t.subject || '';
-            document.getElementById('tmplBody').value = t.body;
-            document.getElementById('templateModal').classList.remove('hidden');
+        const t = window.templatesData[id];
+        if (!t) {
+            window.alert('This template could not be loaded. Refresh the page and try again.');
+            return;
         }
+
+        document.getElementById('tmplModalTitle').textContent = 'Edit Template';
+        document.getElementById('tmplAction').name = 'update_template';
+        document.getElementById('tmplSubmitBtn').textContent = 'Update Template';
+        document.getElementById('tmplId').value = id;
+        document.getElementById('tmplName').value = t.name || '';
+        document.getElementById('tmplType').value = t.type || 'SMS';
+        document.getElementById('tmplSubject').value = t.subject || '';
+        document.getElementById('tmplBody').value = t.body || '';
+        document.getElementById('templateModal').classList.remove('hidden');
     }
 
     window.testTemplate = function(id) {
-        var t = templatesData[id];
-        if (t) {
-            var sampleData = {
-                'name': 'Juan Dela Cruz',
-                'opportunity': 'TESDA NCII Welding',
-                'company': 'AutoWorks Ltd.',
-                'course': 'Basic Web Design',
-                'percentage': '15',
-                'barangay': 'Barangay 1'
-            };
-
-            let body = t.body;
-            let subject = t.subject || '';
-
-            for (const [key, value] of Object.entries(sampleData)) {
-                body = body.replace(new RegExp('\\{\\{' + key + '\\}\\}', 'g'), '<strong class="text-blue-900">' + value + '</strong>');
-                subject = subject.replace(new RegExp('\\{\\{' + key + '\\}\\}', 'g'), value);
-            }
-
-            if (subject) {
-                document.getElementById('testSubjectContainer').classList.remove('hidden');
-                document.getElementById('testSubject').textContent = subject;
-            } else {
-                document.getElementById('testSubjectContainer').classList.add('hidden');
-            }
-
-            document.getElementById('testBody').innerHTML = body;
-            document.getElementById('testModal').classList.remove('hidden');
+        const t = window.templatesData[id];
+        if (!t) {
+            window.alert('This template could not be loaded. Refresh the page and try again.');
+            return;
         }
+
+        const sampleData = {
+            name: 'Juan Dela Cruz',
+            opportunity: 'TESDA NCII Welding',
+            company: 'AutoWorks Ltd.',
+            course: 'Basic Web Design',
+            percentage: '15',
+            barangay: 'Barangay 1'
+        };
+        const render = value => Object.entries(sampleData).reduce(
+            (text, [key, replacement]) => text.replaceAll(`{{${key}}}`, replacement),
+            value || ''
+        );
+        const subject = render(t.subject);
+
+        if (subject) {
+            document.getElementById('testSubjectContainer').classList.remove('hidden');
+            document.getElementById('testSubject').textContent = subject;
+        } else {
+            document.getElementById('testSubjectContainer').classList.add('hidden');
+        }
+
+        document.getElementById('testBody').textContent = render(t.body);
+        document.getElementById('testModal').classList.remove('hidden');
     }
+})();
 </script>
 
 
 <script>
 (function() {
     function loadTemplates() {
-        fetch(`../api/get_notifications_data.php?view=templates`)
-            .then(r => r.json())
+        const grid = document.getElementById('templatesGrid');
+        grid.setAttribute('aria-busy', 'true');
+
+        fetch('../api/get_notifications_data.php?view=templates', {
+            headers: { 'Accept': 'application/json' }
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`Request failed (${response.status}).`);
+                }
+                return response.json();
+            })
             .then(res => {
-                const grid = document.getElementById('templatesGrid');
-                if (!res.success || !res.templates || res.templates.length === 0) {
+                if (!res.success) {
+                    throw new Error(res.message || 'Templates could not be loaded.');
+                }
+                if (!Array.isArray(res.templates)) {
+                    throw new Error('The server returned an invalid template list.');
+                }
+                if (res.templates.length === 0) {
                     grid.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><span class="material-symbols-outlined text-5xl text-slate-300 mb-3">description</span><p class="text-slate-500 font-semibold text-lg">No templates yet</p><p class="text-sm text-slate-400 mt-1">Create your first notification template to get started.</p></div>`;
                     return;
                 }
@@ -267,13 +284,13 @@ if (isset($_GET['success'])) {
                                     <h3 class="text-xl font-bold text-slate-900 dark:text-white">${escapeHtml(template.name)}</h3>
                                 </div>
                                 <div class="flex gap-1">
-                                    <button onclick="openEditModal(${template.id})" class="p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900">
+                                    <button type="button" onclick="openEditModal(${template.id})" class="p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900" aria-label="Edit ${escapeHtml(template.name)}">
                                         <span class="material-symbols-outlined text-xl">edit</span>
                                     </button>
                                     <form method="POST" class="inline" data-confirm="Are you sure you want to delete this template?">
                                         <input type="hidden" name="template_id" value="${template.id}">
                                         <input type="hidden" name="form_nonce" value="${nonce}">
-                                        <button type="submit" name="delete_template" class="p-2 hover:bg-red-50 rounded-lg text-red-600 hover:text-red-700">
+                                        <button type="submit" name="delete_template" class="p-2 hover:bg-red-50 rounded-lg text-red-600 hover:text-red-700" aria-label="Delete ${escapeHtml(template.name)}">
                                             <span class="material-symbols-outlined text-xl">delete</span>
                                         </button>
                                     </form>
@@ -289,14 +306,21 @@ if (isset($_GET['success'])) {
                             </div>
                         </div>
                         <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 flex justify-end p-6">
-                            <button onclick="testTemplate(${template.id})" class="text-xs font-bold text-blue-900 hover:underline flex items-center gap-1">
+                            <button type="button" onclick="testTemplate(${template.id})" class="text-xs font-bold text-blue-900 hover:underline flex items-center gap-1">
                                 Test Template <span class="material-symbols-outlined text-sm">send</span>
                             </button>
                         </div>
                     </div>`;
                 }).join('');
-            });
+            })
+            .catch(error => {
+                window.templatesData = {};
+                grid.innerHTML = `<div class="lg:col-span-2 text-center py-12 bg-white dark:bg-slate-800 rounded-xl border border-red-200 dark:border-red-800"><p class="text-red-700 dark:text-red-300 font-semibold">Could not load templates.</p><p class="text-sm text-slate-500 mt-2">${escapeHtml(error.message)}</p><button type="button" onclick="loadNotificationTemplates()" class="mt-4 px-4 py-2 rounded-lg bg-blue-900 text-white text-sm font-bold">Retry</button></div>`;
+            })
+            .finally(() => grid.removeAttribute('aria-busy'));
     }
+
+    window.loadNotificationTemplates = loadTemplates;
     
     function escapeHtml(str) {
         if (!str) return '';

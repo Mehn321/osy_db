@@ -61,18 +61,18 @@ try {
     }
 
     if ($view === 'templates' && $role === 'lydo') {
-        $cacheKey = 'notification_templates';
-        $data = $cache->remember($cacheKey, function () use ($database) {
-            return $database->fetchAll(
-                "SELECT * FROM notification_templates ORDER BY created_at DESC"
-            );
-        }, 60);
+        $data = $database->fetchAll(
+            "SELECT * FROM notification_templates ORDER BY created_at DESC"
+        );
 
         echo json_encode(['success' => true, 'templates' => $data]);
         exit;
     }
 
+    http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Invalid view or unauthorized']);
 } catch (Throwable $e) {
+    error_log('Notification data API error: ' . $e->getMessage());
+    http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Error fetching notifications']);
 }
