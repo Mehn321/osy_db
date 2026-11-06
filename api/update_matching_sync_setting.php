@@ -38,12 +38,24 @@ try {
         [$enabled ? '1' : '0'],
         's'
     );
+
+    $message = $enabled
+        ? 'Automatic matching synchronization is enabled.'
+        : 'Automatic matching synchronization is disabled.';
+    if ($enabled) {
+        $syncQueue = new MatchingSyncQueue($database);
+        $syncQueue->enqueueAll();
+        if ($syncQueue->startWorker()) {
+            $message .= ' An initial full score recalculation has been queued; future profile and opportunity changes will trigger prompt updates.';
+        } else {
+            $message .= ' An initial full score recalculation is queued and will run when the background scheduler next checks the queue.';
+        }
+    }
+
     echo json_encode([
         'success' => true,
         'enabled' => $enabled,
-        'message' => $enabled
-            ? 'Automatic matching synchronization is enabled.'
-            : 'Automatic matching synchronization is disabled.'
+        'message' => $message
     ]);
 } catch (Throwable $e) {
     error_log('Unable to update automatic matching synchronization setting: ' . $e);

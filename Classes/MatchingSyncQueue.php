@@ -27,6 +27,10 @@ class MatchingSyncQueue
     public function requestProfileSync(int $profileId): bool
     {
         try {
+            if (!$this->isAutomaticSyncEnabled()) {
+                return true;
+            }
+
             $this->enqueueProfile($profileId);
             return $this->startWorker();
         } catch (Throwable $e) {
@@ -38,6 +42,10 @@ class MatchingSyncQueue
     public function requestAllSync(): bool
     {
         try {
+            if (!$this->isAutomaticSyncEnabled()) {
+                return true;
+            }
+
             $this->enqueueAll();
             return $this->startWorker();
         } catch (Throwable $e) {
@@ -141,5 +149,14 @@ class MatchingSyncQueue
             [$workKey],
             's'
         );
+    }
+
+    private function isAutomaticSyncEnabled(): bool
+    {
+        $setting = $this->db->fetchOne(
+            "SELECT setting_value FROM system_settings WHERE setting_key = 'automatic_matching_sync' LIMIT 1"
+        );
+
+        return ($setting['setting_value'] ?? '0') === '1';
     }
 }

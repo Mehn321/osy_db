@@ -1,0 +1,68 @@
+<?php
+require_once __DIR__ . '/../Classes/Database.php';
+require_once __DIR__ . '/../Classes/MatchingSyncQueue.php';
+
+class MatchingSyncQueueTestDatabase extends Database
+{
+    public bool $enabled = false;
+    public array $executed = [];
+
+    public function __construct()
+    {
+    }
+
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        if (str_contains($query, "setting_key = 'automatic_matching_sync'")) {
+            return ['setting_value' => $this->enabled ? '1' : '0'];
+        }
+
+        throw new RuntimeException('Unexpected query in matching sync queue test: ' . $query);
+    }
+
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        $this->executed[] = [$query, $params, $types];
+        return 1;
+    }
+}
+
+class MatchingSyncQueueTestWorker extends MatchingSyncQueue
+{
+    public int $workerStarts = 0;
+
+    public function startWorker(): bool
+    {
+        $this->workerStarts++;
+        return true;
+    }
+}
+
+function assertMatchingSyncQueue(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+$database = new MatchingSyncQueueTestDatabase();
+$queue = new MatchingSyncQueueTestWorker($database);
+assertMatchingSyncQueue($queue->requestProfileSync(42), 'Disabled automatic sync should not fail profile updates.');
+assertMatchingSyncQueue($queue->requestAllSync(), 'Disabled automatic sync should not fail opportunity updates.');
+assertMatchingSyncQueue(
+    $database->executed === [] && $queue->workerStarts === 0,
+    'Profile and opportunity changes must not enqueue or start workers when automatic sync is disabled.'
+);
+
+$database->enabled = true;
+assertMatchingSyncQueue($queue->requestProfileSync(42), 'Enabled automatic sync should accept profile updates.');
+assertMatchingSyncQueue($queue->requestAllSync(), 'Enabled automatic sync should accept opportunity updates.');
+assertMatchingSyncQueue(
+    count($database->executed) === 2
+        && $database->executed[0][1] === ['profile:42']
+        && $database->executed[1][1] === ['all']
+        && $queue->workerStarts === 2,
+    'Enabled automatic sync must enqueue profile and all-profile work and start workers.'
+);
+
+echo "Matching sync queue automatic-mode checks passed.\n";
