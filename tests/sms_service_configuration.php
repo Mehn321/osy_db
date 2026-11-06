@@ -75,8 +75,8 @@ $databaseSenderService = new SmsService(new SmsSettingsTestDatabase('stored-key'
 $requestParameters = (new ReflectionMethod(SmsService::class, 'getRequestParameters'))
     ->invoke($databaseSenderService, '639123456789', 'Hello');
 assertSmsConfiguration(
-    ($requestParameters['sendername'] ?? '') === 'TestSender',
-    'SmsService should pass a configured sender name to Semaphore.'
+    !array_key_exists('sendername', $requestParameters),
+    'SmsService should ignore a sender name saved in system settings.'
 );
 
 putenv('SEMAPHORE_SENDER_NAME=EnvSender');

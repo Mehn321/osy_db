@@ -24,7 +24,6 @@ foreach ($raw_settings as $s) {
 $automaticMatchingSyncEnabled = ($sys_settings['automatic_matching_sync'] ?? '0') === '1';
 $brevoEnvironmentApiKey = trim((string) (getenv('BREVO_API_KEY') ?: ($_ENV['BREVO_API_KEY'] ?? $_SERVER['BREVO_API_KEY'] ?? '')));
 $brevoEnvironmentSenderEmail = trim((string) (getenv('BREVO_SENDER_EMAIL') ?: ($_ENV['BREVO_SENDER_EMAIL'] ?? $_SERVER['BREVO_SENDER_EMAIL'] ?? '')));
-$semaphoreEnvironmentSenderName = trim((string) (getenv('SEMAPHORE_SENDER_NAME') ?: ($_ENV['SEMAPHORE_SENDER_NAME'] ?? $_SERVER['SEMAPHORE_SENDER_NAME'] ?? '')));
 $traccarEnvironmentToken = trim((string) (
     getenv('TRACCAR_SMS_TOKEN')
     ?: ($_ENV['TRACCAR_SMS_TOKEN'] ?? $_SERVER['TRACCAR_SMS_TOKEN'] ?? '')
@@ -73,7 +72,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (isset($_POST['update_notifications'])) {
             $supportEmail = trim((string) ($_POST['contact_support_email'] ?? ''));
             $semaphoreApiKey = trim((string) ($_POST['semaphore_api_key'] ?? ''));
-            $semaphoreSenderName = trim((string) ($_POST['semaphore_sender_name'] ?? ''));
             $traccarToken = trim((string) ($_POST['traccar_token'] ?? ''));
             $brevoApiKey = trim((string) ($_POST['brevo_api_key'] ?? ''));
             $brevoSenderEmail = trim((string) ($_POST['brevo_sender_email'] ?? ''));
@@ -129,21 +127,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         "s"
                     );
                     unset($sys_settings['semaphore_api_key']);
-                }
-                if (isset($_POST['clear_semaphore_sender_name'])) {
-                    $database->execute(
-                        "DELETE FROM system_settings WHERE setting_key = ?",
-                        ['semaphore_sender_name'],
-                        "s"
-                    );
-                    unset($sys_settings['semaphore_sender_name']);
-                } elseif ($semaphoreSenderName !== '') {
-                    $database->execute(
-                        "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
-                        ['semaphore_sender_name', $semaphoreSenderName],
-                        "ss"
-                    );
-                    $sys_settings['semaphore_sender_name'] = $semaphoreSenderName;
                 }
                 if ($traccarToken !== '') {
                     $database->execute(
@@ -392,7 +375,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <div class="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
                                 <p class="text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2">
                                     <span class="material-symbols-outlined text-sm mt-0.5">info</span>
-                                    <span>Semaphore is attempted first. If it is unavailable or rejects/fails to queue the SMS, the configured Traccar token is used as a fallback. LYDO can save the Semaphore API key here or configure <code>SEMAPHORE_API_KEY</code> as an environment secret. A saved LYDO setting takes priority over the environment key. The saved key is never shown after saving. Semaphore uses your default registered sender name unless an optional sender name is supplied.</span>
+                                    <span>Semaphore is attempted first. If it is unavailable or rejects/fails to queue the SMS, the configured Traccar token is used as a fallback. LYDO can save the Semaphore API key here or configure <code>SEMAPHORE_API_KEY</code> as an environment secret. A saved LYDO setting takes priority over the environment key. The saved key is never shown after saving. Semaphore uses its default registered sender name.</span>
                                 </p>
                             </div>
 
@@ -404,17 +387,6 @@ $scoringPct = $syncStats['total_possible'] > 0
                                     <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                                         <input type="checkbox" name="clear_semaphore_api_key" value="1" class="rounded border-slate-300">
                                         Clear saved Semaphore API key
-                                    </label>
-                                <?php endif; ?>
-                            </div>
-                            <div>
-                                <label for="semaphore-sender-name" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Semaphore Sender Name (Optional)</label>
-                                <input id="semaphore-sender-name" type="text" name="semaphore_sender_name" value="<?php echo htmlspecialchars($sys_settings['semaphore_sender_name'] ?? $semaphoreEnvironmentSenderName); ?>" placeholder="Use the default registered sender name" class="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
-                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Leave blank to use Semaphore’s default sender name.</p>
-                                <?php if (!empty($sys_settings['semaphore_sender_name'])): ?>
-                                    <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-                                        <input type="checkbox" name="clear_semaphore_sender_name" value="1" class="rounded border-slate-300">
-                                        Clear saved Semaphore sender name
                                     </label>
                                 <?php endif; ?>
                             </div>

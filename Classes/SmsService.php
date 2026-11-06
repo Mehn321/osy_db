@@ -17,11 +17,6 @@ class SmsService
             );
             $this->semaphoreApiKey = trim((string) ($setting['setting_value'] ?? ''));
 
-            $senderSetting = $database->fetchOne(
-                "SELECT setting_value FROM system_settings WHERE setting_key = 'semaphore_sender_name' LIMIT 1"
-            );
-            $this->semaphoreSenderName = trim((string) ($senderSetting['setting_value'] ?? ''));
-
             $traccarSetting = $database->fetchOne(
                 "SELECT setting_value FROM system_settings WHERE setting_key = 'traccar_token' LIMIT 1"
             );
