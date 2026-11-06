@@ -154,7 +154,7 @@ class ProviderNotificationService
                 if (!$phone) {
                     $counts['sms']['skipped']++;
                 } else {
-                    $result = $smsService->send($phone, $title . ': ' . $personalMessage);
+                    $result = $smsService->send($phone, $personalMessage, $title);
                     $counts['sms'][!empty($result['success']) ? 'sent' : 'failed']++;
                     if (empty($result['success'])) $deliveryErrors[] = $result['message'] ?? 'SMS delivery failed.';
                 }

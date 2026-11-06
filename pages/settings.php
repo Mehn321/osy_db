@@ -159,7 +159,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require_once __DIR__ . '/../Classes/SmsService.php';
             $sms = new SmsService($database);
             // We'll test with the admin's own phone if available, or just a dummy
-            $testResult = $sms->send($_POST['test_phone'] ?? '', "Profiling System: This is a test SMS message via the configured gateway.");
+            $testResult = $sms->send(
+                $_POST['test_phone'] ?? '',
+                'This is a test SMS message via the configured gateway.',
+                'System Test'
+            );
             $message = $testResult['message'];
             $messageType = $testResult['success'] ? 'success' : 'error';
             $activeTab = 'notifications';

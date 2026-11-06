@@ -108,7 +108,11 @@ class User
             } else {
                 require_once __DIR__ . '/SmsService.php';
                 $sms = new SmsService($this->db);
-                $result = $sms->send($destination, 'Your youth registration verification code is ' . $code . '. It expires in 10 minutes.');
+                $result = $sms->send(
+                    $destination,
+                    'Your youth registration verification code is ' . $code . '. It expires in 10 minutes.',
+                    'Youth Registration Verification Code'
+                );
             }
 
             if (empty($result['success'])) {
@@ -280,7 +284,11 @@ class User
                 } else {
                     require_once __DIR__ . '/SmsService.php';
                     $sms = new SmsService($this->db);
-                    $result = $sms->send($phone, 'Your registration verification code is ' . $code . '. It expires in 10 minutes.');
+                    $result = $sms->send(
+                        $phone,
+                        'Your registration verification code is ' . $code . '. It expires in 10 minutes.',
+                        'Registration Verification Code'
+                    );
                 }
                 if (empty($result['success'])) {
                     throw new Exception('Unable to send the ' . $channel . ' verification code. Please try again later.');
@@ -346,7 +354,11 @@ class User
             } else {
                 require_once __DIR__ . '/SmsService.php';
                 $sms = new SmsService($this->db);
-                $result = $sms->send($destination, 'Your registration verification code is ' . $code . '. It expires in 10 minutes.');
+                $result = $sms->send(
+                    $destination,
+                    'Your registration verification code is ' . $code . '. It expires in 10 minutes.',
+                    'Registration Verification Code'
+                );
             }
 
             if (empty($result['success'])) {

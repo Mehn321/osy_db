@@ -341,7 +341,7 @@ if ($smsEnabled || $emailEnabled) {
       // SMS: strip HTML and send plain text
       $smsText = strip_tags($personalMsg);
       try {
-        $r = $sms->send($rec['phone'], $smsText);
+        $r = $sms->send($rec['phone'], $smsText, $title);
         $r['success'] ? $sms_sent++ : $sms_failed++;
         if (!$r['success']) $errors[] = ($recipientName ?: $rec['phone']) . ': ' . $r['message'];
       } catch (Throwable $e) {

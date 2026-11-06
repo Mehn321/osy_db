@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $personalMsg = trim($message_text);
 
                     if ($send_sms && !empty($m['phone'])) {
-                        $sms->send($m['phone'], $personalMsg);
+                        $sms->send($m['phone'], $personalMsg, 'Match Alert: ' . $opp['title']);
                     }
                     if ($send_email && !empty($m['email'])) {
                         $email->send($m['email'], 'Match Alert: ' . $opp['title'], "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");

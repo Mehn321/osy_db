@@ -47,7 +47,7 @@ if ($action === 'test_email') {
     }
     require_once __DIR__ . '/../Classes/SmsService.php';
     $sms    = new SmsService($database);
-    $result = $sms->send($phone, 'Profiling System: This is a test SMS message via the configured gateway.');
+    $result = $sms->send($phone, 'This is a test SMS message via the configured gateway.', 'System Test');
     echo json_encode($result);
 } else {
     echo json_encode(['success' => false, 'message' => 'Unknown action.']);

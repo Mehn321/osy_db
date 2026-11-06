@@ -33,18 +33,21 @@ class SmsSettingsTestDatabase extends Database
 class SmsServiceFallbackTestDouble extends SmsService
 {
     public array $attempts = [];
+    public array $sentMessages = [];
     public array $semaphoreResult = ['success' => false, 'message' => 'Semaphore rejected the sender name.'];
     public array $traccarResult = ['success' => true, 'message' => ''];
 
     protected function sendSemaphoreRequest(string $number, string $message): array
     {
         $this->attempts[] = 'semaphore';
+        $this->sentMessages[] = $message;
         return $this->semaphoreResult;
     }
 
     protected function sendTraccarRequest(string $number, string $message): array
     {
         $this->attempts[] = 'traccar';
+        $this->sentMessages[] = $message;
         return $this->traccarResult;
     }
 }
@@ -95,7 +98,9 @@ putenv('SMS_API_TOKEN=');
 $traccarEnvironmentService = new SmsServiceFallbackTestDouble();
 $traccarEnvironmentResult = $traccarEnvironmentService->send('09123456789', 'test');
 assertSmsConfiguration(
-    $traccarEnvironmentResult['success'] && $traccarEnvironmentService->attempts === ['traccar'],
+    $traccarEnvironmentResult['success']
+        && $traccarEnvironmentService->attempts === ['traccar']
+        && $traccarEnvironmentService->sentMessages === ["PanaonYouthPortal:\n\nNotification\n\ntest"],
     'SmsService should use the Traccar environment token when Semaphore is not configured.'
 );
 putenv('TRACCAR_SMS_TOKEN=');
@@ -118,9 +123,11 @@ assertSmsConfiguration(
 
 $semaphoreFirstService = new SmsServiceFallbackTestDouble(new SmsSettingsTestDatabase('stored-key', null, 'traccar-token'));
 $semaphoreFirstService->semaphoreResult = ['success' => true, 'message' => 'SMS accepted by Semaphore for delivery.'];
-$semaphoreFirstResult = $semaphoreFirstService->send('09123456789', 'test');
+$semaphoreFirstResult = $semaphoreFirstService->send('09123456789', 'Body text', 'Test Title');
 assertSmsConfiguration(
-    $semaphoreFirstResult['success'] && $semaphoreFirstService->attempts === ['semaphore'],
+    $semaphoreFirstResult['success']
+        && $semaphoreFirstService->attempts === ['semaphore']
+        && $semaphoreFirstService->sentMessages === ["PanaonYouthPortal:\n\nTest Title\n\nBody text"],
     'SmsService should not send a duplicate through Traccar after Semaphore succeeds.'
 );
 

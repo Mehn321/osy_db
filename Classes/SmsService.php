@@ -45,7 +45,7 @@ class SmsService
      * @param string $message Message content
      * @return array Success status and message
      */
-    public function send($to, $message)
+    public function send($to, $message, string $title = 'Notification')
     {
 
         if (empty($to)) {
@@ -63,8 +63,10 @@ class SmsService
             return ['success' => false, 'message' => 'Enter a valid recipient phone number.'];
         }
 
+        $formattedMessage = $this->formatMessage((string) $title, (string) $message);
+
         if ($this->semaphoreApiKey !== '') {
-            $semaphoreResult = $this->sendSemaphoreRequest($cleanPhone, $message);
+            $semaphoreResult = $this->sendSemaphoreRequest($cleanPhone, $formattedMessage);
             if ($semaphoreResult['success']) {
                 return $semaphoreResult;
             }
@@ -79,7 +81,7 @@ class SmsService
             return $semaphoreResult;
         }
 
-        $traccarResult = $this->sendTraccarRequest($cleanPhone, $message);
+        $traccarResult = $this->sendTraccarRequest($cleanPhone, $formattedMessage);
         if ($traccarResult['success']) {
             return [
                 'success' => true,
@@ -91,6 +93,17 @@ class SmsService
             'success' => false,
             'message' => $semaphoreResult['message'] . ' Traccar fallback also failed: ' . $traccarResult['message'],
         ];
+    }
+
+    private function formatMessage(string $title, string $message): string
+    {
+        $title = trim($title);
+        $message = trim($message);
+
+        return "PanaonYouthPortal:\n\n"
+            . ($title !== '' ? $title : 'Notification')
+            . "\n\n"
+            . $message;
     }
 
     /**

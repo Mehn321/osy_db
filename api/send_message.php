@@ -57,7 +57,7 @@ if ($trigger_sms) {
     require_once __DIR__ . '/../Classes/SmsService.php';
     $sms = new SmsService($database);
     $phone = $chatUser['phone'] ?? '';
-    $smsResp = $sms->send($phone, $message_text);
+    $smsResp = $sms->send($phone, $message_text, 'Message from Youth Profiling System');
     $sms_status = $smsResp['success'] ? 'success' : 'failed';
     if (!$smsResp['success']) {
         $sms_error = $smsResp['message'];

@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $personalMsg = str_replace(['{{name}}', '{{opportunity}}'], [$r['first_name'], $opp['title']], $message_text);
 
                     if ($send_sms && !empty($r['phone'])) {
-                        $sms->send($r['phone'], $personalMsg);
+                        $sms->send($r['phone'], $personalMsg, 'New Vocational Opportunity: ' . $opp['title']);
                     }
                     if ($send_email && !empty($r['email'])) {
                         $email->send($r['email'], 'New Vocational Opportunity: ' . $opp['title'], "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");

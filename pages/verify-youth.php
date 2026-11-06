@@ -134,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                         $smsService = new SmsService($database);
                         $emailService = new EmailService($database);
                         if (!empty($profile['phone'])) {
-                            $smsResult = $smsService->send($profile['phone'], $notifTitle . ': ' . $remark);
+                            $smsResult = $smsService->send($profile['phone'], $remark, $notifTitle);
                             if (empty($smsResult['success'])) {
                                 error_log('Youth verification SMS failed: ' . ($smsResult['message'] ?? 'unknown error'));
                             }
