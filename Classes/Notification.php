@@ -474,7 +474,7 @@ class Notification
                 $data['name'],
                 $data['subject'] ?? null,
                 $data['body'],
-                $data['type'], // 'SMS', 'Email', 'SMS/Email'
+                $data['type'] ?? 'SMS',
                 $_SESSION['user_id']
             ], "ssssi");
 
@@ -515,17 +515,16 @@ class Notification
     public function updateTemplate(int $id, array $data)
     {
         try {
-            $query = "UPDATE notification_templates 
-                     SET name = ?, subject = ?, body = ?, type = ?, updated_at = NOW() 
+            $query = "UPDATE notification_templates
+                     SET name = ?, subject = ?, body = ?, updated_at = NOW()
                      WHERE id = ?";
 
             $this->db->execute($query, [
                 $data['name'],
                 $data['subject'] ?? null,
                 $data['body'],
-                $data['type'],
                 $id
-            ], "ssssi");
+            ], "sssi");
 
             return [
                 'success' => true,

@@ -22,8 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = $notification->createTemplate([
                 'name' => $_POST['name'],
                 'subject' => $_POST['subject'],
-                'body' => $_POST['body'],
-                'type' => $_POST['type']
+                'body' => $_POST['body']
             ]);
             $message = $result['message'];
             $messageType = $result['success'] ? 'success' : 'error';
@@ -35,8 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = $notification->updateTemplate(intval($_POST['template_id']), [
                 'name' => $_POST['name'],
                 'subject' => $_POST['subject'],
-                'body' => $_POST['body'],
-                'type' => $_POST['type']
+                'body' => $_POST['body']
             ]);
             $message = $result['message'];
             $messageType = $result['success'] ? 'success' : 'error';
@@ -123,15 +121,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <input type="text" name="name" id="tmplName" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
                 <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
-                    <select name="type" id="tmplType" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                        <option value="SMS">SMS</option>
-                        <option value="Email">Email</option>
-                        <option value="SMS/Email">SMS/Email</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Subject Line (Email only)</label>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Title</label>
                     <input type="text" name="subject" id="tmplSubject" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
                 <div>
@@ -151,28 +141,6 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<!-- Test Template Modal -->
-<div id="testModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-    <div class="flex items-center justify-center min-h-screen p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full">
-            <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-                <h3 class="text-xl font-bold text-slate-900 dark:text-white">Template Preview</h3>
-                <button type="button" onclick="document.getElementById('testModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600"><span class="material-symbols-outlined">close</span></button>
-            </div>
-            <div class="p-6 space-y-4">
-                <div id="testSubjectContainer" class="hidden">
-                    <p class="text-xs font-bold text-slate-500 uppercase">Subject</p>
-                    <p id="testSubject" class="font-bold text-slate-900 dark:text-white"></p>
-                </div>
-                <div>
-                    <p class="text-xs font-bold text-slate-500 uppercase mb-2">Message Preview</p>
-                    <div id="testBody" class="bg-slate-50 dark:bg-slate-700 p-4 rounded-xl text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap"></div>
-                </div>
-                <p class="text-xs text-slate-400 italic">Variables replaced with sample data for preview.</p>
-            </div>
-        </div>
-    </div>
-</div>
 <script>
 (function() {
     window.templatesData = {};
@@ -197,42 +165,9 @@ require_once __DIR__ . '/../includes/header.php';
         document.getElementById('tmplSubmitBtn').textContent = 'Update Template';
         document.getElementById('tmplId').value = id;
         document.getElementById('tmplName').value = t.name || '';
-        document.getElementById('tmplType').value = t.type || 'SMS';
         document.getElementById('tmplSubject').value = t.subject || '';
         document.getElementById('tmplBody').value = t.body || '';
         document.getElementById('templateModal').classList.remove('hidden');
-    }
-
-    window.testTemplate = function(id) {
-        const t = window.templatesData[id];
-        if (!t) {
-            window.alert('This template could not be loaded. Refresh the page and try again.');
-            return;
-        }
-
-        const sampleData = {
-            name: 'Juan Dela Cruz',
-            opportunity: 'TESDA NCII Welding',
-            company: 'AutoWorks Ltd.',
-            course: 'Basic Web Design',
-            percentage: '15',
-            barangay: 'Barangay 1'
-        };
-        const render = value => Object.entries(sampleData).reduce(
-            (text, [key, replacement]) => text.replaceAll(`{{${key}}}`, replacement),
-            value || ''
-        );
-        const subject = render(t.subject);
-
-        if (subject) {
-            document.getElementById('testSubjectContainer').classList.remove('hidden');
-            document.getElementById('testSubject').textContent = subject;
-        } else {
-            document.getElementById('testSubjectContainer').classList.add('hidden');
-        }
-
-        document.getElementById('testBody').textContent = render(t.body);
-        document.getElementById('testModal').classList.remove('hidden');
     }
 })();
 </script>
@@ -271,7 +206,7 @@ require_once __DIR__ . '/../includes/header.php';
                 grid.innerHTML = res.templates.map(template => {
                     window.templatesData[template.id] = template;
                     
-                    const subjectHtml = template.subject ? `<div><p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Subject Line</p><p class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(template.subject)}</p></div>` : '';
+                    const subjectHtml = template.subject ? `<div><p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Title</p><p class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(template.subject)}</p></div>` : '';
                     
                     const varsHtml = ['name', 'opportunity', 'company', 'course', 'percentage', 'barangay'].map(v => `<span class="px-2 py-1 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-300 rounded-md">{{${v}}}</span>`).join('');
                     
@@ -280,7 +215,6 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="p-6 border-b border-slate-200 dark:border-slate-700">
                             <div class="flex items-start justify-between mb-3">
                                 <div>
-                                    <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">${escapeHtml(template.type)}</p>
                                     <h3 class="text-xl font-bold text-slate-900 dark:text-white">${escapeHtml(template.name)}</h3>
                                 </div>
                                 <div class="flex gap-1">
@@ -304,11 +238,6 @@ require_once __DIR__ . '/../includes/header.php';
                                 <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed italic">"${escapeHtml(template.body)}"</p>
                                 <div class="mt-4 flex flex-wrap gap-2">${varsHtml}</div>
                             </div>
-                        </div>
-                        <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 flex justify-end p-6">
-                            <button type="button" onclick="testTemplate(${template.id})" class="text-xs font-bold text-blue-900 hover:underline flex items-center gap-1">
-                                Test Template <span class="material-symbols-outlined text-sm">send</span>
-                            </button>
                         </div>
                     </div>`;
                 }).join('');
