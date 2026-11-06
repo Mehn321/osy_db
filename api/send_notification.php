@@ -489,7 +489,7 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
 $summary = 'Notification broadcast successfully to ' . count($recipients) . ' recipient(s).';
 if ($smsEnabled || $emailEnabled) {
   $parts = [];
-  if ($smsEnabled)   $parts[] = "SMS: {$sms_sent} sent, {$sms_failed} failed";
+  if ($smsEnabled)   $parts[] = "SMS: {$sms_sent} accepted by gateway, {$sms_failed} failed";
   if ($emailEnabled) $parts[] = "Email: {$email_sent} sent, {$email_failed} failed";
   $summary .= ' | ' . implode(' | ', $parts);
 }

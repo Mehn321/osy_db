@@ -117,7 +117,7 @@ assertSmsConfiguration(
 );
 
 $semaphoreFirstService = new SmsServiceFallbackTestDouble(new SmsSettingsTestDatabase('stored-key', null, 'traccar-token'));
-$semaphoreFirstService->semaphoreResult = ['success' => true, 'message' => 'SMS queued successfully via Semaphore.'];
+$semaphoreFirstService->semaphoreResult = ['success' => true, 'message' => 'SMS accepted by Semaphore for delivery.'];
 $semaphoreFirstResult = $semaphoreFirstService->send('09123456789', 'test');
 assertSmsConfiguration(
     $semaphoreFirstResult['success'] && $semaphoreFirstService->attempts === ['semaphore'],

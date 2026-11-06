@@ -270,6 +270,7 @@ if (isset($_GET['deleted'])) {
                             <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">Auto-send via SMTP Email</span>
                         </label>
                     </div>
+                    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">SMS is attempted separately for each recipient; one failed attempt will not stop the rest. “Accepted” means the gateway accepted the request and may queue it for delivery.</p>
                 </div>
 
                 <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700 mt-6">

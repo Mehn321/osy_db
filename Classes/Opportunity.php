@@ -57,6 +57,8 @@ class Opportunity
                 $_SESSION['user_id']
             ]);
             $opportunityId = $this->db->lastInsertId();
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Opportunity created successfully', 'id' => $opportunityId];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -159,6 +161,8 @@ class Opportunity
             $this->db->execute($query, $params, $types);
             require_once __DIR__ . '/Cache.php';
             (new Cache())->forgetPrefix('opportunities_');
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Opportunity updated successfully'];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -323,6 +327,8 @@ class Opportunity
         try {
             $query = "INSERT INTO opportunity_required_skills (opportunity_id, skill, importance_level) VALUES (?, ?, ?)";
             $this->db->execute($query, [$opportunityId, $skill, $importanceLevel], "iss");
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Skill added successfully'];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -344,8 +350,17 @@ class Opportunity
     public function removeRequiredSkill(int $skillId): array
     {
         try {
+            $skill = $this->db->fetchOne(
+                "SELECT opportunity_id FROM opportunity_required_skills WHERE id = ?",
+                [$skillId],
+                'i'
+            );
             $query = "DELETE FROM opportunity_required_skills WHERE id = ?";
             $this->db->execute($query, [$skillId], "i");
+            if ($skill) {
+                $syncQueue = new MatchingSyncQueue($this->db);
+                $syncQueue->requestAllSync();
+            }
             return ['success' => true, 'message' => 'Skill removed successfully'];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -357,17 +372,30 @@ class Opportunity
      */
     public function updateRequiredSkills(int $opportunityId, array $skills): array
     {
+        $conn = null;
         try {
+            $conn = $this->db->getConnection();
+            $conn->begin_transaction();
             $this->db->execute("DELETE FROM opportunity_required_skills WHERE opportunity_id = ?", [$opportunityId], "i");
             if (is_array($skills) && !empty($skills)) {
                 foreach ($skills as $skill) {
                     $skillName = $skill['skill'] ?? $skill;
                     $importance = $skill['importance_level'] ?? 'Required';
-                    $this->addRequiredSkill($opportunityId, $skillName, $importance);
+                    $this->db->execute(
+                        "INSERT INTO opportunity_required_skills (opportunity_id, skill, importance_level) VALUES (?, ?, ?)",
+                        [$opportunityId, $skillName, $importance],
+                        'iss'
+                    );
                 }
             }
+            $conn->commit();
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Skills updated successfully'];
         } catch (Exception $e) {
+            if ($conn instanceof mysqli) {
+                $conn->rollback();
+            }
             return ['success' => false, 'message' => $e->getMessage()];
         }
     }

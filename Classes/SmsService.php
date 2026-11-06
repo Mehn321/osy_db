@@ -83,7 +83,7 @@ class SmsService
         if ($traccarResult['success']) {
             return [
                 'success' => true,
-                'message' => 'SMS queued successfully via Traccar fallback.',
+                'message' => 'SMS accepted by Traccar fallback for delivery.',
             ];
         }
 
@@ -227,7 +227,7 @@ class SmsService
         }
 
         if (array_diff($statuses, ['queued', 'pending', 'sent']) === []) {
-            return ['success' => true, 'message' => 'SMS queued successfully via Semaphore.'];
+            return ['success' => true, 'message' => 'SMS accepted by Semaphore for delivery.'];
         }
 
         $failed = in_array('failed', $statuses, true);

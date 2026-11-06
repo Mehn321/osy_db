@@ -344,7 +344,7 @@ Do not conflate the following:
 
 Semantic comparison and explanation generation depend on Gemini configuration and network/service availability. When semantic matching fails, the system can fall back to text-based comparisons. A successful response is not a substitute for human review.
 
-Automatic match-score synchronization is stored in the `system_settings` table. In the Docker deployment, a background scheduler checks the setting every minute and starts a full synchronization at most once every 10 minutes while enabled; it does not depend on a LYDO browser session. This scheduler runs only while the application container is running. Non-Docker deployments need an operating-system scheduled task to invoke `php api/background_global_sync.php --automatic` once per minute.
+Match-score synchronization uses a durable database queue. Saving a youth profile queues a recalculation for that youth; creating or updating an opportunity, or changing its required skills, queues recalculations for all youth profiles. Queue workers start immediately after changes and use a database lock to avoid overlapping workers. If a worker cannot start or work fails, queued jobs remain available for retry. In Docker, the background scheduler checks the queue every minute and, when automatic synchronization is enabled, adds a full recovery recalculation at most once every 10 minutes. Non-Docker deployments should schedule `php api/background_global_sync.php --automatic` once per minute for queue recovery and the periodic full recalculation.
 
 ## 9. Communications and external integrations
 

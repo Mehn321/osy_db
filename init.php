@@ -15,6 +15,7 @@ require_once __DIR__ . '/Classes/User.php';
 require_once __DIR__ . '/Classes/OSYProfile.php';
 require_once __DIR__ . '/Classes/Opportunity.php';
 require_once __DIR__ . '/Classes/Matching.php';
+require_once __DIR__ . '/Classes/MatchingSyncQueue.php';
 require_once __DIR__ . '/Classes/Notification.php';
 require_once __DIR__ . '/Classes/AuditLog.php';
 require_once __DIR__ . '/Classes/Report.php';
@@ -91,6 +92,15 @@ try {
             KEY `idx_notification_role` (`role`),
             CONSTRAINT `fk_notification_role_notification`
                 FOREIGN KEY (`notification_id`) REFERENCES `notifications` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `matching_score_sync_queue` (
+            `work_key` varchar(32) NOT NULL,
+            `generation` bigint unsigned NOT NULL DEFAULT 1,
+            `requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`work_key`),
+            KEY `idx_matching_sync_requested` (`requested_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
     $database->execute(

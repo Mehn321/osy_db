@@ -866,7 +866,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                         </label>
                         <button type="button" id="syncNowButton" class="px-4 py-2.5 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700">Sync now</button>
                     </div>
-                    <p class="mt-3 text-xs text-slate-600 dark:text-slate-400">Automatic mode is saved on the server and checks for work every minute, syncing at most once every 10 minutes without requiring a LYDO to stay logged in.</p>
+                    <p class="mt-3 text-xs text-slate-600 dark:text-slate-400">Profile and opportunity changes are queued for immediate score updates. Automatic mode also runs a full recovery synchronization at most once every 10 minutes without requiring a LYDO to stay logged in.</p>
                     <p id="syncStatus" class="hidden mt-3 text-sm text-blue-800 dark:text-blue-300"></p>
                 </div>
             </div>
@@ -1014,7 +1014,7 @@ $scoringPct = $syncStats['total_possible'] > 0
             }
             if (status) {
                 status.textContent = enabled
-                    ? 'Automatic synchronization is enabled on the server. It runs every 10 minutes without a LYDO session.'
+                    ? 'Automatic synchronization is enabled. Changes update scores promptly; a full recovery synchronization runs every 10 minutes.'
                     : 'Automatic synchronization is disabled.';
                 status.classList.remove('hidden');
             }

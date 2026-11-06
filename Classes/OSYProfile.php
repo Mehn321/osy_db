@@ -201,17 +201,8 @@ class OSYProfile
                 (new Cache())->forgetProfileImageData($createdBy);
             }
 
-            // Trigger automated AI scoring in the background
-            $scriptPath = realpath(__DIR__ . '/../api/background_recalculate_scores.php');
-            if ($scriptPath) {
-                $phpBinary = escapeshellarg(PHP_BINARY);
-                $scriptArg = escapeshellarg($scriptPath);
-                $profileIdArg = escapeshellarg((string) intval($id));
-                $command = PHP_OS_FAMILY === 'Windows'
-                    ? 'start /B ' . $phpBinary . ' ' . $scriptArg . ' ' . $profileIdArg . ' > NUL 2>&1'
-                    : $phpBinary . ' ' . $scriptArg . ' ' . $profileIdArg . ' >/dev/null 2>&1 &';
-                shell_exec($command);
-            }
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestProfileSync((int) $id);
 
             return [
                 'success' => true,
@@ -453,17 +444,8 @@ class OSYProfile
                 (new Cache())->forgetProfileImageData($linkedUserId > 0 ? $linkedUserId : null);
             }
 
-            // Trigger automated AI scoring in the background
-            $scriptPath = realpath(__DIR__ . '/../api/background_recalculate_scores.php');
-            if ($scriptPath) {
-                $phpBinary = escapeshellarg(PHP_BINARY);
-                $scriptArg = escapeshellarg($scriptPath);
-                $profileIdArg = escapeshellarg((string) intval($id));
-                $command = PHP_OS_FAMILY === 'Windows'
-                    ? 'start /B ' . $phpBinary . ' ' . $scriptArg . ' ' . $profileIdArg . ' > NUL 2>&1'
-                    : $phpBinary . ' ' . $scriptArg . ' ' . $profileIdArg . ' >/dev/null 2>&1 &';
-                shell_exec($command);
-            }
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestProfileSync($id);
 
             return [
                 'success' => true,
