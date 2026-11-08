@@ -4,10 +4,14 @@ require_once __DIR__ . '/../Classes/OSYProfile.php';
 
 requireLogin();
 
-$allowedTypes = ['govt_id' => 'govt_id_image', 'certification' => 'identity_document_path'];
+$allowedTypes = [
+    'govt_id'       => 'govt_id_image',
+    'certification' => 'identity_document_path',
+    'profile'       => 'image_path'
+];
 
 $type = $_GET['type'] ?? '';
-$profileId = isset($_GET['profile_id']) && ctype_digit($_GET['profile_id']) ? (int) $_GET['profile_id'] : 0;
+$profileId = isset($_GET['profile_id']) && is_numeric($_GET['profile_id']) ? (int) $_GET['profile_id'] : 0;
 
 if (!isset($allowedTypes[$type]) || $profileId <= 0) {
     http_response_code(400);
@@ -29,7 +33,7 @@ $authorized = false;
 
 if ($role === 'lydo') {
     $authorized = true;
-} elseif ($role === 'sk_chairman' && (($profile['barangay'] ?? null) === ($_SESSION['barangay'] ?? null) || (bool) $database->fetchOne("SELECT id FROM youth_barangay_transfers WHERE profile_id = ? AND to_barangay = ? AND status = 'Pending' LIMIT 1", [$profileId, $_SESSION['barangay'] ?? ''], 'is'))) {
+} elseif ($role === 'sk_chairman' && (strcasecmp(trim((string)($profile['barangay'] ?? '')), trim((string)($_SESSION['barangay'] ?? ''))) === 0 || (bool) $database->fetchOne("SELECT id FROM youth_barangay_transfers WHERE profile_id = ? AND LOWER(TRIM(to_barangay)) = LOWER(TRIM(?)) AND status = 'Pending' LIMIT 1", [$profileId, $_SESSION['barangay'] ?? ''], 'is'))) {
     $authorized = true;
 } elseif ($role === 'youth' && (int) ($profile['created_by'] ?? 0) === (int) ($_SESSION['user_id'] ?? 0)) {
     $authorized = true;
@@ -54,18 +58,61 @@ if (empty($storedPath)) {
     exit('Document not found.');
 }
 
-$subDir = $type === 'govt_id' ? 'govt_ids' : 'certifications';
-$documentName = basename($storedPath);
-$documentDirectory = realpath(__DIR__ . '/../uploads/' . $subDir);
-$documentPath = $documentDirectory ? realpath($documentDirectory . DIRECTORY_SEPARATOR . $documentName) : false;
+$subDir = $type === 'govt_id' ? 'govt_ids' : ($type === 'certification' ? 'certifications' : 'profiles');
+$uploadsBase = realpath(__DIR__ . '/../uploads');
+$documentName = basename(urldecode($storedPath));
 
-if (!$documentPath || strpos($documentPath, $documentDirectory . DIRECTORY_SEPARATOR) !== 0 || !is_file($documentPath)) {
+$candidatePaths = [];
+if ($uploadsBase) {
+    $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . $subDir . DIRECTORY_SEPARATOR . $documentName;
+    $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . ltrim($storedPath, '/\\');
+    $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . 'govt_ids' . DIRECTORY_SEPARATOR . $documentName;
+    $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . 'certifications' . DIRECTORY_SEPARATOR . $documentName;
+    $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . 'profiles' . DIRECTORY_SEPARATOR . $documentName;
+}
+$candidatePaths[] = __DIR__ . '/../uploads/' . $subDir . '/' . $documentName;
+$candidatePaths[] = __DIR__ . '/../' . ltrim($storedPath, '/\\');
+$candidatePaths[] = __DIR__ . '/../uploads/' . ltrim($storedPath, '/\\');
+
+$documentDirectory = $uploadsBase;
+$documentPath = false;
+foreach ($candidatePaths as $candidate) {
+    if (is_file($candidate)) {
+        $real = realpath($candidate);
+        if ($real && $uploadsBase && strpos($real, $uploadsBase) === 0) {
+            $documentPath = $real;
+            break;
+        } elseif (!$uploadsBase && is_file($candidate)) {
+            $documentPath = $candidate;
+            break;
+        }
+    }
+}
+
+if (!$documentPath || !is_file($documentPath)) {
     http_response_code(404);
     exit('Document not found.');
 }
 
-$mime = (new finfo(FILEINFO_MIME_TYPE))->file($documentPath);
-if (!in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'], true)) {
+$allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+$mime = false;
+if (class_exists('finfo')) {
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($documentPath);
+}
+if (!$mime) {
+    $ext = strtolower(pathinfo($documentName, PATHINFO_EXTENSION));
+    $mimeMap = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'pdf' => 'application/pdf',
+    ];
+    $mime = $mimeMap[$ext] ?? 'application/octet-stream';
+}
+if (!in_array($mime, $allowedMimes, true)) {
     http_response_code(415);
     exit('Unsupported document type.');
 }
@@ -74,5 +121,8 @@ header('Content-Type: ' . $mime);
 header('Content-Length: ' . filesize($documentPath));
 header('Content-Disposition: inline; filename="' . $type . '-' . $profileId . '.' . pathinfo($documentName, PATHINFO_EXTENSION) . '"');
 header('X-Content-Type-Options: nosniff');
+header('Cache-Control: private, max-age=86400');
 readfile($documentPath);
 exit;
+
+

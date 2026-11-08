@@ -257,17 +257,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                     const csrfToken = '<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>';
 
                     container.innerHTML = res.profiles.map(profile => {
-                        const profImg = profile.image_path ? `../${profile.image_path.replace(/^\//, '')}` : '';
+                        const profImg = profile.image_path ? `youth-document.php?type=profile&profile_id=${profile.id}` : '';
                         const govtIdImage = profile.govt_id_image || '';
                         const idDocument = govtIdImage ? `youth-document.php?type=govt_id&profile_id=${profile.id}` : '';
-                        const idIsImage = /\.(jpe?g|png|gif)$/i.test(govtIdImage);
+                        const idIsImage = /\.(jpe?g|png|gif|webp)$/i.test(govtIdImage);
                         let certificationPaths = [];
                         if (profile.identity_document_path) {
                             try {
                                 const storedPaths = JSON.parse(profile.identity_document_path);
-                                certificationPaths = Array.isArray(storedPaths) ? storedPaths : [profile.identity_document_path];
+                                certificationPaths = (Array.isArray(storedPaths) ? storedPaths : [profile.identity_document_path]).filter(p => typeof p === 'string' && p.trim() !== '');
                             } catch (error) {
-                                certificationPaths = [profile.identity_document_path];
+                                if (typeof profile.identity_document_path === 'string' && profile.identity_document_path.trim() !== '') {
+                                    certificationPaths = [profile.identity_document_path];
+                                }
                             }
                         }
 
@@ -276,30 +278,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                             docsHtml = `<div class="rounded-3xl border border-slate-200 bg-slate-50 dark:bg-slate-900 p-4"><p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Uploaded files</p><div class="mt-4 space-y-4">`;
 
                             if (profImg) {
-                                docsHtml += `<div class="rounded-2xl border border-slate-200 bg-white p-3"><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Profile Photo</p>`;
-                                if (profImg.match(/\.(jpg|jpeg|png|gif|webp)$/i)) docsHtml += `<img src="${profImg}" alt="Youth profile photo" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 object-contain">`;
-                                else docsHtml += `<a href="${profImg}" target="_blank" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">Open document</a>`;
-                                docsHtml += `</div>`;
+                                docsHtml += `<div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Profile Photo</p>
+                                        <a href="${profImg}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1">Open <span class="material-symbols-outlined text-xs">open_in_new</span></a>
+                                    </div>
+                                    <img src="${profImg}" alt="Youth profile photo" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 dark:border-slate-700 object-contain" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
+                                    <div class="hidden p-2 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-xs text-amber-800 dark:text-amber-200">Photo preview unavailable. <a href="${profImg}" target="_blank" class="underline font-semibold">Open directly</a></div>
+                                </div>`;
                             }
                             if (idDocument) {
-                                docsHtml += `<div class="rounded-2xl border border-slate-200 bg-white p-3"><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Government ID</p>`;
+                                const idLabel = profile.govt_id_type ? `Government ID (${escapeHtml(profile.govt_id_type)})` : 'Government ID';
+                                docsHtml += `<div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <p class="text-xs font-bold uppercase tracking-wide text-slate-500">${idLabel}</p>
+                                        <a href="${idDocument}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1">Open <span class="material-symbols-outlined text-xs">open_in_new</span></a>
+                                    </div>`;
+                                if (profile.govt_id_number) {
+                                    docsHtml += `<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">ID Number: <span class="font-mono font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(profile.govt_id_number)}</span></p>`;
+                                }
                                 docsHtml += idIsImage
-                                    ? `<img src="${idDocument}" alt="Government ID document" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 object-contain">`
-                                    : `<a href="${idDocument}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">Open PDF</a>`;
+                                    ? `<img src="${idDocument}" alt="Government ID document" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 dark:border-slate-700 object-contain" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
+                                       <div class="hidden p-2 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-xs text-amber-800 dark:text-amber-200">ID preview unavailable. <a href="${idDocument}" target="_blank" class="underline font-semibold">Open directly</a></div>`
+                                    : `<a href="${idDocument}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline p-3 rounded-xl bg-slate-50 dark:bg-slate-900 w-full"><span class="material-symbols-outlined text-base">description</span> Open PDF Document</a>`;
                                 docsHtml += `</div>`;
                             }
                             if (certificationPaths.length) {
-                                docsHtml += `<div class="rounded-2xl border border-slate-200 bg-white p-3"><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Certification / Supporting Documents</p><div class="grid gap-3 sm:grid-cols-2">`;
-                                certificationPaths.forEach((_, index) => {
+                                docsHtml += `<div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3">
+                                    <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Certification / Supporting Documents (${certificationPaths.length})</p>
+                                    <div class="grid gap-3 sm:grid-cols-2">`;
+                                certificationPaths.forEach((certPath, index) => {
                                     const documentUrl = `youth-document.php?type=certification&profile_id=${profile.id}&index=${index}`;
-                                    const isImage = /\.(jpe?g|png|gif)$/i.test(certificationPaths[index]);
-                                    docsHtml += isImage
-                                        ? `<img src="${documentUrl}" alt="Certification or supporting document ${index + 1}" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 bg-white object-contain">`
-                                        : `<a href="${documentUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">Open PDF document ${index + 1}</a>`;
+                                    const isImage = /\.(jpe?g|png|gif|webp)$/i.test(certPath);
+                                    docsHtml += `<div class="p-2 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50">`;
+                                    if (isImage) {
+                                        docsHtml += `
+                                            <div class="flex items-center justify-between mb-1.5">
+                                                <span class="text-[11px] font-semibold text-slate-500">Document ${index + 1}</span>
+                                                <a href="${documentUrl}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5">Open <span class="material-symbols-outlined text-xs">open_in_new</span></a>
+                                            </div>
+                                            <img src="${documentUrl}" alt="Supporting document ${index + 1}" data-approval-image role="button" tabindex="0" class="max-h-44 w-full cursor-zoom-in rounded-lg border border-slate-200 dark:border-slate-700 bg-white object-contain" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
+                                            <div class="hidden p-2 rounded bg-amber-50 dark:bg-amber-900/30 text-xs text-amber-800 dark:text-amber-200">Preview unavailable. <a href="${documentUrl}" target="_blank" class="underline font-semibold">Open</a></div>`;
+                                    } else {
+                                        docsHtml += `<a href="${documentUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline p-2 rounded-lg bg-white dark:bg-slate-800 w-full"><span class="material-symbols-outlined text-base">description</span> Open PDF (${index + 1})</a>`;
+                                    }
+                                    docsHtml += `</div>`;
                                 });
                                 docsHtml += `</div></div>`;
                             }
                             docsHtml += `</div></div>`;
+                        } else {
+                            docsHtml = `<div class="rounded-3xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 p-6 flex flex-col items-center justify-center text-center">
+                                <span class="material-symbols-outlined text-4xl text-slate-300 dark:text-slate-600 mb-2">folder_off</span>
+                                <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">No documents uploaded</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">This youth profile does not have any attached ID or certification files.</p>
+                            </div>`;
                         }
 
                         const isTransfer = Boolean(profile.is_transfer);
