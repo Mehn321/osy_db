@@ -18,6 +18,7 @@ $osyProfile = new OSYProfile($database);
 $auditLog = new AuditLog($database);
 $notification = new Notification($database);
 $userClass = new User($database);
+$userClass->ensureYouthVerificationSchema();
 
 $message = '';
 $messageType = 'success';

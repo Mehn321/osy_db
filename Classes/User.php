@@ -779,6 +779,7 @@ class User
                     $this->db->execute("ALTER TABLE `user_role_profiles` ADD COLUMN `{$column}` {$definition}");
                 }
             }
+
             return;
         }
 
@@ -804,6 +805,21 @@ class User
             PRIMARY KEY (`user_id`),
             KEY `idx_user_role_profiles_role` (`role`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    }
+
+    /**
+     * Keep youth verification account states available on older installations.
+     */
+    public function ensureYouthVerificationSchema(): void
+    {
+        $statusColumn = $this->db->fetchOne("SHOW COLUMNS FROM `users` LIKE 'status'");
+        if ($statusColumn && stripos((string) ($statusColumn['Type'] ?? ''), 'action required') === false) {
+            $this->db->execute(
+                "ALTER TABLE `users`
+                 MODIFY COLUMN `status` ENUM('Active','Pending','Declined','Suspended','Action Required')
+                 DEFAULT 'Active'"
+            );
+        }
     }
 
     public function ensureProviderDocumentSchema(): void

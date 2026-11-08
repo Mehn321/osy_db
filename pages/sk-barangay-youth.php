@@ -13,6 +13,8 @@ if (!$userBarangay) {
 }
 
 $osyProfile = new OSYProfile($database);
+$userClass = new User($database);
+$userClass->ensureYouthVerificationSchema();
 $auditLog   = new AuditLog($database);
 $notif      = new Notification($database);
 
