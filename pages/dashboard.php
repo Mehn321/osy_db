@@ -115,8 +115,8 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
     <p class="text-slate-600 dark:text-slate-400 font-medium">Manage youth verification and monitor registration progress for your barangay.</p>
 </div>
 
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10" id="skStatsGrid">
-    <?php foreach (['Registered Youth','Awaiting Verification','Verified Members'] as $lbl): ?>
+<div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10" id="skStatsGrid">
+    <?php foreach (['Registered Youth','Awaiting Verification','Returned for Correction','Verified Members'] as $lbl): ?>
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
         <div class="w-full">
             <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1"><?= $lbl ?></p>
@@ -387,10 +387,12 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                         { label:'Registered Youth',      val: s.total_kk,            sub: 'Total registered', color:'text-blue-900 dark:text-blue-200' },
                         { label:'Awaiting Verification', val: s.pending_verification, sub: 'Needs your review', color:'text-orange-600',
                           extra:`<a href="verify-youth.php" class="inline-flex items-center text-xs font-bold text-orange-600 hover:underline mt-2">Verify Now <span class="material-symbols-outlined text-xs">arrow_forward</span></a>` },
+                        { label:'Returned for Correction', val: s.action_required, sub: 'Review updated submission', color:'text-amber-600',
+                          extra:`<a href="verify-youth.php#returned-for-correction" class="inline-flex items-center text-xs font-bold text-amber-600 hover:underline mt-2">Review Returns <span class="material-symbols-outlined text-xs">arrow_forward</span></a>` },
                         { label:'Verified Members',      val: s.verified_youth,       sub: 'Ready for opportunities', color:'text-green-600' },
                     ];
-                    const icons  = ['groups','verified_user','check_circle'];
-                    const iconBg = ['bg-blue-100 text-blue-900','bg-orange-100 text-orange-600','bg-green-100 text-green-600'];
+                    const icons  = ['groups','verified_user','assignment_return','check_circle'];
+                    const iconBg = ['bg-blue-100 text-blue-900','bg-orange-100 text-orange-600','bg-amber-100 text-amber-600','bg-green-100 text-green-600'];
                     grid.innerHTML = cards.map((c,i) => `
                         <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between${i===1?' border-l-4 border-l-orange-500':''}">
                             <div>

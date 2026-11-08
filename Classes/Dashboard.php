@@ -55,11 +55,12 @@ class Dashboard
      */
     public function getSKStats($barangay)
     {
-        $pendingStatuses = "'" . implode("', '", OSYProfile::PENDING_VERIFICATION_STATUSES) . "'";
+        $pendingStatuses = "'Drafting', 'Pending'";
         $stats = $this->db->fetchOne("
             SELECT 
                 COUNT(*) as total_kk,
                 SUM(IF(verification_status IN ({$pendingStatuses}), 1, 0)) as pending_verification,
+                SUM(IF(verification_status = 'Action Required', 1, 0)) as action_required,
                 SUM(IF(verification_status = 'Verified', 1, 0)) as verified_youth
             FROM osy_profiles 
             WHERE barangay = ?
@@ -68,6 +69,7 @@ class Dashboard
         return [
             'total_kk' => $stats['total_kk'] ?? 0,
             'pending_verification' => ((int) ($stats['pending_verification'] ?? 0)) + $this->getPendingTransfersCount($barangay),
+            'action_required' => (int) ($stats['action_required'] ?? 0),
             'verified_youth' => $stats['verified_youth'] ?? 0
         ];
     }

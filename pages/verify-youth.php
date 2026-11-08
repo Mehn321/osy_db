@@ -88,8 +88,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
         }
 
         $remark = trim($_POST['remark'] ?? '');
-
-        $result = $osyProfile->setVerificationStatus($profileId, $action, $remark, $_SESSION['user_id']);
+        if (in_array($action, ['Rejected', 'Action Required'], true) && $remark === '') {
+            $result = ['success' => false, 'message' => $action === 'Rejected'
+                ? 'A reviewer note is required when rejecting a youth registration.'
+                : 'A reviewer note is required when returning a youth registration for correction.'];
+        } else {
+            $result = $osyProfile->setVerificationStatus($profileId, $action, $remark, $_SESSION['user_id']);
+        }
 
         if ($result['success']) {
             $profile = $osyProfile->getById($profileId);
@@ -256,8 +261,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                     }
 
                     const csrfToken = '<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>';
+                    const reviewProfiles = [...res.profiles].sort((a, b) => {
+                        const aReturned = a.verification_status === 'Action Required' ? 1 : 0;
+                        const bReturned = b.verification_status === 'Action Required' ? 1 : 0;
+                        return aReturned - bReturned;
+                    });
 
-                    container.innerHTML = res.profiles.map(profile => {
+                    container.innerHTML = reviewProfiles.map((profile, profileIndex) => {
+                        const isReturnedForCorrection = profile.verification_status === 'Action Required';
+                        const previousProfile = reviewProfiles[profileIndex - 1];
+                        const sectionHeading = isReturnedForCorrection && (!previousProfile || previousProfile.verification_status !== 'Action Required')
+                            ? `<div id="returned-for-correction" class="pt-6"><h2 class="text-xl font-bold text-amber-800 dark:text-amber-300">Returned for Correction</h2><p class="mt-1 text-sm text-amber-700 dark:text-amber-400">These youth profiles were returned with notes and are ready for another review.</p></div>`
+                            : (!isReturnedForCorrection && profileIndex === 0
+                                ? `<div><h2 class="text-xl font-bold text-slate-900 dark:text-white">Awaiting Verification</h2><p class="mt-1 text-sm text-slate-500">Review newly submitted youth registrations below.</p></div>`
+                                : '');
                         const profImg = profile.image_path ? `youth-document.php?type=profile&profile_id=${profile.id}` : '';
                         const govtIdImage = profile.govt_id_image || '';
                         const idDocument = govtIdImage ? `youth-document.php?type=govt_id&profile_id=${profile.id}` : '';
@@ -383,7 +400,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                                 </div>
                                </form>`;
 
-                        return `
+                        return sectionHeading + `
                     <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border ${isTransfer ? 'border-violet-300 dark:border-violet-700' : 'border-slate-200 dark:border-slate-700'} p-8">
                         ${transferBanner}
                         <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
@@ -422,6 +439,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                         </div>
                     </div>`;
                     }).join('');
+                    if (window.location.hash === '#returned-for-correction') {
+                        document.getElementById('returned-for-correction')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
                 })
                 .catch(err => {
                     console.error('Failed to load pending youth profiles:', err);
@@ -432,6 +452,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                     </div>`;
                 });
         }
+
+        document.getElementById('verifyContainer').addEventListener('submit', function(event) {
+            const submitter = event.submitter;
+            const action = submitter ? submitter.value : '';
+            const form = event.target;
+            const remark = form.elements.namedItem('remark');
+            if (!remark || !['reject', 'return'].includes(action) || remark.value.trim() !== '') {
+                return;
+            }
+
+            event.preventDefault();
+            alert(action === 'reject'
+                ? 'A reviewer note is required when rejecting a youth registration.'
+                : 'A reviewer note is required when returning a youth registration for correction.');
+            remark.focus();
+        });
 
         loadPendingYouth();
     })();

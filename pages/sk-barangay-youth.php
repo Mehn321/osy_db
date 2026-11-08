@@ -30,6 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
         $profileId = intval($_POST['profile_id'] ?? 0);
         $actionRaw = strtolower(trim($_POST['action'] ?? ''));
         $remark    = trim($_POST['remark'] ?? '');
+        $validationError = $actionRaw === 'reject' && $remark === ''
+            ? 'A reviewer note is required when returning a youth registration for correction.'
+            : null;
 
         // Security: ensure this profile belongs to the SK's own barangay
         $checkProfile = $osyProfile->getById($profileId);
@@ -38,7 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
         }
 
         $newStatus = ($actionRaw === 'approve') ? 'Verified' : 'Action Required';
-        $result    = $osyProfile->setVerificationStatus($profileId, $newStatus, $remark, $_SESSION['user_id']);
+        $result    = $validationError !== null
+            ? ['success' => false, 'message' => $validationError]
+            : $osyProfile->setVerificationStatus($profileId, $newStatus, $remark, $_SESSION['user_id']);
 
         if ($result['success']) {
             // IMPORTANT: Activate, or flag for correction, the linked user account.
@@ -408,6 +413,22 @@ require_once __DIR__ . '/../includes/header.php';
 
 <script>
 (function() {
+    document.addEventListener('submit', function(event) {
+        const submitter = event.submitter;
+        if (!submitter || submitter.name !== 'action' || submitter.value !== 'reject') {
+            return;
+        }
+
+        const remark = event.target.elements.namedItem('remark');
+        if (!remark || remark.value.trim() !== '') {
+            return;
+        }
+
+        event.preventDefault();
+        alert('A reviewer note is required when returning a youth registration for correction.');
+        remark.focus();
+    });
+
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, char => ({
             '&': '&amp;',
