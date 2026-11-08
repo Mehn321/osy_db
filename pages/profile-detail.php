@@ -244,14 +244,6 @@ $matches = [];
                             Edit Profile
                         </span>
                     </a>
-                    <?php if ($_SESSION['role'] === 'lydo'): ?>
-                        <a href="matching.php" class="block w-full px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold text-sm transition-colors text-center">
-                            <span class="flex items-center justify-center gap-2">
-                                <span class="material-symbols-outlined text-base">psychology</span>
-                                Find Matches
-                            </span>
-                        </a>
-                    <?php endif; ?>
                     <form method="POST" data-confirm="Are you sure you want to delete this profile? This cannot be undone.">
                         <input type="hidden" name="profile_id" id="form-profile-id" value="<?php echo $profile_id; ?>">
                         <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">

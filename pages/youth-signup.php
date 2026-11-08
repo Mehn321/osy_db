@@ -31,6 +31,8 @@ $ref = new Reference($database);
 $message = '';
 $messageType = 'success';
 $errors = [];
+$fieldErrors = [];
+$isAjaxRequest = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
 $currentStep = 1;
 
 // Initialize all form variables to prevent undefined variable warnings
@@ -99,82 +101,129 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
     // Prevent duplicate submissions using server-side form nonce
     if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
         $errors[] = 'This form has already been submitted or the session expired. Please refresh the page and try again.';
+        $fieldErrors['_form'][] = end($errors);
     } else {
         // Step 1: Account & Identity Validation
         if (empty($username)) {
             $errors[] = 'Username is required.';
+            $fieldErrors['username'][] = end($errors);
         } elseif (strlen($username) < 4) {
             $errors[] = 'Username must be at least 4 characters.';
+            $fieldErrors['username'][] = end($errors);
         }
 
         if (empty($email)) {
             $errors[] = 'Email is required.';
+            $fieldErrors['email'][] = end($errors);
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'Invalid email format.';
+            $fieldErrors['email'][] = end($errors);
         }
 
         if (empty($password)) {
             $errors[] = 'Password is required.';
+            $fieldErrors['password'][] = end($errors);
         } elseif (strlen($password) < 12) {
-            $errors[] = 'Password must be at least 12 characters and include letters, numbers, and symbols.';
+            $errors[] = 'Password must be at least 12 characters long.';
+            $fieldErrors['password'][] = end($errors);
         }
 
         if ($password !== $confirmPassword) {
             $errors[] = 'Passwords do not match.';
+            $fieldErrors['confirm_password'][] = end($errors);
         }
 
         if (empty($firstName)) {
             $errors[] = 'First name is required.';
+            $fieldErrors['first_name'][] = end($errors);
         }
 
         if (empty($lastName)) {
             $errors[] = 'Last name is required.';
+            $fieldErrors['last_name'][] = end($errors);
         }
 
         if (empty($gender)) {
             $errors[] = 'Sex is required.';
+            $fieldErrors['gender'][] = end($errors);
+        } elseif (!in_array($gender, ['Male', 'Female', 'Other'], true)) {
+            $errors[] = 'Please choose a valid sex.';
+            $fieldErrors['gender'][] = end($errors);
         }
 
         if (empty($dateOfBirth)) {
             $errors[] = 'Date of birth is required.';
+            $fieldErrors['date_of_birth'][] = end($errors);
         } else {
-            $dobObject = DateTime::createFromFormat('Y-m-d', $dateOfBirth);
-            if ($dobObject) {
-                $age = $dobObject->diff(new DateTime('now'))->y;
+            $dobObject = DateTime::createFromFormat('!Y-m-d', $dateOfBirth);
+            $dobErrors = DateTime::getLastErrors();
+            if ($dobObject && ($dobErrors === false || ($dobErrors['warning_count'] === 0 && $dobErrors['error_count'] === 0))) {
+                if ($dobObject > new DateTime('today')) {
+                    $errors[] = 'Date of birth cannot be in the future.';
+                    $fieldErrors['date_of_birth'][] = end($errors);
+                } else {
+                    $age = $dobObject->diff(new DateTime('now'))->y;
+                }
+            } else {
+                $errors[] = 'Enter a valid date of birth.';
+                $fieldErrors['date_of_birth'][] = end($errors);
             }
         }
 
         if ($suffix !== '' && !Location::isValidSuffix($suffix)) {
             $errors[] = 'Please choose a valid name suffix or leave it blank.';
+            $fieldErrors['suffix'][] = end($errors);
         }
 
         if (!Location::isValidProvince($province)) {
             $errors[] = 'Province is required.';
+            $fieldErrors['province'][] = end($errors);
         }
 
         if (!Location::isValidMunicipality($province, $municipality)) {
             $errors[] = 'Municipality is required.';
+            $fieldErrors['municipality'][] = end($errors);
         }
 
         if (empty($purok)) {
             $errors[] = 'Purok is required.';
+            $fieldErrors['purok'][] = end($errors);
         }
 
         if (empty($barangay)) {
             $errors[] = 'Barangay is required. Please select your barangay.';
+            $fieldErrors['barangay'][] = end($errors);
+        } elseif (!in_array($barangay, $ref->getByCategory('barangay'), true)) {
+            $errors[] = 'Please choose a valid barangay.';
+            $fieldErrors['barangay'][] = end($errors);
         }
 
         if (empty($phone)) {
             $errors[] = 'Phone number is required.';
+            $fieldErrors['phone'][] = end($errors);
+        } else {
+            $phoneDigits = preg_replace('/\D+/', '', $phone);
+            if ($phoneDigits === null || strlen($phoneDigits) < 10 || strlen($phoneDigits) > 13) {
+                $errors[] = 'Enter a valid phone number with 10 to 13 digits.';
+                $fieldErrors['phone'][] = end($errors);
+            }
         }
 
         // Step 2: Profile Information Validation
         if (empty($educationLevel)) {
             $errors[] = 'Educational attainment is required.';
+            $fieldErrors['education_level'][] = end($errors);
+        } elseif (!in_array($educationLevel, $ref->getByCategory('education_level'), true)) {
+            $errors[] = 'Please choose a valid educational attainment.';
+            $fieldErrors['education_level'][] = end($errors);
         }
 
         if (empty($civilStatus)) {
             $errors[] = 'Civil status is required.';
+            $fieldErrors['civil_status'][] = end($errors);
+        } elseif (!in_array($civilStatus, ['Single', 'Married', 'Widowed', 'Solo Parent'], true)) {
+            $errors[] = 'Please choose a valid civil status.';
+            $fieldErrors['civil_status'][] = end($errors);
         }
 
         // Step 3: Document Upload Validation
@@ -203,14 +252,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             if ($hasGovtIdUpload) {
                 if ($_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK) {
                     $idUploadFile = $_FILES['govt_id_image'];
-                    if (empty($govtIdType)) {
-                        $errors[] = 'Government ID type is required when uploading ID.';
+                    if (empty($govtIdType) || !in_array($govtIdType, ['National ID', 'Passport', "Driver's License", 'Voter ID', 'PRC License', 'Senior Citizen ID'], true)) {
+                        $errors[] = 'Choose a valid government ID type when uploading an ID.';
+                        $fieldErrors['govt_id_type'][] = end($errors);
                     }
                     if (empty($govtIdNumber)) {
                         $errors[] = 'Government ID number is required when uploading ID.';
+                        $fieldErrors['govt_id_number'][] = end($errors);
                     }
                 } elseif ($_FILES['govt_id_image']['error'] !== UPLOAD_ERR_NO_FILE) {
                     $errors[] = 'Error uploading government ID image.';
+                    $fieldErrors['govt_id_image'][] = end($errors);
                 }
             }
 
@@ -219,6 +271,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     $profileImageUploadFile = $_FILES['profile_image'];
                 } elseif ($_FILES['profile_image']['error'] !== UPLOAD_ERR_NO_FILE) {
                     $errors[] = 'Error uploading profile image.';
+                    $fieldErrors['profile_image'][] = end($errors);
                 }
             }
 
@@ -228,19 +281,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     $certificationUploadFile = $_FILES['certification_file'];
                 } elseif ($certificationErrors !== UPLOAD_ERR_NO_FILE) {
                     $errors[] = 'Error uploading certification document.';
+                    $fieldErrors['certification_file'][] = end($errors);
                 }
             }
         } else {
             $errors[] = 'At least one document (Government ID, Certificate of Residency/Profile Image, or Certification Document) must be uploaded for verification.';
+            $fieldErrors['_documents'][] = end($errors);
         }
 
         // Consent Validation
         if (!$consentAccepted) {
             $errors[] = 'You must accept the terms and conditions.';
+            $fieldErrors['consent_accepted'][] = end($errors);
         }
 
         if (!$dataPrivacyAccepted) {
             $errors[] = 'You must accept the data privacy notice.';
+            $fieldErrors['data_privacy_accepted'][] = end($errors);
         }
 
         // If no validation errors, proceed with registration
@@ -323,7 +380,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 $verificationResult = $user->beginSignupVerification($userId, $email, $phone);
                 if (!$verificationResult['success']) {
                     $errors[] = $verificationResult['message'];
+                    $fieldErrors['_form'][] = end($errors);
                 } else {
+                    if ($isAjaxRequest) {
+                        header('Content-Type: application/json; charset=utf-8');
+                        echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
+                        exit;
+                    }
                     header('Location: verify-signup.php');
                     exit;
                 }
@@ -360,10 +423,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 $consentAccepted = $dataPrivacyAccepted = 0;
             } catch (Exception $e) {
                 $database->rollback();
-                $errors[] = $e->getMessage();
+                $errorMessage = $e->getMessage();
+                $errors[] = $errorMessage;
+                $lowerError = strtolower($errorMessage);
+                $errorField = strpos($lowerError, 'username') !== false
+                    ? 'username'
+                    : (strpos($lowerError, 'email') !== false
+                        ? 'email'
+                        : (strpos($lowerError, 'password') !== false
+                            ? 'password'
+                            : (strpos($lowerError, 'file') !== false || strpos($lowerError, 'upload') !== false || strpos($lowerError, 'image') !== false
+                                ? '_documents'
+                                : '_form')));
+                $fieldErrors[$errorField][] = $errorMessage;
             }
         }
     }
+}
+
+if ($isAjaxRequest && !empty($errors)) {
+    http_response_code(422);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode([
+        'success' => false,
+        'errors' => $errors,
+        'fieldErrors' => $fieldErrors,
+        'formNonce' => getFormNonce(),
+    ]);
+    exit;
 }
 ?>
 
@@ -453,6 +540,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
                             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
                             <p class="text-sm text-slate-600"><span class="font-bold text-red-600" aria-hidden="true">*</span> Required information</p>
+                            <div id="signup-validation-summary" class="hidden rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert" aria-live="assertive"></div>
 
                             <!-- STEP 1: Account Credentials -->
                             <div>
@@ -465,6 +553,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Username</label>
                                         <input type="text" name="username"
                                             value="<?php echo htmlspecialchars($username); ?>" required
+                                            minlength="4"
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                             placeholder="Enter username (4+ characters)">
                                     </div>
@@ -482,16 +571,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                             <div class="relative">
                                                 <input type="password" name="password" required
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                    placeholder="6+ characters">
+                                                    minlength="12" autocomplete="new-password"
+                                                    placeholder="Create a strong password">
                                                 <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                                             </div>
+                                            <p class="text-xs text-slate-500">At least 12 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Confirm Password</label>
                                             <div class="relative">
                                                 <input type="password" name="confirm_password" required
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                    placeholder="Confirm password">
+                                                    minlength="12" autocomplete="new-password"
+                                                    placeholder="Re-enter your password">
                                                 <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                                             </div>
                                         </div>
@@ -562,6 +654,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                                             <input type="date" name="date_of_birth"
                                                 value="<?php echo htmlspecialchars($dateOfBirth); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                max="<?php echo htmlspecialchars(date('Y-m-d')); ?>"
                                                 onchange="updateAge()">
                                         </div>
                                         <div>
@@ -982,6 +1075,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
             const signupForm = document.querySelector('form[enctype="multipart/form-data"]');
             if (signupForm) {
+                signupForm.noValidate = true;
                 signupForm.querySelectorAll('input[required], select[required], textarea[required]').forEach((field) => {
                     let label = field.id ? signupForm.querySelector(`label[for="${field.id}"]`) : null;
                     if (!label) label = field.closest('label');
@@ -1005,6 +1099,238 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     indicator.setAttribute('aria-hidden', 'true');
                     indicator.textContent = '*';
                     label.appendChild(indicator);
+                });
+
+                const summary = document.getElementById('signup-validation-summary');
+                const submitButton = signupForm.querySelector('button[type="submit"]');
+                let activeErrors = new Map();
+
+                function renderSummary() {
+                    if (!summary) return;
+                    const messages = Array.from(activeErrors.values()).flat();
+                    summary.replaceChildren();
+                    summary.classList.toggle('hidden', messages.length === 0);
+                    if (!messages.length) return;
+
+                    const heading = document.createElement('p');
+                    heading.className = 'mb-2 font-semibold';
+                    heading.textContent = 'Please correct the following before submitting:';
+                    const list = document.createElement('ul');
+                    list.className = 'list-disc space-y-1 pl-5';
+                    messages.forEach((message) => {
+                        const item = document.createElement('li');
+                        item.textContent = message;
+                        list.appendChild(item);
+                    });
+                    summary.append(heading, list);
+                }
+
+                function removeFieldError(field) {
+                    field.classList.remove('border-red-500', 'ring-1', 'ring-red-500');
+                    field.removeAttribute('aria-invalid');
+                    const errorId = field.dataset.errorId;
+                    if (errorId) {
+                        const fieldError = document.getElementById(errorId);
+                        if (fieldError) fieldError.remove();
+                        delete field.dataset.errorId;
+                    }
+                    const describedBy = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+                    const remaining = describedBy.filter((id) => id !== errorId);
+                    if (remaining.length) field.setAttribute('aria-describedby', remaining.join(' '));
+                    else field.removeAttribute('aria-describedby');
+                }
+
+                function addFieldError(fieldName, message) {
+                    const field = fieldName === '_documents'
+                        ? signupForm.elements.namedItem('govt_id_image')
+                        : Array.from(signupForm.elements).find((element) => element.name === fieldName);
+                    if (!field) {
+                        activeErrors.set('_form', [...(activeErrors.get('_form') || []), message]);
+                        renderSummary();
+                        return;
+                    }
+
+                    const targetFields = fieldName === '_documents'
+                        ? ['govt_id_image', 'profile_image', 'certification_file'].map((name) =>
+                            Array.from(signupForm.elements).find((element) => element.name === name)
+                        ).filter(Boolean)
+                        : [field];
+                    activeErrors.set(fieldName, [...(activeErrors.get(fieldName) || []), message]);
+
+                    targetFields.forEach((targetField) => {
+                        targetField.classList.add('border-red-500', 'ring-1', 'ring-red-500');
+                        targetField.setAttribute('aria-invalid', 'true');
+                    });
+                    const errorTarget = fieldName === '_documents' ? targetFields[0] : field;
+                    if (errorTarget) {
+                        const errorId = `signup-error-${fieldName.replace(/[^a-z0-9_-]/gi, '-')}`;
+                        let errorElement = document.getElementById(errorId);
+                        if (!errorElement) {
+                            errorElement = document.createElement('p');
+                            errorElement.id = errorId;
+                            errorElement.dataset.fieldError = 'true';
+                            errorElement.className = 'mt-1 text-sm text-red-700';
+                            const insertionPoint = errorTarget.closest('.relative') || errorTarget.closest('label') || errorTarget;
+                            insertionPoint.insertAdjacentElement('afterend', errorElement);
+                        }
+                        errorElement.textContent = activeErrors.get(fieldName).join(' ');
+                        targetFields.forEach((targetField) => {
+                            targetField.dataset.errorId = errorId;
+                            const describedBy = (targetField.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+                            if (!describedBy.includes(errorId)) {
+                                describedBy.push(errorId);
+                                targetField.setAttribute('aria-describedby', describedBy.join(' '));
+                            }
+                        });
+                    }
+                    renderSummary();
+                }
+
+                function clearErrors() {
+                    signupForm.querySelectorAll('[aria-invalid="true"]').forEach(removeFieldError);
+                    activeErrors.clear();
+                    renderSummary();
+                }
+
+                function validateForm() {
+                    clearErrors();
+                    let valid = true;
+                    const addIssue = (fieldName, message) => {
+                        addFieldError(fieldName, message);
+                        valid = false;
+                    };
+
+                    signupForm.querySelectorAll('input[required], select[required], textarea[required]').forEach((field) => {
+                        if (!field.validity.valid) {
+                            addIssue(field.name, field.validationMessage || 'This field is required.');
+                        }
+                    });
+
+                    const username = signupForm.elements.username.value.trim();
+                    if (username && username.length < 4) {
+                        addIssue('username', 'Username must be at least 4 characters.');
+                    }
+                    const dateOfBirth = signupForm.elements.date_of_birth.value;
+                    const today = new Date();
+                    const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                    if (dateOfBirth && dateOfBirth > localToday) {
+                        addIssue('date_of_birth', 'Date of birth cannot be in the future.');
+                    }
+                    const phoneDigits = signupForm.elements.phone.value.replace(/\D/g, '');
+                    if (signupForm.elements.phone.value && (phoneDigits.length < 10 || phoneDigits.length > 13)) {
+                        addIssue('phone', 'Enter a valid phone number with 10 to 13 digits.');
+                    }
+                    const password = signupForm.elements.password.value;
+                    const passwordRules = [
+                        [password.length >= 12, 'Password must be at least 12 characters long.'],
+                        [/[A-Z]/.test(password) && /[a-z]/.test(password), 'Password must include both uppercase and lowercase letters.'],
+                        [/\d/.test(password), 'Password must include at least one number.'],
+                        [/[^a-zA-Z0-9]/.test(password), 'Password must include at least one symbol.']
+                    ];
+                    if (password) {
+                        passwordRules.forEach(([passes, message]) => {
+                            if (!passes) addIssue('password', message);
+                        });
+                        const personalDetails = [
+                            username,
+                            signupForm.elements.email.value.split('@')[0],
+                            signupForm.elements.first_name.value,
+                            signupForm.elements.last_name.value
+                        ].filter((value) => value && value.trim().length >= 3);
+                        if (personalDetails.some((value) => password.toLowerCase().includes(value.trim().toLowerCase()))) {
+                            addIssue('password', 'Password must not contain your personal account details.');
+                        }
+                    }
+                    if (password !== signupForm.elements.confirm_password.value) {
+                        addIssue('confirm_password', 'Passwords do not match.');
+                    }
+
+                    const hasDocument = ['govt_id_image', 'profile_image', 'certification_file'].some((name) => {
+                        const fileInput = signupForm.elements.namedItem(name);
+                        return fileInput && fileInput.files && fileInput.files.length > 0;
+                    });
+                    if (!hasDocument) {
+                        addIssue('_documents', 'Upload at least one document for identity verification.');
+                    }
+                    const govtIdInput = signupForm.elements.namedItem('govt_id_image');
+                    if (govtIdInput && govtIdInput.files && govtIdInput.files.length > 0) {
+                        if (!signupForm.elements.govt_id_type.value) {
+                            addIssue('govt_id_type', 'Government ID type is required when uploading an ID.');
+                        }
+                        if (!signupForm.elements.govt_id_number.value.trim()) {
+                            addIssue('govt_id_number', 'Government ID number is required when uploading an ID.');
+                        }
+                    }
+                    return valid;
+                }
+
+                function clearEditedFieldError(field) {
+                    if (!field.name) return;
+                    if (['govt_id_image', 'profile_image', 'certification_file'].includes(field.name)) {
+                        ['govt_id_image', 'profile_image', 'certification_file'].forEach((name) => {
+                            const relatedField = signupForm.elements.namedItem(name);
+                            if (relatedField) removeFieldError(relatedField);
+                            activeErrors.delete(name);
+                        });
+                        activeErrors.delete('_documents');
+                    }
+                    removeFieldError(field);
+                    activeErrors.delete(field.name);
+                    renderSummary();
+                }
+
+                signupForm.addEventListener('input', (event) => clearEditedFieldError(event.target));
+                signupForm.addEventListener('change', (event) => clearEditedFieldError(event.target));
+
+                signupForm.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    if (!validateForm()) {
+                        const firstInvalid = signupForm.querySelector('[aria-invalid="true"]');
+                        if (firstInvalid) {
+                            firstInvalid.focus({ preventScroll: true });
+                            firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                        return;
+                    }
+
+                    if (submitButton) {
+                        submitButton.disabled = true;
+                        submitButton.classList.add('opacity-60', 'cursor-wait');
+                    }
+                    try {
+                        const response = await fetch(signupForm.action || window.location.href, {
+                            method: 'POST',
+                            body: new FormData(signupForm),
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                        });
+                        const result = await response.json();
+                        if (result.formNonce) signupForm.elements.form_nonce.value = result.formNonce;
+                        if (result.success && result.redirect) {
+                            window.location.assign(result.redirect);
+                            return;
+                        }
+                        if (result.fieldErrors) {
+                            Object.entries(result.fieldErrors).forEach(([fieldName, messages]) => {
+                                messages.forEach((message) => addFieldError(fieldName, message));
+                            });
+                        } else {
+                            addFieldError('_form', 'We could not submit your registration. Please try again.');
+                        }
+                        const firstInvalid = signupForm.querySelector('[aria-invalid="true"]');
+                        if (firstInvalid) {
+                            firstInvalid.focus({ preventScroll: true });
+                            firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        } else if (summary) {
+                            summary.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    } catch (error) {
+                        addFieldError('_form', 'Unable to submit your registration right now. Check your connection and try again.');
+                    } finally {
+                        if (submitButton) {
+                            submitButton.disabled = false;
+                            submitButton.classList.remove('opacity-60', 'cursor-wait');
+                        }
+                    }
                 });
             }
 

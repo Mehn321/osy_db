@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($new_password !== $confirm_password) {
                 $error = 'Passwords do not match.';
             } elseif (strlen($new_password) < 12) {
-                $error = 'Password must be at least 12 characters and include letters, numbers, and symbols.';
+                $error = 'Password must be at least 12 characters and include uppercase and lowercase letters, a number, and a symbol.';
             } else {
                 $result = $user->completePasswordReset($new_password);
                 if ($result['success']) {
@@ -217,11 +217,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     class="material-symbols-outlined text-lg">lock</span></span>
                             <input type="password" name="new_password" required minlength="12"
                                 class="block w-full pl-10 pr-12 py-2.5 bg-slate-100 border border-transparent focus:border-blue-900 focus:ring-0 rounded-lg text-sm"
-                                placeholder="Use 12+ chars with letters, numbers, symbols">
+                                autocomplete="new-password" placeholder="Create a strong password">
                             <button type="button"
                                 class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span
                                     class="material-symbols-outlined">visibility</span></button>
                         </div>
+                        <p class="text-xs text-slate-500">At least 12 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                     </div>
                     <div class="space-y-2">
                         <label class="block text-xs font-bold uppercase tracking-widest text-slate-600">Confirm New
@@ -231,7 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     class="material-symbols-outlined text-lg">lock</span></span>
                             <input type="password" name="confirm_password" required minlength="12"
                                 class="block w-full pl-10 pr-12 py-2.5 bg-slate-100 border border-transparent focus:border-blue-900 focus:ring-0 rounded-lg text-sm"
-                                placeholder="Re-enter new password">
+                                autocomplete="new-password" placeholder="Re-enter new password">
                             <button type="button"
                                 class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span
                                     class="material-symbols-outlined">visibility</span></button>

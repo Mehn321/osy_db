@@ -395,11 +395,12 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
                         <div>
                             <label for="new_password" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">New password</label>
-                            <input id="new_password" name="new_password" type="password" required class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            <input id="new_password" name="new_password" type="password" required minlength="12" autocomplete="new-password" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">At least 12 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                         </div>
                         <div>
                             <label for="confirm_password" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Confirm new password</label>
-                            <input id="confirm_password" name="confirm_password" type="password" required class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            <input id="confirm_password" name="confirm_password" type="password" required minlength="12" autocomplete="new-password" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
                         </div>
                         <button type="submit" class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold py-3">Change password</button>
                     </form>
