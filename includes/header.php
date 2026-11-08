@@ -25,6 +25,7 @@ if (!empty($_SESSION['user_id'])) {
     <meta name="csrf-token" content="<?php echo htmlspecialchars(getCsrfToken()); ?>">
     <meta name="form-nonce" content="<?php echo htmlspecialchars(getFormNonce()); ?>">
     <script src="<?php echo $basePath; ?>/assets/js/tailwind.js"></script>
+    <script defer src="<?php echo $basePath; ?>/assets/js/async-actions.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',

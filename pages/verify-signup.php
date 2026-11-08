@@ -48,6 +48,7 @@ $phoneSecondsLeft = max(0, (int) ($pending['resend_available_at']['phone'] ?? 0)
     <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg">
     <title>Verify Registration</title>
     <script src="<?php echo htmlspecialchars($basePath ?? ''); ?>/assets/js/tailwind.js"></script>
+    <script defer src="../assets/js/async-actions.js"></script>
 </head>
 
 <body class="bg-slate-50 min-h-screen flex items-center justify-center px-6 py-12 text-slate-900">

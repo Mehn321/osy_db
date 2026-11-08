@@ -26,9 +26,12 @@ function requireLogin()
 {
     global $user;
     if (!isset($user) || !$user->isLoggedIn()) {
-        $basePath = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
+        $scriptDirectory = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
         $loginPage = getLoginPageForRole();
-        header('Location: ' . ($basePath === '/' ? '' : $basePath) . '/pages/' . $loginPage);
+        $loginPath = $scriptDirectory === '' || $scriptDirectory === '.'
+            ? 'pages/' . $loginPage
+            : $scriptDirectory . '/' . $loginPage;
+        header('Location: ' . $loginPath);
         exit;
     }
 }

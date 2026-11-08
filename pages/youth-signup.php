@@ -126,6 +126,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         } elseif (strlen($password) < 12) {
             $errors[] = 'Password must be at least 12 characters long.';
             $fieldErrors['password'][] = end($errors);
+        } else {
+            $passwordRules = [
+                [preg_match('/[A-Z]/', $password) && preg_match('/[a-z]/', $password), 'Password must include both uppercase and lowercase letters.'],
+                [preg_match('/\d/', $password), 'Password must include at least one number.'],
+                [preg_match('/[^a-zA-Z0-9]/', $password), 'Password must include at least one symbol.'],
+            ];
+            foreach ($passwordRules as [$passes, $passwordError]) {
+                if (!$passes) {
+                    $errors[] = $passwordError;
+                    $fieldErrors['password'][] = end($errors);
+                }
+            }
         }
 
         if ($password !== $confirmPassword) {
@@ -441,6 +453,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
     }
 }
 
+if (!empty($errors)) {
+    $errors = array_values(array_unique($errors));
+    foreach ($fieldErrors as $fieldName => $messages) {
+        $fieldErrors[$fieldName] = array_values(array_unique($messages));
+    }
+}
+
 if ($isAjaxRequest && !empty($errors)) {
     http_response_code(422);
     header('Content-Type: application/json; charset=utf-8');
@@ -471,6 +490,7 @@ if ($isAjaxRequest && !empty($errors)) {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
     </style>
+    <script defer src="../assets/js/async-actions.js"></script>
 </head>
 
 <body class="bg-gradient-to-br from-blue-50 via-slate-50 to-purple-50">
@@ -1155,7 +1175,9 @@ if ($isAjaxRequest && !empty($errors)) {
                             Array.from(signupForm.elements).find((element) => element.name === name)
                         ).filter(Boolean)
                         : [field];
-                    activeErrors.set(fieldName, [...(activeErrors.get(fieldName) || []), message]);
+                    const messages = activeErrors.get(fieldName) || [];
+                    if (!messages.includes(message)) messages.push(message);
+                    activeErrors.set(fieldName, messages);
 
                     targetFields.forEach((targetField) => {
                         targetField.classList.add('border-red-500', 'ring-1', 'ring-red-500');

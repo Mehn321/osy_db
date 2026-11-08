@@ -99,6 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             font-family: 'Inter', sans-serif;
         }
     </style>
+    <script defer src="../assets/js/async-actions.js"></script>
 </head>
 
 <body

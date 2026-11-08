@@ -80,6 +80,7 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
             font-family: 'Inter', sans-serif;
         }
     </style>
+    <script defer src="../assets/js/async-actions.js"></script>
 </head>
 
 <body class="bg-slate-50 text-slate-900 min-h-screen flex items-center justify-center px-6 py-12 relative overflow-hidden">

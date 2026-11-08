@@ -222,6 +222,7 @@ if ($user->isLoggedIn()) {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
         }
     </style>
+    <script defer src="../assets/js/async-actions.js"></script>
 </head>
 
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">

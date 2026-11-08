@@ -46,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Confirm Sign Out - Panaon KK</title>
     <script src="../assets/js/tailwind.js"></script>
+    <script defer src="../assets/js/async-actions.js"></script>
 </head>
 
 <body class="min-h-screen bg-slate-100 text-slate-900">

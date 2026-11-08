@@ -77,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     </style>
+    <script defer src="../assets/js/async-actions.js"></script>
 </head>
 
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
