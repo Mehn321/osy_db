@@ -27,6 +27,8 @@ class OSYProfile
             $this->db->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `identity_document_path` TEXT DEFAULT NULL");
         }
 
+        $this->ensureTransferSchema();
+
         // Create upload directory if it doesn't exist
         if (!is_dir($this->uploadDir)) {
             mkdir($this->uploadDir, 0755, true);
@@ -557,14 +559,37 @@ class OSYProfile
         }
     }
 
+    public function ensureTransferSchema(): void
+    {
+        $this->db->execute(
+            "CREATE TABLE IF NOT EXISTS `youth_barangay_transfers` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `profile_id` int(11) NOT NULL,
+                `from_barangay` varchar(100) NOT NULL,
+                `to_barangay` varchar(100) NOT NULL,
+                `status` enum('Pending','Approved','Rejected','Cancelled') NOT NULL DEFAULT 'Pending',
+                `request_remark` text DEFAULT NULL,
+                `review_remark` text DEFAULT NULL,
+                `requested_by` int(11) NOT NULL,
+                `reviewed_by` int(11) DEFAULT NULL,
+                `requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `reviewed_at` datetime DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                KEY `idx_transfer_to_status` (`to_barangay`, `status`),
+                KEY `idx_transfer_profile` (`profile_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+    }
+
     public function getPendingTransfersToBarangay(string $barangay): array
     {
         return $this->db->fetchAll(
             "SELECT p.*, t.id AS transfer_id, t.from_barangay, t.to_barangay, t.request_remark, t.requested_at, 1 AS is_transfer,
-                    COALESCE(u.email, p.email) AS email, COALESCE(u.phone, p.phone) AS phone
+                    u.email AS email, u.phone AS phone,
+                    COALESCE(NULLIF(u.image_path, ''), NULLIF(p.image_path, '')) AS image_path
              FROM youth_barangay_transfers t
              INNER JOIN osy_profiles p ON p.id = t.profile_id
-             LEFT JOIN users u ON u.id = p.created_by
+             LEFT JOIN users u ON u.id = COALESCE(p.created_by, t.requested_by)
              WHERE t.to_barangay = ? AND t.status = 'Pending'
              ORDER BY t.requested_at ASC",
             [$barangay],

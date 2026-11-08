@@ -200,5 +200,6 @@ try {
     echo json_encode(['success' => false, 'message' => 'Unknown view']);
 
 } catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => 'Error fetching system data']);
+    error_log("API get_system_data error: " . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'Error fetching system data: ' . $e->getMessage()]);
 }

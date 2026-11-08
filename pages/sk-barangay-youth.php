@@ -68,7 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
 
             // Notify the youth
             if (!empty($checkProfile['created_by'])) {
-                $notif->sendToUser(
+
+            $notif->sendToUser(
                     $checkProfile['created_by'],
                     'Profile Verification ' . ($newStatus === 'Verified' ? 'Approved ✅' : 'Needs Action ⚠️'),
                     $newStatus === 'Verified'
@@ -86,6 +87,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                 $profileId,
                 json_encode(['remark' => $remark, 'user_update_success' => $updateSuccess])
             );
+
+            (new Cache(30))->forgetPrefix('verify_youth_');
+            (new Cache(60))->forgetPrefix('dashboard_');
+            (new Cache(60))->forgetPrefix('profiles_');
 
             $message     = 'Youth profile has been ' . ($newStatus === 'Verified' ? 'approved' : 'returned for action') . '.';
             $messageType = 'success';
@@ -126,6 +131,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_transfer'])) {
                     'remark' => trim($_POST['remark'] ?? '')
                 ])
             );
+            (new Cache(30))->forgetPrefix('verify_youth_');
+            (new Cache(60))->forgetPrefix('dashboard_');
+            (new Cache(60))->forgetPrefix('profiles_');
             $notif->sendToUser(
                 $result['transfer']['requested_by'],
                 $approved ? 'Barangay Transfer Approved' : 'Barangay Transfer Declined',
@@ -169,6 +177,12 @@ require_once __DIR__ . '/../includes/header.php';
                     <span class="material-symbols-outlined text-base">swap_horiz</span>
                     <?= count($pendingTransfers) ?> Transfer <?= count($pendingTransfers) === 1 ? 'Request' : 'Requests' ?>
                 </span>
+            <?php endif; ?>
+            <?php if (!empty($pendingYouth)): ?>
+                <a href="verify-youth.php" class="bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 px-4 py-2 rounded-xl flex items-center gap-2 text-sm font-bold border border-amber-200 dark:border-amber-800 hover:bg-amber-200 dark:hover:bg-amber-900/60 transition-colors">
+                    <span class="material-symbols-outlined text-base">pending_actions</span>
+                    <?= count($pendingYouth) ?> Awaiting Verification
+                </a>
             <?php endif; ?>
             <div class="bg-blue-100 dark:bg-blue-900/30 text-blue-900 dark:text-blue-200 px-4 py-2 rounded-xl flex items-center gap-2 border border-blue-200 dark:border-blue-800">
                 <span class="material-symbols-outlined text-base">groups</span>

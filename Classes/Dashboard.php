@@ -67,7 +67,7 @@ class Dashboard
 
         return [
             'total_kk' => $stats['total_kk'] ?? 0,
-            'pending_verification' => $stats['pending_verification'] ?? 0,
+            'pending_verification' => ((int) ($stats['pending_verification'] ?? 0)) + $this->getPendingTransfersCount($barangay),
             'verified_youth' => $stats['verified_youth'] ?? 0
         ];
     }
@@ -76,6 +76,20 @@ class Dashboard
      * Get statistics for Provider (Employer/Training Provider).
      * Uses a single aggregated query instead of multiple round-trips.
      */
+    public function getPendingTransfersCount(string $barangay): int
+    {
+        try {
+            $transferRes = $this->db->fetchOne(
+                "SELECT COUNT(*) as total FROM youth_barangay_transfers WHERE to_barangay = ? AND status = 'Pending'",
+                [$barangay],
+                's'
+            );
+            return (int) ($transferRes['total'] ?? 0);
+        } catch (Exception $e) {
+            return 0;
+        }
+    }
+
     public function getProviderStats($userId)
     {
         $row = $this->db->fetchOne(

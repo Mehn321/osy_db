@@ -29,7 +29,7 @@ $authorized = false;
 
 if ($role === 'lydo') {
     $authorized = true;
-} elseif ($role === 'sk_chairman' && ($profile['barangay'] ?? null) === ($_SESSION['barangay'] ?? null)) {
+} elseif ($role === 'sk_chairman' && (($profile['barangay'] ?? null) === ($_SESSION['barangay'] ?? null) || (bool) $database->fetchOne("SELECT id FROM youth_barangay_transfers WHERE profile_id = ? AND to_barangay = ? AND status = 'Pending' LIMIT 1", [$profileId, $_SESSION['barangay'] ?? ''], 'is'))) {
     $authorized = true;
 } elseif ($role === 'youth' && (int) ($profile['created_by'] ?? 0) === (int) ($_SESSION['user_id'] ?? 0)) {
     $authorized = true;
