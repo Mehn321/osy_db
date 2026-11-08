@@ -110,16 +110,24 @@ class OSYProfile
 
         // Create directory if needed
         if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+            if (!mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+                throw new Exception("Unable to create the upload directory. Please try again or contact an administrator.");
+            }
         }
 
         // Generate unique filename
         $filename = $type . '_' . time() . '_' . uniqid() . '.' . $ext;
-        $filepath = $uploadDir . '/' . $filename;
+        $filepath = $uploadDir . DIRECTORY_SEPARATOR . $filename;
 
         // Move uploaded file
         if (!move_uploaded_file($file['tmp_name'], $filepath)) {
-            throw new Exception("Failed to save image file.");
+            throw new Exception("Failed to save the uploaded document. Please try again.");
+        }
+        if (!is_file($filepath) || filesize($filepath) <= 0) {
+            if (is_file($filepath)) {
+                unlink($filepath);
+            }
+            throw new Exception("The uploaded document could not be verified after saving. Please try again.");
         }
 
         // Return relative path for storage in database

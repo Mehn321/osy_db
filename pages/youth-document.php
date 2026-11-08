@@ -60,26 +60,36 @@ if (empty($storedPath)) {
 
 $subDir = $type === 'govt_id' ? 'govt_ids' : ($type === 'certification' ? 'certifications' : 'profiles');
 $uploadsBase = realpath(__DIR__ . '/../uploads');
-$documentName = basename(urldecode($storedPath));
+$decodedStoredPath = urldecode($storedPath);
+$documentName = basename($decodedStoredPath);
 
 $candidatePaths = [];
 if ($uploadsBase) {
+    $uploadsBaseWithSeparator = rtrim($uploadsBase, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
     $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . $subDir . DIRECTORY_SEPARATOR . $documentName;
-    $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . ltrim($storedPath, '/\\');
+    $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . $documentName;
+    $normalizedStoredPath = preg_replace('#^[/\\\\]*uploads[/\\\\]+#i', '', $decodedStoredPath);
+    if (is_string($normalizedStoredPath) && $normalizedStoredPath !== '') {
+        $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . ltrim($normalizedStoredPath, '/\\');
+    }
     $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . 'govt_ids' . DIRECTORY_SEPARATOR . $documentName;
     $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . 'certifications' . DIRECTORY_SEPARATOR . $documentName;
     $candidatePaths[] = $uploadsBase . DIRECTORY_SEPARATOR . 'profiles' . DIRECTORY_SEPARATOR . $documentName;
 }
 $candidatePaths[] = __DIR__ . '/../uploads/' . $subDir . '/' . $documentName;
-$candidatePaths[] = __DIR__ . '/../' . ltrim($storedPath, '/\\');
-$candidatePaths[] = __DIR__ . '/../uploads/' . ltrim($storedPath, '/\\');
+$candidatePaths[] = __DIR__ . '/../uploads/' . $documentName;
+$candidatePaths[] = __DIR__ . '/../' . ltrim($decodedStoredPath, '/\\');
+$candidatePaths[] = __DIR__ . '/../uploads/' . ltrim($decodedStoredPath, '/\\');
 
 $documentDirectory = $uploadsBase;
 $documentPath = false;
 foreach ($candidatePaths as $candidate) {
     if (is_file($candidate)) {
         $real = realpath($candidate);
-        if ($real && $uploadsBase && strpos($real, $uploadsBase) === 0) {
+        $isWithinUploads = $real && $uploadsBase
+            && (strcasecmp($real, rtrim($uploadsBase, DIRECTORY_SEPARATOR)) === 0
+                || strncasecmp($real, $uploadsBaseWithSeparator, strlen($uploadsBaseWithSeparator)) === 0);
+        if ($isWithinUploads) {
             $documentPath = $real;
             break;
         } elseif (!$uploadsBase && is_file($candidate)) {
@@ -124,5 +134,4 @@ header('X-Content-Type-Options: nosniff');
 header('Cache-Control: private, max-age=86400');
 readfile($documentPath);
 exit;
-
 
