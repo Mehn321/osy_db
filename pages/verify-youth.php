@@ -237,7 +237,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
 <script>
     (function() {
         function loadPendingYouth() {
-            fetch(`../api/get_system_data.php?view=verify_youth&verification_status=Pending`)
+            fetch(`../api/get_system_data.php?view=verify_youth`)
                 .then(r => r.json())
                 .then(res => {
                     const container = document.getElementById('verifyContainer');

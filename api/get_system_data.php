@@ -97,27 +97,14 @@ try {
     if ($view === 'verify_youth') {
         if ($role !== 'sk_chairman') { echo json_encode(['success' => false, 'message' => 'Unauthorized']); exit; }
 
-        $verStatus = $_GET['verification_status'] ?? 'Pending';
-        $cacheKey  = 'verify_youth_' . md5($barangay . $verStatus);
+        $cacheKey  = 'verify_youth_pending_' . md5($barangay);
 
         $osyProfile = new OSYProfile($database);
-        $data = $cache->remember($cacheKey, function () use ($osyProfile, $barangay, $verStatus) {
-            $filters = [
-                'barangay'            => $barangay,
-                'verification_status' => $verStatus,
-                'profile_type'        => 'All Types',
-                'gender'              => 'All Genders',
-                'education'           => 'Any Level',
-                'status'              => 'All Status',
-                'search'              => '',
-            ];
-            $regularProfiles = $osyProfile->getAll($filters, 100, 0);
-            
-            $transfers = [];
-            if ($verStatus === 'Pending') {
-                $transfers = $osyProfile->getPendingTransfersToBarangay($barangay);
-            }
-            
+        $data = $cache->remember($cacheKey, function () use ($osyProfile, $barangay) {
+            $regularProfiles = $osyProfile->getPendingByBarangay($barangay);
+
+            $transfers = $osyProfile->getPendingTransfersToBarangay($barangay);
+
             return array_merge($transfers, $regularProfiles);
         }, 30);
 

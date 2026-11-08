@@ -137,13 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_transfer'])) {
 }
 
 // ── Fetch pending youth awaiting SK approval ───────────────────────────────
-$pendingYouth = $database->fetchAll(
-    "SELECT p.*, u.email AS email, u.phone AS phone
-     FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by
-     WHERE p.barangay = ? AND p.verification_status IN ('Pending', 'Drafting', 'Action Required') ORDER BY p.created_at ASC",
-    [$userBarangay],
-    "s"
-);
+$pendingYouth = $osyProfile->getPendingByBarangay($userBarangay);
 $pendingTransfers = $osyProfile->getPendingTransfersToBarangay($userBarangay);
 
 // ── Fetch all (approved + others) for the full registry ───────────────────

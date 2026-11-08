@@ -8,6 +8,8 @@
 
 class OSYProfile
 {
+    public const PENDING_VERIFICATION_STATUSES = ['Pending', 'Drafting', 'Action Required'];
+
     private Database $db;
     private string $table = 'osy_profiles';
     private string $uploadDir = __DIR__ . '/../uploads/profiles';
@@ -517,7 +519,8 @@ class OSYProfile
      */
     public function getPendingByBarangay(string $barangay): array
     {
-        $query = $this->profileSelect("p.barangay = ? AND p.verification_status IN ('Pending', 'Drafting', 'Action Required')") . " ORDER BY p.created_at DESC";
+        $pendingStatuses = "'" . implode("', '", self::PENDING_VERIFICATION_STATUSES) . "'";
+        $query = $this->profileSelect("p.barangay = ? AND p.verification_status IN ({$pendingStatuses})") . " ORDER BY p.created_at DESC";
         return $this->db->fetchAll($query, [$barangay], 's');
     }
 
