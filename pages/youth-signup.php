@@ -389,19 +389,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                 $database->commit();
 
-                $verificationResult = $user->beginSignupVerification($userId, $email, $phone);
-                if (!$verificationResult['success']) {
-                    $errors[] = $verificationResult['message'];
-                    $fieldErrors['_form'][] = end($errors);
-                } else {
-                    if ($isAjaxRequest) {
-                        header('Content-Type: application/json; charset=utf-8');
-                        echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
-                        exit;
-                    }
-                    header('Location: verify-signup.php');
+                /*
+                 * TEMPORARILY DISABLED: youth signup does not require email/mobile OTP.
+                 *
+                 * To restore signup verification, replace this redirect block with:
+                 *
+                 * $verificationResult = $user->beginSignupVerification($userId, $email, $phone);
+                 * if (!$verificationResult['success']) {
+                 *     $errors[] = $verificationResult['message'];
+                 *     $fieldErrors['_form'][] = end($errors);
+                 * } else {
+                 *     if ($isAjaxRequest) {
+                 *         header('Content-Type: application/json; charset=utf-8');
+                 *         echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
+                 *         exit;
+                 *     }
+                 *     header('Location: verify-signup.php');
+                 *     exit;
+                 * }
+                 */
+                if ($isAjaxRequest) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(['success' => true, 'redirect' => 'youth-login.php?registered=1']);
                     exit;
                 }
+                header('Location: youth-login.php?registered=1');
+                exit;
 
                 // 4. Send notification to the active SK Chairman of this barangay
                 $skChairman = $database->fetchOne(

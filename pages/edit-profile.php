@@ -316,12 +316,18 @@ require_once __DIR__ . '/../includes/header.php';
             if (xhr.status === 200) {
                 try {
                     var data = JSON.parse(xhr.responseText);
-                    if (!data.error) {
-                        for (var key in data) {
-                            if (data.hasOwnProperty(key)) {
+                    if (data.error) {
+                        console.error('Unable to load profile details:', data.error);
+                        return;
+                    }
+
+                    var profileData = data.profile;
+                    if (profileData && typeof profileData === 'object') {
+                        for (var key in profileData) {
+                            if (Object.prototype.hasOwnProperty.call(profileData, key)) {
                                 var el = form.querySelector('[name="' + key + '"]');
-                                if (el) {
-                                    el.value = data[key] || '';
+                                if (el && typeof profileData[key] !== 'object') {
+                                    el.value = profileData[key] || '';
                                     // Trigger change event if needed by other scripts
                                     var event = document.createEvent('HTMLEvents');
                                     event.initEvent('change', true, false);
