@@ -42,7 +42,7 @@
                 <strong class="match-factor-heading">Profile compared with listing</strong>
                 <span class="match-factor-score">Overall match score: ${scoreValue}%</span>
                 <ul>${factorMarkup}</ul>
-                <span class="match-factor-note">The score is the equal-weight average of the applicable factors above. ${semanticUsed ? 'AI identified semantic equivalents; the final score is rule-based.' : (semanticAvailable ? 'AI found no additional semantic equivalents; exact matches determined the item comparisons.' : 'Semantic matching was unavailable; exact text matching determined the item comparisons.')} Review the listing and full profile before making a decision.</span>
+                <span class="match-factor-note">The score is the equal-weight average of all profile factors above. A factor with no provider requirement is considered matched at 100%. ${semanticUsed ? 'AI identified semantic equivalents; the final score is rule-based.' : (semanticAvailable ? 'AI found no additional semantic equivalents; exact matches determined the item comparisons.' : 'Semantic matching was unavailable; exact text matching determined the item comparisons.')} Review the listing and full profile before making a decision.</span>
             </span>
         </span>`;
     };

@@ -26,10 +26,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'location' => $_POST['location'],
                 'employment_type' => $_POST['employment_type'] ?? null,
                 'work_schedule' => $_POST['work_schedule'] ?? null,
-                'experience_req' => $_POST['experience_req'] ?? null,
+                'experience_req' => isset($_POST['experience_years']) && $_POST['experience_years'] !== ''
+                    ? max(0, intval($_POST['experience_years'])) . ' year(s)'
+                    : null,
                 'education_level' => !empty($_POST['education_level']) ? $_POST['education_level'] : null,
                 'course' => !empty($_POST['course']) ? trim($_POST['course']) : null,
-                'experience_years' => isset($_POST['experience_years']) && $_POST['experience_years'] !== '' ? intval($_POST['experience_years']) : null,
+                'experience_years' => isset($_POST['experience_years']) && $_POST['experience_years'] !== '' ? max(0, intval($_POST['experience_years'])) : null,
                 'compensation' => $_POST['compensation'] ?? null,
                 'benefits' => $_POST['benefits'] ?? null,
                 'certification' => !empty($_POST['certification']) ? trim($_POST['certification']) : null,
@@ -54,10 +56,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'location' => $_POST['location'],
                 'employment_type' => $_POST['employment_type'] ?? null,
                 'work_schedule' => $_POST['work_schedule'] ?? null,
-                'experience_req' => $_POST['experience_req'] ?? null,
+                'experience_req' => isset($_POST['experience_years']) && $_POST['experience_years'] !== ''
+                    ? max(0, intval($_POST['experience_years'])) . ' year(s)'
+                    : null,
                 'education_level' => !empty($_POST['education_level']) ? $_POST['education_level'] : null,
                 'course' => !empty($_POST['course']) ? trim($_POST['course']) : null,
-                'experience_years' => isset($_POST['experience_years']) && $_POST['experience_years'] !== '' ? intval($_POST['experience_years']) : null,
+                'experience_years' => isset($_POST['experience_years']) && $_POST['experience_years'] !== '' ? max(0, intval($_POST['experience_years'])) : null,
                 'compensation' => $_POST['compensation'] ?? null,
                 'benefits' => $_POST['benefits'] ?? null,
                 'certification' => !empty($_POST['certification']) ? trim($_POST['certification']) : null,
@@ -222,13 +226,10 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Experience Required</label>
-                    <select name="experience_req" id="opp_experience_req" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                        <option value="">Select Experience</option>
-                        <option value="Entry Level">Entry Level (0 yrs)</option>
-                        <option value="1-2 Years">1-2 Years</option>
-                        <option value="3+ Years">3+ Years</option>
-                    </select>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Years of Experience Required</label>
+                    <input type="number" name="experience_years" id="opp_experience_years" min="0" step="1"
+                        placeholder="e.g., 2"
+                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Compensation</label>
@@ -239,6 +240,33 @@ require_once __DIR__ . '/../includes/header.php';
             <div>
                 <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Benefits</label>
                 <textarea name="benefits" id="opp_benefits" rows="2" placeholder="e.g., Health insurance, 13th month pay" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Education Level Required</label>
+                    <select name="education_level" id="opp_education_level" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                        <option value="">No specific requirement</option>
+                        <option value="None">None</option>
+                        <option value="Elementary Graduate">Elementary Graduate</option>
+                        <option value="High School Graduate">High School Graduate</option>
+                        <option value="Senior High School Graduate">Senior High School Graduate</option>
+                        <option value="Vocational">Vocational</option>
+                        <option value="College Undergraduate">College Undergraduate</option>
+                        <option value="College Graduate">College Graduate</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Course / Field of Study Required</label>
+                    <input type="text" name="course" id="opp_course" placeholder="e.g., Information Technology"
+                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <div>
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Certificates / Licenses Required</label>
+                <input type="text" name="certification" id="opp_certification" placeholder="e.g., TESDA NC II, driver's license"
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
             </div>
 
             <div>
@@ -468,9 +496,12 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('opp_deadline').value = opp.deadline;
             document.getElementById('opp_employment_type').value = opp.employment_type || '';
             document.getElementById('opp_work_schedule').value = opp.work_schedule || '';
-            document.getElementById('opp_experience_req').value = opp.experience_req || '';
+            document.getElementById('opp_experience_years').value = opp.experience_years ?? '';
             document.getElementById('opp_compensation').value = opp.compensation || '';
             document.getElementById('opp_benefits').value = opp.benefits || '';
+            document.getElementById('opp_education_level').value = opp.education_level || '';
+            document.getElementById('opp_course').value = opp.course || '';
+            document.getElementById('opp_certification').value = opp.certification || '';
             document.getElementById('opp_description').value = opp.description || '';
             document.getElementById('opp_age_min').value = opp.age_min || '';
             document.getElementById('opp_age_max').value = opp.age_max || '';
@@ -520,7 +551,14 @@ require_once __DIR__ . '/../includes/header.php';
                     <div><p class="text-xs font-bold text-slate-500 uppercase">Work Schedule</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.work_schedule || 'N/A'}</p></div>
                 </div>`;
             }
-            if (opp.experience_req) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Experience Required</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.experience_req}</p></div>`;
+            if (opp.experience_years !== null && opp.experience_years !== '' && opp.experience_years !== undefined) {
+                html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Years of Experience Required</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.experience_years} year(s)</p></div>`;
+            } else if (opp.experience_req) {
+                html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Years of Experience Required</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.experience_req}</p></div>`;
+            }
+            if (opp.education_level) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Education Level Required</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.education_level}</p></div>`;
+            if (opp.course) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Course / Field of Study Required</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.course}</p></div>`;
+            if (opp.certification) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Certificates / Licenses Required</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.certification}</p></div>`;
             if (opp.required_skills) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Required Skills</p><p class="text-sm font-medium text-blue-900 dark:text-blue-400 mt-0.5 break-words">${opp.required_skills}</p></div>`;
             if (opp.description) html += `<div class="pt-2"><p class="text-xs font-bold text-slate-500 uppercase mb-1">Job Description</p><div class="text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-700/30 p-3.5 rounded-xl border border-slate-100 dark:border-slate-700/50 whitespace-pre-wrap break-words leading-relaxed max-h-48 overflow-y-auto">${opp.description}</div></div>`;
             if (opp.compensation) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Compensation</p><p class="text-sm font-bold text-slate-900 dark:text-white mt-0.5 break-words">${opp.compensation}</p></div>`;

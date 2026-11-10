@@ -90,6 +90,15 @@ main table tbody tr:hover { background-color: #f8fbff; }
 .dark main table tbody tr:hover { background-color: rgba(30, 41, 59, .65); }
 
 @media (max-width: 767px) {
+    main table.profile-directory-table {
+        min-width: 0 !important;
+    }
+
+    main table.profile-directory-table td {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
     main table.responsive-table {
         display: block;
         width: 100%;

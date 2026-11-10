@@ -626,7 +626,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                     <?php endif; ?>
                 </div>
                 <div class="flex-1 min-w-0">
-                    <h2 class="text-2xl sm:text-3xl font-extrabold truncate"><?php echo htmlspecialchars(osy_display($fullName, 'Youth member')); ?></h2>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold break-words"><?php echo htmlspecialchars(osy_display($fullName, 'Youth member')); ?></h2>
                     <p class="text-blue-100 mt-1"><?php echo htmlspecialchars(osy_display($profile['email'] ?? '')); ?> · <?php echo htmlspecialchars(osy_display($profile['phone'] ?? '')); ?></p>
                     <div class="flex flex-wrap gap-2 mt-4">
                         <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold <?php echo $isVerified ? 'bg-emerald-400 text-emerald-950' : ($needsAction ? 'bg-red-200 text-red-900' : 'bg-amber-200 text-amber-950'); ?>">

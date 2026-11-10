@@ -274,11 +274,15 @@ class Matching
     {
         $factors = [];
 
-        // 1. SKILLS (only if employer set required skills, or if opportunity specifically lists skills)
+        // 1. SKILLS
         $requirements = array_values(array_filter(array_map(
             static fn($item) => trim((string) ($item['skill'] ?? (is_string($item) ? $item : ''))),
             $requiredSkills
         )));
+        $requirements = array_values(array_filter(
+            $requirements,
+            fn($requirement) => !$this->isNoRequirement($requirement)
+        ));
         $profileSkills = $this->splitTerms((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? ''));
 
         if (!empty($requirements)) {
@@ -313,9 +317,16 @@ class Matching
                     . ($unmatched ? '; missing: ' . implode(', ', $unmatched) : ''),
                 $usedSemantic
             );
+        } else {
+            $this->appendScoreFactor(
+                $factors,
+                'Required Skills',
+                100,
+                'No skill requirement specified by provider; considered matched.'
+            );
         }
 
-        // 2. EDUCATION LEVEL (only if employer set an education requirement)
+        // 2. EDUCATION LEVEL
         $reqEdu = trim((string) ($opportunity['education_level'] ?? ''));
         if ($reqEdu === '') {
             $requirementsText = strtolower(
@@ -328,7 +339,14 @@ class Matching
                 $reqEdu = $detected['label'];
             }
         }
-        if ($reqEdu !== '' && strtolower($reqEdu) !== 'any' && strtolower($reqEdu) !== 'none') {
+        if ($this->isNoRequirement($reqEdu)) {
+            $this->appendScoreFactor(
+                $factors,
+                'Education Level',
+                100,
+                'No education requirement specified by provider; considered matched.'
+            );
+        } else {
             $profileEdu = trim((string) ($profile['education_level'] ?? ''));
             $matched = false;
             if ($profileEdu !== '') {
@@ -348,9 +366,16 @@ class Matching
             );
         }
 
-        // 3. COURSE / FIELD OF STUDY (only if employer set course requirement)
+        // 3. COURSE / FIELD OF STUDY
         $reqCourse = trim((string) ($opportunity['course'] ?? ''));
-        if ($reqCourse !== '' && strtolower($reqCourse) !== 'any' && strtolower($reqCourse) !== 'none') {
+        if ($this->isNoRequirement($reqCourse)) {
+            $this->appendScoreFactor(
+                $factors,
+                'Course / Field of Study',
+                100,
+                'No course or field-of-study requirement specified by provider; considered matched.'
+            );
+        } else {
             $profileCourse = trim((string) ($profile['course'] ?? ''));
             $allSkillsText = (string) ($profile['primary_skill'] ?? '') . ' ' . (string) ($profile['skills'] ?? '') . ' ' . (string) ($profile['interests'] ?? '');
             $matched = false;
@@ -371,9 +396,16 @@ class Matching
             );
         }
 
-        // 4. CERTIFICATES / LICENSES (only if employer set certification requirement)
+        // 4. CERTIFICATES / LICENSES
         $reqCert = trim((string) ($opportunity['certification'] ?? ''));
-        if ($reqCert !== '' && strtolower($reqCert) !== 'none' && strtolower($reqCert) !== 'any') {
+        if ($this->isNoRequirement($reqCert)) {
+            $this->appendScoreFactor(
+                $factors,
+                'Certificates / Licenses',
+                100,
+                'No certificate or license requirement specified by provider; considered matched.'
+            );
+        } else {
             $profileCerts = trim((string) ($profile['certificates'] ?? ''));
             $profileDocs = trim((string) ($profile['identity_document_path'] ?? ''));
             $profileSkillsText = (string) ($profile['primary_skill'] ?? '') . ' ' . (string) ($profile['skills'] ?? '');
@@ -395,7 +427,7 @@ class Matching
             );
         }
 
-        // 5. YEARS OF EXPERIENCE (only if employer set experience requirement)
+        // 5. YEARS OF EXPERIENCE
         $reqExpYears = isset($opportunity['experience_years']) && $opportunity['experience_years'] !== null && $opportunity['experience_years'] !== ''
             ? (int) $opportunity['experience_years']
             : 0;
@@ -404,7 +436,14 @@ class Matching
                 $reqExpYears = (int) $m[1];
             }
         }
-        if ($reqExpYears > 0) {
+        if ($reqExpYears <= 0) {
+            $this->appendScoreFactor(
+                $factors,
+                'Years of Experience',
+                100,
+                'No experience requirement specified by provider; considered matched.'
+            );
+        } else {
             $profileExpYears = isset($profile['experience_years']) && $profile['experience_years'] !== null && $profile['experience_years'] !== ''
                 ? (int) $profile['experience_years']
                 : 0;
@@ -419,36 +458,16 @@ class Matching
             );
         }
 
-        // 6. LOCATION (only if employer set a specific location, not "Any" or "Remote")
-        $listingLocation = trim((string) ($opportunity['location'] ?? ''));
-        if ($listingLocation !== '' && strtolower($listingLocation) !== 'any' && strtolower($listingLocation) !== 'remote') {
-            $profileAreas = array_values(array_filter([
-                trim((string) ($profile['barangay'] ?? '')),
-                trim((string) ($profile['municipality'] ?? '')),
-                trim((string) ($profile['province'] ?? '')),
-            ]));
-            $locationMatches = false;
-            foreach ($profileAreas as $area) {
-                if ($area !== '' && (stripos($listingLocation, $area) !== false || stripos($area, $listingLocation) !== false)) {
-                    $locationMatches = true;
-                    break;
-                }
-            }
+        // 6. EMPLOYMENT TYPE
+        $reqEmpType = trim((string) ($opportunity['employment_type'] ?? ''));
+        if ($this->isNoRequirement($reqEmpType)) {
             $this->appendScoreFactor(
                 $factors,
-                'Location',
-                $locationMatches ? 100 : 0,
-                $profileAreas
-                    ? ($locationMatches ? 'Profile location (' . implode(', ', $profileAreas) . ') matches ' . $listingLocation : 'Profile location does not match required: ' . $listingLocation)
-                    : 'Location not specified in profile; required: ' . $listingLocation,
-                false,
-                empty($profileAreas) ? 'not_specified' : null
+                'Employment Type',
+                100,
+                'No employment type requirement specified by provider; considered matched.'
             );
-        }
-
-        // 7. EMPLOYMENT TYPE (only if employer specified employment type)
-        $reqEmpType = trim((string) ($opportunity['employment_type'] ?? ''));
-        if ($reqEmpType !== '' && strtolower($reqEmpType) !== 'any') {
+        } else {
             $profileEmpType = trim((string) ($profile['preferred_employment_type'] ?? $profile['engagement_status'] ?? ''));
             $matched = $profileEmpType !== '' && (stripos($profileEmpType, $reqEmpType) !== false || stripos($reqEmpType, $profileEmpType) !== false);
             $this->appendScoreFactor(
@@ -463,10 +482,17 @@ class Matching
             );
         }
 
-        // 8. AGE RANGE (only if employer set an age requirement)
+        // 7. AGE RANGE
         $minimumAge = (int) ($opportunity['age_min'] ?? 0);
         $maximumAge = (int) ($opportunity['age_max'] ?? 0);
-        if ($minimumAge > 0 || $maximumAge > 0) {
+        if ($minimumAge <= 0 && $maximumAge <= 0) {
+            $this->appendScoreFactor(
+                $factors,
+                'Age Range',
+                100,
+                'No age requirement specified by provider; considered matched.'
+            );
+        } else {
             $age = $this->profileAge($profile);
             $matched = $age > 0
                 && ($minimumAge === 0 || $age >= $minimumAge)
@@ -484,25 +510,7 @@ class Matching
             );
         }
 
-        // Fallback: if employer set ZERO specific requirements (open to all), return 100% match
-        if (empty($factors)) {
-            $factors[] = [
-                'label' => 'General Eligibility',
-                'score' => 100,
-                'status' => 'matched',
-                'detail' => 'No specific restrictions set by employer; listing is open to all applicants.',
-                'semantic_used' => false,
-                'weight' => 100,
-                'contribution' => 100
-            ];
-            return [
-                'score' => 100,
-                'factors' => $factors,
-                'semantic_available' => !empty($semanticMatches['available']),
-            ];
-        }
-
-        // DYNAMIC RE-BALANCING of weights so total is ALWAYS 100%
+        // Equal weighting across the complete fixed factor set.
         $factorCount = count($factors);
         $weight = 100 / $factorCount;
         $total = 0;
@@ -552,6 +560,11 @@ class Matching
             static fn($term) => trim($term),
             preg_split('/[,;]/', $value)
         ), static fn($term) => $term !== '')));
+    }
+
+    private function isNoRequirement(string $value): bool
+    {
+        return in_array(strtolower(trim($value)), ['', 'any', 'none'], true);
     }
 
     private function profileAge(array $profile): int

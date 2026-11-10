@@ -38,7 +38,7 @@ $opportunity = [
     'certification' => 'Food safety certification',
     'age_min' => 18,
     'age_max' => 25,
-    'location' => 'Remote', // Remote/Any location is excluded from factor scoring
+    'location' => 'Remote',
 ];
 $breakdown = $matching->calculateBreakdown(
     $profile,
@@ -46,23 +46,43 @@ $breakdown = $matching->calculateBreakdown(
     [['skill' => 'Food preparation']],
     ['required_skill_indices' => [], 'profile_skill_indices' => [], 'interest_indices' => [0], 'available' => true]
 );
-// Factors set: Required Skills (100%), Education (100%), Certificates (0%), Age (100%) = 300 / 4 = 75%
-assertMatching($breakdown['score'] === 75, 'Expected the equally weighted factor average to be 75%.');
-assertMatching(count($breakdown['factors']) === 4, 'Expected four applicable factors matching employer criteria.');
+// Required Skills (100%), Education (100%), Course (100%), Certificates (0%),
+// Experience (100%), Employment Type (100%), Age (100%) = 600 / 7 = 85.7%
+assertMatching($breakdown['score'] === 86, 'Expected the equally weighted seven-factor average to be 86%.');
+assertMatching(count($breakdown['factors']) === 7, 'Expected all seven job matching factors to be present.');
 assertMatching($breakdown['factors'][0]['label'] === 'Required Skills', 'Expected employer-required skills factor to be present.');
 assertMatching(abs($breakdown['factors'][0]['score'] - 100) < 0.01, 'Expected a required skill in the youth other-skills list to match.');
 foreach ($breakdown['factors'] as $factor) {
-    assertMatching(abs($factor['weight'] - 25) < 0.01, 'Expected every applicable factor to receive equal 25% weight.');
+    assertMatching(abs($factor['weight'] - (100 / 7)) < 0.2, 'Expected every factor to receive equal weight.');
 }
 
-// When age is optional / omitted, remaining weights re-balance to 100%
+// Optional factors remain visible and receive 100% when omitted by the provider.
 $noAgeOpportunity = $opportunity;
 $noAgeOpportunity['age_min'] = 0;
 $noAgeOpportunity['age_max'] = 0;
 $noAgeBreakdown = $matching->calculateBreakdown($profile, $noAgeOpportunity, [['skill' => 'Food preparation']], []);
-assertMatching(count($noAgeBreakdown['factors']) === 3, 'Expected 3 factors when age is not required by employer.');
+assertMatching(count($noAgeBreakdown['factors']) === 7, 'Expected optional factors to remain visible.');
 foreach ($noAgeBreakdown['factors'] as $factor) {
-    assertMatching(abs($factor['weight'] - 33.3) < 0.2, 'Expected weights to rebalance equally across remaining factors.');
+    assertMatching(abs($factor['weight'] - (100 / 7)) < 0.2, 'Expected fixed factors to retain equal weights.');
+}
+assertMatching(
+    (array_values(array_filter($noAgeBreakdown['factors'], static fn($factor) => $factor['label'] === 'Age Range'))[0]['score'] ?? null) === 100,
+    'Expected an omitted age requirement to score 100%.'
+);
+
+$noneOpportunity = $opportunity;
+$noneOpportunity['education_level'] = 'None';
+$noneOpportunity['course'] = 'None';
+$noneOpportunity['certification'] = 'None';
+$noneOpportunity['experience_req'] = 'None';
+$noneOpportunity['employment_type'] = 'None';
+$noneOpportunity['age_min'] = 0;
+$noneOpportunity['age_max'] = 0;
+$noneBreakdown = $matching->calculateBreakdown($profile, $noneOpportunity, [['skill' => 'None']], []);
+foreach ($noneBreakdown['factors'] as $factor) {
+    if ($factor['label'] !== 'Required Skills') {
+        assertMatching($factor['score'] === 100, 'Expected explicit None requirements to score 100%.');
+    }
 }
 
 $matchingWithoutDatabase = (new ReflectionClass(Matching::class))->newInstanceWithoutConstructor();

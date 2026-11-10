@@ -199,7 +199,7 @@ require_once __DIR__ . '/../includes/header.php';
 <!-- Profiles Table -->
 <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
+        <table class="profile-directory-table responsive-table w-full text-left border-collapse">
             <thead>
                 <tr class="bg-slate-100 dark:bg-slate-700">
                     <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Profile</th>
@@ -595,14 +595,14 @@ require_once __DIR__ . '/../includes/header.php';
             ? `<img src="../${escapeHtml(String(p.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
             : '';
         return `<tr class="profile-row hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
-            <td class="px-6 py-4"><div class="w-10 h-10 shrink-0 overflow-hidden rounded-full bg-blue-200 flex items-center justify-center text-blue-900 font-bold">${profilePhoto}<span class="${profilePhoto ? 'hidden' : ''}">${escapeHtml((p.first_name||'?')[0].toUpperCase())}</span></div></td>
-            <td class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white">${escapeHtml(`${p.first_name || ''} ${p.last_name || ''}`)}</p><p class="text-xs text-slate-500">${escapeHtml(p.email || '')}</p></td>
-            <td class="px-6 py-4">${typeBadge(p.profile_type)}</td>
-            <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${p.age}</td>
-            <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${p.barangay||''}</td>
-            <td class="px-6 py-4"><span class="text-xs font-semibold px-2 py-1 bg-blue-100 text-blue-900 rounded-md">${p.primary_skill||''}</span></td>
-            <td class="px-6 py-4">${statusBadge(p.status)}</td>
-            <td class="px-6 py-4">
+            <td data-label="Profile" class="px-6 py-4"><div class="w-10 h-10 shrink-0 overflow-hidden rounded-full bg-blue-200 flex items-center justify-center text-blue-900 font-bold">${profilePhoto}<span class="${profilePhoto ? 'hidden' : ''}">${escapeHtml((p.first_name||'?')[0].toUpperCase())}</span></div></td>
+            <td data-label="Full name" class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white break-words">${escapeHtml(`${p.first_name || ''} ${p.last_name || ''}`)}</p><p class="text-xs text-slate-500 break-all">${escapeHtml(p.email || '')}</p></td>
+            <td data-label="Type" class="px-6 py-4">${typeBadge(p.profile_type)}</td>
+            <td data-label="Age" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${p.age}</td>
+            <td data-label="Barangay" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300 break-words">${p.barangay||''}</td>
+            <td data-label="Skill" class="px-6 py-4"><span class="text-xs font-semibold px-2 py-1 bg-blue-100 text-blue-900 rounded-md break-words">${p.primary_skill||''}</span></td>
+            <td data-label="Status" class="px-6 py-4">${statusBadge(p.status)}</td>
+            <td data-label="Actions" class="px-6 py-4">
                 <a href="profile-detail.php?id=${p.id}" class="p-2 text-blue-900 hover:bg-blue-100 rounded-lg transition-all inline-block" title="View"><span class="material-symbols-outlined text-[20px]">visibility</span></a>
                 <button onclick="openEditModal(${p.id})" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-all inline-block" title="Edit"><span class="material-symbols-outlined text-[20px]">edit</span></button>
                 <button onclick="deleteProfile(${p.id})" class="p-2 text-red-600 hover:bg-red-100 rounded-lg transition-all inline-block" title="Delete"><span class="material-symbols-outlined text-[20px]">delete</span></button>

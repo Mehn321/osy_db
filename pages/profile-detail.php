@@ -70,8 +70,8 @@ $matches = [];
     <div class="h-6 bg-slate-200 dark:bg-slate-700 rounded w-1/3 mb-6"></div>
 
     <!-- Profile Header Skeleton -->
-    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 mb-8">
-        <div class="flex flex-col md:flex-row items-start gap-8">
+    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-8 mb-8 min-w-0">
+        <div class="flex flex-col md:flex-row items-start gap-4 sm:gap-8 min-w-0">
             <div class="w-24 h-24 rounded-full bg-slate-200 dark:bg-slate-700 flex-shrink-0"></div>
             <div class="flex-1 w-full space-y-4">
                 <div class="h-8 bg-slate-200 dark:bg-slate-700 rounded w-1/2"></div>
@@ -117,24 +117,24 @@ $matches = [];
             </div>
 
             <!-- Profile Info -->
-            <div class="flex-1">
-                <div class="flex items-center gap-3 mb-2">
-                    <h1 id="profile-full-name" class="text-4xl font-bold text-slate-900 dark:text-white"></h1>
+            <div class="flex-1 min-w-0 w-full">
+                <div class="flex flex-wrap items-center gap-3 mb-2">
+                    <h1 id="profile-full-name" class="max-w-full break-words text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white"></h1>
                     <span id="profile-type" class="text-xs font-semibold px-2 py-1 rounded-md"></span>
                 </div>
-                <div class="flex items-center gap-4 mb-6">
+                <div class="flex flex-wrap items-center gap-3 sm:gap-4 mb-6">
                     <span id="profile-status" class="inline-flex px-4 py-2 rounded-lg font-semibold text-sm"></span>
                     <span id="profile-age-text" class="text-slate-600 dark:text-slate-400"></span>
                     <span id="profile-gender-text" class="text-slate-600 dark:text-slate-400"></span>
                 </div>
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                     <div>
                         <span class="text-slate-600 dark:text-slate-400 font-medium">Email:</span>
-                        <p id="detail-email" class="text-slate-900 dark:text-white"></p>
+                        <p id="detail-email" class="text-slate-900 dark:text-white break-all"></p>
                     </div>
                     <div>
                         <span class="text-slate-600 dark:text-slate-400 font-medium">Phone:</span>
-                        <p id="detail-phone" class="text-slate-900 dark:text-white"></p>
+                        <p id="detail-phone" class="text-slate-900 dark:text-white break-words"></p>
                     </div>
                     <div>
                         <span class="text-slate-600 dark:text-slate-400 font-medium">Suffix:</span>
@@ -158,11 +158,11 @@ $matches = [];
     </div>
 
     <!-- Profile Details Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8 min-w-0">
         <!-- Main Details -->
         <div class="lg:col-span-2 space-y-6">
             <!-- Education & Skills -->
-            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6 min-w-0">
                 <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">Education & Skills</h3>
                 <div class="space-y-4">
                     <div>
@@ -179,11 +179,11 @@ $matches = [];
                     </div>
                     <div id="container-skills" style="display: none;">
                         <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">All Skills</span>
-                        <p id="detail-skills" class="text-slate-900 dark:text-white"></p>
+                        <p id="detail-skills" class="text-slate-900 dark:text-white break-words"></p>
                     </div>
                     <div id="container-interests" style="display: none;">
                         <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Interests</span>
-                        <p id="detail-interests" class="text-slate-900 dark:text-white"></p>
+                        <p id="detail-interests" class="text-slate-900 dark:text-white break-words"></p>
                     </div>
                     <div>
                         <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Purok</span>
@@ -195,7 +195,7 @@ $matches = [];
                     </div>
                     <div id="container-reason" style="display: none;">
                         <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Reason for Not in School</span>
-                        <p id="detail-reason" class="text-slate-900 dark:text-white"></p>
+                        <p id="detail-reason" class="text-slate-900 dark:text-white break-words"></p>
                     </div>
                 </div>
             </div>
