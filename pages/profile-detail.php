@@ -79,7 +79,7 @@ $matches = [];
                     <div class="h-6 bg-slate-200 dark:bg-slate-700 rounded w-24"></div>
                     <div class="h-6 bg-slate-200 dark:bg-slate-700 rounded w-24"></div>
                 </div>
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mt-4">
                     <div class="h-4 bg-slate-200 dark:bg-slate-700 rounded"></div>
                     <div class="h-4 bg-slate-200 dark:bg-slate-700 rounded"></div>
                     <div class="h-4 bg-slate-200 dark:bg-slate-700 rounded"></div>
