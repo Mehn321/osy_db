@@ -206,41 +206,47 @@ if (!empty($_SESSION['user_id'])) {
 
         <?php
         // Get dynamic user notification count
-        $notifCount = 0;
-        $messageCount = 0;
+        $notifCount = (int) ($_SESSION['header_notif_count'] ?? 0);
+        $messageCount = (int) ($_SESSION['header_message_count'] ?? 0);
         $headerProfileImage = (string) ($_SESSION['image_path'] ?? '');
         try {
             if (isset($_SESSION['user_id'])) {
                 $uid = (int) $_SESSION['user_id'];
-                $notifCount = (int) (function () use ($database, $uid) {
-                    $notification = new Notification($database);
-                    return $notification->getUnreadCount($uid);
-                })();
-                $profileImage = $database->fetchOne(
-                    "SELECT image_path FROM users WHERE id = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
-                    [$uid],
-                    'i'
-                );
-                if (!$profileImage) {
+                if ($headerProfileImage === '') {
                     $profileImage = $database->fetchOne(
-                        "SELECT image_path FROM osy_profiles WHERE created_by = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
+                        "SELECT image_path FROM users WHERE id = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
                         [$uid],
                         'i'
                     );
+                    if (!$profileImage) {
+                        $profileImage = $database->fetchOne(
+                            "SELECT image_path FROM osy_profiles WHERE created_by = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
+                            [$uid],
+                            'i'
+                        );
+                    }
+                    if (!empty($profileImage['image_path'])) {
+                        $headerProfileImage = (string) $profileImage['image_path'];
+                        $_SESSION['image_path'] = $headerProfileImage;
+                    }
                 }
-                if (!empty($profileImage['image_path'])) {
-                    $headerProfileImage = (string) $profileImage['image_path'];
-                    $_SESSION['image_path'] = $headerProfileImage;
+
+                $now = time();
+                $lastCountCheck = (int) ($_SESSION['header_counts_cached_at'] ?? 0);
+                if ($now - $lastCountCheck >= 15) {
+                    $notification = new Notification($database);
+                    $notifCount = (int) $notification->getUnreadCount($uid);
+                    $_SESSION['header_notif_count'] = $notifCount;
+
+                    $msgResult = $database->fetchOne("SELECT COUNT(*) as cnt FROM messages WHERE recipient_type = 'admin' AND is_read = 0");
+                    $messageCount = (int) ($msgResult['cnt'] ?? 0);
+                    $_SESSION['header_message_count'] = $messageCount;
+
+                    $_SESSION['header_counts_cached_at'] = $now;
                 }
             }
-
-            $messageCount = (int) (function () use ($database) {
-                $msgResult = $database->fetchOne("SELECT COUNT(*) as cnt FROM messages WHERE recipient_type = 'admin' AND is_read = 0");
-                return $msgResult['cnt'] ?? 0;
-            })();
         } catch (Exception $e) {
-            $notifCount = 0;
-            $messageCount = 0;
+            // Keep current session counts on error
         }
         ?>
         <!-- Sidebar Overlay -->
@@ -943,10 +949,14 @@ if (!empty($_SESSION['user_id'])) {
                     const url = new URL(link.href, window.location.origin);
                     if (url.origin === window.location.origin && !link.hasAttribute('download') && link.target !== '_blank') {
                         const path = url.pathname;
-                        if (path.endsWith('.php') && !path.includes('logout.php')) {
+                        const isAppPage = (path.endsWith('.php') || path.includes('/pages/'))
+                            && !path.includes('logout')
+                            && !path.includes('/api/')
+                            && !path.startsWith('/uploads/');
+                        if (isAppPage) {
                             e.preventDefault();
                             navigateTo(link.href);
-                            if (!document.getElementById('sidebar').classList.contains('-translate-x-full')) {
+                            if (!document.getElementById('sidebar')?.classList.contains('-translate-x-full')) {
                                 toggleSidebar();
                             }
                         }

@@ -1659,7 +1659,7 @@ class User
         $rows = $this->db->fetchAll(
             "SELECT id, token_hash FROM user_trusted_devices
              WHERE user_id = ? AND expires_at > NOW()
-             ORDER BY last_used_at DESC LIMIT 20",
+             ORDER BY last_used_at DESC LIMIT 5",
             [$userId],
             'i'
         );

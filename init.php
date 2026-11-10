@@ -68,7 +68,9 @@ try {
 try {
     $database->initializeSchema(__DIR__ . '/database_dump.sql');
 
-    $notificationColumns = $database->fetchAll("SHOW COLUMNS FROM `notifications`");
+    $schemaLockFile = __DIR__ . '/.schema_upgraded';
+    if (!file_exists($schemaLockFile)) {
+        $notificationColumns = $database->fetchAll("SHOW COLUMNS FROM `notifications`");
     $notificationType = '';
     foreach ($notificationColumns as $column) {
         if (($column['Field'] ?? '') === 'recipient_type') {
@@ -148,6 +150,8 @@ try {
                 FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
+        @file_put_contents($schemaLockFile, '1');
+    }
 } catch (Exception $e) {
     die('Database Initialization Error: ' . $e->getMessage());
 }
