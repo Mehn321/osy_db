@@ -14,8 +14,7 @@ if ($user->isLoggedIn()) {
 }
 
 // Bug 1 fix: compute $basePath for standalone pages (not included via header.php)
-$basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
-$basePath = $basePath === '/' ? '' : $basePath;
+$basePath = getPublicBasePath();
 
 $login_error = '';
 

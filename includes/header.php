@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../init.php';
-$basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
-$basePath = $basePath === '/' ? '' : $basePath;
+$basePath = getPublicBasePath();
 
 if (!empty($_SESSION['user_id'])) {
     $currentStatusRow = $database->fetchOne("SELECT status, barangay FROM users WHERE id = ?", [$_SESSION['user_id']], 'i');
@@ -337,8 +336,7 @@ if (!empty($_SESSION['user_id'])) {
                 }
 
                 $current_page = basename($_SERVER['PHP_SELF']);
-                $basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
-                $basePath = $basePath === '/' ? '' : $basePath;
+                $basePath = getPublicBasePath();
 
                 foreach ($navItems as $index => $item):
                     $hasSubItems = isset($item['sub_items']);

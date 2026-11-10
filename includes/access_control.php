@@ -24,6 +24,11 @@ function getLoginPageForRole($role = null)
 
 function getPublicPageUrl(string $page): string
 {
+    return getPublicBasePath() . '/pages/' . ltrim($page, '/');
+}
+
+function getPublicBasePath(): string
+{
     $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
     $requestPath = is_string($requestPath) ? str_replace('\\', '/', $requestPath) : '';
     $markerPositions = [];
@@ -39,7 +44,7 @@ function getPublicPageUrl(string $page): string
         ? substr($requestPath, 0, min($markerPositions))
         : '';
 
-    return rtrim($applicationPrefix, '/') . '/pages/' . ltrim($page, '/');
+    return rtrim($applicationPrefix, '/');
 }
 
 function requireLogin()

@@ -14,8 +14,7 @@ require_once __DIR__ . '/../Classes/OSYProfile.php';
 require_once __DIR__ . '/../Classes/AuditLog.php';
 require_once __DIR__ . '/../Classes/Reference.php';
 
-$basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
-$basePath = $basePath === '/' ? '' : $basePath;
+$basePath = getPublicBasePath();
 
 // If already logged in, redirect
 if (isset($_SESSION['user_id'])) {
