@@ -28,14 +28,19 @@ Options -MultiViews
 # Keep the extension out of public URLs while preserving direct access to
 # existing .php links and redirects.
 RewriteEngine On
-RewriteCond %{THE_REQUEST} \s/+(.+?)\.php(?:[?\s]) [NC]
-RewriteRule ^(.+)\.php$ $1 [R=301,L,NE]
 
-# Resolve extensionless URLs to the existing PHP page without redirecting.
+# Fix any cached redirects containing the physical path /var/www/html
+RewriteRule ^var/www/html/(.*)$ /$1 [R=301,L,NE]
+
+# External redirect: /path/file.php -> /path/file
+RewriteCond %{THE_REQUEST} \s/+(.+?)\.php(?:[?\s]) [NC]
+RewriteRule ^.*\.php$ /%1 [R=301,L,NE]
+
+# Internal rewrite: /path/file -> /path/file.php
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME}.php -f
-RewriteRule ^(.+?)/?$ $1.php [END]
+RewriteRule ^(.+?)/?$ $1.php [L]
 
 # Support the application's 5 MB file limit, including multi-file signup uploads.
 
