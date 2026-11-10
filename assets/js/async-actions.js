@@ -79,6 +79,12 @@
         const actionUrl = new URL(submitter && submitter.formAction || form.action || window.location.href, window.location.href);
         if (actionUrl.origin !== window.location.origin) return;
 
+        // Never intercept authentication flows (login, OTP, password reset)
+        const authCheckPath = (actionUrl.pathname + ' ' + window.location.pathname).toLowerCase();
+        if (authCheckPath.includes('login') || authCheckPath.includes('verify-otp') || authCheckPath.includes('password-reset')) {
+            return;
+        }
+
         event.preventDefault();
         form.dataset.ajaxSubmitting = 'true';
         let body;

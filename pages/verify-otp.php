@@ -88,7 +88,7 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
     <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-cyan-100 rounded-full blur-3xl opacity-50"></div>
 
     <div class="w-full max-w-md bg-white rounded-xl shadow-2xl border border-slate-200 p-8 relative z-10">
-        <form method="POST" action="logout.php" class="mb-6">
+        <form method="POST" data-no-ajax="true" action="logout.php" class="mb-6">
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
             <button type="submit" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-blue-900 transition">
                 <span class="material-symbols-outlined text-lg">arrow_back</span>
@@ -117,7 +117,7 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
             <?php endif; ?>
         </div>
 
-        <form method="POST" class="space-y-4">
+        <form method="POST" data-no-ajax="true" class="space-y-4">
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
             <label class="block text-xs font-bold uppercase tracking-widest text-slate-600">Verification Code</label>
             <input

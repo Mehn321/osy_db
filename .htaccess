@@ -29,18 +29,39 @@ Options -MultiViews
 # existing .php links and redirects.
 RewriteEngine On
 
-# Fix any cached redirects containing the physical path /var/www/html
+# 1. Recover from any cached/stale redirects containing the filesystem path
 RewriteRule ^var/www/html/(.*)$ /$1 [R=301,L,NE]
 
-# External redirect: /path/file.php -> /path/file
-RewriteCond %{THE_REQUEST} \s/+(.+?)\.php(?:[?\s]) [NC]
-RewriteRule ^.*\.php$ /%1 [R=301,L,NE]
+# 2. Determine scheme (preserve https behind Cloudflare / reverse proxy)
+RewriteCond %{HTTP:X-Forwarded-Proto} =https [NC,OR]
+RewriteCond %{HTTP:CF-Visitor} '"scheme":"https"' [NC,OR]
+RewriteCond %{HTTPS} =on
+RewriteRule ^ - [E=REQ_SCHEME:https]
+RewriteCond %{ENV:REQ_SCHEME} !^https$
+RewriteRule ^ - [E=REQ_SCHEME:http]
 
-# Internal rewrite: /path/file -> /path/file.php
+# 3. Only redirect GET/HEAD requests to remove .php extension.
+# Never redirect POST requests (prevents dropping POST body data).
+# Never redirect API requests (/api/).
+RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$ [NC,OR]
+RewriteCond %{REQUEST_URI} ^/api/ [NC,OR]
+RewriteCond %{THE_REQUEST} /api/ [NC]
+RewriteRule ^ - [S=1]
+
+RewriteCond %{THE_REQUEST} \s/+(.+?)\.php(?:[?\s]) [NC]
+RewriteRule ^.*\.php$ %{ENV:REQ_SCHEME}://%{HTTP_HOST}/%1 [R=301,L,NE]
+
+# 4. Resolve extensionless URLs to PHP files internally
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME}.php -f
 RewriteRule ^(.+?)/?$ $1.php [L]
+
+# 5. Also resolve extensionless public pages at root (e.g. /youth-login -> pages/youth-login.php)
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/pages/$1.php -f
+RewriteRule ^(.+?)/?$ pages/$1.php [L]
 
 # Support the application's 5 MB file limit, including multi-file signup uploads.
 
