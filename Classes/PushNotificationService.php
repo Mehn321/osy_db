@@ -388,7 +388,9 @@ class PushNotificationService
 
     private function notificationUrl(): string
     {
-        return getPublicBasePath() . '/pages/my-notifications.php';
+        $path = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
+        $base = preg_replace('#/(api|pages)$#', '', $path);
+        return ($base ?: '') . '/pages/my-notifications.php';
     }
 
     private function configurationValue(string $key): string

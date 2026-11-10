@@ -2,7 +2,8 @@
 $pageTitle = 'Reset Password';
 require_once __DIR__ . '/../init.php';
 
-$basePath = getPublicBasePath();
+$basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
+$basePath = $basePath === '/' ? '' : $basePath;
 
 // Ensure user is logged in
 if (!$user->isLoggedIn()) {

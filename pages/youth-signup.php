@@ -14,11 +14,12 @@ require_once __DIR__ . '/../Classes/OSYProfile.php';
 require_once __DIR__ . '/../Classes/AuditLog.php';
 require_once __DIR__ . '/../Classes/Reference.php';
 
-$basePath = getPublicBasePath();
+$basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
+$basePath = $basePath === '/' ? '' : $basePath;
 
 // If already logged in, redirect
 if (isset($_SESSION['user_id'])) {
-    header('Location: ' . getPublicBasePath() . '/pages/dashboard.php');
+    header('Location: ' . (rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') === '/' ? '' : rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\')) . '/dashboard.php');
     exit;
 }
 
