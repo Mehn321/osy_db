@@ -44,6 +44,15 @@ function getPublicBasePath(): string
         ? substr($requestPath, 0, min($markerPositions))
         : '';
 
+    $filesystemMarker = '/var/www/html';
+    $filesystemPosition = stripos($applicationPrefix, $filesystemMarker);
+    if ($filesystemPosition !== false) {
+        $applicationPrefix = substr(
+            $applicationPrefix,
+            $filesystemPosition + strlen($filesystemMarker)
+        );
+    }
+
     return rtrim($applicationPrefix, '/');
 }
 

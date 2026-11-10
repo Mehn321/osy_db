@@ -18,7 +18,7 @@ $basePath = getPublicBasePath();
 
 // If already logged in, redirect
 if (isset($_SESSION['user_id'])) {
-    header('Location: ' . (rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') === '/' ? '' : rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\')) . '/dashboard.php');
+    header('Location: ' . getPublicBasePath() . '/pages/dashboard.php');
     exit;
 }
 
