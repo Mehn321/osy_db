@@ -144,7 +144,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <!-- Opportunities Cards Grid -->
-<div id="jobCardsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<div id="jobCardsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0 w-full max-w-6xl mx-auto">
     <?php for ($i=0; $i<4; $i++): ?>
         <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
             <div class="p-6 border-b border-slate-200 dark:border-slate-700"><div class="skeleton-pulse h-4 w-24 rounded mb-2"></div><div class="skeleton-pulse h-6 w-48 rounded"></div></div>
@@ -361,17 +361,17 @@ require_once __DIR__ . '/../includes/header.php';
         const deadline = opp.deadline ? new Date(opp.deadline).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : 'No deadline';
         
         let html = `
-            <div class="job-card bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all">
+            <div class="job-card min-w-0 w-full bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all">
                 <div class="p-6 border-b border-slate-200 dark:border-slate-700">
-                    <div class="flex items-start justify-between mb-3">
-                        <div>
+                    <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+                        <div class="min-w-0 flex-1">
                             <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">${opp.type}</p>
-                            <h3 class="text-xl font-bold text-slate-900 dark:text-white">${opp.title}</h3>
+                            <h3 class="text-xl font-bold text-slate-900 dark:text-white break-words">${opp.title}</h3>
                         </div>
-                        <span class="px-3 py-1 ${statusCls} rounded-full text-xs font-bold">${opp.status}</span>
+                        <span class="shrink-0 px-3 py-1 ${statusCls} rounded-full text-xs font-bold">${opp.status}</span>
                     </div>
-                    <p class="text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2">
-                        <span class="material-symbols-outlined text-base">location_on</span> ${opp.location}
+                    <p class="min-w-0 text-sm text-slate-600 dark:text-slate-300 flex items-start gap-2 break-words">
+                        <span class="material-symbols-outlined text-base shrink-0">location_on</span> <span>${opp.location}</span>
                     </p>
                 </div>
                 <div class="p-6 space-y-4">`;
@@ -381,7 +381,7 @@ require_once __DIR__ . '/../includes/header.php';
         if (opp.certification) html += `<div><p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Certification</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.certification}</p></div>`;
         
         html += `
-                    <div class="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-700">
+                    <div class="flex flex-wrap items-start justify-between gap-4 pt-4 border-t border-slate-200 dark:border-slate-700">
                         <div>
                             <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Deadline</p>
                             <p class="text-sm font-bold text-slate-900 dark:text-white">${deadline}</p>
@@ -392,7 +392,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                 </div>
-                <div class="px-6 py-4 bg-slate-100 dark:bg-slate-700 flex gap-2">
+                <div class="px-4 sm:px-6 py-4 bg-slate-100 dark:bg-slate-700 flex flex-wrap gap-2 justify-center sm:justify-end">
                     <button onclick="viewOpportunityDetail(${opp.id})" class="flex-1 py-2 px-3 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition-colors flex items-center justify-center gap-2">
                         <span class="material-symbols-outlined text-base">visibility</span> View Details
                     </button>`;

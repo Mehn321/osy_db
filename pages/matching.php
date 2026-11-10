@@ -159,23 +159,23 @@ $minScore = $filters['min_score'];
 <?php endif; ?>
 
 <!-- Hero Section -->
-<section class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch mb-10">
+<section class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch mb-10 min-w-0">
     <div
-        class="lg:col-span-2 rounded-xl bg-white dark:bg-slate-800 p-8 border border-slate-200 dark:border-slate-700 shadow-sm relative overflow-hidden">
+        class="lg:col-span-2 min-w-0 rounded-xl bg-white dark:bg-slate-800 p-5 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-sm relative overflow-hidden">
         <div class="absolute top-0 right-0 p-4 opacity-10">
             <span class="material-symbols-outlined text-8xl">verified</span>
         </div>
-        <div class="relative z-10">
+        <div class="relative z-10 max-w-3xl mx-auto text-center">
             <span
                 class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-900 dark:text-blue-400 font-bold text-[10px] tracking-widest uppercase rounded-full mb-4">
                 Active Opportunity
             </span>
-            <h1 id="heroTitle" class="text-3xl font-extrabold tracking-tight text-blue-900 dark:text-white mb-2">
+            <h1 id="heroTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-blue-900 dark:text-white mb-2 break-words">
                 <?php echo htmlspecialchars($selectedOpportunity['title'] ?? 'No active opportunity selected'); ?></h1>
-            <p id="heroDesc" class="text-slate-600 dark:text-slate-300 max-w-xl mb-6">
+            <p id="heroDesc" class="text-slate-600 dark:text-slate-300 max-w-xl mx-auto mb-6 break-words">
                 <?php echo htmlspecialchars($selectedOpportunity['description'] ?? 'Select a live opportunity from the panel to see matched OSY candidates and score breakdowns.'); ?>
             </p>
-            <div class="flex flex-wrap gap-3">
+            <div class="flex flex-wrap justify-center gap-3">
                 <div
                     class="flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600">
                     <span class="material-symbols-outlined text-blue-900 dark:text-blue-400 text-xl">location_on</span>
@@ -199,7 +199,7 @@ $minScore = $filters['min_score'];
     </div>
 
     <!-- Matching Parameters -->
-    <div class="rounded-xl bg-blue-900 text-white p-8 shadow-xl flex flex-col justify-between">
+    <div class="min-w-0 rounded-xl bg-blue-900 text-white p-5 sm:p-8 shadow-xl flex flex-col justify-between">
         <div>
             <h3 class="font-bold text-xl mb-6">Matching Parameters</h3>
             <div>
@@ -906,16 +906,16 @@ $minScore = $filters['min_score'];
         `;
 
             return `
-            <div id="matchCard-${match.id}" class="match-card bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-visible group" data-score="${match.match_score}">
-                <div class="flex items-start justify-between mb-3">
-                    <div class="flex items-start gap-4">
+            <div id="matchCard-${match.id}" class="match-card min-w-0 w-full bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-visible group" data-score="${match.match_score}">
+                <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+                    <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                         <input type="checkbox" value="${match.id}" data-status="${status}" aria-label="Select ${match.first_name} ${match.last_name}" class="match-select mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 cursor-pointer">
                         <div class="w-10 h-10 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-base shadow-sm">
                             ${profilePhoto}<span class="${profilePhoto ? 'hidden' : ''}">${escapeMatchHtml(firstLetter)}</span>
                         </div>
-                        <div>
-                            <h3 class="font-bold text-sm text-slate-900 dark:text-white">${match.first_name} ${match.last_name}</h3>
-                            <p class="text-[11px] text-slate-500 font-medium tracking-wide uppercase mt-0.5">${match.primary_skill}</p>
+                        <div class="min-w-0">
+                            <h3 class="font-bold text-sm text-slate-900 dark:text-white break-words">${match.first_name} ${match.last_name}</h3>
+                            <p class="text-[11px] text-slate-500 font-medium tracking-wide uppercase mt-0.5 break-words">${match.primary_skill}</p>
                         </div>
                     </div>
                     <div class="text-right">

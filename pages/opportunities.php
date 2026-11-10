@@ -197,9 +197,9 @@ $filters = [
 </div>
 
 <!-- Opportunities Container -->
-<div id="opportunitiesContainer">
+<div id="opportunitiesContainer" class="min-w-0 w-full max-w-6xl mx-auto">
     <!-- Skeletons will be injected here by JS, followed by AJAX results -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">
         <?php for ($i = 0; $i < 4; $i++): ?>
             <div
                 class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
@@ -686,25 +686,25 @@ $filters = [
         }
 
         return `
-        <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all opp-card" data-opportunity-id="${opp.id}" data-opportunity-type="${opp.type}" data-opportunity-status="${opp.status}">
+        <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all opp-card min-w-0 w-full" data-opportunity-id="${opp.id}" data-opportunity-type="${opp.type}" data-opportunity-status="${opp.status}">
             <div class="p-6 border-b border-slate-200 dark:border-slate-700">
                 ${scoreBadge}
-                <div class="flex items-start justify-between mb-3">
-                    <div>
+                <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+                    <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">${typeDisplay}</p>
-                        <h3 class="text-xl font-bold text-slate-900 dark:text-white">${opp.title}</h3>
+                        <h3 class="text-xl font-bold text-slate-900 dark:text-white break-words">${opp.title}</h3>
                     </div>
-                    <span class="px-3 py-1 ${statusColor} rounded-full text-xs font-bold">${opp.status}</span>
+                    <span class="shrink-0 px-3 py-1 ${statusColor} rounded-full text-xs font-bold">${opp.status}</span>
                 </div>
-                <p class="text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-base">location_on</span> ${opp.location}
+                <p class="min-w-0 text-sm text-slate-600 dark:text-slate-300 flex items-start gap-2 break-words">
+                    <span class="material-symbols-outlined text-base shrink-0">location_on</span> <span>${opp.location}</span>
                 </p>
             </div>
             <div class="p-6 space-y-4">
                 ${desc}
                 ${comp}
                 ${cert}
-                <div class="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-700">
+                <div class="flex flex-wrap items-start justify-between gap-4 pt-4 border-t border-slate-200 dark:border-slate-700">
                     <div>
                         <p class="text-xs font-semibold text-slate-500 uppercase">Deadline</p>
                         <p class="text-sm font-bold text-slate-900 dark:text-white">${deadline}</p>
@@ -715,7 +715,7 @@ $filters = [
                     </div>
                 </div>
             </div>
-            <div class="px-6 py-4 bg-slate-100 dark:bg-slate-700 flex gap-2">
+            <div class="px-4 sm:px-6 py-4 bg-slate-100 dark:bg-slate-700 flex flex-wrap gap-2 justify-center sm:justify-end">
                 ${buttons}
             </div>
         </div>`;
@@ -737,7 +737,7 @@ $filters = [
         loader.classList.remove('hidden');
 
         // Skeletons
-        container.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">` +
+        container.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">` +
             Array(4).fill(0).map(() => `
             <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
                 <div class="p-6 border-b border-slate-200 dark:border-slate-700"><div class="skeleton-pulse h-4 w-24 rounded mb-2"></div><div class="skeleton-pulse h-6 w-48 rounded"></div></div>
@@ -769,7 +769,7 @@ $filters = [
                     const otherOpps = res.opportunities.filter(o => o.type !== 'Vocational Training' && o.type !==
                         'Job Opening');
 
-                    let html = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">`;
+                    let html = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start min-w-0">`;
                     // Left: Training + Other
                     html +=
                         `<div><h2 class="text-base font-bold text-purple-700 dark:text-purple-400 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">school</span> Training Opportunities</h2>`;
@@ -788,7 +788,7 @@ $filters = [
 
                     // Right: Jobs
                     html +=
-                        `<div><h2 class="text-base font-bold text-blue-900 dark:text-blue-400 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">work</span> Job Openings</h2>`;
+                        `<div class="min-w-0"><h2 class="text-base font-bold text-blue-900 dark:text-blue-400 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">work</span> Job Openings</h2>`;
                     if (jobOpps.length) {
                         html += `<div class="space-y-6">${jobOpps.map(renderOppCard).join('')}</div>`;
                     } else {
@@ -800,7 +800,7 @@ $filters = [
                 } else {
                     // Single grid
                     container.innerHTML =
-                        `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${res.opportunities.map(renderOppCard).join('')}</div>`;
+                        `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">${res.opportunities.map(renderOppCard).join('')}</div>`;
                 }
             })
             .catch(() => {

@@ -51,6 +51,18 @@ body {
 }
 .dark .app-topbar { background: rgba(15, 23, 42, .88) !important; }
 .app-content { max-width: 84rem !important; }
+main, main > .app-content, #jobCardsGrid, #opportunitiesContainer {
+    min-width: 0;
+}
+
+.job-card, .opp-card {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.job-card img, .opp-card img {
+    max-width: 100%;
+}
 
 /* Reusable surface language for all existing pages */
 main .bg-white.rounded-xl,
