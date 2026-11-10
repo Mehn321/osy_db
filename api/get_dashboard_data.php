@@ -41,7 +41,7 @@ try {
         }, 60);
 
     } elseif ($role === 'sk_chairman') {
-        $cacheKey = 'dashboard_sk_' . md5($barangay);
+        $cacheKey = 'dashboard_' . $role . '_' . md5($barangay);
         $data = $cache->remember($cacheKey, function () use ($dashboard, $barangay) {
             return [
                 'stats'                => $dashboard->getSKStats($barangay),
@@ -50,7 +50,7 @@ try {
         }, 60);
 
     } elseif (in_array($role, ['employer', 'training_provider'])) {
-        $cacheKey = 'dashboard_provider_' . $userId;
+        $cacheKey = 'dashboard_' . $role . '_' . $userId;
         $data = $cache->remember($cacheKey, function () use ($dashboard, $userId) {
             return [
                 'stats'               => $dashboard->getProviderStats($userId),

@@ -34,7 +34,7 @@ if (!$opportunity || ($role !== 'lydo' && (int)$opportunity['provider_id'] !== (
 }
 
 // Get matches and opportunity details
-$matches = $matching->getMatchesForOpportunity($opportunity_id, 0);
+$matches = $matching->getMatchesForOpportunity($opportunity_id, 0, null, null, true);
 if ($opportunity['type'] === 'Job Opening') {
     $requiredSkills = $database->fetchAll(
         "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",

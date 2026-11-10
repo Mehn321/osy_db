@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     fn($id) => $id > 0
                 )));
 
-                $matched = $matching->getMatchesForOpportunity($opp_id, 0);
+                $matched = $matching->getMatchesForOpportunity($opp_id, 0, null, null, true);
 
                 require_once __DIR__ . '/../Classes/SmsService.php';
                 require_once __DIR__ . '/../Classes/EmailService.php';
@@ -228,6 +228,7 @@ $minScore = $filters['min_score'];
                 <input type="number" id="shortlistTarget" min="1" max="500" value="5"
                     oninput="selectTopShortlist()"
                     class="w-full rounded-lg border border-blue-700 bg-blue-800/20 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-blue-300">
+                <p id="shortlistSelectionStatus" class="text-xs text-blue-100" aria-live="polite"></p>
             </div>
         </div>
         <div class="flex flex-col gap-3 mt-6">
@@ -583,16 +584,26 @@ $minScore = $filters['min_score'];
         }
 
         window.selectTopShortlist = function() {
-            const target = Math.max(0, parseInt(document.getElementById('shortlistTarget').value, 10) || 0);
+            const targetInput = document.getElementById('shortlistTarget');
+            const target = Math.min(500, Math.max(1, parseInt(targetInput.value, 10) || 1));
+            targetInput.value = target;
             const pending = Array.from(document.querySelectorAll('#colPending .match-card'))
-                .filter((card) => card.style.display !== 'none')
-                .sort((a, b) => Number(b.dataset.score) - Number(a.dataset.score));
+                .filter((card) => getComputedStyle(card).display !== 'none')
+                .sort((a, b) => {
+                    const scoreA = Number(a.dataset.score);
+                    const scoreB = Number(b.dataset.score);
+                    return (Number.isFinite(scoreB) ? scoreB : -1) - (Number.isFinite(scoreA) ? scoreA : -1);
+                });
             document.querySelectorAll('.match-select[data-status="Pending"]').forEach((input) => input.checked = false);
             pending.slice(0, target).forEach((card) => {
                 const checkbox = card.querySelector('.match-select');
                 if (checkbox) checkbox.checked = true;
             });
             syncSelectAllCheckboxes();
+            const status = document.getElementById('shortlistSelectionStatus');
+            if (status) {
+                status.textContent = `${Math.min(target, pending.length)} of ${pending.length} visible applicants selected`;
+            }
         }
 
         window.filterMatchesBySearch = function() {

@@ -28,7 +28,7 @@ if ($_SESSION['role'] !== 'lydo' && (int) $opportunity['provider_id'] !== (int) 
 
 $matching = new Matching($database);
 // We reuse getMatchesForOpportunityPaginated but without limit
-$applications = $matching->getMatchesForOpportunity($opportunityId, 0, null, null);
+$applications = $matching->getMatchesForOpportunity($opportunityId, 0, null, null, true);
 
 // In-memory filtering since the backend isn't filtering by status/search directly in getMatchesForOpportunity currently
 if ($statusFilter) {

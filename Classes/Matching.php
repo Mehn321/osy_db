@@ -901,7 +901,13 @@ class Matching
     /**
      * Get matches for opportunity with optional pagination
      */
-    public function getMatchesForOpportunity(int $opportunity_id, int $min_score = 0, ?int $limit = null, ?int $offset = null): array
+    public function getMatchesForOpportunity(
+        int $opportunity_id,
+        int $min_score = 0,
+        ?int $limit = null,
+        ?int $offset = null,
+        bool $applicationsOnly = false
+    ): array
     {
         $query = "SELECT p.*, m.*,
                  m.id AS id, m.id AS match_id, m.status AS status, m.created_at AS applied_at,
@@ -912,8 +918,11 @@ class Matching
                  JOIN osy_profiles p ON m.osy_id = p.id
                  LEFT JOIN users u ON u.id = p.created_by
                  JOIN opportunities o ON m.opportunity_id = o.id
-                 WHERE m.opportunity_id = ? AND m.match_score >= ?
-                 ORDER BY m.match_score DESC";
+                 WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))";
+        if ($applicationsOnly) {
+            $query .= " AND m.is_application = 1";
+        }
+        $query .= " ORDER BY m.match_score DESC";
         $params = [$opportunity_id, $min_score];
         $types = "ii";
         if ($limit !== null) {
@@ -934,9 +943,16 @@ class Matching
     /**
      * Count total matches for an opportunity (used for pagination)
      */
-    public function countMatchesForOpportunity(int $opportunity_id, int $min_score = 0): int
+    public function countMatchesForOpportunity(
+        int $opportunity_id,
+        int $min_score = 0,
+        bool $applicationsOnly = false
+    ): int
     {
-        $query = "SELECT COUNT(*) as cnt FROM {$this->table} WHERE opportunity_id = ? AND match_score >= ?";
+        $query = "SELECT COUNT(*) as cnt FROM {$this->table} WHERE opportunity_id = ? AND (match_score >= ? OR (is_application = 1 AND match_score IS NULL))";
+        if ($applicationsOnly) {
+            $query .= " AND is_application = 1";
+        }
         $result = $this->db->fetchOne($query, [$opportunity_id, $min_score], "ii");
         return (int) ($result['cnt'] ?? 0);
     }

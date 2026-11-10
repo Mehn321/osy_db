@@ -23,6 +23,19 @@ Deny from all
 # Prevent directory listing
 
 Options -Indexes
+Options -MultiViews
+
+# Keep the extension out of public URLs while preserving direct access to
+# existing .php links and redirects.
+RewriteEngine On
+RewriteCond %{THE_REQUEST} \s/+(.+?)\.php(?:[?\s]) [NC]
+RewriteRule ^(.+)\.php$ $1 [R=301,L,NE]
+
+# Resolve extensionless URLs to the existing PHP page without redirecting.
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^(.+?)/?$ $1.php [END]
 
 # Support the application's 5 MB file limit, including multi-file signup uploads.
 

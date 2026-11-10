@@ -73,7 +73,7 @@ $offset  = ($page - 1) * $perPage;
 $matching = new Matching($database);
 $totalApplications = $matching->countMatchesForOpportunity($opportunityId);
 $totalPages = (int)ceil($totalApplications / $perPage);
-$applications = $matching->getMatchesForOpportunity($opportunityId, 0, $perPage, $offset);
+$applications = $matching->getMatchesForOpportunity($opportunityId, 0, $perPage, $offset, true);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
