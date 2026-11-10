@@ -38,6 +38,9 @@ $filterProfileType = $_GET['profile_type'] ?? ($_POST['profile_type'] ?? 'All Ty
 $filterEducation = $_GET['education'] ?? ($_POST['education'] ?? 'Any Level');
 $filterStatus = $_GET['status'] ?? ($_POST['status'] ?? 'All Status');
 $filterVerification = $_GET['verification_status'] ?? ($_POST['verification_status'] ?? 'All Verification');
+if (($_SESSION['role'] ?? '') === 'sk_chairman') {
+    $filterBarangay = $_SESSION['barangay'] ?? '';
+}
 
 $profilingFilters = [
     'date_mode' => $dateMode,

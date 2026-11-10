@@ -431,30 +431,6 @@
             </div>
         </section>
 
-        <!-- TRUSTED BY SECTION -->
-        <section class="w-full py-12 bg-surface border-b border-outline-variant/15">
-            <div class="max-w-7xl mx-auto px-6 lg:px-12 text-center">
-                <p class="font-label font-bold uppercase tracking-widest text-on-surface-variant text-sm mb-8">
-                    Trusted by Community Partners
-                </p>
-                <div
-                    class="flex flex-wrap justify-center items-center gap-8 md:gap-16 opacity-60 grayscale hover:grayscale-0 transition-all duration-500">
-                    <div class="flex items-center gap-2 text-on-surface font-headline font-bold text-xl">
-                        <span class="material-symbols-outlined text-3xl">account_balance</span> Barangay Council
-                    </div>
-                    <div class="flex items-center gap-2 text-on-surface font-headline font-bold text-xl">
-                        <span class="material-symbols-outlined text-3xl">school</span> TESDA
-                    </div>
-                    <div class="flex items-center gap-2 text-on-surface font-headline font-bold text-xl">
-                        <span class="material-symbols-outlined text-3xl">storefront</span> Local Businesses
-                    </div>
-                    <div class="flex items-center gap-2 text-on-surface font-headline font-bold text-xl">
-                        <span class="material-symbols-outlined text-3xl">groups</span> Youth Council
-                    </div>
-                </div>
-            </div>
-        </section>
-
         <!-- WHY JOIN SECTION -->
         <section class="w-full py-24 grad-section-blue relative overflow-hidden">
             <!-- Background decoration -->

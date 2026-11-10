@@ -34,7 +34,7 @@ try {
         $filters['barangay'] = $_SESSION['barangay'] ?? '';
     }
 
-    $cacheKey = 'reports_' . md5(serialize($filters));
+    $cacheKey = 'reports_' . ($_SESSION['role'] ?? '') . '_' . md5(serialize($filters));
 
     $data = $cache->remember($cacheKey, function () use ($report, $filters) {
         return [

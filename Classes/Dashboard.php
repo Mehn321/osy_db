@@ -96,15 +96,15 @@ class Dashboard
     {
         $row = $this->db->fetchOne(
             "SELECT
-                COUNT(o.id)                                        AS total_posted,
-                SUM(IF(o.status = 'Open', 1, 0))                  AS open_opportunities,
-                SUM(IF(o.status = 'Closed', 1, 0))                AS closed_opportunities,
+                COUNT(DISTINCT o.id)                               AS total_posted,
+                COUNT(DISTINCT CASE WHEN o.status = 'Open' THEN o.id END) AS open_opportunities,
+                COUNT(DISTINCT CASE WHEN o.status = 'Closed' THEN o.id END) AS closed_opportunities,
                 COUNT(m.id)                                        AS total_applications,
                 SUM(IF(m.status = 'Accepted', 1, 0))              AS accepted_applications,
                 SUM(IF(m.status = 'Pending', 1, 0))               AS pending_applications
              FROM opportunities o
              LEFT JOIN osy_matches m ON m.opportunity_id = o.id
-             WHERE o.created_by = ?",
+             WHERE o.provider_id = ?",
             [$userId],
             'i'
         );
@@ -263,7 +263,7 @@ class Dashboard
     public function getRecentOpportunitiesByProvider($userId, $limit = 5)
     {
         $query = "SELECT id, title, type, location, deadline, status, created_at 
-                 FROM opportunities WHERE created_by = ? ORDER BY created_at DESC LIMIT ?";
+                 FROM opportunities WHERE provider_id = ? ORDER BY created_at DESC LIMIT ?";
         return $this->db->fetchAll($query, [$userId, $limit], "ii");
     }
 
