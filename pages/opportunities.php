@@ -686,7 +686,7 @@ $filters = [
         }
 
         return `
-        <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all opp-card min-w-0 w-full" data-opportunity-id="${opp.id}" data-opportunity-type="${opp.type}" data-opportunity-status="${opp.status}">
+        <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all opp-card min-w-0 w-full" data-opportunity-id="${opp.id}" data-opportunity-type="${opp.type}" data-opportunity-status="${opp.status}">
             <div class="p-6 border-b border-slate-200 dark:border-slate-700">
                 ${scoreBadge}
                 <div class="flex flex-wrap items-start justify-between gap-3 mb-3">

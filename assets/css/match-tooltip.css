@@ -2,6 +2,7 @@
     position: relative;
     display: inline-flex;
     align-items: center;
+    max-width: 100%;
 }
 
 .match-factor-trigger {
@@ -41,11 +42,12 @@
     position: absolute;
     z-index: 100;
     top: calc(100% + .55rem);
-    right: 0;
-    left: auto;
+    left: 50%;
+    right: auto;
     display: none;
-    width: min(21rem, calc(100vw - 2.5rem));
-    max-width: calc(100vw - 2.5rem);
+    width: min(21rem, calc(100vw - 2rem));
+    max-width: calc(100vw - 2rem);
+    transform: translateX(-50%);
     padding: 1rem;
     color: #1e293b;
     white-space: normal;
@@ -86,10 +88,27 @@
     list-style: none;
 }
 
+.opp-card {
+    position: relative;
+    overflow: visible;
+}
+
+.opp-card > :first-child {
+    border-top-left-radius: .75rem;
+    border-top-right-radius: .75rem;
+}
+
+.opp-card > :last-child {
+    border-bottom-left-radius: .75rem;
+    border-bottom-right-radius: .75rem;
+}
+
 .match-factor-row {
     display: grid;
     grid-template-columns: 6.5rem minmax(0, 1fr);
     gap: .5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .match-factor-status {
