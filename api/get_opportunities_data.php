@@ -144,7 +144,7 @@ try {
                             $profile,
                             $opp,
                             $requiredSkillsByOpportunity[$oppId] ?? [],
-                            false
+                            true
                         );
                         $opp['match_score'] = $breakdown['score'];
                         $opp['match_factors'] = $breakdown['factors'];
