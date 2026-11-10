@@ -22,16 +22,32 @@ function getLoginPageForRole($role = null)
     }
 }
 
+function getPublicPageUrl(string $page): string
+{
+    $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+    $requestPath = is_string($requestPath) ? str_replace('\\', '/', $requestPath) : '';
+    $markerPositions = [];
+
+    foreach (['/pages/', '/api/'] as $marker) {
+        $position = strpos($requestPath, $marker);
+        if ($position !== false) {
+            $markerPositions[] = $position;
+        }
+    }
+
+    $applicationPrefix = $markerPositions
+        ? substr($requestPath, 0, min($markerPositions))
+        : '';
+
+    return rtrim($applicationPrefix, '/') . '/pages/' . ltrim($page, '/');
+}
+
 function requireLogin()
 {
     global $user;
     if (!isset($user) || !$user->isLoggedIn()) {
-        $scriptDirectory = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
         $loginPage = getLoginPageForRole();
-        $loginPath = $scriptDirectory === '' || $scriptDirectory === '.'
-            ? 'pages/' . $loginPage
-            : $scriptDirectory . '/' . $loginPage;
-        header('Location: ' . $loginPath);
+        header('Location: ' . getPublicPageUrl($loginPage));
         exit;
     }
 }
@@ -41,7 +57,7 @@ function requireRole($roles)
     global $user;
     if (!isset($user) || !$user->isLoggedIn()) {
         $loginPage = getLoginPageForRole();
-        header('Location: ' . $loginPage);
+        header('Location: ' . getPublicPageUrl($loginPage));
         exit;
     }
 
