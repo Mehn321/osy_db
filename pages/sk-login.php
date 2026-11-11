@@ -125,7 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 <?php endif; ?>
 
-                <form method="POST" data-no-ajax="true" class="space-y-6">
+                <form method="POST" data-no-ajax="true" data-login-form="true" class="space-y-6">
                     <!-- CSRF Token -->
                     <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
 
@@ -162,9 +162,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <!-- Submit Button -->
                     <button type="submit"
                         class="w-full bg-gradient-to-r from-blue-900 to-blue-800 text-white py-2 px-4 text-sm rounded-md font-medium shadow-md hover:shadow-lg transition-all active:scale-[0.98] mt-4">
-                        <span class="flex items-center justify-center gap-2">
+                        <span class="login-submit-default flex items-center justify-center gap-2">
                             <span class="material-symbols-outlined">login</span>
                             Sign In
+                        </span>
+                        <span class="login-submit-loading hidden items-center justify-center gap-2" aria-live="polite">
+                            <span class="material-symbols-outlined animate-spin">progress_activity</span>
+                            Signing in...
                         </span>
                     </button>
                 </form>
@@ -205,6 +209,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             });
         });
     </script>
+    <script defer src="../assets/js/login-loading.js"></script>
 </body>
 
 </html>
