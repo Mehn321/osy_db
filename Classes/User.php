@@ -420,9 +420,11 @@ class User
     }
 
     /**
-     * Login user
+     * Authenticate a user.
+     *
+     * @param bool $skipOtp Temporarily bypasses new-device OTP when explicitly enabled by a login surface.
      */
-    public function login(string $username, string $password, ?array $allowedRoles = null)
+    public function login(string $username, string $password, ?array $allowedRoles = null, bool $skipOtp = false)
     {
         try {
             $normalizedUsername = strtolower(trim($username));
@@ -523,7 +525,7 @@ class User
             $userAgent = substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 1000);
             $isNewDevice = !$this->isKnownLoginContext((int) $user['id'], $ipAddress, $userAgent);
 
-            if (!$isNewDevice) {
+            if (!$isNewDevice || $skipOtp) {
                 if (session_status() === PHP_SESSION_ACTIVE) {
                     session_regenerate_id(true);
                 }

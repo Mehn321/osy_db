@@ -23,7 +23,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = $_POST['username'] ?? '';
     $password = $_POST['password'] ?? '';
 
-    $result = $user->login($username, $password, ['lydo']);
+    /*
+     * TEMPORARILY DISABLED: LYDO login does not require new-device email OTP.
+     *
+     * To restore LYDO login OTP, remove the fourth argument from this call:
+     * $result = $user->login($username, $password, ['lydo']);
+     */
+    $result = $user->login($username, $password, ['lydo'], true);
 
     if ($result['success']) {
         if (!empty($result['requires_otp'])) {
