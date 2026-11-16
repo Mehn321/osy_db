@@ -19,6 +19,12 @@ if (!in_array($_SESSION['role'] ?? '', ['employer', 'training_provider'], true))
     echo json_encode(['success' => false, 'message' => 'Only approved opportunity providers can send these notifications.']);
     exit;
 }
+try {
+    (new User($database))->assertOfficialProvider((int) $_SESSION['user_id'], (string) $_SESSION['role']);
+} catch (Throwable $e) {
+    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    exit;
+}
 
 $csrfToken = $_POST['csrf_token'] ?? '';
 if (!is_string($csrfToken) || !validateCsrfToken($csrfToken)) {

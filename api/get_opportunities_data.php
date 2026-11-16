@@ -44,7 +44,64 @@ try {
 
     $cacheKey = 'opportunities_' . md5($role . $userId . serialize($filters));
 
-    $loadData = function () use ($opportunity, $role, $userId, $filters, $database) {
+    $enrichOpportunities = function (array $opps) use ($database): array {
+        if (empty($opps)) {
+            return [];
+        }
+        $opportunityIds = array_values(array_map(
+            static fn(array $opp): int => (int) $opp['id'],
+            $opps
+        ));
+        $requiredSkillsByOpportunity = [];
+        $applicationCountsByOpportunity = [];
+        if ($opportunityIds) {
+            $placeholders = implode(',', array_fill(0, count($opportunityIds), '?'));
+            $requiredSkills = $database->fetchAll(
+                "SELECT opportunity_id, skill, importance_level
+                 FROM opportunity_required_skills
+                 WHERE opportunity_id IN ({$placeholders})
+                 ORDER BY importance_level, created_at",
+                $opportunityIds,
+                str_repeat('i', count($opportunityIds))
+            );
+            foreach ($requiredSkills as $requiredSkill) {
+                $requiredSkillsByOpportunity[(int) $requiredSkill['opportunity_id']][] = [
+                    'skill' => $requiredSkill['skill'],
+                    'importance_level' => $requiredSkill['importance_level']
+                ];
+            }
+
+            $applicationCounts = $database->fetchAll(
+                "SELECT opportunity_id, COUNT(*) AS accepted_count
+                 FROM osy_matches
+                 WHERE opportunity_id IN ({$placeholders})
+                   AND is_application = 1
+                   AND status IN ('Accepted', 'Hired', 'Training Started', 'Training Completed', 'In Progress', 'Completed')
+                 GROUP BY opportunity_id",
+                $opportunityIds,
+                str_repeat('i', count($opportunityIds))
+            );
+            foreach ($applicationCounts as $applicationCount) {
+                $applicationCountsByOpportunity[(int) $applicationCount['opportunity_id']] =
+                    (int) $applicationCount['accepted_count'];
+            }
+        }
+
+        foreach ($opps as &$opp) {
+            $oppId = (int) $opp['id'];
+            $opp['required_skills'] = $requiredSkillsByOpportunity[$oppId] ?? [];
+            $opp['accepted_count'] = $applicationCountsByOpportunity[$oppId] ?? 0;
+            $opp['slots_remaining'] = max(
+                0,
+                (int) ($opp['total_slots'] ?? 0) - (int) $opp['accepted_count']
+            );
+        }
+        unset($opp);
+
+        return $opps;
+    };
+
+    $loadData = function () use ($opportunity, $role, $userId, $filters, $database, $enrichOpportunities) {
         if (in_array($role, ['employer', 'training_provider'])) {
             // Provider sees only their own postings
             $postings = $opportunity->getByProvider($userId);
@@ -69,10 +126,10 @@ try {
                     strpos(strtolower($o['location'] ?? ''), $search) !== false
                 ));
             }
-            return $postings;
+            return $enrichOpportunities($postings);
         } elseif ($role === 'youth') {
             // Youth sees public opportunities (filtered by type if set)
-            $opportunities = $opportunity->getForYouth($filters);
+            $opportunities = $enrichOpportunities($opportunity->getForYouth($filters));
             
             $profile = $database->fetchOne(
                 "SELECT * FROM osy_profiles WHERE created_by = ? LIMIT 1",
@@ -112,23 +169,6 @@ try {
                 
                 require_once __DIR__ . '/../Classes/Matching.php';
                 $matching = new Matching($database);
-                $jobIds = array_values(array_map(
-                    static fn(array $opp): int => (int) $opp['id'],
-                    array_filter($opportunities, static fn(array $opp): bool => $opp['type'] === 'Job Opening')
-                ));
-                $requiredSkillsByOpportunity = [];
-                if ($jobIds) {
-                    $placeholders = implode(',', array_fill(0, count($jobIds), '?'));
-                    $requiredSkills = $database->fetchAll(
-                        "SELECT opportunity_id, skill FROM opportunity_required_skills
-                         WHERE opportunity_id IN ({$placeholders})",
-                        $jobIds,
-                        str_repeat('i', count($jobIds))
-                    );
-                    foreach ($requiredSkills as $requiredSkill) {
-                        $requiredSkillsByOpportunity[(int) $requiredSkill['opportunity_id']][] = $requiredSkill;
-                    }
-                }
 
                 // Process Match Scores & Application Statuses
                 foreach ($opportunities as &$opp) {
@@ -143,7 +183,7 @@ try {
                         $breakdown = $matching->calculateProfileBreakdown(
                             $profile,
                             $opp,
-                            $requiredSkillsByOpportunity[$oppId] ?? [],
+                            $opp['required_skills'] ?? [],
                             true
                         );
                         $opp['match_score'] = $breakdown['score'];
@@ -184,7 +224,7 @@ try {
             return $opportunities;
         } else {
             // LYDO sees everything
-            return $opportunity->getAll($filters);
+            return $enrichOpportunities($opportunity->getAll($filters));
         }
     };
     // Youth results include personal application states, so they must reflect

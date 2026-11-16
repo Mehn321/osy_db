@@ -133,7 +133,7 @@ exit;
                     </button>
                 </form>
 
-                <!-- Youth & Provider Registration Links -->
+                <!-- Youth Registration Link -->
                 <div class="mt-8 space-y-3 text-center border-t border-slate-200 pt-8">
                     <div>
                         <p class="text-sm text-slate-600 mb-2">Are you a youth looking for opportunities?</p>
@@ -141,14 +141,6 @@ exit;
                             class="inline-flex items-center gap-2 text-blue-900 font-semibold hover:underline">
                             <span class="material-symbols-outlined text-base">person_add</span>
                             Youth Sign Up
-                        </a>
-                    </div>
-                    <div>
-                        <p class="text-sm text-slate-600 mb-2">Are you an employer or training provider?</p>
-                        <a href="provider-registration.php"
-                            class="inline-flex items-center gap-2 text-blue-900 font-semibold hover:underline">
-                            <span class="material-symbols-outlined text-base">business</span>
-                            Register as Provider
                         </a>
                     </div>
                 </div>

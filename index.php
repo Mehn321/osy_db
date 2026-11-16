@@ -406,12 +406,6 @@
                         <span class="material-symbols-outlined group-hover:scale-110 transition-transform">school</span>
                         I am a Youth
                     </a>
-                    <a href="pages/provider-login.php"
-                        class="w-full sm:w-auto px-8 py-4 rounded-lg font-label font-bold tracking-wide flex items-center justify-center gap-2 group transition-all duration-300 hover:scale-105"
-                        style="background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.35);backdrop-filter:blur(8px);">
-                        <span class="material-symbols-outlined group-hover:scale-110 transition-transform">domain</span>
-                        I am a Provider
-                    </a>
                 </div>
             </div>
 
@@ -606,14 +600,7 @@
                                 stronger
                                 community by mentoring the next generation.
                             </p>
-                            <a href="pages/provider-registration.php"
-                                class="inline-flex items-center gap-2 text-tertiary font-label font-bold hover:text-tertiary-container transition-colors group/link w-max">
-                                Find Local Talent
-                                <span
-                                    class="material-symbols-outlined text-sm group-hover/link:translate-x-2 transition-transform">
-                                    arrow_forward
-                                </span>
-                            </a>
+                            <p class="text-sm font-semibold text-tertiary">Official PESO and TESDA accounts only</p>
                         </div>
                     </div>
                 </div>

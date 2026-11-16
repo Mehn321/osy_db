@@ -173,15 +173,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </button>
                 </form>
 
-                <!-- Provider Registration Link -->
+                <!-- Official provider access notice -->
                 <div class="mt-8 space-y-3 text-center border-t border-slate-200 pt-8">
                     <div>
-                        <p class="text-sm text-slate-600 mb-2">Are you an employer or training provider?</p>
-                        <a href="provider-registration.php"
-                            class="inline-flex items-center gap-2 text-blue-900 font-semibold hover:underline">
-                            <span class="material-symbols-outlined text-base">business</span>
-                            Register as Provider
-                        </a>
+                        <p class="text-sm text-slate-600">Provider access is limited to the designated PESO and TESDA accounts. Contact LYDO if you need assistance.</p>
                     </div>
                 </div>
             </div>

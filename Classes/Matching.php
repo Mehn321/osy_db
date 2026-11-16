@@ -326,7 +326,43 @@ class Matching
             );
         }
 
-        // 2. EDUCATION LEVEL
+        // 2. PROFILE RELEVANCE
+        $listingText = strtolower(
+            (string) ($opportunity['title'] ?? '') . ' '
+                . (string) ($opportunity['description'] ?? '') . ' '
+                . (string) ($opportunity['certification'] ?? '')
+        );
+        $relevanceTerms = array_merge(
+            $this->splitTerms((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? '')),
+            $this->splitTerms((string) ($profile['interests'] ?? ''))
+        );
+        $profileSkillCount = count($this->splitTerms((string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? '')));
+        $semanticRelevant = array_unique(array_merge(
+            $semanticMatches['profile_skill_indices'] ?? [],
+            array_map(
+                static fn($index) => $index + $profileSkillCount,
+                $semanticMatches['interest_indices'] ?? []
+            )
+        ));
+        $matchedRelevance = [];
+        foreach ($relevanceTerms as $index => $term) {
+            if (stripos($listingText, strtolower($term)) !== false || in_array($index, $semanticRelevant, true)) {
+                $matchedRelevance[] = $term;
+            }
+        }
+        $relevanceScore = $relevanceTerms === [] ? 100 : (count($matchedRelevance) / count($relevanceTerms)) * 100;
+        $this->appendScoreFactor(
+            $factors,
+            'Profile Relevance',
+            $relevanceScore,
+            $relevanceTerms === []
+                ? 'No profile skills or interests specified; considered matched.'
+                : count($matchedRelevance) . ' of ' . count($relevanceTerms) . ' profile skills or interests relate to the listing'
+                    . ($matchedRelevance ? ': ' . implode(', ', $matchedRelevance) : ''),
+            !empty($semanticRelevant)
+        );
+
+        // 3. EDUCATION LEVEL
         $reqEdu = trim((string) ($opportunity['education_level'] ?? ''));
         if ($reqEdu === '') {
             $requirementsText = strtolower(
@@ -366,7 +402,7 @@ class Matching
             );
         }
 
-        // 3. COURSE / FIELD OF STUDY
+        // 4. COURSE / FIELD OF STUDY
         $reqCourse = trim((string) ($opportunity['course'] ?? ''));
         if ($this->isNoRequirement($reqCourse)) {
             $this->appendScoreFactor(
@@ -396,7 +432,7 @@ class Matching
             );
         }
 
-        // 4. CERTIFICATES / LICENSES
+        // 5. CERTIFICATES / LICENSES
         $reqCert = trim((string) ($opportunity['certification'] ?? ''));
         if ($this->isNoRequirement($reqCert)) {
             $this->appendScoreFactor(
@@ -427,7 +463,7 @@ class Matching
             );
         }
 
-        // 5. YEARS OF EXPERIENCE
+        // 6. YEARS OF EXPERIENCE
         $reqExpYears = isset($opportunity['experience_years']) && $opportunity['experience_years'] !== null && $opportunity['experience_years'] !== ''
             ? (int) $opportunity['experience_years']
             : 0;
@@ -458,7 +494,7 @@ class Matching
             );
         }
 
-        // 6. EMPLOYMENT TYPE
+        // 7. EMPLOYMENT TYPE
         $reqEmpType = trim((string) ($opportunity['employment_type'] ?? ''));
         if ($this->isNoRequirement($reqEmpType)) {
             $this->appendScoreFactor(
@@ -482,7 +518,7 @@ class Matching
             );
         }
 
-        // 7. AGE RANGE
+        // 8. AGE RANGE
         $minimumAge = (int) ($opportunity['age_min'] ?? 0);
         $maximumAge = (int) ($opportunity['age_max'] ?? 0);
         if ($minimumAge <= 0 && $maximumAge <= 0) {
@@ -1111,7 +1147,8 @@ class Matching
                 'i'
             );
             $osy_list = $this->db->fetchAll(
-                "SELECT * FROM osy_profiles WHERE verification_status = 'Verified'"
+                "SELECT * FROM osy_profiles WHERE verification_status = 'Verified'
+                 AND COALESCE(eligibility_status, 'Eligible') = 'Eligible'"
             );
             $created = 0;
             $updated = 0;
@@ -1163,6 +1200,12 @@ class Matching
                 "i"
             );
             if (!$osy) return false;
+            if (
+                ($osy['verification_status'] ?? '') !== 'Verified'
+                || ($osy['eligibility_status'] ?? 'Eligible') !== 'Eligible'
+            ) {
+                return true;
+            }
 
             $opportunities = $this->db->fetchAll(
                 "SELECT * FROM opportunities WHERE status = 'Open' AND type = 'Job Opening'"
@@ -1208,13 +1251,20 @@ class Matching
      */
     public function getGlobalSyncStats()
     {
-        // Total possible matches (Profiles * Open Opportunities)
-        $profilesCount = $this->db->fetchOne("SELECT COUNT(*) as count FROM osy_profiles")['count'];
-        $oppsCount = $this->db->fetchOne("SELECT COUNT(*) as count FROM opportunities WHERE status = 'Open'")['count'];
+        // Total possible matches (Verified Eligible Profiles * Open Job Opportunities)
+        $profilesCount = (int) ($this->db->fetchOne(
+            "SELECT COUNT(*) as count FROM osy_profiles
+             WHERE verification_status = 'Verified'
+               AND COALESCE(eligibility_status, 'Eligible') = 'Eligible'"
+        )['count'] ?? 0);
+        $oppsCount = (int) ($this->db->fetchOne(
+            "SELECT COUNT(*) as count FROM opportunities
+             WHERE status = 'Open' AND type = 'Job Opening'"
+        )['count'] ?? 0);
         $totalPossible = $profilesCount * $oppsCount;
 
         // Existing matches
-        $existingCount = $this->db->fetchOne("SELECT COUNT(*) as count FROM {$this->table}")['count'];
+        $existingCount = (int) ($this->db->fetchOne("SELECT COUNT(*) as count FROM {$this->table}")['count'] ?? 0);
 
         return [
             'total_possible' => $totalPossible,

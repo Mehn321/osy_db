@@ -46,7 +46,7 @@ This document captures the implementation plan for the requested system enhancem
 
 ### SMS
 - Update [Classes/SmsService.php](Classes/SmsService.php) to support the Semaphore SMS API.
-- Try Semaphore first using `SEMAPHORE_API_KEY`; use Traccar Cloud as a fallback when its SMS token is configured and Semaphore is unavailable or rejects the message.
+- Use Semaphore through `SEMAPHORE_API_KEY` for SMS delivery.
 - Improve timeout handling and connection cleanup.
 
 ### Email Templates

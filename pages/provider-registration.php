@@ -3,6 +3,10 @@ $pageTitle = 'Provider Registration';
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/User.php';
 
+http_response_code(410);
+echo 'Provider registration is closed. PESO and TESDA use designated official accounts. Please contact LYDO for assistance.';
+exit;
+
 $userModel = new User($database);
 $message = '';
 $messageType = 'success';

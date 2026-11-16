@@ -97,7 +97,7 @@ The application is a small, single-developer PHP system with genuinely solid fun
 ### M-4. Hardcoded API token committed in a probe script
 - **Category:** Security · **Confidence: HIGH**
 - **File:** `sms_probe.sh` (root)
-- **Description:** Contains a live-looking Traccar API bearer token and an internal LAN IP, committed to git.
+- **Description:** Contains a live-looking SMS API bearer token and an internal LAN IP, committed to git.
 - **Fix:** Delete the file (it has no live callers) or move the token to an env var; rotate the token regardless.
 - **Effort:** 15 minutes (see Quick Wins) + rotation time
 
@@ -160,7 +160,7 @@ The application is a small, single-developer PHP system with genuinely solid fun
 |---|---|---|
 | 1 | Delete `get_user_credentials.php`, `fix_admin_email.php`, `update_emails_final.php`, `update_user_emails_demo.php`, `change_lydo_email.php`, `debug_session.php` | C-2 |
 | 2 | Add `*.bak` to `.gitignore` (prevents recurrence of C-1's root cause, doesn't undo existing exposure) | C-1 |
-| 3 | Delete `sms_probe.sh` and rotate its hardcoded Traccar token | M-4 |
+| 3 | Delete `sms_probe.sh` and rotate its hardcoded SMS API token | M-4 |
 | 4 | `git rm --cached email_log.txt sms_log.txt` | H-1 |
 | 5 | `ADD INDEX idx_osy_verification (verification_status)` on `osy_profiles` — cheap now, saves a headache later | (noted under M-2/H-4 context) |
 | 6 | Delete the two orphaned `opportunity-applications.php` variants at root and `patch_matching.php`, `patch_export_applications.php` | H-3, L-2 |

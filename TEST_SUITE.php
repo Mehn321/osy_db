@@ -34,16 +34,15 @@ $test_scenarios = [
             ],
             [
                 'id' => 'AUTH_002',
-                'description' => 'Provider Registration (Employer)',
+                'description' => 'Official Provider Access (PESO/TESDA)',
                 'steps' => [
-                    '1. Go to provider registration page',
-                    '2. Select "Employer" as provider type',
-                    '3. Fill employer details',
-                    '4. Upload business permit/proof',
-                    '5. Submit registration'
+                    '1. Open the provider login page',
+                    '2. Sign in with the designated PESO or TESDA account',
+                    '3. Verify the account is active and organization details are shown',
+                    '4. Confirm public provider registration is unavailable'
                 ],
-                'expected' => 'Employer account created with status=Pending, awaiting LYDO approval',
-                'verification' => 'Cannot create opportunities until approved'
+                'expected' => 'Only designated official provider accounts can sign in',
+                'verification' => 'Unregistered provider accounts are rejected'
             ],
             [
                 'id' => 'AUTH_003',
@@ -81,29 +80,27 @@ $test_scenarios = [
             ],
             [
                 'id' => 'LYDO_002',
-                'description' => 'Approve Provider Registration',
+                'description' => 'Manage Official Provider Accounts',
                 'steps' => [
                     '1. Login as LYDO',
-                    '2. Go to Provider Approvals',
-                    '3. Review pending employer registration',
-                    '4. Click "Approve"',
-                    '5. Provider receives notification'
+                    '2. Go to Official Providers',
+                    '3. Review PESO and TESDA account status',
+                    '4. Confirm no public approval buttons are available'
                 ],
-                'expected' => 'Provider status changed to Active, can now create opportunities',
-                'verification' => 'Notification sent to provider email'
+                'expected' => 'Official provider status is visible',
+                'verification' => 'Only LYDO can review official account administration'
             ],
             [
                 'id' => 'LYDO_003',
-                'description' => 'Decline Provider Registration',
+                'description' => 'Provider Account Boundary',
                 'steps' => [
-                    '1. Go to Provider Approvals',
-                    '2. Select pending provider',
-                    '3. Click "Decline"',
-                    '4. Enter decline remark',
-                    '5. Submit'
+                    '1. Attempt to access provider registration directly',
+                    '2. Attempt to sign in with a non-official provider account',
+                    '3. Attempt to create a scholarship as TESDA',
+                    '4. Attempt to create a job as TESDA'
                 ],
-                'expected' => 'Provider receives declined notification with remark',
-                'verification' => 'Provider account cannot create opportunities'
+                'expected' => 'Registration is closed and unauthorized provider actions are rejected',
+                'verification' => 'TESDA can create vocational training only; LYDO manages scholarships'
             ]
         ]
     ],

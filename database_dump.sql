@@ -596,6 +596,7 @@ CREATE TABLE `osy_profiles` (
   `govt_id_image` varchar(255) DEFAULT NULL,
   `reason_for_not_in_school` text DEFAULT NULL,
   `engagement_status` varchar(100) DEFAULT NULL,
+  `eligibility_status` varchar(40) NOT NULL DEFAULT 'Eligible',
   `status` enum('Active','In Training','Employed','Inactive') DEFAULT 'Active',
   `date_of_birth` date DEFAULT NULL,
   `image_path` varchar(255) DEFAULT NULL,
@@ -733,6 +734,7 @@ CREATE TABLE `users` (
   `status` enum('Active','Pending','Declined','Suspended','Action Required') DEFAULT 'Active',
   `barangay` varchar(100) DEFAULT NULL,
   `provider_type` enum('employer','training_provider') DEFAULT NULL,
+  `official_provider_key` varchar(20) DEFAULT NULL,
   `provider_document_path` text DEFAULT NULL,
   `temp_password_required` tinyint(1) DEFAULT 0,
   `approval_remark` text DEFAULT NULL,
@@ -915,6 +917,7 @@ ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `username` (`username`),
   ADD UNIQUE KEY `email` (`email`),
+  ADD UNIQUE KEY `uq_official_provider_key` (`official_provider_key`),
   ADD KEY `idx_user_role` (`role`);
 
 --

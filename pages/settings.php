@@ -24,12 +24,6 @@ foreach ($raw_settings as $s) {
 $automaticMatchingSyncEnabled = ($sys_settings['automatic_matching_sync'] ?? '0') === '1';
 $brevoEnvironmentApiKey = trim((string) (getenv('BREVO_API_KEY') ?: ($_ENV['BREVO_API_KEY'] ?? $_SERVER['BREVO_API_KEY'] ?? '')));
 $brevoEnvironmentSenderEmail = trim((string) (getenv('BREVO_SENDER_EMAIL') ?: ($_ENV['BREVO_SENDER_EMAIL'] ?? $_SERVER['BREVO_SENDER_EMAIL'] ?? '')));
-$traccarEnvironmentToken = trim((string) (
-    getenv('TRACCAR_SMS_TOKEN')
-    ?: ($_ENV['TRACCAR_SMS_TOKEN'] ?? $_SERVER['TRACCAR_SMS_TOKEN'] ?? '')
-    ?: getenv('SMS_API_TOKEN')
-    ?: ($_ENV['SMS_API_TOKEN'] ?? $_SERVER['SMS_API_TOKEN'] ?? '')
-));
 $brevoConfigured = (!empty($sys_settings['brevo_api_key']) || $brevoEnvironmentApiKey !== '')
    && (!empty($sys_settings['brevo_sender_email']) || $brevoEnvironmentSenderEmail !== '');
 
@@ -72,7 +66,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (isset($_POST['update_notifications'])) {
             $supportEmail = trim((string) ($_POST['contact_support_email'] ?? ''));
             $semaphoreApiKey = trim((string) ($_POST['semaphore_api_key'] ?? ''));
-            $traccarToken = trim((string) ($_POST['traccar_token'] ?? ''));
             $brevoApiKey = trim((string) ($_POST['brevo_api_key'] ?? ''));
             $brevoSenderEmail = trim((string) ($_POST['brevo_sender_email'] ?? ''));
             if (!filter_var($supportEmail, FILTER_VALIDATE_EMAIL)) {
@@ -127,21 +120,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         "s"
                     );
                     unset($sys_settings['semaphore_api_key']);
-                }
-                if ($traccarToken !== '') {
-                    $database->execute(
-                        "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
-                        ['traccar_token', $traccarToken],
-                        "ss"
-                    );
-                    $sys_settings['traccar_token'] = $traccarToken;
-                } elseif (isset($_POST['clear_traccar_token'])) {
-                    $database->execute(
-                        "DELETE FROM system_settings WHERE setting_key = ?",
-                        ['traccar_token'],
-                        "s"
-                    );
-                    unset($sys_settings['traccar_token']);
                 }
                 $database->execute(
                     "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
@@ -380,7 +358,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <div class="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
                                 <p class="text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2">
                                     <span class="material-symbols-outlined text-sm mt-0.5">info</span>
-                                    <span>Semaphore is attempted first. If it is unavailable or rejects/fails to queue the SMS, the configured Traccar token is used as a fallback. LYDO can save the Semaphore API key here or configure <code>SEMAPHORE_API_KEY</code> as an environment secret. A saved LYDO setting takes priority over the environment key. The saved key is never shown after saving. Semaphore uses its default registered sender name.</span>
+                                    <span>LYDO can save the Semaphore API key here or configure <code>SEMAPHORE_API_KEY</code> as an environment secret. A saved LYDO setting takes priority over the environment key. The saved key is never shown after saving. Semaphore uses its default registered sender name.</span>
                                 </p>
                             </div>
 
@@ -397,34 +375,6 @@ $scoringPct = $syncStats['total_possible'] > 0
                             </div>
                             <p class="text-sm font-semibold <?php echo !empty($sys_settings['semaphore_api_key']) || !empty(getenv('SEMAPHORE_API_KEY')) ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'; ?>">
                                 <?php echo !empty($sys_settings['semaphore_api_key']) || !empty(getenv('SEMAPHORE_API_KEY')) ? 'Semaphore API key is configured.' : 'Semaphore API key is not configured.'; ?>
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- Traccar SMS Fallback Section -->
-                    <div class="space-y-4">
-                        <div class="flex items-center gap-2 text-slate-700 dark:text-slate-300 mb-4">
-                            <span class="material-symbols-outlined text-xl">sms</span>
-                            <h4 class="font-bold uppercase tracking-widest text-xs">Traccar SMS Fallback</h4>
-                        </div>
-
-                        <div class="p-5 bg-slate-50 dark:bg-slate-700/30 rounded-xl border border-slate-200 dark:border-slate-700 space-y-4">
-                            <p class="text-xs text-slate-600 dark:text-slate-300">
-                                Traccar is used only if Semaphore is not configured or rejects/fails to queue the SMS. Save a Traccar Cloud SMS token here or set <code>TRACCAR_SMS_TOKEN</code> as an environment secret. The saved token is never shown after saving.
-                            </p>
-                            <div>
-                                <label for="traccar-token" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Traccar SMS Token</label>
-                                <input id="traccar-token" type="password" name="traccar_token" autocomplete="new-password" placeholder="<?php echo !empty($sys_settings['traccar_token']) ? 'Saved — enter a new token to replace it' : 'Enter Traccar SMS token'; ?>" class="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
-                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Leave blank to keep the current token. Only select clear if you want to remove the saved token.</p>
-                                <?php if (!empty($sys_settings['traccar_token'])): ?>
-                                    <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-                                        <input type="checkbox" name="clear_traccar_token" value="1" class="rounded border-slate-300">
-                                        Clear saved Traccar token
-                                    </label>
-                                <?php endif; ?>
-                            </div>
-                            <p class="text-sm font-semibold <?php echo !empty($sys_settings['traccar_token']) || $traccarEnvironmentToken !== '' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'; ?>">
-                                <?php echo !empty($sys_settings['traccar_token']) || $traccarEnvironmentToken !== '' ? 'Traccar SMS fallback is configured.' : 'Traccar SMS fallback is not configured.'; ?>
                             </p>
                         </div>
                     </div>

@@ -6,7 +6,7 @@ Give approved opportunity providers email, SMS, and in-system inbox delivery, us
 
 ## Current State
 
-- `Classes/EmailService.php` sends email through Brevo; `Classes/SmsService.php` tries Semaphore first and uses Traccar as a configured fallback.
+- `Classes/EmailService.php` sends email through Brevo; `Classes/SmsService.php` sends SMS through Semaphore when configured.
 - `api/send_notification.php` already handles the three channels but does not enforce a sender role before processing LYDO-style broad recipient groups.
 - `pages/notifications.php` is LYDO-only and offers all-active-user, youth/status-group, multi-role, and specific active-account targeting. Specific recipients are resolved by `users.id`; saved groups use account IDs and continue to load legacy OSY-profile groups.
 - Providers review applications in `pages/opportunity-applications.php`. Youth applications trigger an in-app notification to the opportunity's provider in `api/apply_to_opportunity.php`.

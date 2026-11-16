@@ -288,7 +288,7 @@ if (!empty($_SESSION['user_id'])) {
                         ['name' => 'Reports',            'icon' => 'assessment',         'path' => 'reports.php'],
                         ['name' => 'Activity Logs',      'icon' => 'history',            'path' => 'logs.php'],
                         ['name' => 'SK Chairmen',        'icon' => 'supervisor_account', 'path' => 'manage-sk-chairmen.php'],
-                        ['name' => 'Provider Approvals', 'icon' => 'how_to_reg',         'path' => 'provider-approvals.php'],
+                        ['name' => 'Official Providers', 'icon' => 'business',           'path' => 'provider-approvals.php'],
 
                         ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],

@@ -12,6 +12,14 @@ if (!in_array($_SESSION['role'] ?? '', ['lydo', 'employer', 'training_provider']
     echo json_encode(['success' => false, 'message' => 'You are not allowed to make candidate decisions.']);
     exit;
 }
+if ($_SESSION['role'] !== 'lydo') {
+    try {
+        (new User($database))->assertOfficialProvider((int) $_SESSION['user_id'], (string) $_SESSION['role']);
+    } catch (Throwable $e) {
+        echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        exit;
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['success' => false, 'message' => 'Invalid request method']);

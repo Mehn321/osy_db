@@ -11,6 +11,7 @@ if (!isset($database)) {
     throw new RuntimeException('Database initialization failed; migrations cannot run.');
 }
 
+$providerMigrationInTransaction = false;
 try {
     $conn = $database->getConnection();
 
@@ -25,7 +26,6 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     $defaultSettings = [
-        'traccar_token' => '',
         'brevo_api_key' => '',
         'brevo_sender_email' => ''
     ];
@@ -33,6 +33,7 @@ try {
         $conn->query("INSERT IGNORE INTO `system_settings` (`setting_key`, `setting_value`)
                       VALUES ('" . $database->escape($k) . "', '" . $database->escape($val) . "')");
     }
+    $conn->query("DELETE FROM `system_settings` WHERE `setting_key` = 'traccar_token'");
 
     $conn->query("CREATE TABLE IF NOT EXISTS `user_2fa_codes` (
         `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -121,6 +122,17 @@ try {
         $conn->query("ALTER TABLE `users` ADD COLUMN `provider_type` ENUM('employer','training_provider') DEFAULT NULL AFTER `barangay`");
     }
 
+    if (!in_array('official_provider_key', $existingUserCols)) {
+        $conn->query("ALTER TABLE `users` ADD COLUMN `official_provider_key` VARCHAR(20) DEFAULT NULL AFTER `provider_type`");
+    }
+
+    $officialProviderIndex = $database->fetchOne(
+        "SHOW INDEX FROM `users` WHERE Key_name = 'uq_official_provider_key'"
+    );
+    if (!$officialProviderIndex) {
+        $conn->query("ALTER TABLE `users` ADD UNIQUE KEY `uq_official_provider_key` (`official_provider_key`)");
+    }
+
     if (!in_array('provider_document_path', $existingUserCols)) {
         $conn->query("ALTER TABLE `users` ADD COLUMN `provider_document_path` TEXT DEFAULT NULL AFTER `provider_type`");
     } else {
@@ -180,6 +192,146 @@ try {
         PRIMARY KEY (`user_id`),
         KEY `idx_user_role_profiles_role` (`role`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    $providerMigrationInTransaction = true;
+    $database->beginTransaction();
+
+    $officialProviderAccounts = [
+        'peso' => [
+            'username' => 'PESO',
+            'email' => 'dummyseeker22+peso@gmail.com',
+            'fullname' => 'PESO',
+            'role' => 'employer',
+            'provider_type' => 'employer',
+            'organization_name' => 'Public Employment Service Office',
+        ],
+        'tesda' => [
+            'username' => 'TESDA',
+            'email' => 'dummyseeker22+tesda@gmail.com',
+            'fullname' => 'TESDA',
+            'role' => 'training_provider',
+            'provider_type' => 'training_provider',
+            'organization_name' => 'Technical Education and Skills Development Authority',
+        ],
+    ];
+    foreach ($officialProviderAccounts as $providerKey => $account) {
+        $existingOfficial = $database->fetchOne(
+            'SELECT id, role FROM users WHERE official_provider_key = ? LIMIT 1',
+            [$providerKey],
+            's'
+        );
+        if ($existingOfficial && $existingOfficial['role'] !== $account['role']) {
+            throw new RuntimeException('The official provider key "' . $providerKey . '" is assigned to the wrong role.');
+        }
+        if (!$existingOfficial) {
+            $existingByIdentity = $database->fetchOne(
+                'SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1',
+                [$account['username'], $account['email']],
+                'ss'
+            );
+            if ($existingByIdentity) {
+                throw new RuntimeException('The configured official provider username or email already belongs to another account.');
+            }
+            $initialPassword = strtoupper($providerKey) . '-' . strtoupper(bin2hex(random_bytes(6))) . '!';
+            $database->execute(
+                "INSERT INTO users
+                    (username, email, password, fullname, role, is_active, status, provider_type, official_provider_key, temp_password_required, created_at)
+                 VALUES (?, ?, ?, ?, ?, 1, 'Active', ?, ?, 1, NOW())",
+                [
+                    $account['username'],
+                    $account['email'],
+                    password_hash($initialPassword, PASSWORD_BCRYPT),
+                    $account['fullname'],
+                    $account['role'],
+                    $account['provider_type'],
+                    $providerKey,
+                ],
+                'sssssss'
+            );
+            $existingOfficial = ['id' => $database->lastInsertId(), 'role' => $account['role']];
+            echo strtoupper($providerKey) . " account created. Initial password: " . $initialPassword . PHP_EOL;
+        } else {
+            $database->execute(
+                "UPDATE users SET username = ?, email = ?, fullname = ?, status = 'Active', is_active = 1, provider_type = ? WHERE id = ?",
+                [
+                    $account['username'],
+                    $account['email'],
+                    $account['fullname'],
+                    $account['provider_type'],
+                    (int) $existingOfficial['id'],
+                ],
+                'ssssi'
+            );
+        }
+        $officialProviderAccounts[$providerKey]['id'] = (int) $existingOfficial['id'];
+        $database->execute(
+            "INSERT INTO user_role_profiles (user_id, role, organization_name, organization_address)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE role = VALUES(role), organization_name = VALUES(organization_name)",
+            [
+                (int) $existingOfficial['id'],
+                $account['role'],
+                $account['organization_name'],
+                'Panaon',
+            ],
+            'isss'
+        );
+    }
+
+    $providerTransferTables = [
+        'opportunities' => ['provider_id', 'created_by'],
+        'notifications' => ['created_by', 'recipient_id'],
+        'notification_templates' => ['created_by'],
+        'notification_groups' => ['created_by'],
+        'audit_logs' => ['actor_id'],
+        'user_login_events' => ['user_id'],
+        'user_2fa_codes' => ['user_id'],
+    ];
+    $existingTables = [];
+    foreach ($database->fetchAll('SHOW TABLES') as $tableRow) {
+        $tableName = (string) reset($tableRow);
+        $existingTables[] = strtolower($tableName);
+    }
+    foreach ($officialProviderAccounts as $providerKey => $account) {
+        $replacementId = (int) $account['id'];
+        $oldProviders = $database->fetchAll(
+            "SELECT id FROM users WHERE role = ? AND (official_provider_key IS NULL OR official_provider_key <> ?)",
+            [$account['role'], $providerKey],
+            'ss'
+        );
+        foreach ($oldProviders as $oldProvider) {
+            $oldId = (int) $oldProvider['id'];
+            foreach ($providerTransferTables as $table => $columns) {
+                if (!in_array(strtolower($table), $existingTables, true)) {
+                    continue;
+                }
+                foreach ($columns as $column) {
+                    if ($table === 'opportunities' && $column === 'created_by') {
+                        $database->execute("UPDATE opportunities SET created_by = ? WHERE created_by = ?", [$replacementId, $oldId], 'ii');
+                    } elseif ($table === 'notifications' && $column === 'recipient_id') {
+                        $database->execute("UPDATE notifications SET recipient_id = ? WHERE recipient_type = 'Specific' AND recipient_id = ?", [$replacementId, $oldId], 'ii');
+                    } else {
+                        $database->execute("UPDATE {$table} SET {$column} = ? WHERE {$column} = ?", [$replacementId, $oldId], 'ii');
+                    }
+                }
+            }
+            if (in_array('user_role_profiles', $existingTables, true)) {
+                $database->execute('DELETE FROM user_role_profiles WHERE user_id = ?', [$oldId], 'i');
+            }
+            if (in_array('notification_reads', $existingTables, true)) {
+                $database->execute('DELETE FROM notification_reads WHERE user_id = ?', [$oldId], 'i');
+            }
+            if (in_array('push_notification_deliveries', $existingTables, true)) {
+                $database->execute('DELETE FROM push_notification_deliveries WHERE user_id = ?', [$oldId], 'i');
+            }
+            if (in_array('push_subscriptions', $existingTables, true)) {
+                $database->execute('DELETE FROM push_subscriptions WHERE user_id = ?', [$oldId], 'i');
+            }
+            $database->execute('DELETE FROM users WHERE id = ?', [$oldId], 'i');
+        }
+    }
+    $database->commit();
+    $providerMigrationInTransaction = false;
 
     if (!in_array('updated_at', $existingUserCols)) {
         $conn->query("ALTER TABLE `users` ADD COLUMN `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER `created_at`");
@@ -607,7 +759,22 @@ try {
     if (in_array('address', $profileColumns, true)) {
         $conn->query("UPDATE `osy_profiles` SET `purok` = `address` WHERE (`purok` IS NULL OR `purok` = '') AND `address` IS NOT NULL AND `address` != ''");
     }
+    if (!in_array('eligibility_status', $profileColumns, true)) {
+        $conn->query("ALTER TABLE `osy_profiles` ADD COLUMN `eligibility_status` varchar(40) NOT NULL DEFAULT 'Eligible' AFTER `engagement_status`");
+    }
+    $conn->query(
+        "UPDATE `osy_profiles`
+         SET `eligibility_status` = CASE
+             WHEN `date_of_birth` IS NOT NULL AND `date_of_birth` <= DATE_SUB(CURDATE(), INTERVAL 31 YEAR)
+                 THEN 'Youth Eligibility Ended'
+             ELSE 'Eligible'
+         END
+         WHERE `date_of_birth` IS NOT NULL"
+    );
 } catch (Exception $e) {
-    // Silent – migrations must never interrupt page loads
+    if ($providerMigrationInTransaction) {
+        $database->rollback();
+        throw $e;
+    }
     error_log('OSY Migration Error: ' . $e->getMessage());
 }

@@ -16,7 +16,7 @@ The system brings together:
 - Job openings, vocational training programs, and scholarships.
 - Skills- and eligibility-based comparisons between youth profiles and opportunities.
 - Opportunity applications and follow-up status tracking.
-- Provider accounts and opportunity management.
+- Official PESO job and TESDA training accounts and opportunity management.
 - Notifications, messaging, and administrative communication.
 - Dashboards, filtered reports, and data exports.
 - Account administration, verification, audit, and system settings.
@@ -54,7 +54,9 @@ The SQL dump also contains an `admin` role value, while the current user class n
 
 ### Provider approval and scope
 
-Provider accounts have account states such as pending, active, declined, suspended, or action required. Provider registration can include organization details and supporting documents. Approval is an administrative decision, not an automatic result of registration. Opportunity write paths check account status and provider ownership. Employers are limited to job openings; training providers cannot manage job openings; LYDO can manage listing types.
+Provider access is limited to the two designated official accounts, `PESO` and `TESDA`; public provider registration is closed. PESO manages job openings, TESDA manages vocational training, and LYDO manages scholarships and municipal listings. Opportunity write paths check account status, official-provider identity, and ownership. The accounts are provisioned by `migrate.php` with generated temporary passwords stored as hashes in `users`; their Gmail aliases are `dummyseeker22+peso@gmail.com` and `dummyseeker22+tesda@gmail.com`, which both deliver to the same inbox. Provider registration paths reject all new provider accounts. The provider login remains available at `pages/provider-login.php` but is not linked from the youth landing page. When provisioning runs, legacy provider-owned records are reassigned to the corresponding official account before obsolete provider users are removed.
+
+Youth profiles now receive an automatic `Youth Eligibility Ended` status when the date of birth indicates that the person has reached age 31. Profiles with that status cannot submit new applications and are excluded from newly generated matches; their historical records remain available for reporting.
 
 SK accounts can be managed by municipal staff and associated with a barangay. Barangay scoping matters: do not claim an SK Chairman can view or change youth records across all barangays.
 
@@ -350,7 +352,7 @@ Match-score synchronization uses a durable database queue. Saving a youth profil
 
 - **In-app notifications:** Stored and displayed in the portal, with read tracking.
 - **Email:** Used by verification and communication workflows when configured.
-- **SMS:** Used by contact verification and optional message/notification delivery when configured. Semaphore is attempted first; if it is not configured or fails to queue the message, SMS can fall back to Traccar when a Traccar SMS token is configured.
+- **SMS:** Used by contact verification and optional message/notification delivery through Semaphore when configured.
 - **Web push:** The portal includes endpoints for subscribing, removing subscriptions, retrieving push configuration, and dispatching unread notifications. Delivery depends on valid keys, browser permission, and deployment setup.
 - **Gemini:** Used for semantic comparisons and match explanations when an API key and network access are available.
 - **Spreadsheet export:** Generates youth profiling data using a Panaon workbook template.

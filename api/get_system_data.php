@@ -5,7 +5,7 @@
  *   - manage-sk-chairmen.php (LYDO)
  *   - provider-approvals.php (LYDO)
  *   - verify-youth.php (SK Chairman)
- *   - provider-registration.php (Provider signup — reference data only)
+ *   - provider-approvals.php (LYDO — official PESO/TESDA account status)
  */
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/Cache.php';
@@ -59,12 +59,13 @@ try {
         $data = $cache->remember($cacheKey, function () use ($database, $status) {
             $providers = $database->fetchAll(
                 "SELECT u.id, u.username, u.fullname, u.email, u.phone, u.role, u.status,
-                        u.barangay, u.provider_type, u.provider_document_path, u.created_at,
+                        u.barangay, u.provider_type, u.official_provider_key, u.provider_document_path, u.created_at,
                         rp.organization_name, rp.industry, rp.organization_address, rp.website,
                         rp.hiring_focus, rp.accreditation, rp.training_specializations
                  FROM users u
                  LEFT JOIN user_role_profiles rp ON rp.user_id = u.id AND rp.role = u.role
                  WHERE u.role IN ('employer','training_provider')
+                   AND u.official_provider_key IN ('peso', 'tesda')
                    AND (? = '' OR u.status = ?)
                  ORDER BY u.created_at DESC",
                 [$status, $status],

@@ -1,5 +1,5 @@
 <?php
-$pageTitle = 'Provider Approvals';
+$pageTitle = 'Official Provider Accounts';
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/User.php';
 require_once __DIR__ . '/../Classes/AuditLog.php';
@@ -16,40 +16,8 @@ $message = '';
 $messageType = 'success';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['provider_action'])) {
-    if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
-        $message = 'Duplicate or invalid form submission detected.';
-        $messageType = 'error';
-    } else {
-        $providerId = intval($_POST['provider_id']);
-        $action = $_POST['provider_action'] === 'approve' ? 'Active' : 'Declined';
-        $remark = trim($_POST['remark'] ?? '');
-
-        $result = $userModel->approveProvider($providerId, $action, $remark);
-        if ($result['success']) {
-            $message = 'Provider account has been ' . ($action === 'Active' ? 'approved' : 'declined') . '.';
-            $messageType = 'success';
-
-            $auditLog->logAction(
-                $_SESSION['user_id'],
-                $_SESSION['role'],
-                $action === 'Active' ? 'Approved provider account' : 'Declined provider account',
-                'User',
-                $providerId,
-                json_encode(['status' => $action, 'remark' => $remark])
-            );
-
-            $notification->create([
-                'title' => 'Provider Account ' . ($action === 'Active' ? 'Approved' : 'Declined'),
-                'message' => 'Your provider registration has been ' . strtolower($action) . ($remark ? ': ' . $remark : ''),
-                'type' => 'System',
-                'recipient_type' => 'Specific',
-                'recipient_id' => $providerId
-            ]);
-        } else {
-            $message = $result['message'];
-            $messageType = 'error';
-        }
-    }
+    $message = 'Provider self-registration and approval are closed. Manage the official PESO and TESDA accounts through LYDO administration.';
+    $messageType = 'error';
 }
 ?>
 
@@ -59,10 +27,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['provider_action'])) {
     <nav class="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
         <span>Administration</span>
         <span class="material-symbols-outlined text-[14px]">chevron_right</span>
-        <span class="font-bold text-blue-900">Provider Approvals</span>
+        <span class="font-bold text-blue-900">Official Providers</span>
     </nav>
-    <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Provider Account Approval</h1>
-    <p class="mt-2 max-w-2xl text-slate-600 dark:text-slate-400">Review employer and training provider signup details and legitimacy documents before approving their accounts.</p>
+    <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Official Provider Accounts</h1>
+    <p class="mt-2 max-w-2xl text-slate-600 dark:text-slate-400">PESO and TESDA are the designated provider accounts. Public provider registration and approval workflows are closed.</p>
 </div>
 
 <?php if ($message): ?>
@@ -145,21 +113,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['provider_action'])) {
                         <div class="flex flex-col items-start gap-2">${proofHtml}</div>
                     </section>
                 </div>
-                <form method="POST" class="mt-6 space-y-3 border-t border-slate-200 pt-5 dark:border-slate-700">
-                    <input type="hidden" name="provider_id" value="${Number(provider.id)}">
-                    <input type="hidden" name="csrf_token" value="${escapeHtml(csrf)}">
-                    <input type="hidden" name="form_nonce" value="${escapeHtml(nonce)}">
-                    <label class="sr-only" for="provider-remark-${Number(provider.id)}">Optional review remark</label>
-                    <textarea id="provider-remark-${Number(provider.id)}" name="remark" rows="2" placeholder="Optional review remark" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"></textarea>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="submit" name="provider_action" value="approve" class="rounded-2xl bg-green-700 px-5 py-2 text-sm font-semibold text-white hover:bg-green-600">Approve</button>
-                        <button type="submit" name="provider_action" value="decline" class="rounded-2xl bg-red-700 px-5 py-2 text-sm font-semibold text-white hover:bg-red-600">Decline</button>
-                    </div>
-                </form>
+                <p class="mt-6 border-t border-slate-200 pt-5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                    Official account key: ${escapeHtml(provider.official_provider_key || 'not configured')}
+                </p>
             </article>`;
     }
 
-    fetch('../api/get_system_data.php?view=provider_approvals&status=Pending')
+    fetch('../api/get_system_data.php?view=provider_approvals&status=')
         .then(response => {
             if (!response.ok) throw new Error('Unable to load provider registrations.');
             return response.json();

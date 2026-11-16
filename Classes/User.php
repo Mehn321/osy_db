@@ -19,6 +19,35 @@ class User
     /** All provider roles that must go through approval before they can log in */
     public const PROVIDER_ROLES = [self::ROLE_EMPLOYER, self::ROLE_TRAINING_PROVIDER];
 
+    public function isOfficialProvider(array $user): bool
+    {
+        $providerKey = strtolower(trim((string) ($user['official_provider_key'] ?? '')));
+        $expectedKey = match ($user['role'] ?? '') {
+            self::ROLE_EMPLOYER => 'peso',
+            self::ROLE_TRAINING_PROVIDER => 'tesda',
+            default => '',
+        };
+        return $expectedKey !== '' && $providerKey === $expectedKey;
+    }
+
+    public function assertOfficialProvider(int $userId, string $role): void
+    {
+        $provider = $this->db->fetchOne(
+            'SELECT role, official_provider_key, status, is_active FROM users WHERE id = ? LIMIT 1',
+            [$userId],
+            'i'
+        );
+        if (
+            !$provider
+            || $provider['role'] !== $role
+            || !$this->isOfficialProvider($provider)
+            || (int) ($provider['is_active'] ?? 0) !== 1
+            || ($provider['status'] ?? '') !== 'Active'
+        ) {
+            throw new Exception('Only the official PESO or TESDA account may perform this action.');
+        }
+    }
+
     private const PASSWORD_MIN_LENGTH = 12;
     private const OTP_EXPIRY_SECONDS = 600;
     private const OTP_RESEND_COOLDOWN_SECONDS = 60;
@@ -193,6 +222,9 @@ class User
     public function register(string $username, string $email, string $password, string $fullname, string $role = 'youth')
     {
         try {
+            if (in_array($role, self::PROVIDER_ROLES, true)) {
+                throw new Exception('Provider accounts are created only by the system migration.');
+            }
             $passwordValidation = $this->validateStrongPassword($password, [
                 'username' => $username,
                 'email' => $email,
@@ -442,7 +474,7 @@ class User
             }
 
             $user = $this->db->fetchOne(
-                "SELECT id, username, email, password, fullname, role, is_active, status, barangay, temp_password_required FROM users WHERE username = ? LIMIT 1",
+                "SELECT id, username, email, password, fullname, role, is_active, status, barangay, official_provider_key, temp_password_required FROM users WHERE username = ? LIMIT 1",
                 [$username],
                 "s"
             );
@@ -495,8 +527,11 @@ class User
                 }
             }
 
-            if (in_array($role, ['employer', 'training_provider']) && $status !== 'Active') {
+            if (in_array($role, self::PROVIDER_ROLES, true) && $status !== 'Active') {
                 throw new Exception("Your account is pending approval or not yet active.");
+            }
+            if (in_array($role, self::PROVIDER_ROLES, true) && !$this->isOfficialProvider($user)) {
+                throw new Exception('Provider self-registration is no longer available. Please contact LYDO for the official PESO or TESDA account.');
             }
 
             if (in_array($role, ['sk_chairman', 'lydo']) && $status === 'Suspended') {
@@ -1022,8 +1057,6 @@ class User
                 self::ROLE_LYDO,
                 self::ROLE_SK_CHAIRMAN,
                 self::ROLE_YOUTH,
-                self::ROLE_EMPLOYER,
-                self::ROLE_TRAINING_PROVIDER,
             ];
             if (!in_array($role, $validRoles, true)) {
                 throw new Exception('Invalid role specified');
@@ -1043,9 +1076,9 @@ class User
 
             // Providers start inactive (is_active = 0) and in Pending status.
             // They can only log in after LYDO approves them (sets is_active = 1, status = 'Active').
-            $isProvider = in_array($role, self::PROVIDER_ROLES, true);
-            $isActive   = $isProvider ? 0 : 1;
-            $status     = $isProvider ? 'Pending' : ($data['status'] ?? 'Active');
+            $isProvider = false;
+            $isActive   = 1;
+            $status     = $data['status'] ?? 'Active';
 
             // Wrap the insert + password-history in a transaction so a failure
             // in either step does not leave the DB in a partial state.
@@ -1053,7 +1086,7 @@ class User
             try {
                 $query = "INSERT INTO users
                     (username, email, phone, password, fullname, role, is_active, status,
-                     barangay, provider_type, provider_document_path,
+                     barangay, provider_type, official_provider_key, provider_document_path,
                      temp_password_required, approval_remark, created_by, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
                 $this->db->execute($query, [
@@ -1067,11 +1100,12 @@ class User
                     $status,
                     $data['barangay'] ?? null,
                     $data['provider_type'] ?? null,
+                    $data['official_provider_key'] ?? null,
                     $data['provider_document_path'] ?? null,
                     $data['temp_password_required'] ?? (($role === self::ROLE_YOUTH || $isProvider) ? 0 : 1),
                     $data['approval_remark'] ?? null,
                     $data['created_by'] ?? null,
-                ], 'ssssssissssiis');
+                ], 'ssssssisssssisi');
 
                 $createdId = $this->db->lastInsertId();
                 $this->rememberPassword((int) $createdId, $hashedPassword);

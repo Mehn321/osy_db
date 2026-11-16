@@ -13,6 +13,14 @@ class TrainingOpportunityStatusTestDatabase extends Database
 
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
+        if (str_contains($query, 'FROM users')) {
+            return [
+                'role' => $_SESSION['role'] ?? '',
+                'official_provider_key' => ($_SESSION['role'] ?? '') === 'employer' ? 'peso' : 'tesda',
+                'status' => 'Active',
+                'is_active' => 1,
+            ];
+        }
         return $this->opportunity ?: null;
     }
 
@@ -34,6 +42,7 @@ $database = new TrainingOpportunityStatusTestDatabase();
 $opportunity = new Opportunity($database);
 $_SESSION['role'] = 'training_provider';
 $_SESSION['user_id'] = 8;
+$_SESSION['status'] = 'Active';
 $database->opportunity = [
     'id' => 30,
     'type' => 'Vocational Training',

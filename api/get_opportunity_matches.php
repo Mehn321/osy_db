@@ -15,6 +15,14 @@ if (!in_array($role, ['lydo', 'employer', 'training_provider'], true)) {
     echo json_encode(['success' => false, 'message' => 'Access denied']);
     exit;
 }
+if ($role !== 'lydo') {
+    try {
+        (new User($database))->assertOfficialProvider((int) $_SESSION['user_id'], $role);
+    } catch (Throwable $e) {
+        echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        exit;
+    }
+}
 
 $opportunity_id = isset($_GET['opportunity_id']) ? intval($_GET['opportunity_id']) : 0;
 

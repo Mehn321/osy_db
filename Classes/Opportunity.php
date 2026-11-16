@@ -6,6 +6,9 @@
  * Handles job opportunities, training programs, and scholarships
  */
 
+require_once __DIR__ . '/User.php';
+require_once __DIR__ . '/MatchingSyncQueue.php';
+
 class Opportunity
 {
     private Database $db;
@@ -27,6 +30,9 @@ class Opportunity
             }
             if (($_SESSION['status'] ?? null) !== 'Active') {
                 throw new Exception("Your account must be approved to create opportunities");
+            }
+            if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)) {
+                (new User($this->db))->assertOfficialProvider((int) $_SESSION['user_id'], (string) $_SESSION['role']);
             }
             $this->assertRoleCanManageOpportunityType($data['type'] ?? '');
             $query = "INSERT INTO {$this->table} 
@@ -129,8 +135,14 @@ class Opportunity
             if (!isset($_SESSION['role'])) {
                 throw new Exception("Authentication required");
             }
+            if (($_SESSION['status'] ?? null) !== 'Active') {
+                throw new Exception("Your account must be approved to update opportunities");
+            }
             if ($_SESSION['role'] !== 'lydo' && $opportunity['provider_id'] != $_SESSION['user_id']) {
                 throw new Exception("You can only update your own opportunities");
+            }
+            if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)) {
+                (new User($this->db))->assertOfficialProvider((int) $_SESSION['user_id'], (string) $_SESSION['role']);
             }
             $opportunityType = $data['type'] ?? $opportunity['type'];
             $this->assertRoleCanManageOpportunityType($opportunityType);
@@ -184,6 +196,9 @@ class Opportunity
             }
             if ($_SESSION['role'] !== 'lydo' && $opportunity['provider_id'] != $_SESSION['user_id']) {
                 throw new Exception("You can only delete your own opportunities");
+            }
+            if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)) {
+                (new User($this->db))->assertOfficialProvider((int) $_SESSION['user_id'], (string) $_SESSION['role']);
             }
             $query = "DELETE FROM {$this->table} WHERE id = ?";
             $this->db->execute($query, [$id], "i");
@@ -258,8 +273,8 @@ class Opportunity
             return;
         }
         if ($role === 'training_provider') {
-            if ($type === 'Job Opening') {
-                throw new Exception('Your account type is not permitted to manage this opportunity type.');
+            if ($type !== 'Vocational Training') {
+                throw new Exception('TESDA may manage vocational training programs only. Scholarships are managed by LYDO.');
             }
             return;
         }

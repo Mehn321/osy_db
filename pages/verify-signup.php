@@ -9,7 +9,7 @@ if (empty($pending['user_id'])) {
 }
 $account = $database->fetchOne("SELECT role FROM users WHERE id = ?", [(int) $pending['user_id']], 'i');
 $isProvider = in_array($account['role'] ?? '', User::PROVIDER_ROLES, true);
-$backToSignup = $isProvider ? 'provider-registration.php' : 'youth-signup.php';
+$backToSignup = 'youth-signup.php';
 
 $error = '';
 $success = '';

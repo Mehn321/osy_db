@@ -1,14 +1,12 @@
  <?php
 
 /**
- * Sends SMS through Semaphore, with Traccar Cloud as a fallback.
+ * Sends SMS through Semaphore.
  */
 class SmsService
 {
     private string $semaphoreApiKey = '';
     private string $semaphoreSenderName = '';
-    private string $traccarToken = '';
-
     public function __construct(?Database $database = null)
     {
         if ($database) {
@@ -17,24 +15,12 @@ class SmsService
             );
             $this->semaphoreApiKey = trim((string) ($setting['setting_value'] ?? ''));
 
-            $traccarSetting = $database->fetchOne(
-                "SELECT setting_value FROM system_settings WHERE setting_key = 'traccar_token' LIMIT 1"
-            );
-            $this->traccarToken = trim((string) ($traccarSetting['setting_value'] ?? ''));
         }
         if ($this->semaphoreApiKey === '') {
             $this->semaphoreApiKey = trim((string) (getenv('SEMAPHORE_API_KEY') ?: ($_ENV['SEMAPHORE_API_KEY'] ?? $_SERVER['SEMAPHORE_API_KEY'] ?? '')));
         }
         if ($this->semaphoreSenderName === '') {
             $this->semaphoreSenderName = trim((string) (getenv('SEMAPHORE_SENDER_NAME') ?: ($_ENV['SEMAPHORE_SENDER_NAME'] ?? $_SERVER['SEMAPHORE_SENDER_NAME'] ?? '')));
-        }
-        if ($this->traccarToken === '') {
-            $this->traccarToken = trim((string) (
-                getenv('TRACCAR_SMS_TOKEN')
-                ?: ($_ENV['TRACCAR_SMS_TOKEN'] ?? $_SERVER['TRACCAR_SMS_TOKEN'] ?? '')
-                ?: getenv('SMS_API_TOKEN')
-                ?: ($_ENV['SMS_API_TOKEN'] ?? $_SERVER['SMS_API_TOKEN'] ?? '')
-            ));
         }
     }
 
@@ -77,22 +63,7 @@ class SmsService
             ];
         }
 
-        if ($this->traccarToken === '') {
-            return $semaphoreResult;
-        }
-
-        $traccarResult = $this->sendTraccarRequest($cleanPhone, $formattedMessage);
-        if ($traccarResult['success']) {
-            return [
-                'success' => true,
-                'message' => 'SMS accepted by Traccar fallback for delivery.',
-            ];
-        }
-
-        return [
-            'success' => false,
-            'message' => $semaphoreResult['message'] . ' Traccar fallback also failed: ' . $traccarResult['message'],
-        ];
+        return $semaphoreResult;
     }
 
     private function formatMessage(string $title, string $message): string
@@ -144,50 +115,6 @@ class SmsService
         } elseif ($httpCode >= 500) {
             $failure .= ' Check the API key, registered sender name, and Semaphore account status, then try again.';
         }
-        if ($curlError !== '') {
-            $failure .= ' ' . $curlError;
-        }
-        return ['success' => false, 'message' => $failure];
-    }
-
-    /**
-     * @return array{success: bool, message: string}
-     */
-    protected function sendTraccarRequest(string $number, string $message): array
-    {
-        if (!function_exists('curl_init')) {
-            return ['success' => false, 'message' => 'SMS delivery is unavailable because the cURL extension is not enabled.'];
-        }
-
-        $ch = curl_init('https://www.traccar.org/sms/');
-        if ($ch === false) {
-            return ['success' => false, 'message' => 'Unable to initialize the Traccar SMS request.'];
-        }
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 8);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
-            'to' => $number,
-            'message' => $message,
-        ]));
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'Content-Type: application/json',
-            'Authorization: ' . $this->traccarToken,
-        ]);
-
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError = curl_error($ch);
-        curl_close($ch);
-
-        if ($response !== false && ($httpCode === 200 || $httpCode === 202)) {
-            return ['success' => true, 'message' => ''];
-        }
-
-        $failure = $httpCode > 0
-            ? 'Traccar SMS request failed with HTTP ' . $httpCode . '.'
-            : 'Could not connect to Traccar to send the SMS.';
         if ($curlError !== '') {
             $failure .= ' ' . $curlError;
         }

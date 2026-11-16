@@ -426,56 +426,124 @@ $filters = [
         }
     }
 
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        }[character]));
+    }
+
+    function opportunityValue(value, fallback = 'Not specified') {
+        return value === null || value === undefined || String(value).trim() === ''
+            ? fallback
+            : escapeHtml(value);
+    }
+
+    function formatOpportunityDate(value) {
+        return value
+            ? new Date(value + 'T00:00:00').toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})
+            : 'No deadline';
+    }
+
     function viewOpportunityDetail(id) {
         const opp = opportunitiesData[id];
         if (opp) {
+            const isJob = opp.type === 'Job Opening';
+            const requirementRows = [
+                ['Age range', opp.age_min || opp.age_max
+                    ? `${opp.age_min || 'No minimum'} - ${opp.age_max || 'No maximum'} years`
+                    : null],
+                ['Education', opp.education_level],
+                ['Course / field', opp.course],
+                ['Experience', opp.experience_req || (opp.experience_years ? `${opp.experience_years} year(s)` : null)],
+                ['Employment type', opp.employment_type],
+                ['Work schedule', opp.work_schedule],
+                ['Duration', opp.duration],
+                ['Modality', opp.modality]
+            ].filter(([, value]) => value);
+            const skills = (opp.required_skills || []).map(skill =>
+                `<li class="flex items-start gap-2"><span class="material-symbols-outlined text-sm text-blue-600 mt-0.5">check_circle</span><span>${opportunityValue(skill.skill)} <span class="text-xs text-slate-500">(${opportunityValue(skill.importance_level)})</span></span></li>`
+            ).join('');
+            const matchSummary = isJob && opp.match_score !== null && opp.match_score !== undefined
+                ? `<div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-800">
+                    <p class="text-xs font-semibold text-blue-700 dark:text-blue-300 uppercase mb-1">Profile match</p>
+                    <p class="text-2xl font-extrabold text-blue-900 dark:text-blue-100">${escapeHtml(opp.match_score)}%</p>
+                    <p class="text-sm text-blue-800 dark:text-blue-200 mt-1">Review the requirements below before applying.</p>
+                </div>`
+                : '';
             let html = `
                 <div>
-                    <h4 class="text-xl font-bold text-slate-900 dark:text-white leading-tight">${opp.title}</h4>
-                    <span class="inline-block mt-2 px-3 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 rounded-full text-xs font-bold">${opp.type}</span>
+                    <h4 class="text-xl font-bold text-slate-900 dark:text-white leading-tight">${opportunityValue(opp.title)}</h4>
+                    <span class="inline-block mt-2 px-3 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 rounded-full text-xs font-bold">${opportunityValue(opp.type)}</span>
                 </div>
                 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-3 border-t border-slate-100 dark:border-slate-700/50">
                     <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">location_on</span> Location</p>
-                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1 break-words">${opp.location}</p>
+                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1 break-words">${opportunityValue(opp.location)}</p>
                     </div>
                     <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">check_circle</span> Status</p>
-                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1">${opp.status}</p>
+                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1">${opportunityValue(opp.status)}</p>
                     </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div><p class="text-xs font-semibold text-slate-500 uppercase">Provider</p><p class="text-sm text-slate-800 dark:text-slate-200 mt-1">${opportunityValue(opp.provider_name || opp.training_provider)}</p></div>
+                    <div><p class="text-xs font-semibold text-slate-500 uppercase">Available slots</p><p class="text-sm text-slate-800 dark:text-slate-200 mt-1">${escapeHtml(opp.slots_remaining ?? opp.total_slots ?? 0)} of ${escapeHtml(opp.total_slots ?? 0)}</p></div>
                 </div>
             `;
             if (opp.description) {
                 html += `
                     <div class="bg-slate-50 dark:bg-slate-900/30 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Description</p>
-                        <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap">${opp.description}</p>
+                        <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap">${opportunityValue(opp.description)}</p>
                     </div>
                 `;
             }
-            if (opp.compensation || opp.benefits || opp.certification) {
+            if (opp.compensation || opp.benefits || opp.certification || opp.duration || opp.modality) {
                 html += `<div class="space-y-3">`;
-                if (opp.compensation) html +=
-                    `<div><p class="text-xs font-semibold text-slate-500 uppercase">Compensation</p><p class="text-sm font-medium text-slate-900 dark:text-white break-words">${opp.compensation}</p></div>`;
-                if (opp.benefits) html +=
-                    `<div><p class="text-xs font-semibold text-slate-500 uppercase">Benefits</p><p class="text-sm text-slate-700 dark:text-slate-300 break-words whitespace-pre-wrap">${opp.benefits}</p></div>`;
-                if (opp.certification) html +=
-                    `<div><p class="text-xs font-semibold text-slate-500 uppercase">Certification Required</p><p class="text-sm text-slate-700 dark:text-slate-300 break-words">${opp.certification}</p></div>`;
+                if (opp.compensation) html += `<div><p class="text-xs font-semibold text-slate-500 uppercase">${isJob ? 'Compensation' : 'Allowance / benefit'}</p><p class="text-sm font-medium text-slate-900 dark:text-white break-words">${opportunityValue(opp.compensation)}</p></div>`;
+                if (opp.benefits) html += `<div><p class="text-xs font-semibold text-slate-500 uppercase">Benefits</p><p class="text-sm text-slate-700 dark:text-slate-300 break-words whitespace-pre-wrap">${opportunityValue(opp.benefits)}</p></div>`;
+                if (opp.certification) html += `<div><p class="text-xs font-semibold text-slate-500 uppercase">Certification</p><p class="text-sm text-slate-700 dark:text-slate-300 break-words">${opportunityValue(opp.certification)}</p></div>`;
+                if (opp.duration) html += `<div><p class="text-xs font-semibold text-slate-500 uppercase">Duration</p><p class="text-sm text-slate-700 dark:text-slate-300 break-words">${opportunityValue(opp.duration)}</p></div>`;
+                if (opp.modality) html += `<div><p class="text-xs font-semibold text-slate-500 uppercase">Modality</p><p class="text-sm text-slate-700 dark:text-slate-300 break-words">${opportunityValue(opp.modality)}</p></div>`;
                 html += `</div>`;
             }
+            if (requirementRows.length) {
+                html += `<div><p class="text-xs font-semibold text-slate-500 uppercase mb-2">Eligibility and requirements</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">`;
+                requirementRows.forEach(([label, value]) => {
+                    html += `<div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-lg"><p class="text-xs text-slate-500">${escapeHtml(label)}</p><p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1">${opportunityValue(value)}</p></div>`;
+                });
+                html += `</div></div>`;
+            }
+            if (skills) {
+                html += `<div><p class="text-xs font-semibold text-slate-500 uppercase mb-2">Required skills</p><ul class="space-y-2 text-sm text-slate-700 dark:text-slate-300">${skills}</ul></div>`;
+            }
+            html += matchSummary;
             html += `
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-4 border-t border-slate-100 dark:border-slate-700/50">
                     <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase">Total Slots</p>
-                        <p class="text-sm font-bold text-slate-900 dark:text-white mt-1">${opp.total_slots} available</p>
+                        <p class="text-sm font-bold text-slate-900 dark:text-white mt-1">${escapeHtml(opp.slots_remaining ?? opp.total_slots ?? 0)} available</p>
                     </div>
                     <div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
                         <p class="text-xs font-semibold text-slate-500 uppercase">Deadline</p>
-                        <p class="text-sm font-bold text-red-600 dark:text-red-400 mt-1">${opp.deadline ? new Date(opp.deadline).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}) : 'No deadline'}</p>
+                        <p class="text-sm font-bold text-red-600 dark:text-red-400 mt-1">${formatOpportunityDate(opp.deadline)}</p>
                     </div>
                 </div>
             `;
+            if (sessionRole === 'youth') {
+                const canApply = opp.status === 'Open' && (!opp.application_status ||
+                    (!isJob && opp.application_status === 'Cancelled'));
+                if (canApply) {
+                    html += `<button type="button" onclick="applyToOpportunity(${Number(opp.id)}); document.getElementById('detailModal').classList.add('hidden')" class="w-full py-3 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 transition-colors"><span class="material-symbols-outlined text-base align-middle mr-1">send</span> Apply to this opportunity</button>`;
+                } else if (opp.application_status) {
+                    html += `<div class="w-full py-3 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-sm font-semibold text-center">Application status: ${opportunityValue(opp.application_status)}</div>`;
+                }
+            }
             document.getElementById('detailContent').innerHTML = html;
             document.getElementById('detailModal').classList.remove('hidden');
         }
@@ -632,13 +700,25 @@ $filters = [
                 (opp.status === 'Training Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'));
 
         let desc = opp.description ?
-            `<p class="text-sm text-slate-600 dark:text-slate-300 line-clamp-2">${opp.description}</p>` : '';
+            `<p class="text-sm text-slate-600 dark:text-slate-300 line-clamp-2">${opportunityValue(opp.description)}</p>` : '';
         let comp = opp.compensation ?
-            `<div><p class="text-xs font-semibold text-slate-500 uppercase">Compensation</p><p class="text-lg font-bold text-slate-900 dark:text-white">${opp.compensation}</p></div>` :
+            `<div><p class="text-xs font-semibold text-slate-500 uppercase">${opp.type === 'Job Opening' ? 'Compensation' : 'Allowance / benefit'}</p><p class="text-lg font-bold text-slate-900 dark:text-white">${opportunityValue(opp.compensation)}</p></div>` :
             '';
         let cert = opp.certification ?
-            `<div><p class="text-xs font-semibold text-slate-500 uppercase">Certification</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.certification}</p></div>` :
+            `<div><p class="text-xs font-semibold text-slate-500 uppercase">Certification</p><p class="text-sm text-slate-700 dark:text-slate-300">${opportunityValue(opp.certification)}</p></div>` :
             '';
+        const provider = opp.provider_name || opp.training_provider;
+        const quickFacts = [
+            provider ? `<span><strong>Provider:</strong> ${opportunityValue(provider)}</span>` : '',
+            opp.duration ? `<span><strong>Duration:</strong> ${opportunityValue(opp.duration)}</span>` : '',
+            opp.modality ? `<span><strong>Modality:</strong> ${opportunityValue(opp.modality)}</span>` : '',
+            opp.employment_type ? `<span><strong>Type:</strong> ${opportunityValue(opp.employment_type)}</span>` : ''
+        ].filter(Boolean).join('');
+        const eligibility = [
+            opp.age_min || opp.age_max ? `${opp.age_min || 'No min'}-${opp.age_max || 'No max'} yrs` : '',
+            opp.education_level || '',
+            opp.experience_req || (opp.experience_years ? `${opp.experience_years} yr experience` : '')
+        ].filter(Boolean).map(value => `<span class="px-2 py-1 bg-slate-100 dark:bg-slate-700 rounded-md">${opportunityValue(value)}</span>`).join('');
 
         const deadline = opp.deadline ? new Date(opp.deadline).toLocaleDateString('en-US', {
             month: 'short',
@@ -692,26 +772,28 @@ $filters = [
                 <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">${typeDisplay}</p>
-                        <h3 class="text-xl font-bold text-slate-900 dark:text-white break-words">${opp.title}</h3>
+                        <h3 class="text-xl font-bold text-slate-900 dark:text-white break-words">${opportunityValue(opp.title)}</h3>
                     </div>
-                    <span class="shrink-0 px-3 py-1 ${statusColor} rounded-full text-xs font-bold">${opp.status}</span>
+                        <span class="shrink-0 px-3 py-1 ${statusColor} rounded-full text-xs font-bold">${opportunityValue(opp.status)}</span>
                 </div>
                 <p class="min-w-0 text-sm text-slate-600 dark:text-slate-300 flex items-start gap-2 break-words">
-                    <span class="material-symbols-outlined text-base shrink-0">location_on</span> <span>${opp.location}</span>
+                        <span class="material-symbols-outlined text-base shrink-0">location_on</span> <span>${opportunityValue(opp.location)}</span>
                 </p>
             </div>
             <div class="p-6 space-y-4">
                 ${desc}
-                ${comp}
-                ${cert}
-                <div class="flex flex-wrap items-start justify-between gap-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+                    ${quickFacts ? `<div class="flex flex-wrap gap-2 text-xs text-slate-600 dark:text-slate-300">${quickFacts}</div>` : ''}
+                    ${comp}
+                    ${cert}
+                    ${eligibility ? `<div><p class="text-xs font-semibold text-slate-500 uppercase mb-2">Eligibility preview</p><div class="flex flex-wrap gap-2 text-xs text-slate-700 dark:text-slate-300">${eligibility}</div></div>` : ''}
+                    <div class="flex flex-wrap items-start justify-between gap-4 pt-4 border-t border-slate-200 dark:border-slate-700">
                     <div>
                         <p class="text-xs font-semibold text-slate-500 uppercase">Deadline</p>
                         <p class="text-sm font-bold text-slate-900 dark:text-white">${deadline}</p>
                     </div>
                     <div>
                         <p class="text-xs font-semibold text-slate-500 uppercase">Slots</p>
-                        <p class="text-sm font-bold text-slate-900 dark:text-white">${opp.total_slots} available</p>
+                        <p class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(opp.slots_remaining ?? opp.total_slots ?? 0)} available</p>
                     </div>
                 </div>
             </div>

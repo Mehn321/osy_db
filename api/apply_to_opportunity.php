@@ -109,6 +109,11 @@ if ($action === 'cancel') {
     exit;
 }
 
+if (($profile['eligibility_status'] ?? 'Eligible') !== 'Eligible') {
+    echo json_encode(['success' => false, 'message' => 'Youth eligibility for new applications has ended.']);
+    exit;
+}
+
 if (
     $existingMatch
     && !empty($existingMatch['is_application'])
