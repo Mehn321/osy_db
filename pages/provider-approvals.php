@@ -70,11 +70,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['provider_action'])) {
     }
 
     function renderProvider(provider) {
-        const isEmployer = provider.role === 'employer';
-        const roleLabel = isEmployer ? 'Employer' : 'Training Provider';
-        const roleDetails = isEmployer
-            ? detail('Industry', provider.industry) + detail('Hiring focus', provider.hiring_focus)
-            : detail('Accreditation / category', provider.accreditation) + detail('Training specializations', provider.training_specializations);
+        const providerKey = String(provider.official_provider_key || '').toLowerCase();
+        const isPESO = providerKey === 'peso';
+        const roleLabel = isPESO ? 'PESO Office' : 'TESDA Office';
+        const roleDetails = isPESO
+            ? detail('Office function', provider.industry) + detail('Employment services', provider.hiring_focus)
+            : detail('Authority or office designation', provider.accreditation) + detail('Training and certification services', provider.training_specializations);
         const documents = Array.isArray(provider.documents) ? provider.documents : [];
         const proofHtml = documents.length
             ? documents.map((document, index) => {
@@ -100,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['provider_action'])) {
                     <section>
                         <h3 class="mb-3 text-sm font-bold uppercase tracking-wide text-slate-700 dark:text-slate-300">Registration details</h3>
                         <dl class="space-y-3 text-sm text-slate-700 dark:text-slate-300">
-                            ${detail('Organization / name', provider.organization_name || provider.fullname)}
+                            ${detail('Office name', provider.organization_name || provider.fullname)}
                             ${detail('Email', provider.email)}
                             ${detail('Phone', provider.phone)}
                             ${detail('Address', provider.organization_address || provider.barangay)}

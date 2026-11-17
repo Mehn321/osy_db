@@ -930,48 +930,81 @@
             </div>
         </section>
 
-        <!-- BALANCED DUAL COMMUNITY PILLARS SECTION -->
+        <!-- YOUTH PARTICIPATION PATHWAYS (IN-SCHOOL & OUT-OF-SCHOOL YOUTH) -->
         <section class="w-full py-20 bg-surface border-t border-slate-200/80 dark:border-slate-800">
             <div class="max-w-7xl mx-auto px-6 lg:px-12">
                 <div class="text-center max-w-3xl mx-auto mb-14" data-aos="fade-up">
-                    <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Two Community Pillars</span>
-                    <h2 class="font-headline font-extrabold text-3xl text-slate-900 dark:text-white mt-2">
-                        Designed for Panaon's Civic Ecosystem
+                    <span class="text-xs font-bold text-primary uppercase tracking-widest bg-primary/10 px-3 py-1 rounded-full">Katipunan ng Kabataan</span>
+                    <h2 class="font-headline font-extrabold text-3xl sm:text-4xl text-slate-900 dark:text-white mt-3 tracking-tight">
+                        Serving Every Youth in Panaon
                     </h2>
+                    <p class="text-slate-600 dark:text-slate-300 text-base mt-3 leading-relaxed">
+                        Under Republic Act 10742, our municipal profiling system supports both in-school students and out-of-school youth with specialized program pathways.
+                    </p>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <!-- Pillar 1: For Youth -->
-                    <div class="p-8 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col justify-between" data-aos="fade-right">
+                    <!-- Pathway 1: In-School Youth & Students -->
+                    <div class="p-8 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm tilt-card flex flex-col justify-between" data-aos="fade-right">
                         <div>
-                            <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center mb-4">
-                                <span class="material-symbols-outlined text-2xl">person</span>
+                            <div class="w-14 h-14 rounded-2xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 flex items-center justify-center mb-6">
+                                <span class="material-symbols-outlined text-3xl">school</span>
                             </div>
-                            <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Katipunan ng Kabataan (Youth)</h3>
+                            <span class="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">Student &amp; Academic Pathway</span>
+                            <h3 class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 mb-3">In-School Youth (Students)</h3>
                             <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
-                                If you are a resident of Panaon aged 15–30, create your verified digital profile to discover tailored local opportunities, receive text updates on your phone, and build your career portfolio.
+                                Connect with verified government internships, leadership seminars, municipal scholarship broadcasts, and skills workshops to prepare for your professional career while completing your studies.
                             </p>
+                            <ul class="space-y-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 mb-8">
+                                <li class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-blue-600 text-base">check_circle</span>
+                                    <span>Municipal scholarship announcements and academic grants.</span>
+                                </li>
+                                <li class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-blue-600 text-base">check_circle</span>
+                                    <span>Part-time internship and student apprenticeship opportunities.</span>
+                                </li>
+                                <li class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-blue-600 text-base">check_circle</span>
+                                    <span>Leadership and civic engagement programs in your barangay.</span>
+                                </li>
+                            </ul>
                         </div>
-                        <a href="pages/youth-signup.php" class="inline-flex items-center gap-2 text-sm font-bold text-primary hover:underline">
-                            <span>Register as a Youth</span>
-                            <span class="material-symbols-outlined text-sm">arrow_forward</span>
+                        <a href="pages/youth-signup.php" class="w-full py-3.5 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl text-center text-sm transition-all shadow-md flex items-center justify-center gap-2">
+                            <span>Register as Student Youth</span>
+                            <span class="material-symbols-outlined text-base">arrow_forward</span>
                         </a>
                     </div>
 
-                    <!-- Pillar 2: For Local Government & Providers -->
-                    <div class="p-8 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col justify-between" data-aos="fade-left">
+                    <!-- Pathway 2: Out-of-School Youth & Jobseekers -->
+                    <div class="p-8 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm tilt-card flex flex-col justify-between" data-aos="fade-left">
                         <div>
-                            <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-4">
-                                <span class="material-symbols-outlined text-2xl">account_balance</span>
+                            <div class="w-14 h-14 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 flex items-center justify-center mb-6">
+                                <span class="material-symbols-outlined text-3xl">handyman</span>
                             </div>
-                            <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">SK Chairmen, LYDO &amp; Official Providers</h3>
+                            <span class="text-xs font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider">Livelihood &amp; Employment Pathway</span>
+                            <h3 class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 mb-3">Out-of-School Youth (Jobseekers)</h3>
                             <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
-                                Dedicated administrative portal for the 16 Barangay SK Chairmen to verify constituents, and for designated PESO, TESDA, and LYDO officials to publish verified opportunities and monitor municipal youth development metrics.
+                                Gain immediate access to free TESDA vocational training courses, earn National Certificates (NC-II), and match directly with open PESO job listings to achieve sustainable livelihood and employment.
                             </p>
+                            <ul class="space-y-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 mb-8">
+                                <li class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-purple-600 text-base">check_circle</span>
+                                    <span>Fast-track technical skills training (Welding, Culinary, Automotive).</span>
+                                </li>
+                                <li class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-purple-600 text-base">check_circle</span>
+                                    <span>Direct matching with verified wage jobs through PESO Panaon.</span>
+                                </li>
+                                <li class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-purple-600 text-base">check_circle</span>
+                                    <span>Barangay SK assistance and training allowance eligibility.</span>
+                                </li>
+                            </ul>
                         </div>
-                        <a href="pages/login.php" class="inline-flex items-center gap-2 text-sm font-bold text-purple-700 dark:text-purple-400 hover:underline">
-                            <span>Official Administrator Sign In</span>
-                            <span class="material-symbols-outlined text-sm">arrow_forward</span>
+                        <a href="pages/youth-signup.php" class="w-full py-3.5 bg-purple-700 hover:bg-purple-800 text-white font-bold rounded-xl text-center text-sm transition-all shadow-md flex items-center justify-center gap-2">
+                            <span>Register as Jobseeker Youth</span>
+                            <span class="material-symbols-outlined text-base">arrow_forward</span>
                         </a>
                     </div>
                 </div>
@@ -1126,13 +1159,12 @@
                     </nav>
                 </div>
 
-                <!-- Civic Access & Policies -->
+                <!-- Youth Portal & Policies -->
                 <div class="space-y-3">
-                    <h4 class="text-xs font-bold uppercase tracking-widest text-slate-200">Civic Portals</h4>
+                    <h4 class="text-xs font-bold uppercase tracking-widest text-slate-200">Youth Portal &amp; Policies</h4>
                     <nav class="flex flex-col gap-2 text-xs">
-                        <a href="pages/youth-login.php" class="hover:text-blue-400 transition-colors">Youth Portal Sign In</a>
+                        <a href="pages/youth-login.php" class="hover:text-blue-400 transition-colors">Youth Sign In</a>
                         <a href="pages/youth-signup.php" class="hover:text-blue-400 transition-colors">Youth Registration</a>
-                        <a href="pages/login.php" class="hover:text-blue-400 transition-colors">SK &amp; Official Provider Sign In</a>
                         <a href="pages/privacy-policy.php" class="hover:text-blue-400 transition-colors">Privacy Policy</a>
                         <a href="pages/terms-of-service.php" class="hover:text-blue-400 transition-colors">Terms of Service</a>
                     </nav>
@@ -1156,6 +1188,14 @@
                     duration: 700,
                     easing: 'ease-out-cubic'
                 });
+            }
+        });
+
+        // Discrete administrative shortcut (Ctrl+Shift+A) for authorized municipal personnel
+        document.addEventListener('keydown', function (e) {
+            if (e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) {
+                e.preventDefault();
+                window.location.href = 'pages/login.php';
             }
         });
     </script>

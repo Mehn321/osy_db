@@ -204,6 +204,8 @@ try {
             'role' => 'employer',
             'provider_type' => 'employer',
             'organization_name' => 'Public Employment Service Office',
+            'office_function' => 'Public employment services',
+            'office_services' => 'Provides job matching, employment referrals, career guidance, and applicant assistance. PESO manages job opportunities.',
         ],
         'tesda' => [
             'username' => 'TESDA',
@@ -212,6 +214,8 @@ try {
             'role' => 'training_provider',
             'provider_type' => 'training_provider',
             'organization_name' => 'Technical Education and Skills Development Authority',
+            'office_designation' => 'Technical-vocational education and training authority',
+            'office_services' => 'Provides technical-vocational education and training, assessment, and certification services. TESDA manages vocational training opportunities.',
         ],
     ];
     foreach ($officialProviderAccounts as $providerKey => $account) {
@@ -276,6 +280,35 @@ try {
             ],
             'isss'
         );
+        if ($providerKey === 'peso') {
+            $database->execute(
+                "UPDATE user_role_profiles
+                 SET organization_name = ?, industry = ?, hiring_focus = ?, accreditation = NULL,
+                     training_specializations = NULL
+                 WHERE user_id = ? AND role = 'employer'",
+                [
+                    $account['organization_name'],
+                    $account['office_function'],
+                    $account['office_services'],
+                    (int) $existingOfficial['id'],
+                ],
+                'sssi'
+            );
+        } else {
+            $database->execute(
+                "UPDATE user_role_profiles
+                 SET organization_name = ?, accreditation = ?, training_specializations = ?, industry = NULL,
+                     hiring_focus = NULL
+                 WHERE user_id = ? AND role = 'training_provider'",
+                [
+                    $account['organization_name'],
+                    $account['office_designation'],
+                    $account['office_services'],
+                    (int) $existingOfficial['id'],
+                ],
+                'sssi'
+            );
+        }
     }
 
     $providerTransferTables = [
@@ -330,6 +363,90 @@ try {
             $database->execute('DELETE FROM users WHERE id = ?', [$oldId], 'i');
         }
     }
+
+    // Keep a single municipal LYDO account. Reassign records owned or created
+    // by legacy LYDO accounts before removing those accounts.
+    $primaryLydo = $database->fetchOne(
+        "SELECT id FROM users WHERE username = 'admin1' AND role IN ('lydo', 'admin') LIMIT 1"
+    );
+    if (!$primaryLydo) {
+        throw new RuntimeException('The primary LYDO account admin1 was not found.');
+    }
+    $primaryLydoId = (int) $primaryLydo['id'];
+    $legacyLydoIds = $database->fetchAll(
+        "SELECT id FROM users WHERE role IN ('lydo', 'admin') AND id <> ?",
+        [$primaryLydoId],
+        'i'
+    );
+    $lydoTransferTables = [
+        'osy_profiles' => ['created_by', 'approved_by'],
+        'opportunities' => ['created_by', 'provider_id'],
+        'notifications' => ['created_by'],
+        'notification_templates' => ['created_by'],
+        'notification_groups' => ['created_by'],
+        'audit_logs' => ['actor_id'],
+        'user_login_events' => ['user_id'],
+        'messages' => ['sender_id', 'recipient_id'],
+    ];
+    foreach ($legacyLydoIds as $legacyLydo) {
+        $legacyLydoId = (int) $legacyLydo['id'];
+        foreach ($lydoTransferTables as $table => $columns) {
+            if (!in_array(strtolower($table), $existingTables, true)) {
+                continue;
+            }
+            foreach ($columns as $column) {
+                if ($table === 'messages' && $column === 'sender_id') {
+                    $database->execute(
+                        "UPDATE messages SET sender_id = ? WHERE sender_id = ? AND sender_type = 'admin'",
+                        [$primaryLydoId, $legacyLydoId],
+                        'ii'
+                    );
+                } elseif ($table === 'messages' && $column === 'recipient_id') {
+                    $database->execute(
+                        "UPDATE messages SET recipient_id = ? WHERE recipient_id = ? AND recipient_type = 'admin'",
+                        [$primaryLydoId, $legacyLydoId],
+                        'ii'
+                    );
+                } elseif ($table === 'opportunities' && $column === 'provider_id') {
+                    $database->execute(
+                        "UPDATE opportunities SET provider_id = ? WHERE provider_id = ? AND provider_id IS NOT NULL",
+                        [$primaryLydoId, $legacyLydoId],
+                        'ii'
+                    );
+                } else {
+                    $database->execute(
+                        "UPDATE {$table} SET {$column} = ? WHERE {$column} = ?",
+                        [$primaryLydoId, $legacyLydoId],
+                        'ii'
+                    );
+                }
+            }
+        }
+        if (in_array('user_role_profiles', $existingTables, true)) {
+            $database->execute('DELETE FROM user_role_profiles WHERE user_id = ?', [$legacyLydoId], 'i');
+        }
+        if (in_array('notification_reads', $existingTables, true)) {
+            $database->execute('DELETE FROM notification_reads WHERE user_id = ?', [$legacyLydoId], 'i');
+        }
+        if (in_array('push_notification_deliveries', $existingTables, true)) {
+            $database->execute('DELETE FROM push_notification_deliveries WHERE user_id = ?', [$legacyLydoId], 'i');
+        }
+        if (in_array('push_subscriptions', $existingTables, true)) {
+            $database->execute('DELETE FROM push_subscriptions WHERE user_id = ?', [$legacyLydoId], 'i');
+        }
+        if (in_array('user_2fa_codes', $existingTables, true)) {
+            $database->execute('DELETE FROM user_2fa_codes WHERE user_id = ?', [$legacyLydoId], 'i');
+        }
+        $database->execute('DELETE FROM users WHERE id = ?', [$legacyLydoId], 'i');
+    }
+
+    $database->execute(
+        "UPDATE users SET username = 'admin1', email = 'admin1@civichorizon.ph',
+            role = 'lydo', status = 'Active', is_active = 1
+         WHERE id = ?",
+        [$primaryLydoId],
+        'i'
+    );
     $database->commit();
     $providerMigrationInTransaction = false;
 

@@ -21,6 +21,7 @@ try {
 $userId = (int) ($_SESSION['user_id'] ?? 0);
 $account = $database->fetchOne(
     'SELECT u.username, u.email, u.fullname, u.phone, u.role, u.barangay, u.image_path,
+            u.official_provider_key,
             p.user_id AS role_profile_user_id,
             p.job_title, p.department, p.office_location, p.bio,
             p.official_position, p.term_start, p.term_end, p.office_contact,
@@ -39,12 +40,37 @@ if (!$account || !in_array($account['role'], $supportedRoles, true)) {
 }
 
 $role = $account['role'];
+$officialProviderKey = strtolower(trim((string) ($account['official_provider_key'] ?? '')));
 $roleLabels = [
     'admin' => 'Administrator',
     'lydo' => 'LYDO',
     'sk_chairman' => 'SK Chairman',
     'employer' => 'Employer',
     'training_provider' => 'Training Provider',
+];
+$providerProfileContent = [
+    'peso' => [
+        'label' => 'PESO Office Profile',
+        'description' => 'Public Employment Service Office (PESO), Municipality of Panaon. Provides job matching, employment referrals, career guidance, and applicant assistance.',
+        'fields' => [
+            ['name' => 'organization_name', 'label' => 'Office name', 'type' => 'text', 'max' => 180],
+            ['name' => 'industry', 'label' => 'Office function', 'type' => 'text', 'max' => 120],
+            ['name' => 'organization_address', 'label' => 'Office address', 'type' => 'text', 'max' => 255],
+            ['name' => 'website', 'label' => 'Official website', 'type' => 'url', 'max' => 255],
+            ['name' => 'hiring_focus', 'label' => 'Employment services', 'type' => 'textarea', 'max' => 1000],
+        ],
+    ],
+    'tesda' => [
+        'label' => 'TESDA Office Profile',
+        'description' => 'Technical Education and Skills Development Authority (TESDA). Provides technical-vocational education and training, assessment, and certification services.',
+        'fields' => [
+            ['name' => 'organization_name', 'label' => 'Office name', 'type' => 'text', 'max' => 180],
+            ['name' => 'accreditation', 'label' => 'Authority or office designation', 'type' => 'text', 'max' => 180],
+            ['name' => 'organization_address', 'label' => 'Office address', 'type' => 'text', 'max' => 255],
+            ['name' => 'website', 'label' => 'Official website', 'type' => 'url', 'max' => 255],
+            ['name' => 'training_specializations', 'label' => 'Training and certification services', 'type' => 'textarea', 'max' => 1000],
+        ],
+    ],
 ];
 $roleFieldDefinitions = [
     'admin' => [
@@ -65,22 +91,11 @@ $roleFieldDefinitions = [
         ['name' => 'term_end', 'label' => 'Term end date', 'type' => 'date', 'max' => 10],
         ['name' => 'office_contact', 'label' => 'SK office contact number', 'type' => 'tel', 'max' => 50],
     ],
-    'employer' => [
-        ['name' => 'organization_name', 'label' => 'Company or organization name', 'type' => 'text', 'max' => 180],
-        ['name' => 'industry', 'label' => 'Industry', 'type' => 'text', 'max' => 120],
-        ['name' => 'organization_address', 'label' => 'Business address', 'type' => 'text', 'max' => 255],
-        ['name' => 'website', 'label' => 'Company website', 'type' => 'url', 'max' => 255],
-        ['name' => 'hiring_focus', 'label' => 'Roles or skills you hire for', 'type' => 'textarea', 'max' => 1000],
-    ],
-    'training_provider' => [
-        ['name' => 'organization_name', 'label' => 'Institution or training center', 'type' => 'text', 'max' => 180],
-        ['name' => 'accreditation', 'label' => 'Accreditation or provider category', 'type' => 'text', 'max' => 180],
-        ['name' => 'organization_address', 'label' => 'Institution address', 'type' => 'text', 'max' => 255],
-        ['name' => 'website', 'label' => 'Institution website', 'type' => 'url', 'max' => 255],
-        ['name' => 'training_specializations', 'label' => 'Training specializations', 'type' => 'textarea', 'max' => 1000],
-    ],
+    'employer' => $providerProfileContent['peso']['fields'],
+    'training_provider' => $providerProfileContent['tesda']['fields'],
 ];
 $roleFields = $roleFieldDefinitions[$role];
+$providerProfile = $providerProfileContent[$officialProviderKey] ?? null;
 $hasSubmittedProfile = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile']);
 if (in_array($role, ['employer', 'training_provider'], true)
     && $account['role_profile_user_id'] === null
@@ -214,7 +229,9 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="min-w-0 flex-1">
                 <p class="text-xs font-bold uppercase tracking-[0.2em] text-blue-200"><?php echo htmlspecialchars($roleLabels[$role]); ?> account</p>
                 <h1 class="mt-1 break-words text-2xl font-extrabold tracking-tight sm:text-3xl"><?php echo htmlspecialchars($account['fullname'] ?? 'My Profile'); ?></h1>
-                <p class="mt-1 text-sm text-blue-100"><?php echo $isEditing ? 'Update your contact information and role-specific details.' : 'Your contact information and role-specific profile.'; ?></p>
+                <p class="mt-1 text-sm text-blue-100"><?php echo $isEditing
+                    ? 'Update your contact information and office profile.'
+                    : ($providerProfile['description'] ?? 'Your contact information and role-specific profile.'); ?></p>
             </div>
             <?php if ($isEditing): ?>
                 <a href="account.php" class="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-bold text-white transition hover:bg-white/20">
@@ -270,8 +287,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="mb-5 mt-8 flex items-center gap-3">
                     <span class="material-symbols-outlined flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300">badge</span>
                     <div>
-                        <h2 class="text-lg font-bold text-slate-900 dark:text-white"><?php echo htmlspecialchars($roleLabels[$role]); ?> Details</h2>
-                        <p class="text-sm text-slate-500 dark:text-slate-400">Details tailored to your role in the portal.</p>
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white"><?php echo htmlspecialchars($providerProfile['label'] ?? $roleLabels[$role] . ' Details'); ?></h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo htmlspecialchars($providerProfile['description'] ?? 'Details tailored to your role in the portal.'); ?></p>
                     </div>
                 </div>
                 <dl class="grid gap-4 sm:grid-cols-2">
@@ -359,7 +376,7 @@ require_once __DIR__ . '/../includes/header.php';
                             </div>
                         <?php endif; ?>
 
-                        <h3 class="pt-3 text-base font-bold text-slate-900 dark:text-white"><?php echo htmlspecialchars($roleLabels[$role]); ?> Details</h3>
+                        <h3 class="pt-3 text-base font-bold text-slate-900 dark:text-white"><?php echo htmlspecialchars($providerProfile['label'] ?? $roleLabels[$role] . ' Details'); ?></h3>
                         <?php foreach ($roleFields as $field): ?>
                             <?php
                             $fieldValue = (string) ($account[$field['name']] ?? '');
