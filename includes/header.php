@@ -267,7 +267,7 @@ if (!empty($_SESSION['user_id'])) {
             $sidebarSub   = $sidebarLabels[$sidebarRole]['sub']   ?? 'Youth Registry';
             ?>
             <div class="flex items-center gap-3 px-2 py-4 mb-6">
-                <img src="<?php echo $basePath; ?>/assets/images/logo.svg" alt="Panaon KK logo" class="w-10 h-10 rounded-lg object-contain shadow-lg">
+                <img src="<?php echo $basePath; ?>/assets/images/logo.svg" alt="Panaon KK logo" class="w-12 h-12 object-contain">
                 <div>
                     <h1 class="font-bold text-white leading-tight text-sm"><?php echo htmlspecialchars($sidebarTitle); ?></h1>
                     <p class="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-widest mt-1"><?php echo htmlspecialchars($sidebarSub); ?></p>

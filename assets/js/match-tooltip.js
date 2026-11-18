@@ -1,5 +1,93 @@
 (function () {
     let tooltipId = 0;
+    const popoversByWrap = new WeakMap();
+    const wrapsByPopover = new WeakMap();
+
+    function positionMatchPopover(wrap) {
+        const trigger = wrap.querySelector('.match-factor-trigger');
+        let popover = popoversByWrap.get(wrap);
+        if (!popover) {
+            popover = wrap.querySelector('.match-factor-popover');
+            if (popover) {
+                popoversByWrap.set(wrap, popover);
+                wrapsByPopover.set(popover, wrap);
+            }
+        }
+        if (!trigger || !popover) return;
+
+        if (popover.parentElement !== document.body) {
+            document.body.appendChild(popover);
+        }
+        popover.style.display = 'block';
+
+        const triggerRect = trigger.getBoundingClientRect();
+        const popoverRect = popover.getBoundingClientRect();
+        const viewportPadding = 8;
+        const gap = 8;
+        let left = triggerRect.left + (triggerRect.width / 2) - (popoverRect.width / 2);
+        let top = triggerRect.bottom + gap;
+
+        left = Math.max(viewportPadding, Math.min(left, window.innerWidth - popoverRect.width - viewportPadding));
+
+        if (top + popoverRect.height > window.innerHeight - viewportPadding) {
+            const aboveTop = triggerRect.top - popoverRect.height - gap;
+            top = aboveTop >= viewportPadding ? aboveTop : viewportPadding;
+        }
+
+        popover.style.left = `${Math.round(left)}px`;
+        popover.style.top = `${Math.round(top)}px`;
+    }
+
+    function hideMatchPopover(wrap) {
+        const popover = popoversByWrap.get(wrap);
+        if (!popover) return;
+        popover.style.display = 'none';
+        wrap.appendChild(popover);
+    }
+
+    function getPopoverWrap(target) {
+        const popover = target.closest('.match-factor-popover');
+        if (popover) return wrapsByPopover.get(popover) || null;
+        return target.closest('.match-factor-wrap');
+    }
+
+    function isInsideMatchTooltip(wrap, target) {
+        const popover = popoversByWrap.get(wrap);
+        return Boolean(target && (wrap.contains(target) || (popover && popover.contains(target))));
+    }
+
+    document.addEventListener('pointerover', (event) => {
+        const wrap = getPopoverWrap(event.target);
+        if (wrap) positionMatchPopover(wrap);
+    });
+
+    document.addEventListener('pointerout', (event) => {
+        const wrap = getPopoverWrap(event.target);
+        if (!wrap || isInsideMatchTooltip(wrap, event.relatedTarget)) return;
+        if (!wrap.querySelector('.match-factor-trigger').matches(':focus')) hideMatchPopover(wrap);
+    });
+
+    document.addEventListener('focusin', (event) => {
+        const trigger = event.target.closest('.match-factor-trigger');
+        if (trigger) positionMatchPopover(trigger.closest('.match-factor-wrap'));
+    });
+
+    document.addEventListener('focusout', (event) => {
+        const trigger = event.target.closest('.match-factor-trigger');
+        if (!trigger) return;
+        const wrap = trigger.closest('.match-factor-wrap');
+        window.setTimeout(() => {
+            if (!trigger.matches(':focus')) hideMatchPopover(wrap);
+        }, 0);
+    });
+
+    function repositionVisiblePopovers() {
+        document.querySelectorAll('.match-factor-wrap:hover .match-factor-trigger, .match-factor-trigger:focus')
+            .forEach((trigger) => positionMatchPopover(trigger.closest('.match-factor-wrap')));
+    }
+
+    window.addEventListener('resize', repositionVisiblePopovers);
+    window.addEventListener('scroll', repositionVisiblePopovers, true);
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, (character) => ({

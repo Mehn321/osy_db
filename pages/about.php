@@ -172,7 +172,7 @@ $pageTitle = 'About Us';
         <header class="fixed top-0 w-full z-50 bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,14,83,0.04)]">
             <div class="h-16 max-w-7xl mx-auto px-6 lg:px-12 flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                    <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="w-8 h-8 rounded-lg object-contain" />
+                    <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="w-10 h-10 object-contain" />
                     <span class="text-lg font-headline font-bold tracking-tight text-primary">Youth Profiling System</span>
                 </div>
                 <nav class="hidden md:flex items-center gap-10 absolute left-1/2 -translate-x-1/2">

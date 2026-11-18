@@ -514,7 +514,7 @@ if ($isAjaxRequest && !empty($errors)) {
                 <div class="flex items-center justify-between">
                     <div>
                         <div class="flex items-center gap-3">
-                            <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="h-10 w-10 rounded-lg object-contain">
+                            <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="h-12 w-12 object-contain">
                             <h1 class="text-2xl font-bold text-blue-900">Youth Profiling System</h1>
                         </div>
                         <p class="text-sm text-slate-600">Community Youth Registration & Matching</p>

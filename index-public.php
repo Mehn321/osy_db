@@ -18,7 +18,7 @@
     <nav class="bg-white shadow-sm sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <img src="assets/images/logo.svg" alt="Panaon KK logo" class="w-10 h-10 rounded-lg object-contain">
+                <img src="assets/images/logo.svg" alt="Panaon KK logo" class="w-12 h-12 object-contain">
                 <span class="text-xl font-bold text-blue-900">Panaon KK</span>
             </div>
             <a href="pages/login.php" class="px-6 py-2 bg-blue-900 text-white rounded-lg font-semibold hover:bg-blue-800 transition-colors">

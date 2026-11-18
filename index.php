@@ -206,7 +206,7 @@
         <div class="h-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex items-center justify-between">
             <!-- Brand / Logo -->
             <a href="index.php" class="flex items-center gap-3 group">
-                <img src="assets/images/logo.svg" alt="Panaon KK logo" class="w-9 h-9 rounded-xl object-contain shadow-sm group-hover:scale-105 transition-transform" />
+                <img src="assets/images/logo.svg" alt="Panaon KK logo" class="w-11 h-11 object-contain group-hover:scale-105 transition-transform" />
                 <div class="flex flex-col text-left">
                     <span class="text-base font-headline font-extrabold tracking-tight text-primary leading-tight">Panaon Youth Portal</span>
                     <span class="text-[10px] font-semibold tracking-wider uppercase text-slate-500">Katipunan ng Kabataan</span>
@@ -1135,7 +1135,7 @@
                 <!-- Brand Summary -->
                 <div class="space-y-4 md:col-span-2">
                     <div class="flex items-center gap-3">
-                        <img src="assets/images/logo.svg" alt="Panaon KK logo" class="w-8 h-8 rounded-lg object-contain" />
+                        <img src="assets/images/logo.svg" alt="Panaon KK logo" class="w-10 h-10 object-contain" />
                         <span class="text-lg font-headline font-black text-white">Panaon Youth Profiling System</span>
                     </div>
                     <p class="text-xs text-slate-400 leading-relaxed max-w-md">

@@ -238,7 +238,7 @@ if ($user->isLoggedIn()) {
         <div class="w-full max-w-2xl bg-white rounded-2xl overflow-hidden shadow-2xl shadow-blue-200 border border-slate-200 p-8 md:p-12 my-6">
             <div class="mb-8">
                 <div class="flex items-center gap-3 mb-6">
-                    <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="w-10 h-10 rounded-lg object-contain">
+                    <img src="../assets/images/logo.svg" alt="Panaon KK logo" class="w-12 h-12 object-contain">
                     <span class="text-xl font-bold tracking-tight text-blue-950">Panaon KK</span>
                 </div>
                 <h2 class="text-3xl font-bold text-slate-900 mb-2">Provider Registration</h2>
