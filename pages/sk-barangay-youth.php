@@ -390,8 +390,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Type</th>
                     <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Contact</th>
                     <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Skill</th>
-                    <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status</th>
-                    <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Action</th>
+                    <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Verification</th>
+                    <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Status &amp; Actions</th>
                 </tr>
             </thead>
             <tbody id="registryTableBody" class="divide-y divide-slate-100 dark:divide-slate-700">
@@ -440,6 +440,54 @@ require_once __DIR__ . '/../includes/header.php';
             "'": '&#039;'
         })[char]);
     }
+
+    function statusOptions(current) {
+        const opts = ['Active','Inactive','Pending','Action Required','Verified'];
+        return opts.map(o => `<option value="${o}" ${o === current ? 'selected' : ''}>${o}</option>`).join('');
+    }
+
+    function getStatusSelectClass(status) {
+        if (status === 'Active' || status === 'Verified') return 'text-emerald-700 dark:text-emerald-400';
+        if (status === 'Pending') return 'text-amber-700 dark:text-amber-400';
+        if (status === 'Action Required') return 'text-rose-700 dark:text-rose-400';
+        if (status === 'Inactive') return 'text-slate-500 dark:text-slate-400';
+        return '';
+    }
+
+    window.quickUpdateStatus = function(selectEl) {
+        const profileId = selectEl.dataset.profileId;
+        const newStatus = selectEl.value;
+        const originalValue = selectEl.dataset.original || selectEl.value;
+        selectEl.dataset.original = newStatus;
+        selectEl.disabled = true;
+
+        fetch('../api/update_profile_status.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ profile_id: parseInt(profileId), status: newStatus })
+        })
+        .then(r => r.json())
+        .then(data => {
+            selectEl.disabled = false;
+            if (data.success) {
+                // Visual feedback: flash green border
+                selectEl.classList.add('ring-2', 'ring-emerald-400');
+                setTimeout(() => selectEl.classList.remove('ring-2', 'ring-emerald-400'), 1200);
+                // Update colour class
+                selectEl.className = selectEl.className.replace(/text-(emerald|amber|rose|slate)-\d+\s?/g, '').trim();
+                selectEl.classList.add(...getStatusSelectClass(newStatus).split(' ').filter(Boolean));
+            } else {
+                // Revert
+                selectEl.value = originalValue;
+                alert('Could not update status: ' + (data.message || 'Unknown error'));
+            }
+        })
+        .catch(() => {
+            selectEl.disabled = false;
+            selectEl.value = originalValue;
+            alert('Network error while updating status. Please try again.');
+        });
+    };
 
     let currentPage = 1;
     
@@ -507,9 +555,19 @@ require_once __DIR__ . '/../includes/header.php';
                             </span>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <div class="flex items-center justify-end gap-2">
-                                <button type="button" onclick="openYouthModal(${person.id}, 'view')" class="text-blue-700 dark:text-blue-400 text-sm font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-xs">visibility</span> View</button>
-                                <button type="button" onclick="openYouthModal(${person.id}, 'edit')" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-xs">edit</span> Edit</button>
+                            <div class="flex flex-col items-end gap-2">
+                                <select
+                                    data-profile-id="${person.id}"
+                                    data-original="${person.status || 'Active'}"
+                                    onchange="quickUpdateStatus(this)"
+                                    class="text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer w-36 ${getStatusSelectClass(person.status || 'Active')}"
+                                >
+                                    ${statusOptions(person.status || 'Active')}
+                                </select>
+                                <div class="flex items-center justify-end gap-2">
+                                    <button type="button" onclick="openYouthModal(${person.id}, 'view')" class="text-blue-700 dark:text-blue-400 text-xs font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">visibility</span> View</button>
+                                    <button type="button" onclick="openYouthModal(${person.id}, 'edit')" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-[13px]">edit</span> Edit</button>
+                                </div>
                             </div>
                         </td>
                     </tr>`;

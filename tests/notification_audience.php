@@ -173,7 +173,7 @@ assertNotificationAudience(
     str_contains(end($database->queries), "OR n.recipient_type = 'All'")
         && !str_contains(end($database->queries), "OR n.recipient_type = 'OSY'")
         && str_contains(end($database->queries), "n.recipient_type = 'Role'"),
-    'Member registry inboxes should include All and matching role notifications.'
+    'Training provider inboxes should include All and matching role notifications.'
 );
 
 $database->queries = [];

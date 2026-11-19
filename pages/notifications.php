@@ -77,7 +77,7 @@ if (isset($_GET['deleted'])) {
 <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
     <div>
         <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">Notifications Management</h2>
-        <p class="text-slate-600 dark:text-slate-400">Broadcast notifications to youth and active member-registry accounts.</p>
+        <p class="text-slate-600 dark:text-slate-400">Broadcast notifications to youth and active stakeholder accounts.</p>
     </div>
     <button onclick="openSendNotificationModal()" class="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-900 to-blue-800 text-white rounded-xl font-bold shadow-lg hover:shadow-xl transition-all active:scale-[0.98]">
         <span class="material-symbols-outlined">add_circle</span>
