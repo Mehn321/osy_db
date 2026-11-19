@@ -14,11 +14,12 @@ if (!empty($_SESSION['user_id'])) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="en" class="<?php echo (isset($_SESSION['theme']) && $_SESSION['theme'] === 'dark') ? 'dark' : ''; ?>">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title><?php echo isset($pageTitle) ? $pageTitle . ' - Panaon KK Youth Profiling System' : 'Panaon KK Youth Profiling System'; ?></title>
     <link rel="icon" type="image/svg+xml" href="<?php echo $basePath; ?>/assets/images/logo.svg">
     <link rel="apple-touch-icon" href="<?php echo $basePath; ?>/assets/images/logo.svg">
@@ -28,7 +29,7 @@ if (!empty($_SESSION['user_id'])) {
     <script defer src="<?php echo $basePath; ?>/assets/js/async-actions.js"></script>
     <script>
         tailwind.config = {
-            darkMode: 'class',
+            darkMode: 'media',
             theme: {
                 extend: {
                     animation: {

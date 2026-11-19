@@ -534,7 +534,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                 document.getElementById('profilingCountPlural').textContent = data.profilingCount === 1 ? '' : 's';
             }
 
-            const isDark = document.documentElement.classList.contains('dark');
+            const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
             const textColor = isDark ? '#94a3b8' : '#64748b';
 
             // 1. Profile Types Chart

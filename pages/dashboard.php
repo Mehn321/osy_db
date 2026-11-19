@@ -337,7 +337,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                             labels: { style: { colors: '#64748b', fontSize: '11px', fontWeight: 600 } }
                         },
                         grid: { borderColor: '#e2e8f0', strokeDashArray: 4 },
-                        theme: { mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light' }
+                        theme: { mode: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
                     };
                     const chart = new ApexCharts(skillEl, options);
                     chart.render();
@@ -359,7 +359,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                         dataLabels: { enabled: false },
                         legend: { position: 'bottom', fontSize: '13px', markers: { radius: 12 }, itemMargin: { horizontal: 10, vertical: 5 } },
                         stroke: { show: false },
-                        theme: { mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light' }
+                        theme: { mode: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
                     };
                     const chart2 = new ApexCharts(statusEl, options);
                     chart2.render();

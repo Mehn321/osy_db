@@ -328,7 +328,7 @@ require_once __DIR__ . '/../includes/header.php';
 <script>
     (function() {
         const isEmployer = <?= $isEmployer ? 'true' : 'false' ?>;
-        const isDark = () => document.documentElement.classList.contains('dark');
+        const isDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
         const textColor = () => isDark() ? '#94a3b8' : '#64748b';
         let charts = {};
         const filterForm = document.getElementById('provider-report-filter-form');

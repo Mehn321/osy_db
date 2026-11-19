@@ -35,6 +35,9 @@ class Opportunity
                 (new User($this->db))->assertOfficialProvider((int) $_SESSION['user_id'], (string) $_SESSION['role']);
             }
             $this->assertRoleCanManageOpportunityType($data['type'] ?? '');
+            if (($data['type'] ?? '') === 'Job Opening' && !$this->hasValidJobDeadline($data['deadline'] ?? null)) {
+                throw new Exception('A job opening deadline must be set to today or a future date.');
+            }
             $query = "INSERT INTO {$this->table} 
                      (title, type, employment_type, work_schedule, experience_req, training_provider, duration, modality, location, compensation, benefits, certification, education_level, course, experience_years, description, total_slots, deadline, age_min, age_max, status, provider_id, created_by, created_at)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', ?, ?, NOW())";
@@ -153,6 +156,12 @@ class Opportunity
                 if (!in_array($data['status'], $allowedStatuses, true)) {
                     throw new Exception('Invalid status for this opportunity type.');
                 }
+                if ($opportunityType === 'Job Opening' && $data['status'] === 'Open') {
+                    $deadline = $data['deadline'] ?? $opportunity['deadline'] ?? null;
+                    if (!$this->hasValidJobDeadline($deadline)) {
+                        throw new Exception('Update the job deadline to today or a future date before opening this job.');
+                    }
+                }
             }
             $updates = [];
             $params = [];
@@ -236,6 +245,7 @@ class Opportunity
      */
     public function getByProvider(?int $providerId = null, int $limit = 0, int $offset = 0): array
     {
+        $this->autoCloseExpired();
         $providerId = $providerId ?? (int) ($_SESSION['user_id'] ?? 0);
         $query  = "SELECT o.*, u.fullname AS provider_name
                    FROM {$this->table} o
@@ -253,6 +263,19 @@ class Opportunity
         }
 
         return $this->db->fetchAll($query, $params, $types);
+    }
+
+    private function hasValidJobDeadline($deadline): bool
+    {
+        if (!is_string($deadline)) {
+            return false;
+        }
+        $deadline = trim($deadline);
+        $deadlineParts = explode('-', $deadline);
+        return count($deadlineParts) === 3
+            && preg_match('/^\d{4}-\d{2}-\d{2}$/', $deadline) === 1
+            && checkdate((int) $deadlineParts[1], (int) $deadlineParts[2], (int) $deadlineParts[0])
+            && $deadline >= date('Y-m-d');
     }
 
 

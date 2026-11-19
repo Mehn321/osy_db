@@ -351,10 +351,51 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<div id="expiredDeadlineModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-[60] flex items-center justify-center p-4" onclick="if(event.target === this) closeExpiredDeadlineModal()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 p-6">
+        <div class="flex items-center justify-center w-12 h-12 mx-auto bg-amber-100 dark:bg-amber-900/30 rounded-full mb-4">
+            <span class="material-symbols-outlined text-amber-700 dark:text-amber-300">event_busy</span>
+        </div>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Update the Job Deadline</h3>
+        <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">This job's deadline has passed or is missing. Set the deadline to today or a future date before opening the job.</p>
+        <div class="flex flex-col-reverse sm:flex-row gap-3">
+            <button type="button" onclick="closeExpiredDeadlineModal()" class="w-full sm:flex-1 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600">
+                Cancel
+            </button>
+            <button type="button" onclick="focusExpiredJobDeadline()" class="w-full sm:flex-1 px-4 py-2.5 bg-blue-900 text-white rounded-xl font-bold text-sm hover:bg-blue-800">
+                Update Deadline
+            </button>
+        </div>
+    </div>
+</div>
 
 <script>
     var opportunitiesData = {};
     var userRole = <?php echo json_encode($_SESSION['role']); ?>;
+
+    function todayForDateInput() {
+        const today = new Date();
+        return [
+            today.getFullYear(),
+            String(today.getMonth() + 1).padStart(2, '0'),
+            String(today.getDate()).padStart(2, '0')
+        ].join('-');
+    }
+
+    function deadlineIsPastOrMissing(value) {
+        return !value || value < todayForDateInput();
+    }
+
+    function closeExpiredDeadlineModal() {
+        document.getElementById('expiredDeadlineModal').classList.add('hidden');
+    }
+
+    function focusExpiredJobDeadline() {
+        closeExpiredDeadlineModal();
+        const deadline = document.getElementById('opp_deadline');
+        deadline.min = todayForDateInput();
+        deadline.focus();
+    }
 
     function renderJobCard(opp) {
         const statusCls = opp.status === 'Open' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
@@ -476,6 +517,7 @@ require_once __DIR__ . '/../includes/header.php';
         document.getElementById('statusContainer').classList.add('hidden');
         document.getElementById('opportunityForm').reset();
         document.getElementById('opp_type').value = type;
+        document.getElementById('opp_deadline').min = todayForDateInput();
         document.getElementById('opportunityModal').classList.remove('hidden');
     }
 
@@ -494,6 +536,7 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('opp_location').value = opp.location;
             document.getElementById('opp_total_slots').value = opp.total_slots;
             document.getElementById('opp_deadline').value = opp.deadline;
+            document.getElementById('opp_deadline').min = todayForDateInput();
             document.getElementById('opp_employment_type').value = opp.employment_type || '';
             document.getElementById('opp_work_schedule').value = opp.work_schedule || '';
             const legacyExperience = String(opp.experience_req || '').match(/\d+/);
@@ -507,11 +550,43 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('opp_age_min').value = opp.age_min || '';
             document.getElementById('opp_age_max').value = opp.age_max || '';
             document.getElementById('opp_required_skills').value = opp.required_skills || '';
-            document.getElementById('opp_status').value = opp.status;
+            const statusSelect = document.getElementById('opp_status');
+            statusSelect.value = opp.status;
+            if (deadlineIsPastOrMissing(opp.deadline) && statusSelect.value === 'Open') {
+                statusSelect.value = 'Closed';
+            }
 
             document.getElementById('opportunityModal').classList.remove('hidden');
         }
     }
+
+    document.getElementById('opp_status').addEventListener('change', function() {
+        if (this.value === 'Open' && deadlineIsPastOrMissing(document.getElementById('opp_deadline').value)) {
+            this.value = 'Closed';
+            document.getElementById('expiredDeadlineModal').classList.remove('hidden');
+        }
+    });
+
+    document.getElementById('opp_deadline').addEventListener('change', function() {
+        const statusSelect = document.getElementById('opp_status');
+        if (statusSelect.value === 'Open' && deadlineIsPastOrMissing(this.value)) {
+            statusSelect.value = 'Closed';
+            document.getElementById('expiredDeadlineModal').classList.remove('hidden');
+        }
+    });
+
+    document.getElementById('opportunityForm').addEventListener('submit', function(event) {
+        const statusSelect = document.getElementById('opp_status');
+        if (
+            !document.getElementById('statusContainer').classList.contains('hidden')
+            && statusSelect.value === 'Open'
+            && deadlineIsPastOrMissing(document.getElementById('opp_deadline').value)
+        ) {
+            event.preventDefault();
+            statusSelect.value = 'Closed';
+            document.getElementById('expiredDeadlineModal').classList.remove('hidden');
+        }
+    });
 
     function viewOpportunityDetail(id) {
         const opp = opportunitiesData[id];

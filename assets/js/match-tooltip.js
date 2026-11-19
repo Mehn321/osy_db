@@ -22,7 +22,7 @@
 
         const triggerRect = trigger.getBoundingClientRect();
         const popoverRect = popover.getBoundingClientRect();
-        const viewportPadding = 8;
+        const viewportPadding = 20;
         const gap = 8;
         let left = triggerRect.left + (triggerRect.width / 2) - (popoverRect.width / 2);
         let top = triggerRect.bottom + gap;

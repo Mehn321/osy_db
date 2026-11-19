@@ -361,7 +361,6 @@ $minScore = $filters['min_score'];
                 <div>
                     <div class="flex justify-between mb-2">
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 block">Message Body</label>
-                        <span class="text-xs text-slate-500">Write the message exactly as recipients should receive it. No variables are used.</span>
                     </div>
                     <textarea id="customMessageArea" name="custom_message" rows="5" required
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white font-mono"

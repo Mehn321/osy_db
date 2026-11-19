@@ -58,4 +58,24 @@ $invalidJobStatus = $opportunity->update(30, ['status' => 'Training Completed'])
 assertTrainingOpportunityStatus(!$invalidJobStatus['success'], 'Job openings must not use training lifecycle statuses.');
 assertTrainingOpportunityStatus(!$database->updates, 'An invalid job status must not be written.');
 
-echo "Training program status checks passed.\n";
+$_SESSION['role'] = 'employer';
+$expiredDeadline = date('Y-m-d', strtotime('-1 day'));
+$futureDeadline = date('Y-m-d', strtotime('+7 days'));
+$database->opportunity = [
+    'id' => 30,
+    'type' => 'Job Opening',
+    'provider_id' => 8,
+    'deadline' => $expiredDeadline,
+];
+$expiredCreation = $opportunity->create(['type' => 'Job Opening', 'deadline' => $expiredDeadline]);
+assertTrainingOpportunityStatus(!$expiredCreation['success'], 'A job with a past deadline must not be created as open.');
+assertTrainingOpportunityStatus(!$database->updates, 'A job with a past deadline must not be inserted.');
+
+$expiredOpen = $opportunity->update(30, ['status' => 'Open', 'deadline' => $expiredDeadline]);
+assertTrainingOpportunityStatus(!$expiredOpen['success'], 'An expired job deadline must block reopening.');
+assertTrainingOpportunityStatus(!$database->updates, 'An expired job must not be reopened in the database.');
+
+$reopened = $opportunity->update(30, ['status' => 'Open', 'deadline' => $futureDeadline]);
+assertTrainingOpportunityStatus($reopened['success'], 'A job can be reopened after its deadline is updated.');
+
+echo "Opportunity status checks passed.\n";

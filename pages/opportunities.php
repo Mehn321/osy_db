@@ -461,9 +461,10 @@ $filters = [
                 ['Experience', opp.experience_req || (opp.experience_years ? `${opp.experience_years} year(s)` : null)],
                 ['Employment type', opp.employment_type],
                 ['Work schedule', opp.work_schedule],
+                ['Certification / license', opp.certification],
                 ['Duration', opp.duration],
                 ['Modality', opp.modality]
-            ].filter(([, value]) => value);
+            ];
             const skills = (opp.required_skills || []).map(skill =>
                 `<li class="flex items-start gap-2"><span class="material-symbols-outlined text-sm text-blue-600 mt-0.5">check_circle</span><span>${opportunityValue(skill.skill)} <span class="text-xs text-slate-500">(${opportunityValue(skill.importance_level)})</span></span></li>`
             ).join('');
@@ -515,12 +516,14 @@ $filters = [
             if (requirementRows.length) {
                 html += `<div><p class="text-xs font-semibold text-slate-500 uppercase mb-2">Eligibility and requirements</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">`;
                 requirementRows.forEach(([label, value]) => {
-                    html += `<div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-lg"><p class="text-xs text-slate-500">${escapeHtml(label)}</p><p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1">${opportunityValue(value)}</p></div>`;
+                    html += `<div class="bg-slate-50 dark:bg-slate-700/30 p-3 rounded-lg"><p class="text-xs text-slate-500">${escapeHtml(label)}</p><p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-1">${opportunityValue(value, 'No requirement')}</p></div>`;
                 });
                 html += `</div></div>`;
             }
             if (skills) {
                 html += `<div><p class="text-xs font-semibold text-slate-500 uppercase mb-2">Required skills</p><ul class="space-y-2 text-sm text-slate-700 dark:text-slate-300">${skills}</ul></div>`;
+            } else {
+                html += `<div><p class="text-xs font-semibold text-slate-500 uppercase mb-2">Required skills</p><p class="text-sm text-slate-700 dark:text-slate-300">No requirement</p></div>`;
             }
             html += matchSummary;
             html += `
