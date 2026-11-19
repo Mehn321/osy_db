@@ -20,6 +20,7 @@ requireRole(['employer', 'training_provider', 'lydo', 'admin']);
 
 $userRole      = $_SESSION['role'];
 $isLydoOrAdmin = in_array($userRole, ['lydo', 'admin'], true);
+$isTrainingProvider = $userRole === 'training_provider';
 
 if ($isLydoOrAdmin && isset($_GET['provider_id']) && ctype_digit((string)$_GET['provider_id'])) {
     $targetProviderId = (int)$_GET['provider_id'];
@@ -27,6 +28,7 @@ if ($isLydoOrAdmin && isset($_GET['provider_id']) && ctype_digit((string)$_GET['
     if ($providerUser) {
         $userId      = (int)$providerUser['id'];
         $isEmployer  = ($providerUser['provider_type'] === 'employer' || $providerUser['role'] === 'employer');
+        $isTrainingProvider = !$isEmployer;
         $fullname    = $providerUser['fullname'] ?? 'Provider';
         $roleLabel   = $isEmployer ? 'Employer' : 'Training Provider';
         $whereClause = "WHERE o.provider_id = ?";
@@ -102,7 +104,10 @@ if ($dateMode === 'date_range') {
 if (in_array($postingStatus, ['Open', 'Closed'], true)) {
     $whereClause .= " AND o.status = '" . $database->escape($postingStatus) . "'";
 }
-if (in_array($applicationStatus, ['Accepted', 'Rejected', 'Pending', 'Hired', 'Fired'], true)) {
+$validApplicationStatuses = $isTrainingProvider
+    ? ['Accepted', 'Rejected', 'Pending', 'Cancelled', 'Training Started', 'Training Completed']
+    : ['Accepted', 'Rejected', 'Pending', 'Hired', 'Fired'];
+if (in_array($applicationStatus, $validApplicationStatuses, true)) {
     $matchWhere = " AND m.status = '" . $database->escape($applicationStatus) . "'";
 }
 
@@ -130,7 +135,9 @@ if ($type === 'summary') {
                 SUM(CASE WHEN m.status = 'Rejected'  THEN 1 ELSE 0 END) AS rejected,
                 SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending,
                 SUM(CASE WHEN m.status = 'Hired'     THEN 1 ELSE 0 END) AS hired,
-                SUM(CASE WHEN m.status = 'Fired'     THEN 1 ELSE 0 END) AS fired
+                SUM(CASE WHEN m.status = 'Fired'     THEN 1 ELSE 0 END) AS fired,
+                SUM(CASE WHEN m.status = 'Training Started'   THEN 1 ELSE 0 END) AS training_started,
+                SUM(CASE WHEN m.status = 'Training Completed' THEN 1 ELSE 0 END) AS training_completed
          FROM opportunities o
          LEFT JOIN osy_matches m ON m.opportunity_id = o.id {$matchJoin} {$matchWhere}
          {$whereClause}
@@ -172,8 +179,8 @@ if ($type === 'summary') {
         'Accepted',
         'Rejected',
         'Pending',
-        'Hired',
-        'Fired',
+        $isTrainingProvider ? 'Training Started' : 'Hired',
+        $isTrainingProvider ? 'Training Completed' : 'Fired',
         'Acceptance Rate (%)',
     ]);
 
@@ -197,23 +204,25 @@ if ($type === 'summary') {
             (int)$r['accepted'],
             (int)$r['rejected'],
             (int)$r['pending'],
-            (int)$r['hired'],
-            (int)$r['fired'],
+            (int)($isTrainingProvider ? $r['training_started'] : $r['hired']),
+            (int)($isTrainingProvider ? $r['training_completed'] : $r['fired']),
             $rate,
         ]);
     }
 
     // ── Totals row ──────────────────────────────────────────────────────────
     if (!empty($rows)) {
-        $totals = array_reduce($rows, function ($carry, $r) {
+        $totals = array_reduce($rows, function ($carry, $r) use ($isTrainingProvider) {
             $carry['apps']     += (int)$r['total_applications'];
             $carry['accepted'] += (int)$r['accepted'];
             $carry['rejected'] += (int)$r['rejected'];
             $carry['pending']  += (int)$r['pending'];
             $carry['hired']    += (int)$r['hired'];
             $carry['fired']    += (int)$r['fired'];
+            $carry['training_started'] += (int)$r['training_started'];
+            $carry['training_completed'] += (int)$r['training_completed'];
             return $carry;
-        }, ['apps' => 0, 'accepted' => 0, 'rejected' => 0, 'pending' => 0, 'hired' => 0, 'fired' => 0]);
+        }, ['apps' => 0, 'accepted' => 0, 'rejected' => 0, 'pending' => 0, 'hired' => 0, 'fired' => 0, 'training_started' => 0, 'training_completed' => 0]);
 
         $overallRate = $totals['apps'] > 0
             ? round(($totals['accepted'] / $totals['apps']) * 100, 1)
@@ -233,8 +242,8 @@ if ($type === 'summary') {
             $totals['accepted'],
             $totals['rejected'],
             $totals['pending'],
-            $totals['hired'],
-            $totals['fired'],
+            $isTrainingProvider ? $totals['training_started'] : $totals['hired'],
+            $isTrainingProvider ? $totals['training_completed'] : $totals['fired'],
             $overallRate,
         ]);
     }
@@ -277,7 +286,7 @@ if ($type === 'applicants') {
         $types
     );
 
-    $label    = $isEmployer ? 'Job-Applicants' : 'Program-Enrollees';
+    $label    = $isEmployer ? 'Job-Applicants' : 'Program-Applicants';
     $filename = "{$roleLabel}_{$label}_List_{$dateStamp}.csv";
 
     header('Content-Type: text/csv; charset=utf-8');
@@ -290,7 +299,7 @@ if ($type === 'applicants') {
     fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel
 
     // ── Cover rows ──────────────────────────────────────────────────────────
-    fputcsv($out, [($isEmployer ? 'Job Applicants' : 'Program Enrollees') . ' — Full List']);
+    fputcsv($out, [($isEmployer ? 'Job Applicants' : 'Program Applicants') . ' — Full List']);
     fputcsv($out, ["Provider: {$fullname}"]);
     fputcsv($out, ["Generated: {$dateGenerated}"]);
     fputcsv($out, ["Total Records: " . count($rows)]);

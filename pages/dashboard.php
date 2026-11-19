@@ -17,9 +17,16 @@ if (($_SESSION['role'] ?? '') === 'youth') {
     }
 }
 
+$userRole = $_SESSION['role'] ?? 'staff';
+$isEmployer = $userRole === 'employer';
+if ($isEmployer) {
+    $pageTitle = 'Employer Dashboard';
+} elseif ($userRole === 'training_provider') {
+    $pageTitle = 'Training Provider Dashboard';
+}
+
 require_once __DIR__ . '/../includes/header.php';
 
-$userRole     = $_SESSION['role'] ?? 'staff';
 $userBarangay = $_SESSION['barangay'] ?? '';
 $userId       = $_SESSION['user_id'];
 $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
@@ -161,7 +168,6 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 
 <?php elseif ($userRole === 'employer' || $userRole === 'training_provider'): ?>
 <!-- ═══════════════ PROVIDER DASHBOARD SKELETON ═══════════════ -->
-<?php $isEmployer = ($userRole === 'employer'); ?>
 <div class="mb-10">
     <div class="flex flex-wrap items-center gap-3 mb-2">
         <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Welcome back, <?= $fullname ?>!</h2>
@@ -170,11 +176,13 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
             <?= $isEmployer ? 'Employer' : 'Training Provider' ?>
         </span>
     </div>
-    <p class="text-slate-600 dark:text-slate-400 font-medium">Manage your posted <?= $isEmployer ? 'job openings' : 'training programs' ?> and review applications.</p>
+    <p class="text-slate-600 dark:text-slate-400 font-medium"><?= $isEmployer
+        ? 'Manage your job openings, review job applicants, and track employment outcomes.'
+        : 'Manage your training programs, review applicants, and track training progress.' ?></p>
 </div>
 
 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10" id="providerStatsGrid">
-    <?php foreach (['Total Posted','Total Applications'] as $lbl): ?>
+    <?php foreach ([$isEmployer ? 'Job Openings' : 'Training Programs', $isEmployer ? 'Job Applications' : 'Program Applications'] as $lbl): ?>
     <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
         <div class="w-full">
             <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1"><?= $lbl ?></p>
@@ -187,17 +195,17 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 
 <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
     <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
-        <h4 class="text-lg font-bold text-slate-900 dark:text-white">Your Latest Postings</h4>
-        <a href="opportunities.php" class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">View All</a>
+        <h4 class="text-lg font-bold text-slate-900 dark:text-white">Latest <?= $isEmployer ? 'Job Openings' : 'Training Programs' ?></h4>
+        <a href="<?= $isEmployer ? 'job-openings.php' : 'training-programs.php' ?>" class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">Manage <?= $isEmployer ? 'Jobs' : 'Programs' ?></a>
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-left">
             <thead>
                 <tr class="bg-slate-100 dark:bg-slate-700">
-                    <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Title</th>
+                    <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase"><?= $isEmployer ? 'Job Title' : 'Program Name' ?></th>
                     <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Deadline</th>
                     <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Status</th>
-                    <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Applications</th>
+                    <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase"><?= $isEmployer ? 'Applicants' : 'Program Applicants' ?></th>
                 </tr>
             </thead>
             <tbody id="providerOppBody" class="divide-y divide-slate-200 dark:divide-slate-700">
@@ -420,25 +428,27 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
             } else if (role === 'employer' || role === 'training_provider') {
                 const s = data.stats;
                 const isEmployer = (role === 'employer');
+                const postingLabel = isEmployer ? 'Job Openings' : 'Training Programs';
+                const applicationLabel = isEmployer ? 'Job Applications' : 'Program Applications';
                 const grid = document.getElementById('providerStatsGrid');
                 if (grid) {
                     grid.innerHTML = `
                         <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
                             <div>
-                                <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Total Posted</p>
-                                <h3 class="text-4xl font-black text-blue-900 dark:text-blue-200">${s.total_posted}</h3>
-                                <p class="text-xs text-slate-500 mt-2">Active and closed opportunities</p>
-                                <a href="${isEmployer?'job-openings.php':'training-programs.php'}" class="inline-flex items-center text-xs font-bold text-blue-900 hover:underline mt-4">Manage Postings <span class="material-symbols-outlined text-xs">arrow_forward</span></a>
+                                <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">${postingLabel}</p>
+                                <h3 class="text-4xl font-black ${isEmployer ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'}">${s.total_posted}</h3>
+                                <p class="text-xs text-slate-500 mt-2">${s.total_open} open · ${s.total_closed} closed</p>
+                                <a href="${isEmployer?'job-openings.php':'training-programs.php'}" class="inline-flex items-center text-xs font-bold ${isEmployer ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'} hover:underline mt-4">Manage ${postingLabel} <span class="material-symbols-outlined text-xs">arrow_forward</span></a>
                             </div>
-                            <div class="p-3 bg-blue-100 text-blue-900 rounded-lg"><span class="material-symbols-outlined text-3xl">${isEmployer?'work':'school'}</span></div>
+                            <div class="p-3 ${isEmployer ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'} rounded-lg"><span class="material-symbols-outlined text-3xl">${isEmployer?'work':'school'}</span></div>
                         </div>
                         <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
                             <div>
-                                <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Total Applications</p>
-                                <h3 class="text-4xl font-black text-purple-600">${s.total_applications}</h3>
-                                <p class="text-xs text-slate-500 mt-2">Received through the platform</p>
+                                <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">${applicationLabel}</p>
+                                <h3 class="text-4xl font-black ${isEmployer ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'}">${s.total_applications}</h3>
+                                <p class="text-xs text-slate-500 mt-2">Received across your ${isEmployer ? 'job openings' : 'training programs'}</p>
                             </div>
-                            <div class="p-3 bg-purple-100 text-purple-600 rounded-lg"><span class="material-symbols-outlined text-3xl">how_to_reg</span></div>
+                            <div class="p-3 ${isEmployer ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'} rounded-lg"><span class="material-symbols-outlined text-3xl">${isEmployer ? 'work' : 'school'}</span></div>
                         </div>`;
                 }
                 const tbody = document.getElementById('providerOppBody');

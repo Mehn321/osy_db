@@ -96,6 +96,11 @@ $roleFieldDefinitions = [
 ];
 $roleFields = $roleFieldDefinitions[$role];
 $providerProfile = $providerProfileContent[$officialProviderKey] ?? null;
+if ($providerProfile !== null) {
+    $pageTitle = $providerProfile['label'];
+} elseif (in_array($role, ['employer', 'training_provider'], true)) {
+    $pageTitle = $roleLabels[$role] . ' Profile';
+}
 $hasSubmittedProfile = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile']);
 if (in_array($role, ['employer', 'training_provider'], true)
     && $account['role_profile_user_id'] === null

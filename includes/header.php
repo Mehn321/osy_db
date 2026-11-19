@@ -20,6 +20,12 @@ if (!empty($_SESSION['user_id'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
+    <script>
+        const colorSchemePreference = window.matchMedia('(prefers-color-scheme: dark)');
+        const applyPreferredColorScheme = () => document.documentElement.classList.toggle('dark', colorSchemePreference.matches);
+        applyPreferredColorScheme();
+        colorSchemePreference.addEventListener('change', applyPreferredColorScheme);
+    </script>
     <title><?php echo isset($pageTitle) ? $pageTitle . ' - Panaon KK Youth Profiling System' : 'Panaon KK Youth Profiling System'; ?></title>
     <link rel="icon" type="image/svg+xml" href="<?php echo $basePath; ?>/assets/images/logo.svg">
     <link rel="apple-touch-icon" href="<?php echo $basePath; ?>/assets/images/logo.svg">
@@ -29,7 +35,7 @@ if (!empty($_SESSION['user_id'])) {
     <script defer src="<?php echo $basePath; ?>/assets/js/async-actions.js"></script>
     <script>
         tailwind.config = {
-            darkMode: 'media',
+            darkMode: 'class',
             theme: {
                 extend: {
                     animation: {
@@ -308,7 +314,7 @@ if (!empty($_SESSION['user_id'])) {
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'Job Openings',        'icon' => 'work',               'path' => 'job-openings.php'],
                         ['name' => 'Skills Matching',    'icon' => 'psychology',         'path' => 'matching.php'],
-                        ['name' => 'Reports',             'icon' => 'assessment',         'path' => 'provider-reports.php'],
+                        ['name' => 'Employment Reports', 'icon' => 'assessment',         'path' => 'provider-reports.php'],
                         ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
@@ -317,7 +323,7 @@ if (!empty($_SESSION['user_id'])) {
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'Training Programs',  'icon' => 'school',             'path' => 'training-programs.php'],
                         ['name' => 'Program Applicants', 'icon' => 'groups',             'path' => 'opportunity-applications.php'],
-                        ['name' => 'Reports',             'icon' => 'assessment',          'path' => 'provider-reports.php'],
+                        ['name' => 'Training Reports',   'icon' => 'assessment',          'path' => 'provider-reports.php'],
                         ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];

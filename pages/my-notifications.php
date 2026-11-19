@@ -12,6 +12,23 @@ if (($_SESSION['role'] ?? '') === 'youth' && ($_SESSION['status'] ?? '') !== 'Ac
     exit;
 }
 
+$userRole = $_SESSION['role'] ?? '';
+$isEmployer = $userRole === 'employer';
+$isTrainingProvider = $userRole === 'training_provider';
+$pageTitle = $isEmployer
+    ? 'Employment Updates'
+    : ($isTrainingProvider ? 'Training Program Updates' : 'My Notifications');
+$notificationIntro = $isEmployer
+    ? 'Updates about your job openings, applicants, and employment outreach.'
+    : ($isTrainingProvider
+        ? 'Updates about your training programs, applicants, and enrollment progress.'
+        : 'Stay updated with the latest announcements, approvals, and opportunities.');
+$emptyNotificationMessage = $isEmployer
+    ? 'Updates about your job applicants and openings will appear here.'
+    : ($isTrainingProvider
+        ? 'Updates about your program applicants and training progress will appear here.'
+        : 'You will receive notifications about your applications, approvals, and new opportunities here.');
+
 require_once __DIR__ . '/../includes/header.php';
 
 $notification = new Notification($database);
@@ -33,12 +50,12 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
 
 <div class="mb-10">
     <nav class="flex items-center gap-2 text-xs font-semibold text-slate-600 tracking-wider uppercase mb-4">
-        <span>Main</span>
+        <span><?= ($isEmployer || $isTrainingProvider) ? 'Provider Workspace' : 'Main' ?></span>
         <span class="material-symbols-outlined text-[14px]">chevron_right</span>
         <span class="text-blue-900 font-bold">My Notifications</span>
     </nav>
     <div class="flex flex-wrap items-center gap-3">
-        <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">Your Notifications</h1>
+        <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight"><?= htmlspecialchars($isEmployer ? 'Employment Updates' : ($isTrainingProvider ? 'Training Program Updates' : 'Your Notifications')) ?></h1>
         <div id="unread-badge-container">
             <?php if ($unreadCount > 0): ?>
                 <span class="inline-flex items-center gap-2 rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-sm font-semibold">
@@ -48,7 +65,7 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
             <?php endif; ?>
         </div>
     </div>
-    <p class="text-slate-600 mt-2 max-w-2xl">Stay updated with the latest announcements, approvals, and opportunities.</p>
+    <p class="text-slate-600 mt-2 max-w-2xl"><?= htmlspecialchars($notificationIntro) ?></p>
 </div>
 
 <?php if ($message): ?>
@@ -160,6 +177,7 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
 
 <script>
     (function() {
+        const noNotificationsMessage = <?= json_encode($emptyNotificationMessage, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
         function loadMyNotifications() {
             fetch(`../api/get_notifications_data.php?view=inbox`)
                 .then(r => {
@@ -189,7 +207,7 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
                     }
 
                     if (!res.success || !res.notifications || res.notifications.length === 0) {
-                        list.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-12 text-center"><span class="material-symbols-outlined text-6xl text-slate-300 mb-4">notifications_off</span><h2 class="text-xl font-bold text-slate-900 dark:text-white mb-2">No notifications yet</h2><p class="text-slate-500">You'll receive notifications about your applications, approvals, and new opportunities here.</p></div>`;
+                        list.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-12 text-center"><span class="material-symbols-outlined text-6xl text-slate-300 mb-4">notifications_off</span><h2 class="text-xl font-bold text-slate-900 dark:text-white mb-2">No notifications yet</h2><p class="text-slate-500">${escapeHtml(noNotificationsMessage)}</p></div>`;
                         return;
                     }
 

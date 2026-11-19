@@ -11,6 +11,10 @@ requireRole(['employer', 'training_provider']);
 
 $userRole   = $_SESSION['role'];
 $isEmployer = ($userRole === 'employer');
+$providerPostingLabel = $isEmployer ? 'Job Openings' : 'Training Programs';
+$providerStatusOne = $isEmployer ? 'Hired' : 'Training Started';
+$providerStatusTwo = $isEmployer ? 'Fired' : 'Training Completed';
+$pageTitle = $isEmployer ? 'Employment Reports' : 'Training Reports';
 $dateMode = ($_GET['date_mode'] ?? 'all_time') === 'date_range' ? 'date_range' : 'all_time';
 $startDate = trim((string) ($_GET['start_date'] ?? ''));
 $endDate = trim((string) ($_GET['end_date'] ?? ''));
@@ -62,7 +66,7 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="text-slate-600 dark:text-slate-400 font-medium max-w-2xl">
                 <?= $isEmployer
                     ? 'Track your job postings, application volumes, and applicant skill breakdown.'
-                    : 'Monitor your training programs, enrollment trends, and applicant skills.'
+                    : 'Monitor your training programs, applicant progress, and skills across your TESDA listings.'
                 ?>
             </p>
         </div>
@@ -75,7 +79,7 @@ require_once __DIR__ . '/../includes/header.php';
             <a href="opportunity-applications.php"
                 class="inline-flex items-center gap-2 px-5 py-3 bg-blue-900 text-white rounded-xl font-semibold text-sm hover:bg-blue-800 transition-all shadow-lg shadow-blue-900/20">
                 <span class="material-symbols-outlined text-base">group</span>
-                View Applicants
+                <?= $isEmployer ? 'View Job Applicants' : 'View Program Applicants' ?>
             </a>
         </div>
     </div>
@@ -120,8 +124,14 @@ require_once __DIR__ . '/../includes/header.php';
             <select name="application_status" id="provider-application-status" class="w-full lg:w-48 px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm" onchange="this.form.submit()">
                 <option value="All Applications" <?= $applicationStatus === 'All Applications' ? 'selected' : '' ?>>All applications</option>
                 <option value="Accepted" <?= $applicationStatus === 'Accepted' ? 'selected' : '' ?>>Accepted</option>
-                <option value="Hired" <?= $applicationStatus === 'Hired' ? 'selected' : '' ?>>Hired</option>
-                <option value="Fired" <?= $applicationStatus === 'Fired' ? 'selected' : '' ?>>Fired</option>
+                <?php if ($isEmployer): ?>
+                    <option value="Hired" <?= $applicationStatus === 'Hired' ? 'selected' : '' ?>>Hired</option>
+                    <option value="Fired" <?= $applicationStatus === 'Fired' ? 'selected' : '' ?>>Fired</option>
+                <?php else: ?>
+                    <option value="Training Started" <?= $applicationStatus === 'Training Started' ? 'selected' : '' ?>>Training Started</option>
+                    <option value="Training Completed" <?= $applicationStatus === 'Training Completed' ? 'selected' : '' ?>>Training Completed</option>
+                    <option value="Cancelled" <?= $applicationStatus === 'Cancelled' ? 'selected' : '' ?>>Cancelled</option>
+                <?php endif; ?>
                 <option value="Pending" <?= $applicationStatus === 'Pending' ? 'selected' : '' ?>>Pending</option>
                 <option value="Rejected" <?= $applicationStatus === 'Rejected' ? 'selected' : '' ?>>Rejected</option>
             </select>
@@ -192,8 +202,8 @@ require_once __DIR__ . '/../includes/header.php';
                             </th>
                             <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Total</th>
                             <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Accepted</th>
-                            <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Hired</th>
-                            <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Fired</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center"><?= htmlspecialchars($providerStatusOne) ?></th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center"><?= htmlspecialchars($providerStatusTwo) ?></th>
                             <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Pending</th>
                             <th class="px-4 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Status</th>
                         </tr>
@@ -209,7 +219,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
             <div>
                 <h3 class="font-bold text-slate-900 dark:text-white">Recent Applications</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Latest 10 applications received across all your postings</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Latest 10 applications across your <?= htmlspecialchars($providerPostingLabel) ?></p>
             </div>
             <a href="opportunity-applications.php"
                 class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline flex items-center gap-1">
@@ -288,7 +298,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                     <div>
                         <h4 class="font-bold text-white">
-                            Full <?= $isEmployer ? 'Applicant' : 'Enrollee' ?> List
+                            Full <?= $isEmployer ? 'Job Applicant' : 'Program Applicant' ?> List
                         </h4>
                         <p class="text-blue-200 text-xs mt-1">
                             One row per applicant across <em>all</em> your postings — complete profile
@@ -305,7 +315,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <a id="downloadApplicantsCsv" href="<?= htmlspecialchars($applicantExportUrl, ENT_QUOTES, 'UTF-8') ?>"
                     class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-purple-600/30">
                     <span class="material-symbols-outlined text-base">download</span>
-                    Download <?= $isEmployer ? 'Applicant' : 'Enrollee' ?> List CSV
+                    Download <?= $isEmployer ? 'Job Applicant' : 'Program Applicant' ?> List CSV
                 </a>
             </div>
 
@@ -328,6 +338,9 @@ require_once __DIR__ . '/../includes/header.php';
 <script>
     (function() {
         const isEmployer = <?= $isEmployer ? 'true' : 'false' ?>;
+        const postingLabel = <?= json_encode($providerPostingLabel) ?>;
+        const progressStatusOne = <?= json_encode($providerStatusOne) ?>;
+        const progressStatusTwo = <?= json_encode($providerStatusTwo) ?>;
         const isDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
         const textColor = () => isDark() ? '#94a3b8' : '#64748b';
         let charts = {};
@@ -347,6 +360,9 @@ require_once __DIR__ . '/../includes/header.php';
                 'Accepted': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
                 'Hired': 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
                 'Fired': 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400',
+                'Training Started': 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300',
+                'Training Completed': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+                'Cancelled': 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
                 'Rejected': 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400',
                 'Pending': 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
             };
@@ -361,14 +377,13 @@ require_once __DIR__ . '/../includes/header.php';
         }
 
         function renderSummaryCards(s) {
-            const type = isEmployer ? 'Job Openings' : 'Programs';
             const cards = [{
-                    label: 'Total Posted',
+                    label: postingLabel,
                     value: s.total_posted,
                     sub: `${s.total_open} open · ${s.total_closed} closed`,
                     icon: isEmployer ? 'work' : 'school',
-                    color: 'bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-200',
-                    valcls: 'text-blue-900 dark:text-blue-200',
+                    color: isEmployer ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200' : 'bg-indigo-100 text-indigo-900 dark:bg-indigo-900/30 dark:text-indigo-200',
+                    valcls: isEmployer ? 'text-amber-800 dark:text-amber-200' : 'text-indigo-800 dark:text-indigo-200',
                 },
                 {
                     label: 'Total Applications',
@@ -387,20 +402,20 @@ require_once __DIR__ . '/../includes/header.php';
                     valcls: 'text-emerald-700 dark:text-emerald-300',
                 },
                 {
-                    label: 'Hired',
-                    value: s.total_hired,
-                    sub: 'Applicants hired',
-                    icon: 'work',
-                    color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-                    valcls: 'text-blue-700 dark:text-blue-300',
+                    label: progressStatusOne,
+                    value: isEmployer ? s.total_hired : s.total_training_started,
+                    sub: isEmployer ? 'Applicants hired' : 'Applicants who started training',
+                    icon: isEmployer ? 'work' : 'play_circle',
+                    color: isEmployer ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300',
+                    valcls: isEmployer ? 'text-blue-700 dark:text-blue-300' : 'text-sky-700 dark:text-sky-300',
                 },
                 {
-                    label: 'Fired',
-                    value: s.total_fired,
-                    sub: 'Former hires',
-                    icon: 'person_off',
-                    color: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
-                    valcls: 'text-rose-700 dark:text-rose-300',
+                    label: progressStatusTwo,
+                    value: isEmployer ? s.total_fired : s.total_training_completed,
+                    sub: isEmployer ? 'Former hires' : 'Applicants who completed training',
+                    icon: isEmployer ? 'person_off' : 'school',
+                    color: isEmployer ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+                    valcls: isEmployer ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300',
                 },
                 {
                     label: 'Pending Review',
@@ -443,6 +458,9 @@ require_once __DIR__ . '/../includes/header.php';
                 d.status === 'Accepted' ? '#10b981' :
                 d.status === 'Hired' ? '#2563eb' :
                 d.status === 'Fired' ? '#e11d48' :
+                d.status === 'Training Started' ? '#0284c7' :
+                d.status === 'Training Completed' ? '#10b981' :
+                d.status === 'Cancelled' ? '#64748b' :
                 d.status === 'Rejected' ? '#f43f5e' :
                 '#f59e0b'
             );
@@ -672,10 +690,10 @@ require_once __DIR__ . '/../includes/header.php';
                     <span class="font-bold text-emerald-600 dark:text-emerald-400">${p.accepted}</span>
                 </td>
                 <td class="px-4 py-3 text-center">
-                    <span class="font-bold text-blue-600 dark:text-blue-400">${p.hired}</span>
+                    <span class="font-bold ${isEmployer ? 'text-blue-600 dark:text-blue-400' : 'text-sky-600 dark:text-sky-400'}">${isEmployer ? p.hired : p.training_started}</span>
                 </td>
                 <td class="px-4 py-3 text-center">
-                    <span class="font-bold text-rose-600 dark:text-rose-400">${p.fired}</span>
+                    <span class="font-bold ${isEmployer ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">${isEmployer ? p.fired : p.training_completed}</span>
                 </td>
                 <td class="px-4 py-3 text-center">
                     <span class="font-bold text-amber-600 dark:text-amber-400">${p.pending}</span>

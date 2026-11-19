@@ -27,6 +27,9 @@ session_write_close();
 
 $cache = new Cache(60);
 $isEmployer = ($role === 'employer');
+$validApplicationStatuses = $isEmployer
+    ? ['Accepted', 'Rejected', 'Pending', 'Hired', 'Fired']
+    : ['Accepted', 'Rejected', 'Pending', 'Cancelled', 'Training Started', 'Training Completed'];
 $dateMode = ($_GET['date_mode'] ?? 'all_time') === 'date_range' ? 'date_range' : 'all_time';
 $startDate = trim((string) ($_GET['start_date'] ?? ''));
 $endDate = trim((string) ($_GET['end_date'] ?? ''));
@@ -53,7 +56,7 @@ $filters = compact('dateMode', 'startDate', 'endDate', 'postingStatus', 'applica
 try {
     $cacheKey = "provider_reports_{$userId}_{$role}_" . md5(serialize($filters));
 
-    $data = $cache->remember($cacheKey, function () use ($database, $userId, $isEmployer, $filters) {
+    $data = $cache->remember($cacheKey, function () use ($database, $userId, $isEmployer, $filters, $validApplicationStatuses) {
         $postingWhere = "o.provider_id = ?";
         $postingParams = [$userId];
         $postingTypes = 'i';
@@ -85,7 +88,7 @@ try {
             $postingParams[] = $filters['postingStatus'];
             $postingTypes .= 's';
         }
-        if (in_array($filters['applicationStatus'], ['Accepted', 'Rejected', 'Pending', 'Hired', 'Fired'], true)) {
+        if (in_array($filters['applicationStatus'], $validApplicationStatuses, true)) {
             $applicationWhere = " AND m.status = ?";
             $applicationParams[] = $filters['applicationStatus'];
             $applicationTypes .= 's';
@@ -149,6 +152,30 @@ try {
         );
         $totalFired = (int)($firedRow['total'] ?? 0);
 
+        $totalTrainingStarted = 0;
+        $totalTrainingCompleted = 0;
+        if (!$isEmployer) {
+            $trainingStartedRow = $database->fetchOne(
+                "SELECT COUNT(*) AS total
+                 FROM osy_matches m
+                 JOIN opportunities o ON o.id = m.opportunity_id
+                 WHERE {$applicationScope} AND m.status = 'Training Started'",
+                $allApplicationParams,
+                $allApplicationTypes
+            );
+            $totalTrainingStarted = (int)($trainingStartedRow['total'] ?? 0);
+
+            $trainingCompletedRow = $database->fetchOne(
+                "SELECT COUNT(*) AS total
+                 FROM osy_matches m
+                 JOIN opportunities o ON o.id = m.opportunity_id
+                 WHERE {$applicationScope} AND m.status = 'Training Completed'",
+                $allApplicationParams,
+                $allApplicationTypes
+            );
+            $totalTrainingCompleted = (int)($trainingCompletedRow['total'] ?? 0);
+        }
+
         $pendingRow = $database->fetchOne(
             "SELECT COUNT(*) AS total
              FROM osy_matches m
@@ -171,7 +198,9 @@ try {
                     SUM(CASE WHEN m.status = 'Rejected'  THEN 1 ELSE 0 END) AS rejected,
                     SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending,
                     SUM(CASE WHEN m.status = 'Hired'     THEN 1 ELSE 0 END) AS hired,
-                    SUM(CASE WHEN m.status = 'Fired'     THEN 1 ELSE 0 END) AS fired
+                    SUM(CASE WHEN m.status = 'Fired'     THEN 1 ELSE 0 END) AS fired,
+                    SUM(CASE WHEN m.status = 'Training Started'   THEN 1 ELSE 0 END) AS training_started,
+                    SUM(CASE WHEN m.status = 'Training Completed' THEN 1 ELSE 0 END) AS training_completed
              FROM opportunities o
              LEFT JOIN osy_matches m ON m.opportunity_id = o.id
              WHERE {$applicationScope}
@@ -248,6 +277,8 @@ try {
                 'total_accepted'     => $totalAccepted,
                 'total_hired'        => $totalHired,
                 'total_fired'        => $totalFired,
+                'total_training_started' => $totalTrainingStarted,
+                'total_training_completed' => $totalTrainingCompleted,
                 'total_pending'      => $totalPending,
                 'acceptance_rate'    => $acceptanceRate,
             ],

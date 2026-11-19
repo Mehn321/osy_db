@@ -18,6 +18,17 @@ $opportunityId = isset($_GET['opportunity_id']) && ctype_digit($_GET['opportunit
 $providerPrograms = [];
 $isTrainingProvider = ($_SESSION['role'] === 'training_provider');
 $isEmployer = ($_SESSION['role'] === 'employer');
+if ($isEmployer) {
+    $pageTitle = 'Job Applicants';
+} elseif ($isTrainingProvider) {
+    $pageTitle = 'Program Applicants';
+}
+$providerSelectorClasses = $isEmployer
+    ? 'border-amber-100 bg-amber-50 dark:border-amber-900/40 dark:bg-amber-900/20'
+    : 'border-indigo-100 bg-indigo-50 dark:border-indigo-900/40 dark:bg-indigo-900/20';
+$providerLabelClasses = $isEmployer
+    ? 'text-amber-900 dark:text-amber-300'
+    : 'text-indigo-900 dark:text-indigo-300';
 
 if ($isTrainingProvider) {
     $opportunityObj = new Opportunity($database);
@@ -83,8 +94,8 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="max-w-5xl mx-auto py-6">
     <?php if ($isTrainingProvider || $isEmployer): ?>
-        <div class="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 dark:border-indigo-900/40 dark:bg-indigo-900/20 p-4">
-            <label for="programSelector" class="block text-xs font-bold uppercase tracking-wide text-indigo-900 dark:text-indigo-300 mb-2">
+        <div class="mb-6 rounded-xl border p-4 <?php echo $providerSelectorClasses; ?>">
+            <label for="programSelector" class="block text-xs font-bold uppercase tracking-wide mb-2 <?php echo $providerLabelClasses; ?>">
                 <?php echo $isEmployer ? 'Selected Job Opening' : 'Selected Training Program'; ?>
             </label>
             <select id="programSelector" onchange="if (this.value) window.location.href = 'opportunity-applications.php?opportunity_id=' + this.value" class="w-full max-w-xl rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-indigo-800 dark:bg-slate-800 dark:text-white">
@@ -92,15 +103,23 @@ require_once __DIR__ . '/../includes/header.php';
                     <option value="<?php echo (int) $program['id']; ?>" <?php echo (int) $program['id'] === $opportunityId ? 'selected' : ''; ?>><?php echo htmlspecialchars($program['title']); ?></option>
                 <?php endforeach; ?>
             </select>
-            <p class="mt-2 text-xs text-indigo-800 dark:text-indigo-300">
+            <p class="mt-2 text-xs <?php echo $providerLabelClasses; ?>">
                 Review applicants and recommendations for the selected <?php echo $isEmployer ? 'job opening' : 'training program'; ?>.
             </p>
         </div>
     <?php endif; ?>
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Applications for "<?= htmlspecialchars($opportunity['title']) ?>"</h1>
-            <p class="text-sm text-slate-500 dark:text-slate-400">Review candidate submissions, filter applicants, and send notifications.</p>
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+                <?= $isEmployer ? 'Job Applicants' : ($isTrainingProvider ? 'Program Applicants' : 'Opportunity Applications') ?> for "<?= htmlspecialchars($opportunity['title']) ?>"
+            </h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400">
+                <?= $isEmployer
+                    ? 'Review applicants for your job opening, update hiring decisions, and send candidate notifications.'
+                    : ($isTrainingProvider
+                        ? 'Review applicants for your training program, track training progress, and send program updates.'
+                        : 'Review candidate submissions, filter applicants, and send notifications.') ?>
+            </p>
         </div>
         <?php if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)): ?>
             <div class="flex items-center gap-3">
