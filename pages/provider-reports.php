@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $pageTitle = 'My Reports';
 require_once __DIR__ . '/../init.php';
 
@@ -193,8 +193,11 @@ require_once __DIR__ . '/../includes/header.php';
                 </h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Breakdown of applications for each of your postings</p>
             </div>
-            <div class="overflow-x-auto flex-1">
-                <table class="w-full text-left">
+            <div class="md:hidden px-6 py-2 bg-slate-50 dark:bg-slate-700/30 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-700">
+                <span class="material-symbols-outlined text-sm">swipe</span> Swipe horizontally to view all metrics →
+            </div>
+            <div class="overflow-x-auto touch-scroll flex-1">
+                <table class="w-full text-left table-sticky-first">
                     <thead>
                         <tr class="bg-slate-50 dark:bg-slate-700/50">
                             <th class="px-5 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -227,7 +230,7 @@ require_once __DIR__ . '/../includes/header.php';
             </a>
         </div>
         <div class="overflow-x-auto">
-            <table class="w-full text-left">
+            <table class="responsive-table w-full text-left">
                 <thead>
                     <tr class="bg-slate-50 dark:bg-slate-700/50">
                         <th class="px-6 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Applicant</th>
@@ -711,15 +714,15 @@ require_once __DIR__ . '/../includes/header.php';
 
             tbody.innerHTML = recentApps.map(a => `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors">
-                <td class="px-6 py-4">
+                <td data-label="Applicant" class="px-6 py-4">
                     <p class="font-semibold text-slate-900 dark:text-white text-sm">${a.applicant_name}</p>
                 </td>
-                <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300 max-w-[200px]">
+                <td data-label="Posting" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300 max-w-[200px]">
                     <span class="line-clamp-2">${a.posting_title}</span>
                 </td>
-                <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">${a.primary_skill || '—'}</td>
-                <td class="px-6 py-4">${statusBadge(a.status)}</td>
-                <td class="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">${fmt(a.created_at)}</td>
+                <td data-label="Skill" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">${a.primary_skill || '—'}</td>
+                <td data-label="Status" class="px-6 py-4">${statusBadge(a.status)}</td>
+                <td data-label="Date Applied" class="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">${fmt(a.created_at)}</td>
             </tr>`).join('');
         }
 

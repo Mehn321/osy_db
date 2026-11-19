@@ -466,6 +466,10 @@ require_once __DIR__ . '/../includes/header.php';
         document.getElementById('submitBtn').textContent = 'Save Profile';
         document.getElementById('statusContainer').classList.add('hidden');
         document.getElementById('profileForm').reset();
+        const provEl = document.getElementById('modal_province');
+        const munEl = document.getElementById('modal_municipality');
+        if (provEl) provEl.value = 'Misamis Occidental';
+        if (munEl) munEl.value = 'Panaon';
         document.getElementById('profileModal').classList.remove('hidden');
     }
 
@@ -602,10 +606,12 @@ require_once __DIR__ . '/../includes/header.php';
             <td data-label="Barangay" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300 break-words">${p.barangay||''}</td>
             <td data-label="Skill" class="px-6 py-4"><span class="text-xs font-semibold px-2 py-1 bg-blue-100 text-blue-900 rounded-md break-words">${p.primary_skill||''}</span></td>
             <td data-label="Status" class="px-6 py-4">${statusBadge(p.status)}</td>
-            <td data-label="Actions" class="px-6 py-4">
-                <a href="profile-detail.php?id=${p.id}" class="p-2 text-blue-900 hover:bg-blue-100 rounded-lg transition-all inline-block" title="View"><span class="material-symbols-outlined text-[20px]">visibility</span></a>
-                <button onclick="openEditModal(${p.id})" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-all inline-block" title="Edit"><span class="material-symbols-outlined text-[20px]">edit</span></button>
-                <button onclick="deleteProfile(${p.id})" class="p-2 text-red-600 hover:bg-red-100 rounded-lg transition-all inline-block" title="Delete"><span class="material-symbols-outlined text-[20px]">delete</span></button>
+            <td data-label="Actions" class="table-actions px-6 py-4">
+                <div class="flex flex-wrap gap-1 justify-end">
+                    <a href="profile-detail.php?id=${p.id}" class="p-2 text-blue-900 hover:bg-blue-100 rounded-lg transition-all inline-block" title="View"><span class="material-symbols-outlined text-[20px]">visibility</span></a>
+                    <button onclick="openEditModal(${p.id})" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-all inline-block" title="Edit"><span class="material-symbols-outlined text-[20px]">edit</span></button>
+                    <button onclick="deleteProfile(${p.id})" class="p-2 text-red-600 hover:bg-red-100 rounded-lg transition-all inline-block" title="Delete"><span class="material-symbols-outlined text-[20px]">delete</span></button>
+                </div>
             </td>
         </tr>`;
     }

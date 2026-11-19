@@ -371,7 +371,7 @@ $minScore = $filters['min_score'];
             <!-- Delivery Methods -->
             <div class="pt-4 border-t border-slate-200 dark:border-slate-700">
                 <h4 class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-3">External Delivery Hooks</h4>
-                <div class="flex gap-6">
+                <div class="flex flex-wrap gap-4">
                     <label class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" name="send_sms"
                             class="w-4 h-4 text-blue-900 bg-slate-100 border-slate-300 rounded focus:ring-blue-900"
@@ -494,7 +494,7 @@ $minScore = $filters['min_score'];
 
         <!-- LEFT COLUMN: SHORTLISTED / REJECTED TABS -->
         <div
-            class="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 h-[800px] flex flex-col relative">
+            class="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 min-h-[480px] max-h-[75vh] xl:h-[800px] xl:max-h-none flex flex-col relative">
             <div class="flex border-b border-slate-200 dark:border-slate-700 mb-4">
                 <button onclick="switchTab('shortlisted')" id="tabShortlisted"
                     class="flex-1 py-2 text-sm font-bold border-b-2 border-blue-600 text-blue-600">Shortlisted (<span
@@ -540,7 +540,7 @@ $minScore = $filters['min_score'];
 
         <!-- RIGHT COLUMN: ACCEPTED / HIRED / FIRED -->
         <div
-            class="bg-blue-50/50 dark:bg-blue-900/10 rounded-2xl p-4 border border-blue-100 dark:border-blue-800/50 h-[800px] flex flex-col">
+            class="bg-blue-50/50 dark:bg-blue-900/10 rounded-2xl p-4 border border-blue-100 dark:border-blue-800/50 min-h-[480px] max-h-[75vh] xl:h-[800px] xl:max-h-none flex flex-col">
             <div class="flex border-b border-blue-100 dark:border-blue-800/50 mb-4">
                 <button onclick="switchOutcomeTab('Accepted')" id="tabAccepted"
                     class="flex-1 py-2 text-sm font-bold border-b-2 border-blue-600 text-blue-600">Accepted (<span id="acceptedCount">0</span>)</button>
@@ -1019,7 +1019,7 @@ $minScore = $filters['min_score'];
             }
 
             const actionHtml = `
-            <div id="actionBtns-${match.id}" class="flex gap-2 mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
+            <div id="actionBtns-${match.id}" class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
                 <button onclick="showDetailsModal(${matchData})" class="flex-1 py-1.5 px-3 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white border border-blue-200 hover:border-blue-600 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95">
                     <span class="material-symbols-outlined text-[16px]">visibility</span> Details
                 </button>
