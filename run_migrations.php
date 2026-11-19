@@ -105,6 +105,16 @@ try {
     $errors[] = "✘ osy_profiles document storage migration: " . $e->getMessage();
 }
 
+try {
+    $certificateColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'certificate_document_path'");
+    if (!$certificateColumn) {
+        $database->execute("ALTER TABLE `osy_profiles` ADD COLUMN `certificate_document_path` TEXT DEFAULT NULL");
+    }
+    $success[] = "✔ osy_profiles.certificate_document_path is available";
+} catch (Exception $e) {
+    $errors[] = "✘ osy_profiles certificate document migration: " . $e->getMessage();
+}
+
 echo "<h2>Migration Results</h2>";
 echo "<h3 style='color:green'>Success (" . count($success) . ")</h3><ul>";
 foreach ($success as $s) echo "<li>$s</li>";

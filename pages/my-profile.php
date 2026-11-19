@@ -143,8 +143,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                     ? count(array_filter($certificationNames, static fn($name) => is_string($name) && $name !== '')) > 0
                     : (is_string($certificationNames) && $certificationNames !== '');
                 $certificationFile = $hasCertificationFiles ? $_FILES['certification_file'] : null;
+                $certificateFile = !empty($_FILES['certificate_document']['name']) ? $_FILES['certificate_document'] : null;
+                $removeCertificationIndices = $_POST['remove_certification_indices'] ?? [];
+                if (!is_array($removeCertificationIndices)) {
+                    $removeCertificationIndices = [null];
+                }
+                $removeCertificate = isset($_POST['remove_certificate']);
 
-                $result = $osyProfile->update($profile['id'], $data, $profileImageFile, $govtIdImageFile, $certificationFile);
+                $result = $osyProfile->update(
+                    $profile['id'],
+                    $data,
+                    $profileImageFile,
+                    $govtIdImageFile,
+                    $certificationFile,
+                    $certificateFile,
+                    $removeCertificationIndices,
+                    $removeCertificate
+                );
                 if ($result['success']) {
                     $requestedBarangay = trim($_POST['barangay'] ?? '');
                     $transferRequested = false;
@@ -210,6 +225,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
 
                     if ($messageType !== 'error') {
                         $message = 'Profile updated successfully.'
+                            . (!empty($result['warning']) ? ' ' . $result['warning'] : '')
                             . ($transferRequested ? ' Your barangay transfer is awaiting verification by the receiving SK Chairman.' : '')
                             . ($resubmitted ? ' Your profile has been resubmitted for verification.' : '');
                         $messageType = 'success';
@@ -295,6 +311,8 @@ if (!empty($profile['identity_document_path'])) {
         ? array_values(array_filter($decodedCertificationPaths, 'is_string'))
         : [(string) $profile['identity_document_path']];
 }
+$certificateDocumentPath = trim((string) ($profile['certificate_document_path'] ?? ''));
+$certificateDocumentUrl = 'youth-document.php?type=certificate&profile_id=' . intval($profile['id']);
 $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 $isGovtDocumentImage = !empty($profile['govt_id_image']) && in_array(strtolower(pathinfo($profile['govt_id_image'], PATHINFO_EXTENSION)), $imageExtensions, true);
 $inputClass = 'w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 py-3 px-4 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-700';
@@ -594,13 +612,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                         <?php endif; ?>
                     </div>
                     <div>
-                        <label class="<?php echo $labelClass; ?>">Update certification / supporting document</label>
-                        <input type="file" name="certification_file[]" accept="image/jpeg,image/png,image/gif,application/pdf" multiple class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
-                        <p class="mt-1 text-xs text-slate-500">Maximum file size: 5 MB per file.</p>
-                        <?php if (!empty($profile['identity_document_path'])): ?>
-                            <p class="mt-2 text-xs text-slate-500">Select one or more files to replace the current documents.</p>
+                        <label class="<?php echo $labelClass; ?>">Certificate of Residency / Indigency</label>
+                        <input type="file" name="certificate_document" accept="image/jpeg,image/png,image/gif,application/pdf" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
+                        <p class="mt-1 text-xs text-slate-500">Maximum file size: 5 MB. Uploading a new certificate replaces the current one.</p>
+                        <?php if ($certificateDocumentPath !== ''): ?>
+                            <a href="<?php echo htmlspecialchars($certificateDocumentUrl); ?>" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-2 text-sm font-semibold text-blue-700 hover:text-blue-800">
+                                <span class="material-symbols-outlined text-base">open_in_new</span> View current certificate
+                            </a>
+                            <label class="mt-2 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                                <input type="checkbox" name="remove_certificate" value="1" class="rounded border-slate-300">
+                                Remove current certificate (unless replaced above)
+                            </label>
                         <?php else: ?>
-                            <p class="mt-2 text-xs text-slate-500">No certification file uploaded yet.</p>
+                            <p class="mt-2 text-xs text-slate-500">No certificate uploaded yet.</p>
+                        <?php endif; ?>
+                    </div>
+                    <div>
+                        <label class="<?php echo $labelClass; ?>">Certification / supporting documents</label>
+                        <input type="file" name="certification_file[]" accept="image/jpeg,image/png,image/gif,application/pdf" multiple class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
+                        <p class="mt-1 text-xs text-slate-500">Maximum file size: 5 MB per file. New files are added to the existing list.</p>
+                        <?php if ($certificationDocumentPaths): ?>
+                            <div class="mt-3 space-y-3">
+                                <?php foreach ($certificationDocumentPaths as $documentIndex => $documentPath): ?>
+                                    <?php
+                                    $documentUrl = 'youth-document.php?type=certification&profile_id=' . intval($profile['id']) . '&index=' . $documentIndex;
+                                    $isDocumentImage = in_array(strtolower(pathinfo($documentPath, PATHINFO_EXTENSION)), $imageExtensions, true);
+                                    ?>
+                                    <div class="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-600 p-2">
+                                        <?php if ($isDocumentImage): ?>
+                                            <a href="<?php echo htmlspecialchars($documentUrl); ?>" target="_blank" rel="noopener" class="shrink-0">
+                                                <img src="<?php echo htmlspecialchars($documentUrl); ?>" alt="Supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" class="h-14 w-14 rounded object-cover">
+                                            </a>
+                                        <?php else: ?>
+                                            <a href="<?php echo htmlspecialchars($documentUrl); ?>" target="_blank" rel="noopener" class="shrink-0 text-blue-700 font-semibold">PDF <?php echo $documentIndex + 1; ?></a>
+                                        <?php endif; ?>
+                                        <span class="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-300"><?php echo htmlspecialchars(basename($documentPath)); ?></span>
+                                        <label class="flex shrink-0 items-center gap-1 text-xs text-red-700">
+                                            <input type="checkbox" name="remove_certification_indices[]" value="<?php echo $documentIndex; ?>" class="rounded border-slate-300">
+                                            Remove
+                                        </label>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php else: ?>
+                            <p class="mt-2 text-xs text-slate-500">No supporting document uploaded yet.</p>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -774,6 +829,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                         <?php else: ?>
                             <a href="<?php echo htmlspecialchars($govtDocumentUrl); ?>" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-3 text-blue-700 font-semibold"><span class="material-symbols-outlined text-base">open_in_new</span> View ID file</a>
                         <?php endif; ?>
+                    <?php endif; ?>
+                </div>
+                <div class="rounded-xl bg-slate-50 dark:bg-slate-700/40 p-4">
+                    <p class="text-slate-500">Certificate of Residency / Indigency</p>
+                    <?php if ($certificateDocumentPath !== ''): ?>
+                        <?php $isCertificateImage = in_array(strtolower(pathinfo($certificateDocumentPath, PATHINFO_EXTENSION)), $imageExtensions, true); ?>
+                        <?php if ($isCertificateImage): ?>
+                            <a href="<?php echo htmlspecialchars($certificateDocumentUrl); ?>" target="_blank" rel="noopener" class="group block mt-3" title="Open certificate in full size">
+                                <img src="<?php echo htmlspecialchars($certificateDocumentUrl); ?>" alt="Certificate of Residency or Indigency" loading="lazy" class="w-full h-40 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all">
+                            </a>
+                        <?php else: ?>
+                            <a href="<?php echo htmlspecialchars($certificateDocumentUrl); ?>" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-3 text-blue-700 font-semibold">
+                                <span class="material-symbols-outlined text-base">open_in_new</span> View certificate file
+                            </a>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <p class="font-semibold text-slate-900 dark:text-white mt-1">Not provided</p>
                     <?php endif; ?>
                 </div>
                 <div class="rounded-xl bg-slate-50 dark:bg-slate-700/40 p-4">

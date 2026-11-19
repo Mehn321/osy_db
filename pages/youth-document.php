@@ -7,6 +7,7 @@ requireLogin();
 $allowedTypes = [
     'govt_id'       => 'govt_id_image',
     'certification' => 'identity_document_path',
+    'certificate'   => 'certificate_document_path',
     'profile'       => 'image_path'
 ];
 
@@ -58,7 +59,9 @@ if (empty($storedPath)) {
     exit('Document not found.');
 }
 
-$subDir = $type === 'govt_id' ? 'govt_ids' : ($type === 'certification' ? 'certifications' : 'profiles');
+$subDir = in_array($type, ['certification', 'certificate'], true)
+    ? 'certifications'
+    : ($type === 'govt_id' ? 'govt_ids' : 'profiles');
 $uploadsBase = realpath(__DIR__ . '/../uploads');
 $decodedStoredPath = urldecode($storedPath);
 $documentName = basename($decodedStoredPath);

@@ -279,6 +279,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                         const govtIdImage = profile.govt_id_image || '';
                         const idDocument = govtIdImage ? `youth-document.php?type=govt_id&profile_id=${profile.id}` : '';
                         const idIsImage = /\.(jpe?g|png|gif|webp)$/i.test(govtIdImage);
+                        const certificateDocument = profile.certificate_document_path ? `youth-document.php?type=certificate&profile_id=${profile.id}` : '';
+                        const certificateIsImage = /\.(jpe?g|png|gif|webp)$/i.test(profile.certificate_document_path || '');
                         let certificationPaths = [];
                         if (profile.identity_document_path) {
                             try {
@@ -292,7 +294,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                         }
 
                         let docsHtml = '';
-                        if (profImg || idDocument || certificationPaths.length) {
+                        if (profImg || idDocument || certificateDocument || certificationPaths.length) {
                             docsHtml = `<div class="rounded-3xl border border-slate-200 bg-slate-50 dark:bg-slate-900 p-4"><p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Uploaded files</p><div class="mt-4 space-y-4">`;
 
                             if (profImg) {
@@ -319,6 +321,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                                     ? `<img src="${idDocument}" alt="Government ID document" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 dark:border-slate-700 object-contain" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
                                        <div class="hidden p-2 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-xs text-amber-800 dark:text-amber-200">ID preview unavailable. <a href="${idDocument}" target="_blank" class="underline font-semibold">Open directly</a></div>`
                                     : `<a href="${idDocument}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline p-3 rounded-xl bg-slate-50 dark:bg-slate-900 w-full"><span class="material-symbols-outlined text-base">description</span> Open PDF Document</a>`;
+                                docsHtml += `</div>`;
+                            }
+                            if (certificateDocument) {
+                                docsHtml += `<div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Certificate of Residency / Indigency</p>
+                                        <a href="${certificateDocument}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1">Open <span class="material-symbols-outlined text-xs">open_in_new</span></a>
+                                    </div>`;
+                                docsHtml += certificateIsImage
+                                    ? `<img src="${certificateDocument}" alt="Certificate of Residency or Indigency" data-approval-image role="button" tabindex="0" class="max-h-48 w-full cursor-zoom-in rounded-xl border border-slate-200 dark:border-slate-700 object-contain" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
+                                       <div class="hidden p-2 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-xs text-amber-800 dark:text-amber-200">Certificate preview unavailable. <a href="${certificateDocument}" target="_blank" class="underline font-semibold">Open directly</a></div>`
+                                    : `<a href="${certificateDocument}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline p-3 rounded-xl bg-slate-50 dark:bg-slate-900 w-full"><span class="material-symbols-outlined text-base">description</span> Open certificate document</a>`;
                                 docsHtml += `</div>`;
                             }
                             if (certificationPaths.length) {

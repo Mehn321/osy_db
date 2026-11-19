@@ -26,6 +26,12 @@ class OSYProfile
         } elseif (stripos((string) ($documentColumn['Type'] ?? ''), 'text') === false) {
             $this->db->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `identity_document_path` TEXT DEFAULT NULL");
         }
+        $certificateColumn = $this->db->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'certificate_document_path'");
+        if (!$certificateColumn) {
+            $this->db->execute("ALTER TABLE `osy_profiles` ADD COLUMN `certificate_document_path` TEXT DEFAULT NULL");
+        } elseif (stripos((string) ($certificateColumn['Type'] ?? ''), 'text') === false) {
+            $this->db->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `certificate_document_path` TEXT DEFAULT NULL");
+        }
 
         $this->ensureTransferSchema();
 
@@ -170,10 +176,64 @@ class OSYProfile
         return $paths;
     }
 
+    private function getDocumentPaths(?string $storedValue): array
+    {
+        if ($storedValue === null || $storedValue === '') {
+            return [];
+        }
+
+        $decodedPaths = json_decode($storedValue, true);
+        if (is_array($decodedPaths)) {
+            return array_values(array_filter($decodedPaths, 'is_string'));
+        }
+
+        return [$storedValue];
+    }
+
+    private function mergeDocumentPaths(array $existingPaths, array $newPaths, array $removeIndices): array
+    {
+        $removeIndices = array_fill_keys($removeIndices, true);
+        $retainedPaths = [];
+        foreach ($existingPaths as $index => $path) {
+            if (!isset($removeIndices[$index])) {
+                $retainedPaths[] = $path;
+            }
+        }
+
+        return array_values(array_merge($retainedPaths, $newPaths));
+    }
+
+    private function deleteStoredUpload(string $storedPath): bool
+    {
+        $uploadsRoot = realpath(__DIR__ . '/../uploads');
+        if (!$uploadsRoot) {
+            return false;
+        }
+
+        $relativePath = preg_replace('#^[/\\\\]*uploads[/\\\\]+#i', '', $storedPath);
+        if (!is_string($relativePath) || $relativePath === '' || strpos($relativePath, '..') !== false) {
+            return false;
+        }
+
+        $candidate = $uploadsRoot . DIRECTORY_SEPARATOR
+            . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relativePath);
+        $resolvedPath = realpath($candidate);
+        if ($resolvedPath === false) {
+            return true;
+        }
+
+        $uploadsRootPrefix = rtrim($uploadsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        if (stripos($resolvedPath, $uploadsRootPrefix) !== 0 || !is_file($resolvedPath)) {
+            return false;
+        }
+
+        return unlink($resolvedPath);
+    }
+
     /**
      * Create new youth profile
      */
-    public function create(array $data, ?array $profileImageFile = null, ?array $govtIdImageFile = null, ?array $certificationFile = null): array
+    public function create(array $data, ?array $profileImageFile = null, ?array $govtIdImageFile = null, ?array $certificationFile = null, ?array $certificateFile = null): array
     {
         try {
             unset($data['email'], $data['phone']);
@@ -190,11 +250,13 @@ class OSYProfile
 
             $certificationPath = null;
             $certificationPaths = $this->uploadFiles($certificationFile, 'certification');
+            $certificatePath = $certificateFile ? $this->uploadImage($certificateFile, 'certification') : null;
 
             // Add the paths to data
             $data['govt_id_image'] = $govtIdImagePath;
             $data['image_path'] = $profileImagePath;
             $data['identity_document_path'] = $certificationPaths ? json_encode($certificationPaths) : null;
+            $data['certificate_document_path'] = $certificatePath;
 
             // Dynamic insert
             $columns = array_keys($data);
@@ -312,7 +374,16 @@ class OSYProfile
     /**
      * Update profile
      */
-    public function update(int $id, array $data, ?array $profileImageFile = null, ?array $govtIdImageFile = null, ?array $certificationFile = null): array
+    public function update(
+        int $id,
+        array $data,
+        ?array $profileImageFile = null,
+        ?array $govtIdImageFile = null,
+        ?array $certificationFile = null,
+        ?array $certificateFile = null,
+        array $removeCertificationIndices = [],
+        bool $removeCertificate = false
+    ): array
     {
         try {
             $currentProfile = $this->getById($id);
@@ -323,6 +394,7 @@ class OSYProfile
             $updates = [];
             $params = [];
             $types = '';
+            $removedDocumentPaths = [];
 
             $allowedFields = [
                 'profile_type',
@@ -388,12 +460,56 @@ class OSYProfile
                 $types .= 's';
             }
 
-            // Handle certification document upload if provided
-            if ($certificationFile) {
-                $certificationPaths = $this->uploadFiles($certificationFile, 'certification');
+            $existingCertificationPaths = $this->getDocumentPaths($currentProfile['identity_document_path'] ?? null);
+            $normalizedRemoveIndices = [];
+            foreach ($removeCertificationIndices as $index) {
+                if (is_int($index) && $index >= 0) {
+                    $normalizedIndex = $index;
+                } elseif (is_string($index) && ctype_digit($index)) {
+                    $normalizedIndex = (int) $index;
+                } else {
+                    throw new Exception("Invalid supporting document selection.");
+                }
+
+                if (!array_key_exists($normalizedIndex, $existingCertificationPaths)) {
+                    throw new Exception("A selected supporting document could not be found. Refresh the page and try again.");
+                }
+                if (!in_array($normalizedIndex, $normalizedRemoveIndices, true)) {
+                    $normalizedRemoveIndices[] = $normalizedIndex;
+                }
+            }
+
+            $newCertificationPaths = $certificationFile
+                ? $this->uploadFiles($certificationFile, 'certification')
+                : [];
+            if ($newCertificationPaths || $normalizedRemoveIndices) {
+                foreach ($normalizedRemoveIndices as $index) {
+                    $removedDocumentPaths[] = $existingCertificationPaths[$index];
+                }
+                $certificationPaths = $this->mergeDocumentPaths(
+                    $existingCertificationPaths,
+                    $newCertificationPaths,
+                    $normalizedRemoveIndices
+                );
                 $updates[] = "identity_document_path = ?";
                 $params[] = $certificationPaths ? json_encode($certificationPaths) : null;
                 $types .= 's';
+            }
+
+            $existingCertificatePath = trim((string) ($currentProfile['certificate_document_path'] ?? ''));
+            if ($certificateFile) {
+                $certificatePath = $this->uploadImage($certificateFile, 'certification');
+                $updates[] = "certificate_document_path = ?";
+                $params[] = $certificatePath;
+                $types .= 's';
+                if ($existingCertificatePath !== '') {
+                    $removedDocumentPaths[] = $existingCertificatePath;
+                }
+            } elseif ($removeCertificate && $existingCertificatePath !== '') {
+                $updates[] = "certificate_document_path = ?";
+                $params[] = null;
+                $types .= 's';
+                $removedDocumentPaths[] = $existingCertificatePath;
             }
 
             if (empty($updates)) {
@@ -451,6 +567,13 @@ class OSYProfile
             $this->db->execute($query, $params, $types);
             $conn->commit();
 
+            $cleanupFailures = [];
+            foreach (array_unique($removedDocumentPaths) as $removedPath) {
+                if (!$this->deleteStoredUpload($removedPath)) {
+                    $cleanupFailures[] = basename($removedPath);
+                }
+            }
+
             if ($profileImageFile) {
                 require_once __DIR__ . '/Cache.php';
                 (new Cache())->forgetProfileImageData($linkedUserId > 0 ? $linkedUserId : null);
@@ -461,7 +584,10 @@ class OSYProfile
 
             return [
                 'success' => true,
-                'message' => 'Profile updated successfully'
+                'message' => 'Profile updated successfully',
+                'warning' => $cleanupFailures
+                    ? 'Some removed document files could not be deleted from storage: ' . implode(', ', $cleanupFailures)
+                    : null
             ];
         } catch (Exception $e) {
             if (isset($conn)) {

@@ -284,9 +284,11 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php
                     $pendingProfileImage = !empty($p['image_path']) ? '../' . ltrim($p['image_path'], '/') : '';
                     $pendingGovtIdImage = !empty($p['govt_id_image']) ? 'youth-document.php?type=govt_id&profile_id=' . intval($p['id']) : '';
+                    $pendingCertificate = !empty($p['certificate_document_path']) ? 'youth-document.php?type=certificate&profile_id=' . intval($p['id']) : '';
                     $pendingDocs = [
                         ['label' => 'Profile Photo', 'path' => $pendingProfileImage, 'isImage' => true],
                         ['label' => 'Government ID', 'path' => $pendingGovtIdImage, 'isImage' => !empty($p['govt_id_image']) && (bool) preg_match('/\.(jpe?g|png|gif)$/i', (string) $p['govt_id_image'])],
+                        ['label' => 'Certificate of Residency / Indigency', 'path' => $pendingCertificate, 'isImage' => !empty($p['certificate_document_path']) && (bool) preg_match('/\.(jpe?g|png|gif|webp)$/i', (string) $p['certificate_document_path'])],
                     ];
                     if (!empty($p['identity_document_path'])) {
                         $storedCertificationPaths = json_decode((string) $p['identity_document_path'], true);

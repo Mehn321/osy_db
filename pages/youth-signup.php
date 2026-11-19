@@ -242,6 +242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         $idUploadFile = null;
         $profileImageUploadFile = null;
         $certificationUploadFile = null;
+        $certificateUploadFile = null;
 
         $hasUpload = static function (array $file): bool {
             $names = $file['name'] ?? '';
@@ -258,46 +259,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         $hasGovtIdUpload = $hasUpload($_FILES['govt_id_image'] ?? []);
         $hasProfileImageUpload = $hasUpload($_FILES['profile_image'] ?? []);
         $hasCertificationUpload = $hasUpload($_FILES['certification_file'] ?? []);
+        $hasCertificateUpload = $hasUpload($_FILES['certificate_document'] ?? []);
 
-        if ($hasGovtIdUpload || $hasProfileImageUpload || $hasCertificationUpload) {
-            // At least one document must be uploaded
-            if ($hasGovtIdUpload) {
-                if ($_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK) {
-                    $idUploadFile = $_FILES['govt_id_image'];
-                    if (empty($govtIdType) || !in_array($govtIdType, ['National ID', 'Passport', "Driver's License", 'Voter ID', 'PRC License', 'Senior Citizen ID'], true)) {
-                        $errors[] = 'Choose a valid government ID type when uploading an ID.';
-                        $fieldErrors['govt_id_type'][] = end($errors);
-                    }
-                    if (empty($govtIdNumber)) {
-                        $errors[] = 'Government ID number is required when uploading ID.';
-                        $fieldErrors['govt_id_number'][] = end($errors);
-                    }
-                } elseif ($_FILES['govt_id_image']['error'] !== UPLOAD_ERR_NO_FILE) {
-                    $errors[] = 'Error uploading government ID image.';
-                    $fieldErrors['govt_id_image'][] = end($errors);
+        if ($hasGovtIdUpload) {
+            if ($_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK) {
+                $idUploadFile = $_FILES['govt_id_image'];
+                if (empty($govtIdType) || !in_array($govtIdType, ['National ID', 'Passport', "Driver's License", 'Voter ID', 'PRC License', 'Senior Citizen ID'], true)) {
+                    $errors[] = 'Choose a valid government ID type when uploading an ID.';
+                    $fieldErrors['govt_id_type'][] = end($errors);
                 }
+                if (empty($govtIdNumber)) {
+                    $errors[] = 'Government ID number is required when uploading ID.';
+                    $fieldErrors['govt_id_number'][] = end($errors);
+                }
+            } elseif ($_FILES['govt_id_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+                $errors[] = 'Error uploading government ID image.';
+                $fieldErrors['govt_id_image'][] = end($errors);
             }
+        }
 
-            if ($hasProfileImageUpload) {
-                if ($_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
-                    $profileImageUploadFile = $_FILES['profile_image'];
-                } elseif ($_FILES['profile_image']['error'] !== UPLOAD_ERR_NO_FILE) {
-                    $errors[] = 'Error uploading profile image.';
-                    $fieldErrors['profile_image'][] = end($errors);
-                }
+        if ($hasProfileImageUpload) {
+            if ($_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
+                $profileImageUploadFile = $_FILES['profile_image'];
+            } elseif ($_FILES['profile_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+                $errors[] = 'Error uploading profile image.';
+                $fieldErrors['profile_image'][] = end($errors);
             }
+        }
 
-            if ($hasCertificationUpload) {
-                $certificationErrors = $_FILES['certification_file']['error'] ?? UPLOAD_ERR_NO_FILE;
-                if (is_array($certificationErrors) || $certificationErrors === UPLOAD_ERR_OK) {
-                    $certificationUploadFile = $_FILES['certification_file'];
-                } elseif ($certificationErrors !== UPLOAD_ERR_NO_FILE) {
-                    $errors[] = 'Error uploading certification document.';
-                    $fieldErrors['certification_file'][] = end($errors);
-                }
+        if ($hasCertificationUpload) {
+            $certificationErrors = $_FILES['certification_file']['error'] ?? UPLOAD_ERR_NO_FILE;
+            if (is_array($certificationErrors) || $certificationErrors === UPLOAD_ERR_OK) {
+                $certificationUploadFile = $_FILES['certification_file'];
+            } elseif ($certificationErrors !== UPLOAD_ERR_NO_FILE) {
+                $errors[] = 'Error uploading certification document.';
+                $fieldErrors['certification_file'][] = end($errors);
             }
-        } else {
-            $errors[] = 'At least one document (Government ID, Certificate of Residency/Profile Image, or Certification Document) must be uploaded for verification.';
+        }
+
+        if ($hasCertificateUpload) {
+            if ($_FILES['certificate_document']['error'] === UPLOAD_ERR_OK) {
+                $certificateUploadFile = $_FILES['certificate_document'];
+            } elseif ($_FILES['certificate_document']['error'] !== UPLOAD_ERR_NO_FILE) {
+                $errors[] = 'Error uploading certificate document.';
+                $fieldErrors['certificate_document'][] = end($errors);
+            }
+        }
+
+        if (!$hasGovtIdUpload && !$hasCertificateUpload && !$hasCertificationUpload) {
+            $errors[] = 'At least one verification document (Government ID, Certificate of Residency/Indigency, or Certification Document) must be uploaded.';
             $fieldErrors['_documents'][] = end($errors);
         }
 
@@ -369,7 +379,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'created_by' => $userId
                 ];
 
-                $profileResult = $osyProfile->create($profileData, $profileImageUploadFile, $idUploadFile, $certificationUploadFile);
+                $profileResult = $osyProfile->create(
+                    $profileData,
+                    $profileImageUploadFile,
+                    $idUploadFile,
+                    $certificationUploadFile,
+                    $certificateUploadFile
+                );
 
                 if (!$profileResult['success']) {
                     throw new Exception($profileResult['message']);
@@ -855,7 +871,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     Document Verification <span class="text-red-600" aria-hidden="true">*</span>
                                 </h3>
                                 <p class="text-sm text-slate-600 mb-4">Upload at least one document for identity
-                                    verification. You can upload a government ID or certificate of residency.</p>
+                                    verification. You can upload a government ID or a certificate of residency or indigency.</p>
 
                                 <div class="space-y-4">
                                     <!-- Government ID Section -->
@@ -922,26 +938,32 @@ if ($isAjaxRequest && !empty($errors)) {
                                         <div class="flex-1 border-t border-slate-300"></div>
                                     </div>
 
-                                    <!-- Profile Image (Certificate of Residency) Section -->
+                                    <!-- Certificate document section -->
                                     <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
                                         <h4 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
                                             <input type="radio" name="id_choice" value="cert_residency"
                                                 id="id_choice_cert">
                                             <label for="id_choice_cert" class="cursor-pointer">Certificate of Residency
-                                                / Profile Photo</label>
+                                                / Indigency</label>
                                         </h4>
 
                                         <div class="space-y-3 ml-6">
                                             <div>
-                                                <label class="block text-sm font-semibold text-slate-700 mb-2">Upload
-                                                    Document or Photo</label>
-                                                <input type="file" name="profile_image"
-                                                    accept="image/jpeg,image/png,image/gif"
+                                                <label class="block text-sm font-semibold text-slate-700 mb-2">Upload Certificate</label>
+                                                <input type="file" name="certificate_document"
+                                                    accept="image/jpeg,image/png,image/gif,application/pdf"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                <p class="text-xs text-slate-500 mt-1">Clear photo of Certificate of
-                                                    Residency or recent portrait photo</p>
+                                                <p class="text-xs text-slate-500 mt-1">Accepted: JPEG, PNG, GIF, or PDF (max 5MB).</p>
                                             </div>
                                         </div>
+                                    </div>
+
+                                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Profile Photo (Optional)</label>
+                                        <input type="file" name="profile_image"
+                                            accept="image/jpeg,image/png,image/gif"
+                                            class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <p class="text-xs text-slate-500 mt-1">Accepted: JPEG, PNG, or GIF (max 5MB). This is separate from verification documents.</p>
                                     </div>
                                 </div>
                             </div>
@@ -1184,7 +1206,7 @@ if ($isAjaxRequest && !empty($errors)) {
                     }
 
                     const targetFields = fieldName === '_documents'
-                        ? ['govt_id_image', 'profile_image', 'certification_file'].map((name) =>
+                        ? ['govt_id_image', 'certificate_document', 'certification_file[]'].map((name) =>
                             Array.from(signupForm.elements).find((element) => element.name === name)
                         ).filter(Boolean)
                         : [field];
@@ -1280,7 +1302,7 @@ if ($isAjaxRequest && !empty($errors)) {
                         addIssue('confirm_password', 'Passwords do not match.');
                     }
 
-                    const hasDocument = ['govt_id_image', 'profile_image', 'certification_file'].some((name) => {
+                    const hasDocument = ['govt_id_image', 'certificate_document', 'certification_file[]'].some((name) => {
                         const fileInput = signupForm.elements.namedItem(name);
                         return fileInput && fileInput.files && fileInput.files.length > 0;
                     });
@@ -1301,8 +1323,8 @@ if ($isAjaxRequest && !empty($errors)) {
 
                 function clearEditedFieldError(field) {
                     if (!field.name) return;
-                    if (['govt_id_image', 'profile_image', 'certification_file'].includes(field.name)) {
-                        ['govt_id_image', 'profile_image', 'certification_file'].forEach((name) => {
+                    if (['govt_id_image', 'certificate_document', 'profile_image', 'certification_file[]'].includes(field.name)) {
+                        ['govt_id_image', 'certificate_document', 'profile_image', 'certification_file[]'].forEach((name) => {
                             const relatedField = signupForm.elements.namedItem(name);
                             if (relatedField) removeFieldError(relatedField);
                             activeErrors.delete(name);

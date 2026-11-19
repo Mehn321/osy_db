@@ -536,6 +536,15 @@ try {
         }
     }
 
+    if (!in_array('certificate_document_path', $existingProfileCols)) {
+        $conn->query("ALTER TABLE `osy_profiles` ADD COLUMN `certificate_document_path` TEXT DEFAULT NULL AFTER `identity_document_path`");
+    } else {
+        $certificateDocumentColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'certificate_document_path'");
+        if ($certificateDocumentColumn && stripos($certificateDocumentColumn['Type'], 'text') === false) {
+            $conn->query("ALTER TABLE `osy_profiles` MODIFY COLUMN `certificate_document_path` TEXT DEFAULT NULL");
+        }
+    }
+
     if (!in_array('approved_by', $existingProfileCols)) {
         $conn->query("ALTER TABLE `osy_profiles` ADD COLUMN `approved_by` int(11) DEFAULT NULL AFTER `identity_document_path`");
     }
