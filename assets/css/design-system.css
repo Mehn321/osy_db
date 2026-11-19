@@ -101,66 +101,208 @@ main table tbody tr:hover { background-color: #f8fbff; }
 .dark main table thead { background: rgba(30, 41, 59, .8); }
 .dark main table tbody tr:hover { background-color: rgba(30, 41, 59, .65); }
 
+/* Responsive Mobile Cards for Data Tables */
 @media (max-width: 767px) {
-    main table.profile-directory-table {
+    main table.responsive-table,
+    main .overflow-x-auto table.responsive-table,
+    main table.profile-directory-table,
+    main .overflow-x-auto table.profile-directory-table,
+    main table.table-stack-mobile,
+    main .overflow-x-auto table.table-stack-mobile {
         min-width: 0 !important;
+        width: 100% !important;
+        display: block;
+        border: 0;
+        background: transparent;
     }
 
-    main table.profile-directory-table td {
+    main table.responsive-table td,
+    main table.profile-directory-table td,
+    main table.table-stack-mobile td {
         min-width: 0;
         overflow-wrap: anywhere;
     }
 
-    main table.responsive-table {
-        display: block;
-        width: 100%;
-        border: 0;
-        background: transparent;
-    }
-    main table.responsive-table thead {
+    main table.responsive-table thead,
+    main table.table-stack-mobile thead {
         display: none;
     }
+
     main table.responsive-table tbody,
     main table.responsive-table tr,
-    main table.responsive-table td {
+    main table.responsive-table td,
+    main table.table-stack-mobile tbody,
+    main table.table-stack-mobile tr,
+    main table.table-stack-mobile td {
         display: block;
         width: 100%;
     }
-    main table.responsive-table tbody tr {
+
+    main table.responsive-table tbody tr,
+    main table.table-stack-mobile tbody tr {
         margin-bottom: 1rem;
-        padding: .75rem;
+        padding: .85rem;
         border: 1px solid var(--line);
         border-radius: .75rem;
         background: var(--surface);
         box-shadow: var(--shadow-card);
     }
-    main table.responsive-table td {
+
+    main table.responsive-table td,
+    main table.table-stack-mobile td {
         display: flex;
         justify-content: space-between;
-        gap: 1rem;
-        padding: .65rem .25rem;
+        align-items: center;
+        gap: .75rem;
+        padding: .5rem .25rem;
         text-align: right;
         border: 0;
         white-space: normal;
     }
-    main table.responsive-table td::before {
+
+    main table.responsive-table td::before,
+    main table.table-stack-mobile td::before {
         content: attr(data-label);
-        flex: 0 0 42%;
+        flex: 0 0 38%;
+        max-width: 38%;
         color: var(--muted);
-        font-size: .7rem;
+        font-size: .68rem;
         font-weight: 700;
         letter-spacing: .04em;
         text-align: left;
         text-transform: uppercase;
     }
+
     main table.responsive-table td:not([data-label])::before,
-    main table.responsive-table td[data-label=""]::before {
+    main table.responsive-table td[data-label=""]::before,
+    main table.table-stack-mobile td:not([data-label])::before,
+    main table.table-stack-mobile td[data-label=""]::before {
         display: none;
     }
-    .dark main table.responsive-table tbody tr {
+
+    /* Actions and Status cells formatting in mobile cards */
+    main table.responsive-table td[data-label="Actions"],
+    main table.responsive-table td[data-label="Action"],
+    main table.responsive-table td[data-label="Status & Actions"],
+    main table.responsive-table td[data-label="Status & actions"],
+    main table.responsive-table td.table-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: .5rem;
+        text-align: left;
+        padding-top: .75rem;
+        margin-top: .4rem;
+        border-top: 1px dashed var(--line);
+    }
+
+    main table.responsive-table td[data-label="Actions"]::before,
+    main table.responsive-table td[data-label="Action"]::before,
+    main table.responsive-table td[data-label="Status & Actions"]::before,
+    main table.responsive-table td[data-label="Status & actions"]::before,
+    main table.responsive-table td.table-actions::before {
+        flex: none;
+        max-width: 100%;
+        margin-bottom: .2rem;
+    }
+
+    main table.responsive-table td[data-label="Actions"] > div,
+    main table.responsive-table td[data-label="Status & Actions"] > div,
+    main table.responsive-table td.table-actions > div {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem;
+        justify-content: flex-end;
+    }
+
+    /* Select status and form controls in responsive table */
+    main table.responsive-table .application-status-select {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    main table.responsive-table td[data-label="Status"] {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    main table.responsive-table td[data-label="Status"] > div {
+        flex: 1 1 auto;
+        max-width: 65%;
+    }
+
+    /* Checkbox column */
+    main table.responsive-table td.table-checkbox,
+    main table.responsive-table td[data-label="Select"] {
+        display: flex;
+        justify-content: flex-start;
+        align-items: center;
+        padding-bottom: .4rem;
+        margin-bottom: .4rem;
+        border-bottom: 1px solid var(--line);
+    }
+
+    main table.responsive-table td.table-checkbox::before,
+    main table.responsive-table td[data-label="Select"]::before {
+        display: none !important;
+    }
+
+    /* Colspan and empty states */
+    main table.responsive-table td[colspan] {
+        display: block !important;
+        width: 100% !important;
+        text-align: center !important;
+        border: 0 !important;
+        padding: 2rem 1rem !important;
+    }
+
+    main table.responsive-table td[colspan]::before {
+        display: none !important;
+    }
+
+    /* Skeleton rows in mobile cards */
+    main table.responsive-table tr.skeleton-row td {
+        padding: .4rem 0 !important;
+    }
+
+    .dark main table.responsive-table tbody tr,
+    .dark main table.table-stack-mobile tbody tr {
         background: #1e293b;
         border-color: rgba(71, 85, 105, .7);
     }
+
+    .dark main table.responsive-table td[data-label="Actions"],
+    .dark main table.responsive-table td[data-label="Action"],
+    .dark main table.responsive-table td[data-label="Status & Actions"],
+    .dark main table.responsive-table td[data-label="Status & actions"],
+    .dark main table.responsive-table td.table-actions,
+    .dark main table.responsive-table td.table-checkbox,
+    .dark main table.responsive-table td[data-label="Select"] {
+        border-color: rgba(71, 85, 105, .6);
+    }
+}
+
+/* Sticky first column utility for comparative reports tables */
+.table-sticky-first th:first-child,
+.table-sticky-first td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 10;
+    background-color: var(--surface);
+    box-shadow: 2px 0 6px rgba(15, 46, 94, .06);
+}
+
+.dark .table-sticky-first th:first-child,
+.dark .table-sticky-first td:first-child {
+    background-color: #1e293b;
+    box-shadow: 2px 0 6px rgba(0, 0, 0, .25);
+}
+
+.touch-scroll {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
 }
 
 /* Settings pilot: editorial heading and responsive section navigation */
@@ -254,5 +396,5 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 @media (max-width: 767px) {
     .app-content { padding-bottom: 1.5rem; }
-    main .overflow-x-auto table { min-width: 40rem; }
+    main .overflow-x-auto table:not(.responsive-table):not(.table-stack-mobile) { min-width: 40rem; }
 }

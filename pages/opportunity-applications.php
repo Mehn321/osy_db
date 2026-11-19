@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $pageTitle = 'Opportunity Applications';
 require_once __DIR__ . '/../init.php';
 
@@ -295,7 +295,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="overflow-x-auto">
-        <table class="w-full table-auto bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
+        <table class="responsive-table w-full table-auto bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
             <thead class="bg-slate-50 dark:bg-slate-700">
                 <tr>
                     <?php if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)): ?>
@@ -429,7 +429,7 @@ require_once __DIR__ . '/../includes/header.php';
                 return `<span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full ${badgeClass}">${escapeHtml(app.status)}</span>`;
             }
 
-            return `<div class="min-w-36"><select class="application-status-select w-full cursor-pointer appearance-none rounded-lg border px-3 py-2 text-xs font-bold shadow-sm outline-none transition focus:ring-2 disabled:cursor-wait disabled:opacity-60 ${statusClass}" data-match-id="${app.id}" data-current-status="${escapeHtml(app.status)}" aria-label="Change application status for ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}">${options.map(option => `<option value="${option.value}" ${app.status === option.value ? 'selected' : ''}>${option.label}</option>`).join('')}</select><span class="status-feedback mt-1 block text-[11px]" role="status"></span></div>`;
+            return `<div class="w-full sm:min-w-36"><select class="application-status-select w-full cursor-pointer appearance-none rounded-lg border px-3 py-2 text-xs font-bold shadow-sm outline-none transition focus:ring-2 disabled:cursor-wait disabled:opacity-60 ${statusClass}" data-match-id="${app.id}" data-current-status="${escapeHtml(app.status)}" aria-label="Change application status for ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}">${options.map(option => `<option value="${option.value}" ${app.status === option.value ? 'selected' : ''}>${option.label}</option>`).join('')}</select><span class="status-feedback mt-1 block text-[11px]" role="status"></span></div>`;
         }
 
         function updateRecipientCount() {
@@ -505,7 +505,7 @@ require_once __DIR__ . '/../includes/header.php';
                     ? `<img src="../${escapeHtml(String(app.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
                     : '';
                 const notifySelector = canSendProviderNotifications ?
-                    `<td class="px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
+                    `<td data-label="Select" class="table-checkbox px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
                     '';
 
                 const statusControl = renderStatusControl(app);
@@ -515,7 +515,7 @@ require_once __DIR__ . '/../includes/header.php';
                 html += `
             <tr class="border-b border-gray-100 dark:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
                 ${notifySelector}
-                <td class="px-4 py-3">
+                <td data-label="Applicant" class="px-4 py-3">
                     <div class="flex items-center gap-3">
                         <div class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold">
                             ${applicantPhoto}<span class="${applicantPhoto ? 'hidden' : ''}">${escapeHtml(applicantInitial)}</span>
@@ -527,18 +527,18 @@ require_once __DIR__ . '/../includes/header.php';
                             ? '<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 rounded">Applicant</span>'
                             : `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 rounded">Recommended · ${window.renderMatchFactorTooltip ? window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching) : score + '%'}</span>`}
                     </div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">${escapeHtml(app.email || '')}${app.email && app.phone ? ' | ' : ''}${escapeHtml(app.phone || '')}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 break-all">${escapeHtml(app.email || '')}${app.email && app.phone ? ' | ' : ''}${escapeHtml(app.phone || '')}</div>
                         </div>
                     </div>
                 </td>
-                <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
+                <td data-label="Details" class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
                     <div><span class="font-semibold text-slate-700 dark:text-slate-200">Age:</span> ${escapeHtml(String(app.age || '—'))}</div>
                     <div><span class="font-semibold text-slate-700 dark:text-slate-200">Barangay:</span> ${escapeHtml(app.barangay || '—')}</div>
                     <div><span class="font-semibold text-slate-700 dark:text-slate-200">Education:</span> ${escapeHtml(app.education_level || '—')}</div>
                     ${appliedStr ? `<div class="text-slate-400 text-[11px] pt-0.5">Applied: ${escapeHtml(appliedStr)}</div>` : ''}
                 </td>
-                <td class="px-4 py-3 text-sm font-medium text-slate-800 dark:text-slate-200">${escapeHtml(app.primary_skill || '—')}</td>
-                <td class="px-4 py-3">${statusControl}</td>
+                <td data-label="Primary Skill" class="px-4 py-3 text-sm font-medium text-slate-800 dark:text-slate-200">${escapeHtml(app.primary_skill || '—')}</td>
+                <td data-label="Status" class="px-4 py-3">${statusControl}</td>
             </tr>`;
             });
             tbody.innerHTML = html;

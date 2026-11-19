@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $pageTitle = 'Manage SK Chairmen';
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/User.php';
@@ -303,7 +303,7 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
         <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8">
             <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-4">Current SK Chairmen</h2>
             <div class="overflow-x-auto">
-    <table class="min-w-full text-left text-sm text-slate-700 dark:text-slate-300">
+    <table class="responsive-table w-full text-left text-sm text-slate-700 dark:text-slate-300">
         <thead>
             <tr>
                 <th class="px-4 py-3 font-semibold uppercase">Name</th>
@@ -400,19 +400,21 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
                     
                     return `
                     <tr class="border-t border-slate-200 dark:border-slate-700">
-                        <td class="px-4 py-4">${chairman.fullname}</td>
-                        <td class="px-4 py-4">${chairman.username}</td>
-                        <td class="px-4 py-4">${chairman.barangay || 'N/A'}</td>
-                        <td class="px-4 py-4"><span class="px-3 py-1 rounded-full text-xs font-semibold ${statusClass}">${chairman.status}</span></td>
-                        <td class="px-4 py-4">${chairman.created_at || '-'}</td>
-                        <td class="px-4 py-4 text-right whitespace-nowrap">
-                            <button type="button" onclick="openEditChairman(${chairman.id}, '${chairman.fullname.replace(/'/g, "\'")}', '${chairman.username.replace(/'/g, "\'")}', '${(chairman.email || '').replace(/'/g, "\'")}', '${(chairman.barangay || '').replace(/'/g, "\'")}')" class="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 font-semibold transition"><span class="material-symbols-outlined text-base">edit</span>Edit</button>
-                            <form method="POST" class="inline-block ml-2" data-confirm="Permanently delete this SK Chairman account? This cannot be undone.">
-                                <input type="hidden" name="form_nonce" value="${nonce}">
-                                <input type="hidden" name="delete_chairman" value="1">
-                                <input type="hidden" name="chairman_id" value="${chairman.id}">
-                                <button type="submit" class="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-800 font-semibold transition"><span class="material-symbols-outlined text-base">delete</span>Delete</button>
-                            </form>
+                        <td data-label="Name" class="px-4 py-4 font-semibold text-slate-900 dark:text-white">${chairman.fullname}</td>
+                        <td data-label="Username" class="px-4 py-4">${chairman.username}</td>
+                        <td data-label="Barangay" class="px-4 py-4">${chairman.barangay || 'N/A'}</td>
+                        <td data-label="Status" class="px-4 py-4"><span class="px-3 py-1 rounded-full text-xs font-semibold ${statusClass}">${chairman.status}</span></td>
+                        <td data-label="Created" class="px-4 py-4 text-xs text-slate-500">${chairman.created_at || '-'}</td>
+                        <td data-label="Actions" class="table-actions px-4 py-4 text-right">
+                            <div class="flex flex-wrap items-center justify-end gap-2">
+                                <button type="button" onclick="openEditChairman(${chairman.id}, '${chairman.fullname.replace(/'/g, "\'")}', '${chairman.username.replace(/'/g, "\'")}', '${(chairman.email || '').replace(/'/g, "\'")}', '${(chairman.barangay || '').replace(/'/g, "\'")}')" class="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 font-semibold transition"><span class="material-symbols-outlined text-base">edit</span>Edit</button>
+                                <form method="POST" class="inline-block" data-confirm="Permanently delete this SK Chairman account? This cannot be undone.">
+                                    <input type="hidden" name="form_nonce" value="${nonce}">
+                                    <input type="hidden" name="delete_chairman" value="1">
+                                    <input type="hidden" name="chairman_id" value="${chairman.id}">
+                                    <button type="submit" class="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-800 font-semibold transition"><span class="material-symbols-outlined text-base">delete</span>Delete</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>`;
                 }).join('');

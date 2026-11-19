@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $pageTitle = 'My Barangay Youth Registry';
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/AuditLog.php';
@@ -431,7 +431,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full text-left">
+        <table class="responsive-table w-full text-left">
             <thead>
                 <tr class="bg-slate-50 dark:bg-slate-700/50">
                     <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Full Name</th>
@@ -601,7 +601,7 @@ require_once __DIR__ . '/../includes/header.php';
                     
                     return `
                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
-                        <td class="px-6 py-4">
+                        <td data-label="Full Name" class="px-6 py-4">
                             <div class="flex items-center gap-3">
                                 <div class="w-9 h-9 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
                                     ${profilePhoto}
@@ -613,27 +613,27 @@ require_once __DIR__ . '/../includes/header.php';
                                 </div>
                             </div>
                         </td>
-                        <td class="px-6 py-4">
+                        <td data-label="Type" class="px-6 py-4">
                             <span class="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-widest ${typeClass}">${person.profile_type || 'OSY'}</span>
                         </td>
-                        <td class="px-6 py-4 text-sm">
-                            <p class="text-slate-700 dark:text-slate-300">${person.email || '—'}</p>
+                        <td data-label="Contact" class="px-6 py-4 text-sm">
+                            <p class="text-slate-700 dark:text-slate-300 break-all">${person.email || '—'}</p>
                             <p class="text-xs text-slate-400">${person.phone || '—'}</p>
                         </td>
-                        <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">${person.primary_skill || '—'}</td>
-                        <td class="px-6 py-4">
+                        <td data-label="Skill" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">${person.primary_skill || '—'}</td>
+                        <td data-label="Verification" class="px-6 py-4">
                             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">
                                 <span class="material-symbols-outlined text-[11px]">${vStatus === 'Verified' ? 'verified' : 'info'}</span>
                                 ${vStatus}
                             </span>
                         </td>
-                        <td class="px-6 py-4 text-right">
-                            <div class="flex flex-col items-end gap-2">
-                                <div class="flex items-center justify-end gap-2">
+                        <td data-label="Status & Actions" class="table-actions px-6 py-4 text-right">
+                            <div class="flex flex-col sm:items-end gap-2 w-full">
+                                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full">
                                     <span id="status-badge-${person.id}">${statusBadgeHtml(person.status)}</span>
                                     <span id="status-btn-wrap-${person.id}">${statusButtonHtml(person.id, person.status)}</span>
                                 </div>
-                                <div class="flex items-center justify-end gap-2">
+                                <div class="flex items-center justify-end gap-2 w-full">
                                     <button type="button" onclick="openYouthModal(${person.id}, 'view')" class="text-blue-700 dark:text-blue-400 text-xs font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">visibility</span> View</button>
                                     <button type="button" onclick="openYouthModal(${person.id}, 'edit')" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-[13px]">edit</span> Edit</button>
                                 </div>
@@ -876,8 +876,19 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Province</label>
+                        <input type="text" name="province" value="Misamis Occidental" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Municipality</label>
+                        <input type="text" name="municipality" value="Panaon" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Purok</label>
-                        <input type="text" name="purok" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                        <input type="text" name="purok" placeholder="Enter purok (e.g. Purok 1)" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Barangay <span class="text-slate-400 font-normal">(locked)</span></label>
@@ -1072,6 +1083,8 @@ require_once __DIR__ . '/../includes/header.php';
         setVal(form, 'gender', p.gender);
         setVal(form, 'civil_status', p.civil_status);
         setVal(form, 'occupation', p.occupation);
+        setVal(form, 'province', p.province || 'Misamis Occidental');
+        setVal(form, 'municipality', p.municipality || 'Panaon');
         setVal(form, 'purok', p.purok || p.address);
         setVal(form, 'barangay', p.barangay);
         setVal(form, 'primary_skill', p.primary_skill);

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $pageTitle = 'Activity Logs';
 require_once __DIR__ . '/../init.php';
 
@@ -74,7 +74,7 @@ require_once __DIR__ . '/../includes/header.php';
         <p class="text-sm text-slate-500 mt-1">Showing the latest <?php echo count($logs); ?> entries.</p>
     </div>
     <div class="overflow-x-auto">
-        <table class="w-full text-left">
+        <table class="responsive-table w-full text-left">
             <thead>
                 <tr class="bg-slate-100 dark:bg-slate-700">
                     <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Date</th>
@@ -92,19 +92,19 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php else: ?>
                     <?php foreach ($logs as $log): ?>
                         <tr>
-                            <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            <td data-label="Date" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">
                                 <?php echo htmlspecialchars($log['created_at'] ?? ''); ?>
                             </td>
-                            <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">
+                            <td data-label="Role" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">
                                 <?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $log['actor_role'] ?? ''))); ?>
                             </td>
-                            <td class="px-6 py-4 text-sm font-semibold text-slate-900 dark:text-white">
+                            <td data-label="Action" class="px-6 py-4 text-sm font-semibold text-slate-900 dark:text-white">
                                 <?php echo htmlspecialchars($log['action'] ?? ''); ?>
                             </td>
-                            <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">
+                            <td data-label="Target" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">
                                 <?php echo htmlspecialchars(($log['target_type'] ?? '') . (!empty($log['target_id']) ? ' #' . $log['target_id'] : '')); ?>
                             </td>
-                            <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300 max-w-sm break-words">
+                            <td data-label="Details" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300 max-w-sm break-words">
                                 <?php echo htmlspecialchars($log['metadata'] ?? ''); ?>
                             </td>
                         </tr>

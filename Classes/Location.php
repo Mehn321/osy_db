@@ -34,11 +34,13 @@ class Location
 
     public static function isValidProvince($province)
     {
-        return in_array($province, self::provinces(), true);
+        $province = trim((string) $province);
+        return $province !== '';
     }
 
     public static function isValidMunicipality($province, $municipality)
     {
-        return in_array($municipality, self::municipalities($province), true);
+        $municipality = trim((string) $municipality);
+        return $municipality !== '';
     }
 }

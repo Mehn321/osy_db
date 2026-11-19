@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../init.php';
 $basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
 $basePath = $basePath === '/' ? '' : $basePath;
@@ -893,13 +893,28 @@ if (!empty($_SESSION['user_id'])) {
                 }
 
                 function initializeResponsiveTables() {
-                    document.querySelectorAll('main table').forEach(table => {
-                        const labels = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+                    document.querySelectorAll('main table:not(.table-no-stack)').forEach(table => {
+                        const ths = Array.from(table.querySelectorAll('thead th'));
+                        const labels = ths.map(th => {
+                            if (th.querySelector('input[type="checkbox"]')) return 'Select';
+                            return th.textContent.trim();
+                        });
                         table.classList.add('responsive-table');
                         table.querySelectorAll('tbody tr').forEach(row => {
+                            if (row.classList.contains('skeleton-row')) return;
                             row.querySelectorAll('td').forEach((cell, index) => {
-                                if (labels[index] && labels[index] !== '' && !cell.dataset.label) {
-                                    cell.dataset.label = labels[index];
+                                if (cell.hasAttribute('colspan')) return;
+                                if (cell.querySelector('input[type="checkbox"]') && !cell.textContent.trim()) {
+                                    cell.classList.add('table-checkbox');
+                                    cell.dataset.label = 'Select';
+                                    return;
+                                }
+                                const label = labels[index] || '';
+                                if (label && !cell.dataset.label) {
+                                    cell.dataset.label = label;
+                                }
+                                if (/action/i.test(label) || cell.querySelector('button, a[href*="edit"], a[href*="detail"]')) {
+                                    cell.classList.add('table-actions');
                                 }
                             });
                         });
@@ -921,11 +936,15 @@ if (!empty($_SESSION['user_id'])) {
                         }
                     });
                     document.addEventListener('DOMContentLoaded', () => {
+                        initializeResponsiveTables();
                         const main = document.querySelector('main');
                         if (main) {
                             tableObserver.observe(main, { childList: true, subtree: true });
                         }
                     });
+                    if (document.readyState === 'interactive' || document.readyState === 'complete') {
+                        initializeResponsiveTables();
+                    }
                 }
 
                 function updateSidebarHighlight(url) {

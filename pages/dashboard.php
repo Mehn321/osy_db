@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $pageTitle = 'Dashboard';
 require_once __DIR__ . '/../init.php';
 
@@ -87,7 +87,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
         <a href="profiles.php" class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">View All</a>
     </div>
     <div class="overflow-x-auto thin-scrollbar">
-        <table class="w-full text-left">
+        <table class="responsive-table w-full text-left">
             <thead>
                 <tr class="bg-slate-100 dark:bg-slate-700">
                     <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Name</th>
@@ -140,7 +140,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
         <a href="sk-barangay-youth.php" class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">View Barangay Registry</a>
     </div>
     <div class="overflow-x-auto">
-        <table class="w-full text-left">
+        <table class="responsive-table w-full text-left">
             <thead>
                 <tr class="bg-slate-100 dark:bg-slate-700">
                     <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Name</th>
@@ -199,7 +199,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
         <a href="<?= $isEmployer ? 'job-openings.php' : 'training-programs.php' ?>" class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">Manage <?= $isEmployer ? 'Jobs' : 'Programs' ?></a>
     </div>
     <div class="overflow-x-auto">
-        <table class="w-full text-left">
+        <table class="responsive-table w-full text-left">
             <thead>
                 <tr class="bg-slate-100 dark:bg-slate-700">
                     <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase"><?= $isEmployer ? 'Job Title' : 'Program Name' ?></th>
@@ -380,10 +380,10 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                     const regs = data.recent_registrations || [];
                     tbody.innerHTML = regs.length
                         ? regs.map(r => `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
-                            <td class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white">${r.first_name} ${r.last_name}</p><p class="text-xs text-slate-500">${r.email||'No email'}</p></td>
-                            <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${r.primary_skill||'N/A'}</td>
-                            <td class="px-6 py-4">${statusBadge(r.status)}</td>
-                            <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">${fmt(r.created_at)}</td>
+                            <td data-label="Name" class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white">${r.first_name} ${r.last_name}</p><p class="text-xs text-slate-500 break-all">${r.email||'No email'}</p></td>
+                            <td data-label="Skill" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${r.primary_skill||'N/A'}</td>
+                            <td data-label="Status" class="px-6 py-4">${statusBadge(r.status)}</td>
+                            <td data-label="Date" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">${fmt(r.created_at)}</td>
                         </tr>`).join('')
                         : '<tr><td colspan="4" class="px-6 py-12 text-center text-slate-500">No registrations yet</td></tr>';
                 }
@@ -418,10 +418,10 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                     const regs = data.recent_registrations || [];
                     tbody.innerHTML = regs.length
                         ? regs.map(r => `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
-                            <td class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white">${r.first_name} ${r.last_name}</p><p class="text-xs text-slate-500">${fmt(r.created_at)}</p></td>
-                            <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${r.primary_skill||'N/A'}</td>
-                            <td class="px-6 py-4">${statusBadge(r.status)}</td>
-                            <td class="px-6 py-4"><a href="profile-detail.php?id=${r.id}" class="text-blue-900 hover:underline text-sm font-bold flex items-center gap-1">View Profile <span class="material-symbols-outlined text-xs">visibility</span></a></td>
+                            <td data-label="Name" class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white">${r.first_name} ${r.last_name}</p><p class="text-xs text-slate-500">${fmt(r.created_at)}</p></td>
+                            <td data-label="Skill" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${r.primary_skill||'N/A'}</td>
+                            <td data-label="Status" class="px-6 py-4">${statusBadge(r.status)}</td>
+                            <td data-label="Action" class="table-actions px-6 py-4"><a href="profile-detail.php?id=${r.id}" class="text-blue-900 dark:text-blue-400 hover:underline text-sm font-bold flex items-center gap-1">View Profile <span class="material-symbols-outlined text-xs">visibility</span></a></td>
                         </tr>`).join('')
                         : '<tr><td colspan="4" class="px-6 py-12 text-center text-slate-500">No youth registered in your barangay yet.</td></tr>';
                 }
@@ -457,10 +457,10 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                     const opps = data.recent_opportunities || [];
                     tbody.innerHTML = opps.length
                         ? opps.map(o => `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
-                            <td class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white">${o.title}</p><p class="text-xs text-slate-500">${o.type}</p></td>
-                            <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${fmt(o.deadline)}</td>
-                            <td class="px-6 py-4">${statusBadge(o.status)}</td>
-                            <td class="px-6 py-4 text-sm font-bold text-blue-900 dark:text-blue-400">— Applicants</td>
+                            <td data-label="Posting" class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white">${o.title}</p><p class="text-xs text-slate-500">${o.type}</p></td>
+                            <td data-label="Deadline" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${fmt(o.deadline)}</td>
+                            <td data-label="Status" class="px-6 py-4">${statusBadge(o.status)}</td>
+                            <td data-label="Applicants" class="px-6 py-4 text-sm font-bold text-blue-900 dark:text-blue-400">— Applicants</td>
                         </tr>`).join('')
                         : `<tr><td colspan="4" class="px-6 py-12 text-center text-slate-500">You haven't posted any opportunities yet.</td></tr>`;
                 }
