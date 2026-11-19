@@ -47,11 +47,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : ['success' => false, 'message' => 'You can only generate matches for your own opportunities.'];
             $message = $result['message'];
             $messageType = $result['success'] ? 'success' : 'error';
+        } elseif (isset($_POST['create_broadcast_template'])) {
+            $role = $_SESSION['role'] ?? '';
+            $templateName = trim((string) ($_POST['template_name'] ?? ''));
+            $templateSubject = trim((string) ($_POST['template_subject'] ?? ''));
+            $templateBody = trim((string) ($_POST['template_body'] ?? ''));
+            if (!in_array($role, ['employer', 'training_provider'], true)) {
+                $message = 'Only opportunity providers can create broadcast templates here.';
+                $messageType = 'error';
+            } elseif (
+                $templateName === ''
+                || $templateBody === ''
+                || mb_strlen($templateName) > 255
+                || mb_strlen($templateSubject) > 255
+                || mb_strlen($templateBody) > 5000
+                || preg_match('/\{\{[^}]*\}\}/', $templateSubject . "\n" . $templateBody)
+            ) {
+                $message = 'Enter a template name, title, and message without placeholder variables.';
+                $messageType = 'error';
+            } else {
+                $result = $notification->createTemplate([
+                    'name' => $templateName,
+                    'subject' => $templateSubject,
+                    'body' => $templateBody,
+                    'type' => 'SMS/Email',
+                ]);
+                $message = $result['message'];
+                $messageType = $result['success'] ? 'success' : 'error';
+            }
         } elseif (isset($_POST['broadcast_matches'])) {
             $opp_id = intval($_POST['opportunity_id']);
             $opp = $opportunityObj->getById($opp_id);
-            if ($opp && canManageMatchingOpportunity($opp)) {
-                $message_text = $_POST['custom_message'] ?? 'You have been matched with the opportunity "' . $opp['title'] . '".';
+            $message_text = trim((string) ($_POST['custom_message'] ?? ''));
+            $notification_title = trim((string) ($_POST['notification_title'] ?? ''));
+            if ($notification_title === '' && $opp) {
+                $notification_title = 'Match Alert: ' . $opp['title'];
+            }
+            $containsTemplateVariables = preg_match('/\{\{[^}]*\}\}/', $message_text) === 1;
+            if (
+                $opp
+                && canManageMatchingOpportunity($opp)
+                && $message_text !== ''
+                && !$containsTemplateVariables
+                && mb_strlen($message_text) <= 5000
+                && mb_strlen($notification_title) <= 255
+            ) {
                 $send_sms = isset($_POST['send_sms']);
                 $send_email = isset($_POST['send_email']);
                 $send_in_app = isset($_POST['send_in_app']);
@@ -69,21 +109,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $email = new EmailService($database);
 
                 $sentCount = 0;
+                $role = $_SESSION['role'] ?? '';
+                $providerAccount = in_array($role, ['employer', 'training_provider'], true)
+                    ? $database->fetchOne(
+                        'SELECT official_provider_key FROM users WHERE id = ? LIMIT 1',
+                        [(int) $_SESSION['user_id']],
+                        'i'
+                    )
+                    : null;
+                $senderLabel = match ($_SESSION['role'] ?? '') {
+                    'employer' => ($providerAccount['official_provider_key'] ?? '') === 'peso'
+                        ? 'PESO'
+                        : ($_SESSION['fullname'] ?? 'Employer'),
+                    'training_provider' => ($providerAccount['official_provider_key'] ?? '') === 'tesda'
+                        ? 'TESDA'
+                        : ($_SESSION['fullname'] ?? 'Training Provider'),
+                    'lydo' => 'LYDO',
+                    'sk_chairman' => 'SK Chairman',
+                    default => 'Opportunity Team',
+                };
                 foreach ($matched as $m) {
                     if (!in_array((int) $m['id'], $selectedMatchIds, true)) continue;
 
-                    $personalMsg = trim($message_text);
+                    $personalMsg = 'From: ' . $senderLabel . "\n\n" . trim((string) $message_text);
 
                     if ($send_sms && !empty($m['phone'])) {
-                        $sms->send($m['phone'], $personalMsg, 'Match Alert: ' . $opp['title']);
+                        $sms->send($m['phone'], $personalMsg, $notification_title);
                     }
                     if ($send_email && !empty($m['email'])) {
-                        $email->send($m['email'], 'Match Alert: ' . $opp['title'], "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");
+                        $email->send($m['email'], $notification_title, "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");
                     }
                     if ($send_in_app && !empty($m['created_by'])) {
                         $notification->sendToUser(
                             (int) $m['created_by'],
-                            'Match Alert: ' . $opp['title'],
+                            $notification_title,
                             $personalMsg,
                             'Match'
                         );
@@ -95,6 +154,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ? "Notification sent to $sentCount selected applicant(s)."
                     : 'Select at least one applicant before sending a notification.';
                 $messageType = $sentCount ? 'success' : 'error';
+            } elseif ($opp && canManageMatchingOpportunity($opp)) {
+                $message = $containsTemplateVariables
+                    ? 'Remove placeholder variables from the message before sending.'
+                    : 'Enter a notification message within the allowed length.';
+                $messageType = 'error';
             } elseif (!$opp) {
                 $message = 'Opportunity not found.';
                 $messageType = 'error';
@@ -107,7 +171,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Fetch Templates
-$templates = $notification->getAllTemplates();
+$templates = ($_SESSION['role'] ?? '') === 'lydo'
+    ? $notification->getAllTemplates()
+    : $database->fetchAll(
+        'SELECT id, name, subject, body FROM notification_templates WHERE created_by = ? ORDER BY created_at DESC',
+        [(int) $_SESSION['user_id']],
+        'i'
+    );
 
 $filters = [
     'opportunity_id' => isset($_GET['opportunity_id']) ? intval($_GET['opportunity_id']) : null,
@@ -261,34 +331,42 @@ $minScore = $filters['min_score'];
 
             <div class="space-y-4">
                 <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Choose a Template
-                        (Optional)</label>
+                    <div class="flex items-center justify-between gap-3 mb-2">
+                        <label for="templateSelect" class="text-sm font-bold text-slate-700 dark:text-slate-300">Choose a Template (Optional)</label>
+                        <?php if (in_array($_SESSION['role'] ?? '', ['employer', 'training_provider'], true)): ?>
+                            <button type="button" onclick="document.getElementById('createBroadcastTemplateModal').classList.remove('hidden')"
+                                class="text-sm font-bold text-blue-900 dark:text-blue-300 hover:underline">Create Template</button>
+                        <?php endif; ?>
+                    </div>
                     <select id="templateSelect"
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"
                         onchange="applyTemplate()">
                         <option value="">-- Custom Message --</option>
                         <?php foreach ($templates as $t): ?>
-                            <option value="<?php echo htmlspecialchars($t['body']); ?>">
-                                <?php echo htmlspecialchars($t['name']); ?></option>
+                            <option value="<?php echo (int) $t['id']; ?>"
+                                data-subject="<?php echo htmlspecialchars($t['subject'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                data-body="<?php echo htmlspecialchars($t['body'], ENT_QUOTES, 'UTF-8'); ?>">
+                                <?php echo htmlspecialchars($t['name']); ?>
+                            </option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div>
+                    <label for="notificationTitle" class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Notification Title</label>
+                    <input id="notificationTitle" name="notification_title" maxlength="255"
+                        value="<?php echo htmlspecialchars('Match Alert: ' . ($selectedOpportunity['title'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"
+                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"
+                        placeholder="Notification title" required>
+                </div>
+                <div>
                     <div class="flex justify-between mb-2">
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 block">Message Body</label>
-                        <span class="text-xs text-slate-500">Write the message exactly as recipients should receive it.</span>
+                        <span class="text-xs text-slate-500">Write the message exactly as recipients should receive it. No variables are used.</span>
                     </div>
                     <textarea id="customMessageArea" name="custom_message" rows="5" required
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white font-mono"
-                        onkeyup="updateLivePreview()">You have been shortlisted for this opportunity. Please prepare for next steps.</textarea>
+                        placeholder="Write the message recipients should receive.">You have been shortlisted for this opportunity. Please prepare for next steps.</textarea>
                 </div>
-            </div>
-
-            <!-- Live Preview Area -->
-            <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-800">
-                <p class="text-xs font-bold text-blue-800 dark:text-blue-400 mb-2 uppercase tracking-wide">Live Preview
-                    Example</p>
-                <div id="livePreviewBox" class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap"></div>
             </div>
 
             <!-- Delivery Methods -->
@@ -333,23 +411,54 @@ $minScore = $filters['min_score'];
     </div>
 </div>
 
+<?php if (in_array($_SESSION['role'] ?? '', ['employer', 'training_provider'], true)): ?>
+    <div id="createBroadcastTemplateModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-[60] flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 dark:border-slate-700">
+            <div class="p-6 border-b border-slate-200 dark:border-slate-700">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Create Message Template</h3>
+                <p class="text-sm text-slate-500 mt-1">Templates are private to your provider account and use plain text without variables.</p>
+            </div>
+            <form method="POST" class="p-6 space-y-4">
+                <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+                <input type="hidden" name="opportunity_id" value="<?php echo (int) ($selectedOpportunityId ?? 0); ?>">
+                <div>
+                    <label for="templateName" class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Template Name</label>
+                    <input id="templateName" name="template_name" maxlength="255" required
+                        class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label for="templateSubject" class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Notification Title</label>
+                    <input id="templateSubject" name="template_subject" maxlength="255"
+                        class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label for="templateBody" class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Message Body</label>
+                    <textarea id="templateBody" name="template_body" maxlength="5000" rows="4" required
+                        class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="document.getElementById('createBroadcastTemplateModal').classList.add('hidden')"
+                        class="px-5 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm">Cancel</button>
+                    <button type="submit" name="create_broadcast_template" value="1"
+                        class="px-5 py-2.5 bg-blue-900 text-white rounded-xl font-bold text-sm">Save Template</button>
+                </div>
+            </form>
+        </div>
+    </div>
+<?php endif; ?>
+
 <script>
     (function() {
-        // Preview Logic Script
         window.applyTemplate = function() {
             const sel = document.getElementById('templateSelect');
+            const selected = sel.options[sel.selectedIndex];
             if (sel.value) {
-                document.getElementById('customMessageArea').value = sel.value;
+                document.getElementById('customMessageArea').value = selected.dataset.body || '';
+                if (selected.dataset.subject) {
+                    document.getElementById('notificationTitle').value = selected.dataset.subject;
+                }
             }
-            updateLivePreview();
         }
-
-        window.updateLivePreview = function() {
-            document.getElementById('livePreviewBox').textContent =
-                document.getElementById('customMessageArea').value;
-        }
-
-        updateLivePreview();
     })();
 </script>
 
@@ -799,7 +908,10 @@ $minScore = $filters['min_score'];
                     if (bOppName) bOppName.textContent = result.opportunity.title;
                     if (bOppId) bOppId.value = result.opportunity.id;
                     window.oppName = result.opportunity.title;
-                    updateLivePreview();
+                    const titleInput = document.getElementById('notificationTitle');
+                    if (titleInput && !document.getElementById('templateSelect')?.value) {
+                        titleInput.value = 'Match Alert: ' + result.opportunity.title;
+                    }
                 }
 
                 // Clear columns

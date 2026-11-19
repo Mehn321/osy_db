@@ -260,6 +260,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         $hasProfileImageUpload = $hasUpload($_FILES['profile_image'] ?? []);
         $hasCertificationUpload = $hasUpload($_FILES['certification_file'] ?? []);
         $hasCertificateUpload = $hasUpload($_FILES['certificate_document'] ?? []);
+        $idChoice = (string) ($_POST['id_choice'] ?? '');
+        $hasValidGovtIdUpload = isset($_FILES['govt_id_image']['error'])
+            && $_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK;
+        $hasValidCertificateUpload = isset($_FILES['certificate_document']['error'])
+            && $_FILES['certificate_document']['error'] === UPLOAD_ERR_OK;
 
         if ($hasGovtIdUpload) {
             if ($_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK) {
@@ -293,7 +298,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 $certificationUploadFile = $_FILES['certification_file'];
             } elseif ($certificationErrors !== UPLOAD_ERR_NO_FILE) {
                 $errors[] = 'Error uploading certification document.';
-                $fieldErrors['certification_file'][] = end($errors);
+                $fieldErrors['certification_file[]'][] = end($errors);
             }
         }
 
@@ -306,8 +311,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             }
         }
 
-        if (!$hasGovtIdUpload && !$hasCertificateUpload && !$hasCertificationUpload) {
-            $errors[] = 'At least one verification document (Government ID, Certificate of Residency/Indigency, or Certification Document) must be uploaded.';
+        if (!in_array($idChoice, ['govt_id', 'cert_residency'], true)) {
+            $errors[] = 'Choose Government ID or Certificate of Residency / Indigency as your verification document.';
+            $fieldErrors['id_choice'][] = end($errors);
+        } elseif ($idChoice === 'govt_id' && !$hasValidGovtIdUpload) {
+            $errors[] = 'Upload the government ID selected for verification.';
+            $fieldErrors['_documents'][] = end($errors);
+        } elseif ($idChoice === 'cert_residency' && !$hasValidCertificateUpload) {
+            $errors[] = 'Upload the Certificate of Residency / Indigency selected for verification.';
             $fieldErrors['_documents'][] = end($errors);
         }
 
@@ -405,6 +416,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                 $database->commit();
 
+                try {
+                    $skChairman = $database->fetchOne(
+                        "SELECT id FROM users WHERE role = 'sk_chairman' AND barangay = ? AND status = 'Active' LIMIT 1",
+                        [$barangay],
+                        's'
+                    );
+                    if ($skChairman) {
+                        $notificationResult = (new Notification($database))->sendToUser(
+                            (int) $skChairman['id'],
+                            'New Youth Registration awaiting review',
+                            "A new youth member ($firstName $lastName) has self-registered in barangay $barangay and is awaiting verification.",
+                            'System',
+                            $userId
+                        );
+                        if (empty($notificationResult['success'])) {
+                            error_log('Unable to notify the SK Chairman of a new youth registration: ' . ($notificationResult['message'] ?? 'Unknown notification error.'));
+                        }
+                    }
+                } catch (Throwable $e) {
+                    error_log('Unable to notify the SK Chairman of a new youth registration: ' . $e->getMessage());
+                }
+
                 /*
                  * TEMPORARILY DISABLED: youth signup does not require email/mobile OTP.
                  *
@@ -431,23 +464,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 }
                 header('Location: youth-login.php?registered=1');
                 exit;
-
-                // 4. Send notification to the active SK Chairman of this barangay
-                $skChairman = $database->fetchOne(
-                    "SELECT id FROM users WHERE role = 'sk_chairman' AND barangay = ? AND status = 'Active' LIMIT 1",
-                    [$barangay],
-                    "s"
-                );
-                if ($skChairman) {
-                    $notifObj = new Notification($database);
-                    $notifObj->sendToUser(
-                        $skChairman['id'],
-                        'New Youth Registration awaiting review',
-                        "A new youth member ($firstName $lastName) has self-registered in barangay $barangay and is awaiting verification.",
-                        'System',
-                        $userId
-                    );
-                }
 
                 // Success message with next steps
                 $message = 'Sign up successful! Your registration has been submitted for approval. Your SK Chairman will review your information and documents. Please check back for updates.';
@@ -871,7 +887,8 @@ if ($isAjaxRequest && !empty($errors)) {
                                     Document Verification <span class="text-red-600" aria-hidden="true">*</span>
                                 </h3>
                                 <p class="text-sm text-slate-600 mb-4">Upload at least one document for identity
-                                    verification. You can upload a government ID or a certificate of residency or indigency.</p>
+                                    verification. Choose either a government ID or a Certificate of Residency / Indigency.
+                                    Certification documents are optional and do not replace identity verification.</p>
 
                                 <div class="space-y-4">
                                     <!-- Government ID Section -->
@@ -885,7 +902,6 @@ if ($isAjaxRequest && !empty($errors)) {
                                         <div class="space-y-3 ml-6">
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">ID Type
-                                                    <span class="font-bold text-red-600" aria-hidden="true">*</span>
                                                     <span class="text-xs font-normal text-slate-500">(if uploading a government ID)</span></label>
                                                 <select name="govt_id_type"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -912,7 +928,6 @@ if ($isAjaxRequest && !empty($errors)) {
                                             </div>
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">ID Number
-                                                    <span class="font-bold text-red-600" aria-hidden="true">*</span>
                                                     <span class="text-xs font-normal text-slate-500">(if uploading a government ID)</span></label>
                                                 <input type="text" name="govt_id_number"
                                                     value="<?php echo htmlspecialchars($govtIdNumber); ?>"
@@ -944,13 +959,14 @@ if ($isAjaxRequest && !empty($errors)) {
                                             <input type="radio" name="id_choice" value="cert_residency"
                                                 id="id_choice_cert">
                                             <label for="id_choice_cert" class="cursor-pointer">Certificate of Residency
-                                                / Indigency</label>
+                                                / Indigency <span class="font-bold text-red-600" aria-hidden="true">*</span></label>
                                         </h4>
 
                                         <div class="space-y-3 ml-6">
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">Upload Certificate</label>
                                                 <input type="file" name="certificate_document"
+                                                    id="certificateDocumentInput"
                                                     accept="image/jpeg,image/png,image/gif,application/pdf"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <p class="text-xs text-slate-500 mt-1">Accepted: JPEG, PNG, GIF, or PDF (max 5MB).</p>
@@ -1205,10 +1221,12 @@ if ($isAjaxRequest && !empty($errors)) {
                         return;
                     }
 
+                    const selectedIdChoice = signupForm.querySelector('input[name="id_choice"]:checked');
+                    const selectedDocumentInput = selectedIdChoice && selectedIdChoice.value === 'cert_residency'
+                        ? signupForm.elements.namedItem('certificate_document')
+                        : signupForm.elements.namedItem('govt_id_image');
                     const targetFields = fieldName === '_documents'
-                        ? ['govt_id_image', 'certificate_document', 'certification_file[]'].map((name) =>
-                            Array.from(signupForm.elements).find((element) => element.name === name)
-                        ).filter(Boolean)
+                        ? [selectedIdChoice, selectedDocumentInput].filter(Boolean)
                         : [field];
                     const messages = activeErrors.get(fieldName) || [];
                     if (!messages.includes(message)) messages.push(message);
@@ -1218,7 +1236,7 @@ if ($isAjaxRequest && !empty($errors)) {
                         targetField.classList.add('border-red-500', 'ring-1', 'ring-red-500');
                         targetField.setAttribute('aria-invalid', 'true');
                     });
-                    const errorTarget = fieldName === '_documents' ? targetFields[0] : field;
+                    const errorTarget = fieldName === '_documents' ? selectedIdChoice || targetFields[0] : field;
                     if (errorTarget) {
                         const errorId = `signup-error-${fieldName.replace(/[^a-z0-9_-]/gi, '-')}`;
                         let errorElement = document.getElementById(errorId);
@@ -1302,14 +1320,20 @@ if ($isAjaxRequest && !empty($errors)) {
                         addIssue('confirm_password', 'Passwords do not match.');
                     }
 
-                    const hasDocument = ['govt_id_image', 'certificate_document', 'certification_file[]'].some((name) => {
-                        const fileInput = signupForm.elements.namedItem(name);
-                        return fileInput && fileInput.files && fileInput.files.length > 0;
-                    });
-                    if (!hasDocument) {
-                        addIssue('_documents', 'Upload at least one document for identity verification.');
-                    }
+                    const selectedIdChoice = signupForm.querySelector('input[name="id_choice"]:checked');
+                    const selectedChoice = selectedIdChoice ? selectedIdChoice.value : '';
                     const govtIdInput = signupForm.elements.namedItem('govt_id_image');
+                    const certificateInput = signupForm.elements.namedItem('certificate_document');
+                    const hasSelectedVerificationDocument = selectedChoice === 'govt_id'
+                        ? govtIdInput && govtIdInput.files && govtIdInput.files.length > 0
+                        : selectedChoice === 'cert_residency'
+                            ? certificateInput && certificateInput.files && certificateInput.files.length > 0
+                            : false;
+                    if (!hasSelectedVerificationDocument) {
+                        addIssue('_documents', selectedChoice === 'cert_residency'
+                            ? 'Upload the Certificate of Residency / Indigency selected for verification.'
+                            : 'Upload the government ID selected for verification.');
+                    }
                     if (govtIdInput && govtIdInput.files && govtIdInput.files.length > 0) {
                         if (!signupForm.elements.govt_id_type.value) {
                             addIssue('govt_id_type', 'Government ID type is required when uploading an ID.');
@@ -1323,6 +1347,17 @@ if ($isAjaxRequest && !empty($errors)) {
 
                 function clearEditedFieldError(field) {
                     if (!field.name) return;
+                    if (field.name === 'id_choice') {
+                        signupForm.querySelectorAll('input[name="id_choice"]').forEach(removeFieldError);
+                        ['govt_id_image', 'certificate_document'].forEach((name) => {
+                            const relatedField = signupForm.elements.namedItem(name);
+                            if (relatedField) removeFieldError(relatedField);
+                        });
+                        activeErrors.delete('id_choice');
+                        activeErrors.delete('_documents');
+                        renderSummary();
+                        return;
+                    }
                     if (['govt_id_image', 'certificate_document', 'profile_image', 'certification_file[]'].includes(field.name)) {
                         ['govt_id_image', 'certificate_document', 'profile_image', 'certification_file[]'].forEach((name) => {
                             const relatedField = signupForm.elements.namedItem(name);

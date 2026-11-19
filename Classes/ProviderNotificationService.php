@@ -14,12 +14,21 @@ class ProviderNotificationService
         if ($providerId <= 0 || $opportunityId <= 0 || !in_array($audience, ['applicants', 'matched'], true)) {
             return ['success' => false, 'message' => 'Invalid provider notification request.'];
         }
+        if (
+            trim($title) === ''
+            || trim($message) === ''
+            || mb_strlen($title) > 255
+            || mb_strlen($message) > 5000
+            || preg_match('/\{\{[^}]*\}\}/', $message)
+        ) {
+            return ['success' => false, 'message' => 'Enter a valid title and plain-text message without placeholder variables.'];
+        }
         if (count($matchIds) === 0 || count($matchIds) > 100) {
             return ['success' => false, 'message' => 'Select between 1 and 100 recipients.'];
         }
 
         $provider = $this->db->fetchOne(
-            "SELECT id FROM users WHERE id = ? AND role IN ('employer', 'training_provider') AND status = 'Active' AND is_active = 1 LIMIT 1",
+            "SELECT id, official_provider_key FROM users WHERE id = ? AND role IN ('employer', 'training_provider') AND status = 'Active' AND is_active = 1 LIMIT 1",
             [$providerId],
             'i'
         );
@@ -113,13 +122,14 @@ class ProviderNotificationService
             $smsService = new SmsService($this->db);
         }
         $deliveryErrors = [];
+        $senderLabel = match (strtolower(trim((string) ($provider['official_provider_key'] ?? '')))) {
+            'peso' => 'PESO',
+            'tesda' => 'TESDA',
+            default => 'Opportunity Provider',
+        };
         foreach ($recipients as $recipient) {
             $name = trim(($recipient['first_name'] ?? '') . ' ' . ($recipient['last_name'] ?? ''));
-            $personalMessage = str_replace(
-                ['{{name}}', '{{opportunity}}', '{{provider}}'],
-                [$name, $recipient['opportunity_title'], $_SESSION['fullname'] ?? 'Your opportunity provider'],
-                $message
-            );
+            $personalMessage = 'From: ' . $senderLabel . "\n\n" . $message;
 
             if (!empty($channels['in_app'])) {
                 $saved = $notification->create([

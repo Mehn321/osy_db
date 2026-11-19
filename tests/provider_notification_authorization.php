@@ -7,6 +7,7 @@ class ProviderNotificationTestDatabase extends Database
     public bool $approvedProvider = true;
     public bool $ownsOpportunity = true;
     public string $opportunityType = 'Job Opening';
+    public array $savedMessages = [];
 
     public function __construct()
     {
@@ -15,7 +16,7 @@ class ProviderNotificationTestDatabase extends Database
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
         if (str_contains($query, 'FROM users WHERE id = ?')) {
-            return $this->approvedProvider ? ['id' => 12] : null;
+            return $this->approvedProvider ? ['id' => 12, 'official_provider_key' => 'peso'] : null;
         }
         if (str_contains($query, 'FROM opportunities WHERE id = ?')) {
             return $this->ownsOpportunity ? ['id' => 44, 'title' => 'Training', 'type' => $this->opportunityType, 'status' => 'Open', 'deadline' => null] : null;
@@ -44,6 +45,9 @@ class ProviderNotificationTestDatabase extends Database
 
     public function execute(string $query, array $params = [], string $types = ''): int
     {
+        if (str_contains($query, 'INSERT INTO notifications')) {
+            $this->savedMessages[] = $params[1] ?? '';
+        }
         return 0;
     }
 
@@ -93,10 +97,14 @@ assertNotificationRejected($service->send(12, 44, 'applicants', [1], 'Update', '
 assertNotificationRejected($service->send(12, 44, 'applicants', [1], 'Update', 'Hello', $channels, 'not_a_purpose'), 'not available');
 assertNotificationRejected($service->send(12, 44, 'matched', [1], 'Update', 'Hello', $channels, 'application_update'), 'not available');
 assertNotificationRejected($service->send(12, 44, 'applicants', [999], 'Update', 'Hello', $channels, 'application_update'), 'not eligible');
+assertNotificationRejected($service->send(12, 44, 'applicants', [1], 'Update', 'Hello {{name}}', $channels, 'application_update'), 'without placeholder variables');
 
-$sent = $service->send(12, 44, 'applicants', [1], 'Update', 'Hello {{name}} about {{opportunity}}', $channels, 'application_update');
+$sent = $service->send(12, 44, 'applicants', [1], 'Update', 'Your application status has been updated.', $channels, 'application_update');
 if (empty($sent['success']) || ($sent['channels']['in_app']['sent'] ?? 0) !== 1) {
     throw new RuntimeException('Expected a valid in-system applicant notification to succeed.');
+}
+if (!str_starts_with($database->savedMessages[0] ?? '', "From: PESO\n\n")) {
+    throw new RuntimeException('Expected provider notifications to identify PESO as the sender.');
 }
 
 $database->opportunityType = 'Vocational Training';

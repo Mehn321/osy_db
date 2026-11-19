@@ -345,8 +345,12 @@ class Notification
         $role = $this->getUserRole($user_id);
         $query = "SELECT n.*, 
                         CASE
-                            WHEN n.recipient_type IN ('All', 'OSY', 'Role') THEN NULL
-                            ELSE u.fullname
+                   WHEN n.created_by IS NULL THEN NULL
+                   WHEN u.role = 'lydo' THEN 'LYDO'
+                   WHEN u.role = 'sk_chairman' THEN 'SK Chairman'
+                   WHEN u.role = 'employer' AND u.official_provider_key = 'peso' THEN 'PESO'
+                   WHEN u.role = 'training_provider' AND u.official_provider_key = 'tesda' THEN 'TESDA'
+                   ELSE u.fullname
                         END AS sender_name,
                         IF(nr.read_at IS NOT NULL, 'Read', n.status) as status
                  FROM {$this->table} n
