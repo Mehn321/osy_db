@@ -508,8 +508,8 @@ require_once __DIR__ . '/../includes/header.php';
                         </td>
                         <td class="px-6 py-4 text-right">
                             <div class="flex items-center justify-end gap-2">
-                                <a href="profile-detail.php?id=${person.id}" class="text-blue-700 dark:text-blue-400 text-sm font-bold hover:underline inline-flex items-center gap-1">View <span class="material-symbols-outlined text-xs">open_in_new</span></a>
-                                <a href="edit-profile.php?id=${person.id}" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-xs">edit</span> Edit</a>
+                                <button type="button" onclick="openYouthModal(${person.id}, 'view')" class="text-blue-700 dark:text-blue-400 text-sm font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-xs">visibility</span> View</button>
+                                <button type="button" onclick="openYouthModal(${person.id}, 'edit')" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-xs">edit</span> Edit</button>
                             </div>
                         </td>
                     </tr>`;
@@ -550,4 +550,460 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <script src="../assets/js/approval-image-viewer.js"></script>
+
+<!-- ══ YOUTH PROFILE / EDIT MODAL ═══════════════════════════════════════════ -->
+<div id="youthModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="youthModalTitle">
+    <!-- Backdrop -->
+    <div id="youthModalBackdrop" class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeYouthModal()"></div>
+
+    <!-- Modal Panel -->
+    <div class="relative z-10 w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col">
+
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 sticky top-0 z-10">
+            <div class="flex items-center gap-3">
+                <span id="youthModalIcon" class="material-symbols-outlined text-blue-700 dark:text-blue-400 text-2xl">person</span>
+                <div>
+                    <h2 id="youthModalTitle" class="text-lg font-extrabold text-slate-900 dark:text-white"></h2>
+                    <p id="youthModalSubtitle" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="youthModalToggleBtn" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 hover:bg-amber-200 transition-colors inline-flex items-center gap-1">
+                    <span class="material-symbols-outlined text-xs">edit</span> Edit
+                </button>
+                <button type="button" onclick="closeYouthModal()" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors text-slate-500">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="youthModalLoading" class="p-8 flex flex-col items-center justify-center gap-4">
+            <div class="w-10 h-10 rounded-full border-4 border-blue-200 border-t-blue-700 animate-spin"></div>
+            <p class="text-sm text-slate-500">Loading profile...</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="youthModalError" class="hidden p-8 text-center">
+            <span class="material-symbols-outlined text-4xl text-rose-400 mb-3 block">error</span>
+            <p class="text-slate-600 dark:text-slate-300 font-medium">Failed to load profile.</p>
+        </div>
+
+        <!-- VIEW CONTENT -->
+        <div id="youthModalView" class="hidden p-6 space-y-6">
+            <!-- Profile Header -->
+            <div class="flex items-start gap-5">
+                <div id="modalPhotoWrap" class="w-20 h-20 shrink-0 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-2xl font-bold text-slate-400 uppercase"></div>
+                <div class="flex-1 min-w-0">
+                    <h3 id="modalViewName" class="text-2xl font-extrabold text-slate-900 dark:text-white break-words"></h3>
+                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                        <span id="modalViewType" class="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest"></span>
+                        <span id="modalViewVerifBadge" class="px-2 py-0.5 rounded-full text-xs font-bold"></span>
+                    </div>
+                    <p id="modalViewAgeSex" class="text-sm text-slate-500 dark:text-slate-400 mt-1"></p>
+                </div>
+            </div>
+
+            <!-- Info Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 space-y-3">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Personal Info</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Date of Birth:</span> <span id="modalViewDob" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Civil Status:</span> <span id="modalViewCivil" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Email:</span> <span id="modalViewEmail" class="font-semibold text-slate-900 dark:text-white break-all"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Phone:</span> <span id="modalViewPhone" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 space-y-3">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Address</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Purok:</span> <span id="modalViewPurok" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Barangay:</span> <span id="modalViewBarangay" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Municipality:</span> <span id="modalViewMunicipality" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Province:</span> <span id="modalViewProvince" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 space-y-3">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Education & Employment</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Education:</span> <span id="modalViewEdu" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Occupation:</span> <span id="modalViewOccupation" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Engagement Status:</span> <span id="modalViewEngagement" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Primary Skill:</span> <span id="modalViewSkill" class="font-semibold text-blue-700 dark:text-blue-400"></span></div>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 space-y-3">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Status</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Profile Status:</span> <span id="modalViewStatus" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Verification:</span> <span id="modalViewVerif" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">ID Type:</span> <span id="modalViewGovtId" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Registered:</span> <span id="modalViewRegistered" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                </div>
+            </div>
+            <div id="modalViewReasonWrap" class="hidden bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400 mb-1">Reason Not in School</p>
+                <p id="modalViewReason" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+            <div id="modalViewSkillsWrap" class="hidden bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">All Skills</p>
+                <p id="modalViewSkills" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+            <div id="modalViewInterestsWrap" class="hidden bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Interests</p>
+                <p id="modalViewInterests" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+        </div>
+
+        <!-- EDIT CONTENT -->
+        <div id="youthModalEdit" class="hidden p-6">
+            <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">Edit details for <strong id="modalEditName"></strong>. Changes save immediately.</p>
+            <form id="youthModalEditForm" method="POST" action="edit-profile.php" class="space-y-5">
+                <input type="hidden" name="form_nonce" id="modalEditNonce">
+                <input type="hidden" name="update_profile" value="1">
+                <input type="hidden" name="_redirect_to" value="sk-barangay-youth.php">
+                <input type="hidden" id="modalEditProfileId" name="_profile_id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">First Name</label>
+                        <input type="text" name="first_name" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Middle Name</label>
+                        <input type="text" name="middle_name" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Last Name</label>
+                        <input type="text" name="last_name" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Suffix</label>
+                        <select name="suffix" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                            <option value="">None</option>
+                            <option value="Jr.">Jr.</option>
+                            <option value="Sr.">Sr.</option>
+                            <option value="II">II</option>
+                            <option value="III">III</option>
+                            <option value="IV">IV</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
+                        <input type="email" name="email" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
+                        <input type="tel" name="phone" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Date of Birth</label>
+                        <input type="date" name="date_of_birth" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Age</label>
+                        <input type="number" name="age" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Sex</label>
+                        <select name="gender" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Civil Status</label>
+                        <select name="civil_status" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                            <option value="Single">Single</option>
+                            <option value="Married">Married</option>
+                            <option value="Widowed">Widowed</option>
+                            <option value="Solo Parent">Solo Parent</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Occupation</label>
+                        <input type="text" name="occupation" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white" placeholder="e.g., Farmer, Student, Vendor">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Purok</label>
+                        <input type="text" name="purok" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Barangay <span class="text-slate-400 font-normal">(locked)</span></label>
+                        <input type="text" name="barangay" readonly class="w-full bg-slate-200 dark:bg-slate-600 border-none rounded-xl py-2.5 px-3 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Educational Attainment</label>
+                        <select name="education_level" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white" id="modalEditEduLevel">
+                            <option value="">Select level</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Primary Skill</label>
+                        <input type="text" name="primary_skill" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Engagement Status</label>
+                        <select name="engagement_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                            <option value="">Select status</option>
+                            <option value="Unemployed">Unemployed</option>
+                            <option value="Self-Employed">Self-Employed</option>
+                            <option value="Part-Time Work">Part-Time Work</option>
+                            <option value="Full-Time Work">Full-Time Work</option>
+                            <option value="In Training">In Training</option>
+                            <option value="Studying">Studying</option>
+                            <option value="Working">Working</option>
+                            <option value="Seeking Employment">Seeking Employment</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                        <select name="status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Action Required">Action Required</option>
+                            <option value="Verified">Verified</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
+                    <button type="button" onclick="switchModalMode('view')" class="px-5 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 transition-colors">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-900/20 transition-all">Save Changes</button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+</div>
+
+<script>
+(function() {
+    var currentProfileId = null;
+    var currentMode = 'view';
+
+    // Education levels loaded from API
+    var eduLevels = [];
+
+    function escHtml(v) {
+        return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[c]);
+    }
+
+    function fmt(v) { return v && String(v).trim() ? String(v).trim() : '—'; }
+
+    function fmtDate(v) {
+        if (!v) return '—';
+        try { return new Date(v).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}); }
+        catch(e) { return String(v); }
+    }
+
+    window.openYouthModal = function(id, mode) {
+        currentProfileId = id;
+        var modal = document.getElementById('youthModal');
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        document.getElementById('youthModalView').classList.add('hidden');
+        document.getElementById('youthModalEdit').classList.add('hidden');
+        document.getElementById('youthModalLoading').classList.remove('hidden');
+        document.getElementById('youthModalError').classList.add('hidden');
+
+        fetch('../api/get_profile_detail.php?id=' + id)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('youthModalLoading').classList.add('hidden');
+                if (data.error) {
+                    document.getElementById('youthModalError').classList.remove('hidden');
+                    return;
+                }
+                populateModal(data.profile);
+                // Fill nonce for edit form
+                fetch('../api/get_form_nonce.php')
+                    .then(r => r.json())
+                    .then(nd => {
+                        if (nd.form_nonce) document.getElementById('modalEditNonce').value = nd.form_nonce;
+                    }).catch(() => {});
+
+                switchModalMode(mode);
+            })
+            .catch(() => {
+                document.getElementById('youthModalLoading').classList.add('hidden');
+                document.getElementById('youthModalError').classList.remove('hidden');
+            });
+    };
+
+    function populateModal(p) {
+        var fullName = (p.first_name || '') + (p.middle_name ? ' ' + p.middle_name : '') + ' ' + (p.last_name || '');
+        if (p.suffix) fullName += ' ' + p.suffix;
+        fullName = fullName.trim();
+
+        document.getElementById('youthModalTitle').textContent = fullName;
+        document.getElementById('youthModalSubtitle').textContent = (p.profile_type || 'Youth') + ' · ' + (p.barangay || '');
+        document.getElementById('modalEditName').textContent = fullName;
+
+        // Profile photo
+        var photoWrap = document.getElementById('modalPhotoWrap');
+        if (p.image_path) {
+            photoWrap.innerHTML = '<img src="../' + escHtml(String(p.image_path).replace(/^\/+/,'')) + '" alt="" class="w-full h-full object-cover">';
+        } else {
+            var ini = ((p.first_name||'').charAt(0) + (p.last_name||'').charAt(0)).toUpperCase();
+            photoWrap.textContent = ini || '?';
+        }
+
+        // Type badge
+        var typeEl = document.getElementById('modalViewType');
+        typeEl.textContent = p.profile_type || 'OSY';
+        typeEl.className = 'px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest ' + (p.profile_type === 'OSY' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700');
+
+        // Verification badge
+        var vStatus = p.verification_status || 'Pending';
+        var verifEl = document.getElementById('modalViewVerifBadge');
+        verifEl.textContent = vStatus;
+        var vClass = 'px-2 py-0.5 rounded-full text-xs font-bold ';
+        if (vStatus === 'Verified') vClass += 'bg-emerald-100 text-emerald-700';
+        else if (vStatus === 'Action Required') vClass += 'bg-rose-100 text-rose-700';
+        else if (vStatus === 'Pending') vClass += 'bg-amber-100 text-amber-700';
+        else vClass += 'bg-slate-100 text-slate-600';
+        verifEl.className = vClass;
+
+        document.getElementById('modalViewAgeSex').textContent = fmt(p.age) + ' yrs old · ' + fmt(p.gender);
+        document.getElementById('modalViewDob').textContent = fmtDate(p.date_of_birth);
+        document.getElementById('modalViewCivil').textContent = fmt(p.civil_status);
+        document.getElementById('modalViewEmail').textContent = fmt(p.email);
+        document.getElementById('modalViewPhone').textContent = fmt(p.phone);
+        document.getElementById('modalViewPurok').textContent = fmt(p.purok || p.address);
+        document.getElementById('modalViewBarangay').textContent = fmt(p.barangay);
+        document.getElementById('modalViewMunicipality').textContent = fmt(p.municipality);
+        document.getElementById('modalViewProvince').textContent = fmt(p.province);
+        document.getElementById('modalViewEdu').textContent = fmt(p.education_level);
+        document.getElementById('modalViewOccupation').textContent = fmt(p.occupation);
+        document.getElementById('modalViewEngagement').textContent = fmt(p.engagement_status);
+        document.getElementById('modalViewSkill').textContent = fmt(p.primary_skill);
+        document.getElementById('modalViewStatus').textContent = fmt(p.status);
+        document.getElementById('modalViewVerif').textContent = fmt(p.verification_status);
+        document.getElementById('modalViewGovtId').textContent = p.govt_id_type ? (p.govt_id_type + (p.govt_id_number ? ' — ' + p.govt_id_number : '')) : '—';
+        document.getElementById('modalViewRegistered').textContent = fmtDate(p.created_at);
+
+        if (p.reason_for_not_in_school) {
+            document.getElementById('modalViewReasonWrap').classList.remove('hidden');
+            document.getElementById('modalViewReason').textContent = p.reason_for_not_in_school;
+        } else {
+            document.getElementById('modalViewReasonWrap').classList.add('hidden');
+        }
+        if (p.skills) {
+            document.getElementById('modalViewSkillsWrap').classList.remove('hidden');
+            document.getElementById('modalViewSkills').textContent = p.skills;
+        } else {
+            document.getElementById('modalViewSkillsWrap').classList.add('hidden');
+        }
+        if (p.interests) {
+            document.getElementById('modalViewInterestsWrap').classList.remove('hidden');
+            document.getElementById('modalViewInterests').textContent = p.interests;
+        } else {
+            document.getElementById('modalViewInterestsWrap').classList.add('hidden');
+        }
+
+        // Populate edit form
+        var form = document.getElementById('youthModalEditForm');
+        form.action = 'edit-profile.php?id=' + p.id;
+        document.getElementById('modalEditProfileId').value = p.id;
+        setVal(form, 'first_name', p.first_name);
+        setVal(form, 'middle_name', p.middle_name);
+        setVal(form, 'last_name', p.last_name);
+        setVal(form, 'suffix', p.suffix);
+        setVal(form, 'email', p.email);
+        setVal(form, 'phone', p.phone);
+        setVal(form, 'date_of_birth', p.date_of_birth);
+        setVal(form, 'age', p.age);
+        setVal(form, 'gender', p.gender);
+        setVal(form, 'civil_status', p.civil_status);
+        setVal(form, 'occupation', p.occupation);
+        setVal(form, 'purok', p.purok || p.address);
+        setVal(form, 'barangay', p.barangay);
+        setVal(form, 'primary_skill', p.primary_skill);
+        setVal(form, 'engagement_status', p.engagement_status);
+        setVal(form, 'status', p.status);
+
+        // Populate education levels dynamically
+        populateEduLevels(form, p.education_level);
+    }
+
+    function setVal(form, name, val) {
+        var el = form.querySelector('[name="' + name + '"]');
+        if (el) el.value = val || '';
+    }
+
+    function populateEduLevels(form, currentLevel) {
+        var sel = document.getElementById('modalEditEduLevel');
+        if (!sel) return;
+        // If already populated, just select
+        if (sel.options.length > 1) {
+            sel.value = currentLevel || '';
+            return;
+        }
+        // Fetch from reference — inline static list matching the system
+        var levels = [
+            'Elementary Graduate','High School Graduate','Alternative Learning System (ALS)',
+            'Junior High School Graduate','Senior High School Graduate','Technical/Vocational Graduate',
+            'College Level','College Graduate','Post Graduate'
+        ];
+        levels.forEach(function(l) {
+            var opt = document.createElement('option');
+            opt.value = l; opt.textContent = l;
+            sel.appendChild(opt);
+        });
+        sel.value = currentLevel || '';
+    }
+
+    window.switchModalMode = function(mode) {
+        currentMode = mode;
+        var viewEl = document.getElementById('youthModalView');
+        var editEl = document.getElementById('youthModalEdit');
+        var toggleBtn = document.getElementById('youthModalToggleBtn');
+        var icon = document.getElementById('youthModalIcon');
+
+        if (mode === 'view') {
+            viewEl.classList.remove('hidden');
+            editEl.classList.add('hidden');
+            toggleBtn.classList.remove('hidden');
+            toggleBtn.innerHTML = '<span class="material-symbols-outlined text-xs">edit</span> Edit';
+            toggleBtn.onclick = function() { switchModalMode('edit'); };
+            icon.textContent = 'person';
+        } else {
+            viewEl.classList.add('hidden');
+            editEl.classList.remove('hidden');
+            toggleBtn.classList.remove('hidden');
+            toggleBtn.innerHTML = '<span class="material-symbols-outlined text-xs">visibility</span> View Details';
+            toggleBtn.onclick = function() { switchModalMode('view'); };
+            icon.textContent = 'edit';
+        }
+    };
+
+    window.closeYouthModal = function() {
+        document.getElementById('youthModal').classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        currentProfileId = null;
+    };
+
+    // Close on Escape key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeYouthModal();
+    });
+})();
+</script>
+
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

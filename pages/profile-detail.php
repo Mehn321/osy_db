@@ -152,6 +152,14 @@ $matches = [];
                         <span class="text-slate-600 dark:text-slate-400 font-medium">ID Type:</span>
                         <p id="detail-govt-id" class="text-slate-900 dark:text-white"></p>
                     </div>
+                    <div>
+                        <span class="text-slate-600 dark:text-slate-400 font-medium">Engagement Status:</span>
+                        <p id="detail-engagement-status" class="text-slate-900 dark:text-white"></p>
+                    </div>
+                    <div id="container-verification" style="display: none;">
+                        <span class="text-slate-600 dark:text-slate-400 font-medium">Verification:</span>
+                        <p id="detail-verification" class="text-slate-900 dark:text-white"></p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -299,9 +307,12 @@ $matches = [];
                 var statusEl = document.getElementById('profile-status');
                 statusEl.innerText = profile.status;
                 var statusClass = 'inline-flex px-4 py-2 rounded-lg font-semibold text-sm ';
-                if (profile.status == 'Active') statusClass += 'bg-green-100 text-green-900';
-                else if (profile.status == 'Employed') statusClass += 'bg-blue-100 text-blue-900';
-                else if (profile.status == 'In Training') statusClass += 'bg-orange-100 text-orange-900';
+                if (profile.status == 'Active' || profile.status == 'Verified') statusClass += 'bg-green-100 text-green-900';
+                else if (profile.status == 'Employed' || profile.status == 'Full-Time Work' || profile.status == 'Working') statusClass += 'bg-blue-100 text-blue-900';
+                else if (profile.status == 'In Training' || profile.status == 'Part-Time Work') statusClass += 'bg-orange-100 text-orange-900';
+                else if (profile.status == 'Action Required') statusClass += 'bg-rose-100 text-rose-900';
+                else if (profile.status == 'Pending') statusClass += 'bg-amber-100 text-amber-900';
+                else if (profile.status == 'Inactive') statusClass += 'bg-slate-100 text-slate-500';
                 else statusClass += 'bg-slate-100 text-slate-900';
                 statusEl.className = statusClass;
 
@@ -318,6 +329,11 @@ $matches = [];
                     imgContainer.innerHTML = '<div class="w-24 h-24 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-4xl font-bold">' + escapeHtml(initials) + '</div>';
                 }
 
+                document.getElementById('detail-engagement-status').innerText = profile.engagement_status || 'N/A';
+                if (profile.verification_status) {
+                    document.getElementById('container-verification').style.display = 'block';
+                    document.getElementById('detail-verification').innerText = profile.verification_status;
+                }
                 document.getElementById('detail-email').innerText = profile.email || 'N/A';
                 document.getElementById('detail-phone').innerText = profile.phone || 'N/A';
                 document.getElementById('detail-suffix').innerText = profile.suffix ? profile.suffix : 'None';

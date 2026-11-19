@@ -290,7 +290,6 @@ if (!empty($_SESSION['user_id'])) {
                     $navItems = [
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'Youth Profiles',     'icon' => 'people',             'path' => 'profiles.php'],
-                        ['name' => 'Member Registry',    'icon' => 'list_alt',           'path' => 'member-registry.php'],
                         ['name' => 'Notifications',      'icon' => 'campaign',           'path' => 'notifications.php'],
                         ['name' => 'Reports',            'icon' => 'assessment',         'path' => 'reports.php'],
                         ['name' => 'Activity Logs',      'icon' => 'history',            'path' => 'logs.php'],

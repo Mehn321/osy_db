@@ -5,7 +5,6 @@
  *   - profiles.php (LYDO — all profiles)
  *   - sk-barangay-youth.php (SK Chairman — barangay-scoped)
  *   - profile-detail.php (single profile by ID)
- *   - member-registry.php (LYDO)
  */
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/Cache.php';

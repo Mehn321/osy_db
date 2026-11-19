@@ -41,7 +41,6 @@ systemBoundary "Panaon Youth Portal"
     CreateProfile("Create youth profile")
     EditProfile("Edit youth profile")
     DeleteProfile("Delete youth profile")
-    Registry("View member registry")
     Opportunities("Manage opportunities")
     ViewOpportunities("View and filter opportunities")
     Notifications("Manage notifications")
@@ -209,7 +208,6 @@ business action they support.
 | Password recovery      | Username/email, Send Verification Code, OTP field, Verify password, Resend Code, new password, confirmation, Reset Password                                              | Forgot password; Verify password; Resend OTP; Reset password                                                                                                                                                              |
 | Dashboard              | Statistics cards, charts, View Full Report, View All, opportunity links                                                                                                  | View administrator dashboard; Reports page                                                                                                                                                                                |
 | Youth Profiles         | Search, barangay/gender/education/status filters, View Profile, Edit, Delete, Create Profile, Save, Cancel                                                               | Manage youth profiles                                                                                                                                                                                                     |
-| Member Registry        | Search, filters, View Profile, Edit member, Save status, Cancel                                                                                                          | View member registry; Manage youth profiles                                                                                                                                                                               |
 | Opportunities          | Search, type/status filters, Reset List                                                                                                                                  | View and filter opportunities                                                                                                                                                                                             |
 | Notifications          | Search, Send New Notification, recipients/groups, title/message, delivery options, Send/Broadcast, Delete                                                                | Manage notifications                                                                                                                                                                                                      |
 | Notification Templates | Message Templates, create, edit, delete, Save, Cancel                                                                                                                    | Manage notification templates                                                                                                                                                                                             |
@@ -228,7 +226,7 @@ business action they support.
 1. LYDO logs in using credentials and completes OTP verification when required.
 2. If access is forgotten, LYDO requests a password-reset OTP, verifies it,
    and creates a new password.
-3. LYDO views the dashboard and manages youth profiles and the member registry.
+3. LYDO views the dashboard and manages youth profiles.
 4. LYDO reviews provider documents and approves or declines provider accounts.
 5. LYDO views and filters available opportunities.
 6. LYDO creates notifications, selects recipients, uses templates when needed,

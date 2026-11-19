@@ -268,20 +268,25 @@ require_once __DIR__ . '/../includes/header.php';
                 <div>
                     <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Engagement Status</label>
                     <select name="engagement_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                        <option value="">Select status</option>
+                        <option value="Unemployed" <?php echo ($profile['engagement_status'] === 'Unemployed') ? 'selected' : ''; ?>>Unemployed</option>
+                        <option value="Self-Employed" <?php echo ($profile['engagement_status'] === 'Self-Employed') ? 'selected' : ''; ?>>Self-Employed</option>
+                        <option value="Part-Time Work" <?php echo ($profile['engagement_status'] === 'Part-Time Work') ? 'selected' : ''; ?>>Part-Time Work</option>
+                        <option value="Full-Time Work" <?php echo ($profile['engagement_status'] === 'Full-Time Work') ? 'selected' : ''; ?>>Full-Time Work</option>
+                        <option value="In Training" <?php echo ($profile['engagement_status'] === 'In Training') ? 'selected' : ''; ?>>In Training</option>
                         <option value="Studying" <?php echo ($profile['engagement_status'] === 'Studying') ? 'selected' : ''; ?>>Studying</option>
                         <option value="Working" <?php echo ($profile['engagement_status'] === 'Working') ? 'selected' : ''; ?>>Working</option>
-                        <option value="Self-Employed" <?php echo ($profile['engagement_status'] === 'Self-Employed') ? 'selected' : ''; ?>>Self-Employed</option>
                         <option value="Seeking Employment" <?php echo ($profile['engagement_status'] === 'Seeking Employment') ? 'selected' : ''; ?>>Seeking Employment</option>
-                        <option value="Unemployed" <?php echo ($profile['engagement_status'] === 'Unemployed') ? 'selected' : ''; ?>>Unemployed</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Platform Status</label>
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Status</label>
                     <select name="status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                         <option value="Active" <?php echo ($profile['status'] === 'Active') ? 'selected' : ''; ?>>Active</option>
-                        <option value="Employed" <?php echo ($profile['status'] === 'Employed') ? 'selected' : ''; ?>>Employed</option>
-                        <option value="In Training" <?php echo ($profile['status'] === 'In Training') ? 'selected' : ''; ?>>In Training</option>
                         <option value="Inactive" <?php echo ($profile['status'] === 'Inactive') ? 'selected' : ''; ?>>Inactive</option>
+                        <option value="Pending" <?php echo ($profile['status'] === 'Pending') ? 'selected' : ''; ?>>Pending</option>
+                        <option value="Action Required" <?php echo ($profile['status'] === 'Action Required') ? 'selected' : ''; ?>>Action Required</option>
+                        <option value="Verified" <?php echo ($profile['status'] === 'Verified') ? 'selected' : ''; ?>>Verified</option>
                     </select>
                 </div>
             </div>

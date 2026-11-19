@@ -106,7 +106,6 @@ PASS RATE: 100%
 
 **Reference & Support:**
 
-- ✅ member-registry.php
 - ✅ profiles.php
 - ✅ profile-detail.php
 - ✅ reports.php

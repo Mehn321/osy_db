@@ -96,7 +96,7 @@ These are schema values, not a guarantee that every screen offers every transiti
 
 ### 4.2 Youth registry, barangay workflows, and transfers
 
-Staff-facing registry features allow authorized users to browse, search, filter, inspect, and maintain youth records. A barangay youth view supports SK-level work within the permitted location scope. LYDO also has profile/member registry and detail workflows.
+Staff-facing registry features allow authorized users to browse, search, filter, inspect, and maintain youth records. A barangay youth view supports SK-level work within the permitted location scope. LYDO also has youth profile and detail workflows.
 
 The profile service includes barangay transfer requests and a review process for those requests. Do not present a transfer as complete until it has been approved and the profile/location state has actually changed.
 

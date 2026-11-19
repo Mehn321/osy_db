@@ -1,5 +1,57 @@
 <?php
 /*  index.php – Official Youth Landing Page for the Panaon Youth Profiling System */
+require_once __DIR__ . '/init.php';
+
+// Fetch active open opportunities
+$openOpportunities = [];
+try {
+    $oppModel = new Opportunity($database);
+    $oppModel->autoCloseExpired();
+
+    $openOpportunities = $database->fetchAll(
+        "SELECT o.*, 
+                COALESCE(u.fullname, o.training_provider, 'Public Employment Service Office') AS provider_name, 
+                u.provider_type 
+         FROM opportunities o 
+         LEFT JOIN users u ON o.created_by = u.id 
+         WHERE o.status = 'Open' AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+         ORDER BY o.created_at DESC"
+    );
+
+    if (!empty($openOpportunities)) {
+        $oppIds = array_column($openOpportunities, 'id');
+        $placeholders = implode(',', array_fill(0, count($oppIds), '?'));
+        $skillsData = $database->fetchAll(
+            "SELECT opportunity_id, skill, importance_level 
+             FROM opportunity_required_skills 
+             WHERE opportunity_id IN ($placeholders)
+             ORDER BY importance_level, created_at",
+            $oppIds,
+            str_repeat('i', count($oppIds))
+        );
+        $skillsMap = [];
+        foreach ($skillsData as $row) {
+            $skillsMap[$row['opportunity_id']][] = $row['skill'];
+        }
+        foreach ($openOpportunities as &$opp) {
+            $opp['required_skills'] = $skillsMap[$opp['id']] ?? [];
+        }
+        unset($opp);
+    }
+} catch (Exception $e) {
+    error_log("Failed to load opportunities on index.php: " . $e->getMessage());
+    $openOpportunities = [];
+}
+
+$pesoJobs = array_values(array_filter($openOpportunities, function($item) {
+    return ($item['type'] ?? '') === 'Job Opening';
+}));
+
+$tesdaPrograms = array_values(array_filter($openOpportunities, function($item) {
+    return ($item['type'] ?? '') !== 'Job Opening';
+}));
+
+$isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth');
 ?>
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
@@ -48,6 +100,10 @@
 
         ::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
+        }
+
+        [x-cloak] {
+            display: none !important;
         }
     </style>
 
@@ -197,9 +253,70 @@
             transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
         }
     </style>
+
+    <script>
+        window.INITIAL_OPPORTUNITIES = <?php echo json_encode($openOpportunities, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+        window.IS_YOUTH_LOGGED_IN = <?php echo json_encode($isYouthLoggedIn); ?>;
+    </script>
 </head>
 
-<body class="bg-surface font-body text-on-surface antialiased" x-data="{ mobileNavOpen: false }">
+<body class="bg-surface font-body text-on-surface antialiased"
+    x-data="{
+        mobileNavOpen: false,
+        opportunityModalOpen: false,
+        opportunityFilter: 'all',
+        selectedOpportunity: null,
+        searchQuery: '',
+        opportunities: window.INITIAL_OPPORTUNITIES || [],
+        get filteredOpportunities() {
+            return this.opportunities.filter(opp => {
+                const matchesFilter = 
+                    this.opportunityFilter === 'all' ? true :
+                    this.opportunityFilter === 'jobs' ? opp.type === 'Job Opening' :
+                    opp.type !== 'Job Opening';
+                
+                if (!matchesFilter) return false;
+                
+                if (!this.searchQuery.trim()) return true;
+                
+                const q = this.searchQuery.toLowerCase();
+                const title = (opp.title || '').toLowerCase();
+                const location = (opp.location || '').toLowerCase();
+                const provider = (opp.provider_name || opp.training_provider || '').toLowerCase();
+                const desc = (opp.description || '').toLowerCase();
+                const skills = Array.isArray(opp.required_skills) ? opp.required_skills.join(' ').toLowerCase() : '';
+                
+                return title.includes(q) || location.includes(q) || provider.includes(q) || desc.includes(q) || skills.includes(q);
+            });
+        },
+        openOpportunitiesModal(filter = 'all') {
+            this.opportunityFilter = filter;
+            this.searchQuery = '';
+            this.selectedOpportunity = null;
+            this.opportunityModalOpen = true;
+            document.body.classList.add('overflow-hidden');
+        },
+        closeOpportunitiesModal() {
+            this.opportunityModalOpen = false;
+            this.selectedOpportunity = null;
+            document.body.classList.remove('overflow-hidden');
+        },
+        viewOpportunity(opp) {
+            this.selectedOpportunity = opp;
+            this.opportunityModalOpen = true;
+            document.body.classList.add('overflow-hidden');
+        }
+    }"
+    @keydown.escape.window="if (opportunityModalOpen) closeOpportunitiesModal()"
+    x-init="
+        const urlParams = new URLSearchParams(window.location.search);
+        const track = urlParams.get('track') || urlParams.get('view');
+        if (track === 'jobs' || track === 'peso') {
+            openOpportunitiesModal('jobs');
+        } else if (track === 'training' || track === 'tesda') {
+            openOpportunitiesModal('training');
+        }
+    ">
 
     <!-- NAVIGATION HEADER -->
     <header class="fixed top-0 w-full z-50 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-sm transition-all duration-300">
@@ -218,8 +335,9 @@
                 <a href="#how-it-works" class="hover:text-primary transition-colors">How It Works</a>
                 <a href="#matching-system" class="hover:text-primary transition-colors">8-Factor AI Matching</a>
                 <a href="#opportunity-tracks" class="hover:text-primary transition-colors">PESO &amp; TESDA Tracks</a>
+                <a href="#available-opportunities" class="hover:text-primary transition-colors">Available Openings</a>
                 <a href="#faq" class="hover:text-primary transition-colors">FAQ</a>
-                <a href="pages/about.php" class="hover:text-primary transition-colors">About Us</a>
+                <a href="#about" class="hover:text-primary transition-colors">About Us</a>
             </nav>
 
             <!-- Actions (Login & Register) -->
@@ -248,8 +366,9 @@
                 <a href="#how-it-works" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">How It Works</a>
                 <a href="#matching-system" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">8-Factor AI Matching</a>
                 <a href="#opportunity-tracks" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">PESO &amp; TESDA Tracks</a>
+                <a href="#available-opportunities" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">Available Openings</a>
                 <a href="#faq" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">Frequently Asked Questions</a>
-                <a href="pages/about.php" class="py-2">About Portal</a>
+                <a href="#about" @click="mobileNavOpen = false" class="py-2">About Portal</a>
             </nav>
             <div class="flex flex-col sm:hidden gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <a href="pages/youth-login.php" class="w-full py-2.5 text-center font-bold text-primary border border-primary/20 rounded-xl">Sign In</a>
@@ -885,10 +1004,17 @@
                                 </li>
                             </ul>
                         </div>
-                        <a href="pages/youth-login.php" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-center text-sm transition-all shadow-md flex items-center justify-center gap-2">
+                        <button type="button"
+                            @click="openOpportunitiesModal('jobs')"
+                            class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-center text-sm transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer group">
                             <span>Browse PESO Openings</span>
-                            <span class="material-symbols-outlined text-base">arrow_forward</span>
-                        </a>
+                            <?php if (count($pesoJobs) > 0): ?>
+                                <span class="inline-flex items-center px-2 py-0.5 text-xs font-black bg-white/20 group-hover:bg-white/30 rounded-full transition-colors">
+                                    <?= count($pesoJobs) ?> available
+                                </span>
+                            <?php endif; ?>
+                            <span class="material-symbols-outlined text-base group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
+                        </button>
                     </div>
 
                     <!-- TESDA Vocational Training Track -->
@@ -921,9 +1047,166 @@
                                 </li>
                             </ul>
                         </div>
-                        <a href="pages/youth-login.php" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-center text-sm transition-all shadow-md flex items-center justify-center gap-2">
+                        <button type="button"
+                            @click="openOpportunitiesModal('training')"
+                            class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-center text-sm transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer group">
                             <span>Explore TESDA Programs</span>
-                            <span class="material-symbols-outlined text-base">arrow_forward</span>
+                            <?php if (count($tesdaPrograms) > 0): ?>
+                                <span class="inline-flex items-center px-2 py-0.5 text-xs font-black bg-white/20 group-hover:bg-white/30 rounded-full transition-colors">
+                                    <?= count($tesdaPrograms) ?> available
+                                </span>
+                            <?php endif; ?>
+                            <span class="material-symbols-outlined text-base group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- LIVE AVAILABLE OPPORTUNITIES DIRECTORY SECTION -->
+        <section id="available-opportunities" class="w-full py-20 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800">
+            <div class="max-w-7xl mx-auto px-6 lg:px-12">
+                <!-- Section Header -->
+                <div class="text-center max-w-3xl mx-auto mb-12" data-aos="fade-up">
+                    <span class="text-xs font-bold text-primary uppercase tracking-widest bg-primary/10 px-3 py-1 rounded-full">
+                        Live Opportunities Directory
+                    </span>
+                    <h2 class="font-headline font-extrabold text-3xl sm:text-4xl text-slate-900 dark:text-white mt-3 tracking-tight">
+                        Current Openings for Panaon Youth
+                    </h2>
+                    <p class="text-slate-600 dark:text-slate-300 text-base mt-3 leading-relaxed">
+                        Verified employment vacancies from PESO Panaon and accredited vocational courses from TESDA. Explore requirements and match with available openings.
+                    </p>
+                </div>
+
+                <!-- Category Tabs & Quick Search -->
+                <div class="flex flex-col md:flex-row items-center justify-between gap-4 mb-8" data-aos="fade-up" data-aos-delay="50">
+                    <!-- Filters -->
+                    <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                        <button type="button"
+                            @click="opportunityFilter = 'all'"
+                            :class="opportunityFilter === 'all' ? 'bg-primary text-white shadow-md' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'"
+                            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2">
+                            <span>All Openings</span>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-black" :class="opportunityFilter === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'">
+                                <?= count($openOpportunities) ?>
+                            </span>
+                        </button>
+                        <button type="button"
+                            @click="opportunityFilter = 'jobs'"
+                            :class="opportunityFilter === 'jobs' ? 'bg-emerald-600 text-white shadow-md' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'"
+                            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2">
+                            <span class="material-symbols-outlined text-base">work</span>
+                            <span>PESO Jobs</span>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-black" :class="opportunityFilter === 'jobs' ? 'bg-white/20 text-white' : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'">
+                                <?= count($pesoJobs) ?>
+                            </span>
+                        </button>
+                        <button type="button"
+                            @click="opportunityFilter = 'training'"
+                            :class="opportunityFilter === 'training' ? 'bg-indigo-600 text-white shadow-md' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'"
+                            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2">
+                            <span class="material-symbols-outlined text-base">school</span>
+                            <span>TESDA Programs</span>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-black" :class="opportunityFilter === 'training' ? 'bg-white/20 text-white' : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300'">
+                                <?= count($tesdaPrograms) ?>
+                            </span>
+                        </button>
+                    </div>
+
+                    <!-- Search Input -->
+                    <div class="relative w-full md:w-80">
+                        <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xl">search</span>
+                        <input type="text"
+                            x-model="searchQuery"
+                            placeholder="Search by title, skill, or location..."
+                            class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all">
+                        <button type="button" x-show="searchQuery" @click="searchQuery = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                            <span class="material-symbols-outlined text-base">cancel</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Opportunities Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-aos="fade-up" data-aos-delay="100">
+                    <template x-for="opp in filteredOpportunities" :key="opp.id">
+                        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 flex flex-col justify-between hover:shadow-lg transition-all">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-3">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold"
+                                        :class="opp.type === 'Job Opening' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'">
+                                        <span class="material-symbols-outlined text-[13px]" x-text="opp.type === 'Job Opening' ? 'work' : 'school'"></span>
+                                        <span x-text="opp.type === 'Job Opening' ? 'PESO Job' : 'TESDA Training'"></span>
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                        <span>Open</span>
+                                    </span>
+                                </div>
+
+                                <h3 class="text-lg font-bold text-slate-900 dark:text-white line-clamp-1 mb-1" x-text="opp.title"></h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mb-3 flex items-center gap-1 truncate">
+                                    <span class="material-symbols-outlined text-xs">apartment</span>
+                                    <span x-text="opp.provider_name || opp.training_provider || 'Municipal Government of Panaon'"></span>
+                                </p>
+
+                                <div class="space-y-1.5 mb-4 text-xs text-slate-600 dark:text-slate-300">
+                                    <div class="flex items-center gap-2">
+                                        <span class="material-symbols-outlined text-sm text-slate-400">location_on</span>
+                                        <span class="truncate" x-text="opp.location || 'Panaon, Misamis Occidental'"></span>
+                                    </div>
+                                    <div class="flex items-center gap-2" x-show="opp.compensation">
+                                        <span class="material-symbols-outlined text-sm text-slate-400">payments</span>
+                                        <span class="font-semibold text-slate-800 dark:text-slate-200" x-text="opp.compensation"></span>
+                                    </div>
+                                    <div class="flex items-center gap-2" x-show="!opp.compensation && opp.type !== 'Job Opening'">
+                                        <span class="material-symbols-outlined text-sm text-slate-400">school</span>
+                                        <span class="font-semibold text-indigo-600 dark:text-indigo-400">100% Tuition-Free / TESDA</span>
+                                    </div>
+                                    <div class="flex items-center gap-2" x-show="opp.total_slots">
+                                        <span class="material-symbols-outlined text-sm text-slate-400">group</span>
+                                        <span x-text="(opp.total_slots || 0) + ' Total Available Slots'"></span>
+                                    </div>
+                                    <div class="flex items-center gap-2" x-show="opp.deadline">
+                                        <span class="material-symbols-outlined text-sm text-slate-400">event</span>
+                                        <span x-text="'Deadline: ' + opp.deadline"></span>
+                                    </div>
+                                </div>
+
+                                <!-- Skills tags -->
+                                <div class="flex flex-wrap gap-1.5 mb-5" x-show="opp.required_skills && opp.required_skills.length > 0">
+                                    <template x-for="(skill, idx) in (opp.required_skills || []).slice(0, 3)" :key="idx">
+                                        <span class="px-2 py-0.5 bg-slate-100 dark:bg-slate-700/60 text-slate-700 dark:text-slate-300 rounded text-[10px] font-semibold" x-text="skill"></span>
+                                    </template>
+                                    <span x-show="opp.required_skills && opp.required_skills.length > 3" class="px-2 py-0.5 text-slate-400 text-[10px]" x-text="'+' + (opp.required_skills.length - 3) + ' more'"></span>
+                                </div>
+                            </div>
+
+                            <button type="button"
+                                @click="viewOpportunity(opp)"
+                                class="w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-primary text-slate-800 dark:text-slate-200 hover:text-primary dark:hover:text-primary font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                                <span>Inspect Requirements &amp; Apply</span>
+                                <span class="material-symbols-outlined text-sm">open_in_new</span>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Empty State -->
+                <div x-show="filteredOpportunities.length === 0" class="text-center py-16 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-8">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
+                        <span class="material-symbols-outlined text-3xl">search_off</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">No Matching Opportunities Found</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto mb-6">
+                        No active openings match your current filter. Clear your search or create your verified youth profile to receive automatic SMS alerts when new opportunities are listed.
+                    </p>
+                    <div class="flex items-center justify-center gap-3">
+                        <button type="button" @click="searchQuery = ''; opportunityFilter = 'all'" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs">
+                            Clear Search
+                        </button>
+                        <a href="pages/youth-signup.php" class="px-4 py-2 bg-primary hover:bg-primary-container text-white font-bold rounded-xl text-xs shadow">
+                            Register Youth Profile
                         </a>
                     </div>
                 </div>
@@ -1096,6 +1379,53 @@
             </div>
         </section>
 
+        <!-- ABOUT SECTION -->
+        <section id="about" class="w-full py-24 bg-surface-container-low border-t border-slate-200/80 dark:border-slate-800">
+            <div class="max-w-6xl mx-auto px-6">
+                <div class="max-w-3xl mx-auto text-center mb-14" data-aos="fade-up">
+                    <p class="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-4">About the platform</p>
+                    <h2 class="font-display font-black text-3xl sm:text-4xl md:text-5xl tracking-tight text-slate-900 dark:text-white mb-6">
+                        Connecting young people with a <span class="text-primary">clearer next step.</span>
+                    </h2>
+                    <p class="text-base sm:text-lg leading-relaxed text-slate-600 dark:text-slate-300">
+                        The Youth Profiling System helps local communities understand the skills, interests, and goals of young people in Panaon, including out-of-school youth.
+                    </p>
+                </div>
+
+                <div class="grid gap-6 md:grid-cols-3">
+                    <article class="rounded-2xl border-t-4 border-primary bg-white dark:bg-slate-900 p-8 shadow-sm" data-aos="fade-up">
+                        <div class="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-950/40 text-primary flex items-center justify-center mb-5">
+                            <span class="material-symbols-outlined">person</span>
+                        </div>
+                        <h3 class="font-bold text-xl text-slate-900 dark:text-white mb-3">Youth first</h3>
+                        <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                            Profiles and pathways are designed around real goals, prioritizing the needs of young job-seekers and learners.
+                        </p>
+                    </article>
+
+                    <article class="rounded-2xl border-t-4 border-violet-500 bg-white dark:bg-slate-900 p-8 shadow-sm" data-aos="fade-up" data-aos-delay="100">
+                        <div class="w-12 h-12 rounded-full bg-violet-50 dark:bg-violet-950/40 text-violet-600 flex items-center justify-center mb-5">
+                            <span class="material-symbols-outlined">map</span>
+                        </div>
+                        <h3 class="font-bold text-xl text-slate-900 dark:text-white mb-3">Local connection</h3>
+                        <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                            Community providers and localized training programs are brought together in one accessible place.
+                        </p>
+                    </article>
+
+                    <article class="rounded-2xl border-t-4 border-indigo-400 bg-white dark:bg-slate-900 p-8 shadow-sm" data-aos="fade-up" data-aos-delay="200">
+                        <div class="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 flex items-center justify-center mb-5">
+                            <span class="material-symbols-outlined">trending_up</span>
+                        </div>
+                        <h3 class="font-bold text-xl text-slate-900 dark:text-white mb-3">Practical progress</h3>
+                        <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                            Profile information becomes concrete opportunities, training tracks, and actionable next steps.
+                        </p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
         <!-- HIGH-IMPACT CALL TO ACTION BANNER -->
         <section class="w-full py-20 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white relative overflow-hidden">
             <div class="blob-1 absolute -top-12 -left-12 w-64 h-64 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>
@@ -1154,8 +1484,9 @@
                         <a href="#how-it-works" class="hover:text-blue-400 transition-colors">How It Works</a>
                         <a href="#matching-system" class="hover:text-blue-400 transition-colors">8-Factor AI Matching</a>
                         <a href="#opportunity-tracks" class="hover:text-blue-400 transition-colors">PESO &amp; TESDA Tracks</a>
+                        <a href="#available-opportunities" class="hover:text-blue-400 transition-colors">Available Openings</a>
                         <a href="#faq" class="hover:text-blue-400 transition-colors">FAQ</a>
-                        <a href="pages/about.php" class="hover:text-blue-400 transition-colors">About Us</a>
+                        <a href="#about" class="hover:text-blue-400 transition-colors">About Us</a>
                     </nav>
                 </div>
 
@@ -1199,6 +1530,273 @@
             }
         });
     </script>
+
+    <!-- INTERACTIVE OPPORTUNITIES MODAL & DETAIL DRAWER -->
+    <div x-show="opportunityModalOpen"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto"
+        role="dialog"
+        aria-modal="true">
+        <!-- Backdrop -->
+        <div x-show="opportunityModalOpen"
+            x-transition:enter="ease-out duration-300"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="ease-in duration-200"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            @click="closeOpportunitiesModal()"
+            class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"></div>
+
+        <div class="flex min-h-full items-center justify-center p-3 sm:p-6">
+            <div x-show="opportunityModalOpen"
+                x-transition:enter="ease-out duration-300"
+                x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                x-transition:leave="ease-in duration-200"
+                x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                class="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden max-h-[90vh] flex flex-col z-10">
+                
+                <!-- Modal Header -->
+                <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-800/60">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center"
+                            :class="opportunityFilter === 'jobs' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400' : (opportunityFilter === 'training' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400' : 'bg-blue-100 text-primary dark:bg-blue-950/60 dark:text-blue-300')">
+                            <span class="material-symbols-outlined text-2xl"
+                                x-text="opportunityFilter === 'jobs' ? 'work' : (opportunityFilter === 'training' ? 'school' : 'dataset')"></span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-black text-slate-900 dark:text-white"
+                                x-text="opportunityFilter === 'jobs' ? 'Available PESO Job Openings' : (opportunityFilter === 'training' ? 'Available TESDA Training Programs' : 'All Available Opportunities')"></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Verified positions and training programs for Panaon Katipunan ng Kabataan
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" @click="closeOpportunitiesModal()" class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                        <span class="material-symbols-outlined text-2xl">close</span>
+                    </button>
+                </div>
+
+                <!-- Modal Subheader: Filter Pills & Search -->
+                <div class="px-6 py-3.5 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <button type="button"
+                            @click="opportunityFilter = 'all'; selectedOpportunity = null"
+                            :class="opportunityFilter === 'all' ? 'bg-primary text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer">
+                            All (<?= count($openOpportunities) ?>)
+                        </button>
+                        <button type="button"
+                            @click="opportunityFilter = 'jobs'; selectedOpportunity = null"
+                            :class="opportunityFilter === 'jobs' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer">
+                            <span class="material-symbols-outlined text-sm">work</span>
+                            <span>PESO Jobs (<?= count($pesoJobs) ?>)</span>
+                        </button>
+                        <button type="button"
+                            @click="opportunityFilter = 'training'; selectedOpportunity = null"
+                            :class="opportunityFilter === 'training' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer">
+                            <span class="material-symbols-outlined text-sm">school</span>
+                            <span>TESDA Programs (<?= count($tesdaPrograms) ?>)</span>
+                        </button>
+                    </div>
+
+                    <div class="relative w-full sm:w-64" x-show="!selectedOpportunity">
+                        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base">search</span>
+                        <input type="text"
+                            x-model="searchQuery"
+                            placeholder="Filter by keyword..."
+                            class="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-primary">
+                    </div>
+                </div>
+
+                <!-- Modal Body (Scrollable) -->
+                <div class="p-6 overflow-y-auto flex-1">
+                    
+                    <!-- Opportunity Detail View (when an opportunity is selected) -->
+                    <template x-if="selectedOpportunity">
+                        <div class="space-y-6">
+                            <button type="button"
+                                @click="selectedOpportunity = null"
+                                class="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline cursor-pointer">
+                                <span class="material-symbols-outlined text-sm">arrow_back</span>
+                                <span>Back to opportunities list</span>
+                            </button>
+
+                            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+                                <div>
+                                    <div class="flex items-center gap-2 mb-2">
+                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold"
+                                            :class="selectedOpportunity.type === 'Job Opening' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'"
+                                            x-text="selectedOpportunity.type === 'Job Opening' ? 'PESO Employment Channel' : 'TESDA Upskilling Channel'"></span>
+                                        <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                            <span>Accepting Applications</span>
+                                        </span>
+                                    </div>
+                                    <h2 class="text-2xl font-black text-slate-900 dark:text-white" x-text="selectedOpportunity.title"></h2>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400 mt-1 flex items-center gap-1.5">
+                                        <span class="material-symbols-outlined text-sm">business</span>
+                                        <span class="font-semibold" x-text="selectedOpportunity.provider_name || selectedOpportunity.training_provider || 'Municipal Government of Panaon'"></span>
+                                        <span>•</span>
+                                        <span class="material-symbols-outlined text-sm">location_on</span>
+                                        <span x-text="selectedOpportunity.location || 'Panaon, Misamis Occidental'"></span>
+                                    </p>
+                                </div>
+
+                                <div class="text-left sm:text-right">
+                                    <template x-if="selectedOpportunity.compensation">
+                                        <div class="text-lg font-black text-slate-900 dark:text-white" x-text="selectedOpportunity.compensation"></div>
+                                    </template>
+                                    <template x-if="!selectedOpportunity.compensation && selectedOpportunity.type !== 'Job Opening'">
+                                        <div class="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">100% Tuition-Free</div>
+                                    </template>
+                                    <div class="text-xs text-slate-500" x-text="selectedOpportunity.total_slots ? selectedOpportunity.total_slots + ' Slots Available' : 'Open Slots'"></div>
+                                </div>
+                            </div>
+
+                            <!-- Highlights Grid -->
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                                    <p class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Schedule / Modality</p>
+                                    <p class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5" x-text="selectedOpportunity.work_schedule || selectedOpportunity.modality || selectedOpportunity.employment_type || 'Standard'"></p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                                    <p class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Duration / Term</p>
+                                    <p class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5" x-text="selectedOpportunity.duration || selectedOpportunity.employment_type || 'Regular'"></p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                                    <p class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Certification / Level</p>
+                                    <p class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5" x-text="selectedOpportunity.certification || selectedOpportunity.education_level || 'Open Entry'"></p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                                    <p class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Application Deadline</p>
+                                    <p class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5" x-text="selectedOpportunity.deadline || 'Ongoing'"></p>
+                                </div>
+                            </div>
+
+                            <!-- Skills Required -->
+                            <div x-show="selectedOpportunity.required_skills && selectedOpportunity.required_skills.length > 0">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Required Competencies &amp; Skills</h4>
+                                <div class="flex flex-wrap gap-2">
+                                    <template x-for="(skill, idx) in selectedOpportunity.required_skills" :key="idx">
+                                        <span class="px-3 py-1 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-semibold border border-blue-200/60 dark:border-blue-900/40" x-text="skill"></span>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Description -->
+                            <div x-show="selectedOpportunity.description">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Program / Job Description</h4>
+                                <div class="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line" x-text="selectedOpportunity.description"></div>
+                            </div>
+
+                            <!-- Benefits -->
+                            <div x-show="selectedOpportunity.benefits">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Benefits &amp; Package</h4>
+                                <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed" x-text="selectedOpportunity.benefits"></p>
+                            </div>
+
+                            <!-- Actions -->
+                            <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                                <p class="text-xs text-slate-500 dark:text-slate-400">
+                                    Applications are processed under Republic Act 10742 by designated municipal coordinators.
+                                </p>
+                                <div class="flex items-center gap-3 w-full sm:w-auto">
+                                    <template x-if="window.IS_YOUTH_LOGGED_IN">
+                                        <a href="pages/opportunities.php"
+                                            class="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-center text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2">
+                                            <span class="material-symbols-outlined text-base">send</span>
+                                            <span>Apply via Youth Portal</span>
+                                        </a>
+                                    </template>
+                                    <template x-if="!window.IS_YOUTH_LOGGED_IN">
+                                        <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                                            <a href="pages/youth-login.php"
+                                                class="px-5 py-2.5 bg-primary hover:bg-primary-container text-white font-bold rounded-xl text-center text-xs transition-all shadow flex items-center justify-center gap-1.5">
+                                                <span class="material-symbols-outlined text-sm">login</span>
+                                                <span>Sign In to Apply</span>
+                                            </a>
+                                            <a href="pages/youth-signup.php"
+                                                class="px-5 py-2.5 border border-primary/30 text-primary hover:bg-primary/5 font-bold rounded-xl text-center text-xs transition-all flex items-center justify-center gap-1.5">
+                                                <span class="material-symbols-outlined text-sm">how_to_reg</span>
+                                                <span>Create Free Youth Profile</span>
+                                            </a>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Opportunity List View (Cards Grid inside Modal) -->
+                    <template x-if="!selectedOpportunity">
+                        <div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <template x-for="opp in filteredOpportunities" :key="opp.id">
+                                    <div class="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-primary/50 dark:hover:border-primary/50 bg-white dark:bg-slate-800/80 shadow-sm hover:shadow transition-all flex flex-col justify-between">
+                                        <div>
+                                            <div class="flex items-center justify-between gap-2 mb-2">
+                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                                    :class="opp.type === 'Job Opening' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'"
+                                                    x-text="opp.type === 'Job Opening' ? 'PESO Job' : 'TESDA Training'"></span>
+                                                <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                                    <span>Open</span>
+                                                </span>
+                                            </div>
+
+                                            <h4 class="text-base font-bold text-slate-900 dark:text-white line-clamp-1" x-text="opp.title"></h4>
+                                            <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mb-3 truncate" x-text="opp.provider_name || opp.training_provider || 'Municipal Government of Panaon'"></p>
+
+                                            <div class="space-y-1 text-xs text-slate-600 dark:text-slate-300 mb-4">
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="material-symbols-outlined text-xs text-slate-400">location_on</span>
+                                                    <span class="truncate" x-text="opp.location || 'Panaon, Misamis Occidental'"></span>
+                                                </div>
+                                                <div class="flex items-center gap-1.5" x-show="opp.compensation">
+                                                    <span class="material-symbols-outlined text-xs text-slate-400">payments</span>
+                                                    <span class="font-semibold text-slate-800 dark:text-slate-200" x-text="opp.compensation"></span>
+                                                </div>
+                                                <div class="flex items-center gap-1.5" x-show="!opp.compensation && opp.type !== 'Job Opening'">
+                                                    <span class="material-symbols-outlined text-xs text-slate-400">school</span>
+                                                    <span class="font-semibold text-indigo-600 dark:text-indigo-400">100% Free Tuition / TESDA</span>
+                                                </div>
+                                                <div class="flex items-center gap-1.5" x-show="opp.total_slots">
+                                                    <span class="material-symbols-outlined text-xs text-slate-400">group</span>
+                                                    <span x-text="opp.total_slots + ' Slots Available'"></span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <button type="button"
+                                            @click="viewOpportunity(opp)"
+                                            class="w-full py-2 bg-slate-100 hover:bg-primary text-slate-700 hover:text-white rounded-xl font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                                            <span>View Full Details &amp; Apply</span>
+                                            <span class="material-symbols-outlined text-sm">arrow_forward</span>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Empty Search inside modal -->
+                            <div x-show="filteredOpportunities.length === 0" class="text-center py-12">
+                                <span class="material-symbols-outlined text-4xl text-slate-400 mb-2">search_off</span>
+                                <h4 class="text-base font-bold text-slate-800 dark:text-slate-200">No opportunities match this filter</h4>
+                                <p class="text-xs text-slate-500 mt-1 mb-4">Try clearing your search query or switching tabs.</p>
+                                <button type="button" @click="searchQuery = ''; opportunityFilter = 'all'" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-xs font-bold rounded-xl text-slate-700 dark:text-slate-300 cursor-pointer">
+                                    Show All Opportunities
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 
 </html>

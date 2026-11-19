@@ -219,7 +219,6 @@ $pages = [
     'pages/provider-approvals.php' => 'Provider Approvals',
     'pages/audit-logs.php' => 'Audit Logs',
     'pages/messages.php' => 'Messages',
-    'pages/member-registry.php' => 'Member Registry',
     'pages/profiles.php' => 'Profiles',
     'pages/profile-detail.php' => 'Profile Detail',
     'pages/reports.php' => 'Reports',

@@ -53,7 +53,6 @@ The OSY system is **~90% complete** and **highly functional**. Nearly all core f
 | **manage-sk-chairmen.php** | SK Chairman management     | ✅ Complete | Create, assign to barangays                     |
 | **verify-youth.php**       | Youth approval workflow    | ✅ Complete | Review submissions, approve/request changes     |
 | **reports.php**            | Analytics & reporting      | ✅ Complete | CSV export for profiles, opportunities, matches |
-| **member-registry.php**    | View all youth profiles    | ✅ Complete | Searchable, filterable registry                 |
 | **sk-barangay-youth.php**  | Barangay-specific view     | ✅ Complete | SK Chairman sees only assigned barangay youth   |
 
 #### Registration & Setup Pages
@@ -758,7 +757,6 @@ pages/
 ├── verify-youth.php               ✅ SK Chairman youth approval
 ├── provider-approvals.php         ✅ LYDO provider approval
 ├── manage-sk-chairmen.php         ✅ SK Chairman management
-├── member-registry.php            ✅ Youth registry
 ├── sk-barangay-youth.php          ✅ Barangay-specific youth
 ├── youth-signup.php               ✅ Basic youth signup
 ├── youth-signup-enhanced.php      ✅ Extended youth signup
