@@ -402,7 +402,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <option value="Active">Active</option>
                             <option value="Employed">Employed</option>
                             <option value="In Training">In Training</option>
-                            <option value="Inactive">Inactive</option>
+                            <option value="Deactivated">Deactivated</option>
                         </select>
                     </div>
                 </div>

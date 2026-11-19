@@ -268,6 +268,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
             'Active':      'bg-green-100 text-green-700',
             'Employed':    'bg-blue-100 text-blue-700',
             'In Training': 'bg-orange-100 text-orange-700',
+            'Deactivated': 'bg-slate-100 text-slate-700',
             'Inactive':    'bg-slate-100 text-slate-700',
             'Open':        'bg-green-100 text-green-700',
             'Closed':      'bg-red-100 text-red-700',

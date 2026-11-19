@@ -3,6 +3,7 @@ $pageTitle = 'My Barangay Youth Registry';
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/AuditLog.php';
 require_once __DIR__ . '/../Classes/Notification.php';
+require_once __DIR__ . '/../Classes/Reference.php';
 
 requireLogin();
 requireRole('sk_chairman');
@@ -17,6 +18,8 @@ $userClass = new User($database);
 $userClass->ensureYouthVerificationSchema();
 $auditLog   = new AuditLog($database);
 $notif      = new Notification($database);
+$ref        = new Reference($database);
+$eduLevels  = $ref->getByCategory('education_level');
 
 $message     = '';
 $messageType = 'success';
@@ -375,10 +378,55 @@ require_once __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <!-- ══ FULL REGISTRY TABLE ═══════════════════════════════════════════════ -->
-<div class="mb-4 flex items-center gap-3">
-    <span class="material-symbols-outlined text-slate-500 text-xl">list_alt</span>
-    <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Verified Registry</h2>
-    <span class="text-sm text-slate-500 dark:text-slate-400 font-medium">(<?= $totalYouth ?> members)</span>
+<div class="mb-4 flex items-center justify-between gap-3 flex-wrap">
+    <div class="flex items-center gap-3">
+        <span class="material-symbols-outlined text-slate-500 text-xl">list_alt</span>
+        <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Verified Registry</h2>
+        <span id="registryMemberCount" class="text-sm text-slate-500 dark:text-slate-400 font-medium">(<?= $totalYouth ?> members)</span>
+    </div>
+</div>
+
+<!-- Realtime Filter & Search -->
+<div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4 mb-6">
+    <div class="relative mb-2">
+        <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">search</span>
+        <input type="text" id="filter_search" placeholder="Search profiles by name, email, or skill..." class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-blue-900 transition-all text-slate-900 dark:text-white" />
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Profile Type</label>
+            <select id="filter_type" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
+                <option value="All Types">All Types</option>
+                <option value="OSY">OSY</option>
+                <option value="Regular">Regular</option>
+            </select>
+        </div>
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Sex</label>
+            <select id="filter_gender" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
+                <option value="All Genders">All Sex</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+            </select>
+        </div>
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Educational Attainment</label>
+            <select id="filter_education" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
+                <option value="Any Level">Any Level</option>
+                <?php foreach ($eduLevels as $e): ?>
+                    <option value="<?= htmlspecialchars($e) ?>"><?= htmlspecialchars($e) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Status</label>
+            <select id="filter_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
+                <option value="All Status">All Status</option>
+                <option value="Active">Active</option>
+                <option value="Deactivated">Deactivated</option>
+            </select>
+        </div>
+    </div>
 </div>
 
 <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -441,55 +489,74 @@ require_once __DIR__ . '/../includes/header.php';
         })[char]);
     }
 
-    function statusOptions(current) {
-        const opts = ['Active','Inactive','Pending','Action Required','Verified'];
-        return opts.map(o => `<option value="${o}" ${o === current ? 'selected' : ''}>${o}</option>`).join('');
+    function statusBadgeHtml(status) {
+        const isActive = (status === 'Active');
+        if (isActive) {
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
+            </span>`;
+        } else {
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Deactivated
+            </span>`;
+        }
     }
 
-    function getStatusSelectClass(status) {
-        if (status === 'Active' || status === 'Verified') return 'text-emerald-700 dark:text-emerald-400';
-        if (status === 'Pending') return 'text-amber-700 dark:text-amber-400';
-        if (status === 'Action Required') return 'text-rose-700 dark:text-rose-400';
-        if (status === 'Inactive') return 'text-slate-500 dark:text-slate-400';
-        return '';
+    function statusButtonHtml(id, status) {
+        const isActive = (status === 'Active');
+        if (isActive) {
+            return `<button type="button" onclick="toggleYouthStatus(${id}, 'Deactivated', this)" class="inline-flex items-center gap-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-2.5 py-1 text-xs font-bold transition-all shadow-sm">
+                <span class="material-symbols-outlined text-[13px]">block</span> Deactivate
+            </button>`;
+        } else {
+            return `<button type="button" onclick="toggleYouthStatus(${id}, 'Active', this)" class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-xs font-bold transition-all shadow-sm">
+                <span class="material-symbols-outlined text-[13px]">check_circle</span> Activate
+            </button>`;
+        }
     }
 
-    window.quickUpdateStatus = function(selectEl) {
-        const profileId = selectEl.dataset.profileId;
-        const newStatus = selectEl.value;
-        const originalValue = selectEl.dataset.original || selectEl.value;
-        selectEl.dataset.original = newStatus;
-        selectEl.disabled = true;
+    window.toggleYouthStatus = function(id, targetStatus, btnEl) {
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerHTML = '<span class="material-symbols-outlined text-[13px] animate-spin">refresh</span> Updating...';
+        }
 
         fetch('../api/update_profile_status.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ profile_id: parseInt(profileId), status: newStatus })
+            body: JSON.stringify({ profile_id: parseInt(id), status: targetStatus })
         })
         .then(r => r.json())
         .then(data => {
-            selectEl.disabled = false;
             if (data.success) {
-                // Visual feedback: flash green border
-                selectEl.classList.add('ring-2', 'ring-emerald-400');
-                setTimeout(() => selectEl.classList.remove('ring-2', 'ring-emerald-400'), 1200);
-                // Update colour class
-                selectEl.className = selectEl.className.replace(/text-(emerald|amber|rose|slate)-\d+\s?/g, '').trim();
-                selectEl.classList.add(...getStatusSelectClass(newStatus).split(' ').filter(Boolean));
+                const badgeEl = document.getElementById(`status-badge-${id}`);
+                if (badgeEl) badgeEl.innerHTML = statusBadgeHtml(data.status);
+                const btnWrap = document.getElementById(`status-btn-wrap-${id}`);
+                if (btnWrap) btnWrap.innerHTML = statusButtonHtml(id, data.status);
             } else {
-                // Revert
-                selectEl.value = originalValue;
                 alert('Could not update status: ' + (data.message || 'Unknown error'));
+                const btnWrap = document.getElementById(`status-btn-wrap-${id}`);
+                if (btnWrap) btnWrap.innerHTML = statusButtonHtml(id, targetStatus === 'Active' ? 'Deactivated' : 'Active');
             }
         })
         .catch(() => {
-            selectEl.disabled = false;
-            selectEl.value = originalValue;
             alert('Network error while updating status. Please try again.');
+            const btnWrap = document.getElementById(`status-btn-wrap-${id}`);
+            if (btnWrap) btnWrap.innerHTML = statusButtonHtml(id, targetStatus === 'Active' ? 'Deactivated' : 'Active');
         });
     };
 
     let currentPage = 1;
+    let searchDebounceTimer = null;
+
+    function getFilterParams() {
+        const search = encodeURIComponent(document.getElementById('filter_search')?.value?.trim() || '');
+        const pType  = encodeURIComponent(document.getElementById('filter_type')?.value || 'All Types');
+        const gender = encodeURIComponent(document.getElementById('filter_gender')?.value || 'All Genders');
+        const edu    = encodeURIComponent(document.getElementById('filter_education')?.value || 'Any Level');
+        const status = encodeURIComponent(document.getElementById('filter_status')?.value || 'All Status');
+        return `&search=${search}&profile_type=${pType}&gender=${gender}&education=${edu}&status=${status}`;
+    }
     
     function loadRegistry(page = 1) {
         currentPage = page;
@@ -506,11 +573,17 @@ require_once __DIR__ . '/../includes/header.php';
             </tr>
         `).join('');
         
-        fetch(`../api/get_profiles_data.php?limit=10&page=${page}&verification_status=verified`) // We also want Action Required, so we fetch all non-pending
+        const filterParams = getFilterParams();
+        fetch(`../api/get_profiles_data.php?limit=10&page=${page}&verification_status=verified${filterParams}`)
             .then(r => r.json())
             .then(res => {
+                const countEl = document.getElementById('registryMemberCount');
+                if (countEl && typeof res.total !== 'undefined') {
+                    countEl.textContent = `(${res.total} member${res.total === 1 ? '' : 's'})`;
+                }
+
                 if (!res.success || !res.profiles || res.profiles.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-slate-400"><span class="material-symbols-outlined text-4xl opacity-20 block mb-3">groups_3</span><p class="font-medium">No verified youth found.</p></td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-slate-400"><span class="material-symbols-outlined text-4xl opacity-20 block mb-3">groups_3</span><p class="font-medium">No youth found matching criteria.</p></td></tr>`;
                     document.getElementById('paginationContainer').classList.add('hidden');
                     return;
                 }
@@ -556,14 +629,10 @@ require_once __DIR__ . '/../includes/header.php';
                         </td>
                         <td class="px-6 py-4 text-right">
                             <div class="flex flex-col items-end gap-2">
-                                <select
-                                    data-profile-id="${person.id}"
-                                    data-original="${person.status || 'Active'}"
-                                    onchange="quickUpdateStatus(this)"
-                                    class="text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer w-36 ${getStatusSelectClass(person.status || 'Active')}"
-                                >
-                                    ${statusOptions(person.status || 'Active')}
-                                </select>
+                                <div class="flex items-center justify-end gap-2">
+                                    <span id="status-badge-${person.id}">${statusBadgeHtml(person.status)}</span>
+                                    <span id="status-btn-wrap-${person.id}">${statusButtonHtml(person.id, person.status)}</span>
+                                </div>
                                 <div class="flex items-center justify-end gap-2">
                                     <button type="button" onclick="openYouthModal(${person.id}, 'view')" class="text-blue-700 dark:text-blue-400 text-xs font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">visibility</span> View</button>
                                     <button type="button" onclick="openYouthModal(${person.id}, 'edit')" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-[13px]">edit</span> Edit</button>
@@ -593,7 +662,23 @@ require_once __DIR__ . '/../includes/header.php';
                 document.getElementById('paginationContainer')?.classList.add('hidden');
             });
     }
-    
+
+    // Bind realtime search and filters
+    const searchInput = document.getElementById('filter_search');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => loadRegistry(1), 300);
+        });
+    }
+
+    ['filter_type', 'filter_gender', 'filter_education', 'filter_status'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('change', () => loadRegistry(1));
+        }
+    });
+
     // Expose to global for pagination buttons
     window.loadRegistryPage = loadRegistry;
     
@@ -832,10 +917,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status</label>
                         <select name="status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
                             <option value="Active">Active</option>
-                            <option value="Inactive">Inactive</option>
-                            <option value="Pending">Pending</option>
-                            <option value="Action Required">Action Required</option>
-                            <option value="Verified">Verified</option>
+                            <option value="Deactivated">Deactivated</option>
                         </select>
                     </div>
                 </div>

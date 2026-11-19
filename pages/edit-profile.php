@@ -283,10 +283,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Status</label>
                     <select name="status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                         <option value="Active" <?php echo ($profile['status'] === 'Active') ? 'selected' : ''; ?>>Active</option>
-                        <option value="Inactive" <?php echo ($profile['status'] === 'Inactive') ? 'selected' : ''; ?>>Inactive</option>
-                        <option value="Pending" <?php echo ($profile['status'] === 'Pending') ? 'selected' : ''; ?>>Pending</option>
-                        <option value="Action Required" <?php echo ($profile['status'] === 'Action Required') ? 'selected' : ''; ?>>Action Required</option>
-                        <option value="Verified" <?php echo ($profile['status'] === 'Verified') ? 'selected' : ''; ?>>Verified</option>
+                        <option value="Deactivated" <?php echo in_array($profile['status'], ['Deactivated', 'Inactive'], true) ? 'selected' : ''; ?>>Deactivated</option>
                     </select>
                 </div>
             </div>

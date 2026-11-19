@@ -897,6 +897,11 @@ try {
          END
          WHERE `date_of_birth` IS NOT NULL"
     );
+    // Ensure osy_profiles.status and users.status support all statuses including Deactivated
+    $conn->query("ALTER TABLE `osy_profiles` MODIFY COLUMN `status` VARCHAR(50) DEFAULT 'Active'");
+    $conn->query("UPDATE `osy_profiles` SET `status` = 'Deactivated' WHERE `status` = 'Inactive'");
+    $conn->query("ALTER TABLE `users` MODIFY COLUMN `status` VARCHAR(50) DEFAULT 'Active'");
+    $conn->query("UPDATE `users` SET `status` = 'Deactivated' WHERE `status` = 'Inactive'");
 } catch (Exception $e) {
     if ($providerMigrationInTransaction) {
         $database->rollback();

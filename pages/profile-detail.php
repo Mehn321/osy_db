@@ -312,7 +312,7 @@ $matches = [];
                 else if (profile.status == 'In Training' || profile.status == 'Part-Time Work') statusClass += 'bg-orange-100 text-orange-900';
                 else if (profile.status == 'Action Required') statusClass += 'bg-rose-100 text-rose-900';
                 else if (profile.status == 'Pending') statusClass += 'bg-amber-100 text-amber-900';
-                else if (profile.status == 'Inactive') statusClass += 'bg-slate-100 text-slate-500';
+                else if (profile.status == 'Deactivated' || profile.status == 'Inactive') statusClass += 'bg-slate-100 text-slate-500';
                 else statusClass += 'bg-slate-100 text-slate-900';
                 statusEl.className = statusClass;
 

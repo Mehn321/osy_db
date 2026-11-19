@@ -5,7 +5,7 @@
  *
  * POST body (JSON or form):
  *   profile_id  int     required
- *   status      string  required  — one of the allowed status values
+ *   status      string  required  — Active or Deactivated (or Activate / Deactivate)
  */
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/AuditLog.php';
@@ -24,11 +24,19 @@ if (!in_array($role, ['sk_chairman', 'lydo'], true)) {
 }
 
 // Accept JSON or form-encoded body
-$body = json_decode(file_get_contents('php://input'), true);
+$rawInput = file_get_contents('php://input');
+$body = json_decode($rawInput, true);
 $profileId = intval($body['profile_id'] ?? $_POST['profile_id'] ?? 0);
 $newStatus  = trim($body['status']     ?? $_POST['status']     ?? '');
 
-$allowed = ['Active', 'Inactive', 'Pending', 'Action Required', 'Verified'];
+// Normalization
+if ($newStatus === 'Deactivate' || $newStatus === 'Inactive') {
+    $newStatus = 'Deactivated';
+} elseif ($newStatus === 'Activate') {
+    $newStatus = 'Active';
+}
+
+$allowed = ['Active', 'Deactivated', 'Pending', 'Action Required', 'Verified'];
 if (!$profileId || !in_array($newStatus, $allowed, true)) {
     echo json_encode(['success' => false, 'message' => 'Invalid profile_id or status value.']);
     exit;
@@ -51,16 +59,30 @@ if ($role === 'sk_chairman' && $profile['barangay'] !== ($_SESSION['barangay'] ?
 $result = $osyProfile->update($profileId, ['status' => $newStatus]);
 
 if ($result['success']) {
+    // Also synchronize linked user account if exists
+    if (!empty($profile['created_by'])) {
+        $userStatus = ($newStatus === 'Active') ? 'Active' : 'Deactivated';
+        try {
+            $database->execute("UPDATE users SET status = ? WHERE id = ?", [$userStatus, $profile['created_by']], "si");
+        } catch (Exception $e) {
+            error_log("Failed to update user account status: " . $e->getMessage());
+        }
+    }
+
     (new Cache(60))->forgetPrefix('profiles_');
     (new AuditLog($database))->logAction(
         $_SESSION['user_id'],
         $role,
-        'Quick-updated youth profile status',
+        "Changed youth profile status to {$newStatus}",
         'OSYProfile',
         $profileId,
         json_encode(['status' => $newStatus])
     );
-    echo json_encode(['success' => true, 'status' => $newStatus]);
+    echo json_encode([
+        'success'    => true,
+        'status'     => $newStatus,
+        'profile_id' => $profileId
+    ]);
 } else {
     echo json_encode(['success' => false, 'message' => $result['message'] ?? 'Update failed.']);
 }
