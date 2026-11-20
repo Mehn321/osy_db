@@ -885,6 +885,18 @@ try {
     if (in_array('address', $profileColumns, true)) {
         $conn->query("UPDATE `osy_profiles` SET `purok` = `address` WHERE (`purok` IS NULL OR `purok` = '') AND `address` IS NOT NULL AND `address` != ''");
     }
+    $profilesForPurokCleanup = $database->fetchAll("SELECT id, purok, address, barangay FROM `osy_profiles`");
+    foreach ($profilesForPurokCleanup as $profile) {
+        $sourcePurok = trim((string) ($profile['purok'] ?? ($profile['address'] ?? '')));
+        $normalizedPurok = Location::normalizePurok($sourcePurok, (string) ($profile['barangay'] ?? ''));
+        if ($normalizedPurok !== $sourcePurok) {
+            $database->execute(
+                "UPDATE `osy_profiles` SET `purok` = ?, `address` = ? WHERE `id` = ?",
+                [$normalizedPurok, $normalizedPurok, (int) $profile['id']],
+                'ssi'
+            );
+        }
+    }
     if (!in_array('eligibility_status', $profileColumns, true)) {
         $conn->query("ALTER TABLE `osy_profiles` ADD COLUMN `eligibility_status` varchar(40) NOT NULL DEFAULT 'Eligible' AFTER `engagement_status`");
     }

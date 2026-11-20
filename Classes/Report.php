@@ -23,7 +23,7 @@ class Report
         $columnRows = $this->db->fetchAll("SHOW COLUMNS FROM osy_profiles");
         $columnNames = array_column($columnRows, 'Field');
         $addressSelect = in_array('address', $columnNames, true) ? 'address' : "'' AS address";
-        $purokSelect = in_array('purok', $columnNames, true) ? 'purok' : "{$addressSelect} AS purok";
+        $purokSelect = in_array('purok', $columnNames, true) ? 'purok' : "'' AS purok";
         $suffixSelect = in_array('suffix', $columnNames, true) ? 'suffix' : "'' AS suffix";
         $occupationSelect = in_array('occupation', $columnNames, true) ? 'occupation' : "engagement_status AS occupation";
         $provinceSelect = in_array('province', $columnNames, true) ? 'province' : "'Misamis Occidental' AS province";

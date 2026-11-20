@@ -178,9 +178,6 @@ class PanaonYouthProfilingExport
             }
 
             $purok = trim((string) ($profile['purok'] ?? ''));
-            if ($purok === '') {
-                $purok = trim((string) ($profile['address'] ?? ''));
-            }
 
             $birthday = '';
             if (!empty($profile['date_of_birth']) && $profile['date_of_birth'] !== '0000-00-00') {

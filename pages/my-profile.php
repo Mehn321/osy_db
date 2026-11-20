@@ -121,7 +121,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                     'gender' => $_POST['gender'] ?? $profile['gender'],
                     'civil_status' => $_POST['civil_status'] ?? $profile['civil_status'],
                     'purok' => trim($_POST['purok'] ?? $profile['purok'] ?? ''),
-                    'address' => trim($_POST['purok'] ?? $profile['purok'] ?? ''),
                     'province' => Location::isValidProvince(trim($_POST['province'] ?? '')) ? trim($_POST['province']) : ($profile['province'] ?? Location::DEFAULT_PROVINCE),
                     'municipality' => Location::isValidMunicipality(trim($_POST['province'] ?? Location::DEFAULT_PROVINCE), trim($_POST['municipality'] ?? '')) ? trim($_POST['municipality']) : ($profile['municipality'] ?? Location::DEFAULT_MUNICIPALITY),
                     'barangay' => $profile['barangay'],

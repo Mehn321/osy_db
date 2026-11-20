@@ -373,7 +373,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'municipality' => $municipality,
                     'barangay' => $barangay,
                     'purok' => $purok,
-                    'address' => $purok,
                     'primary_skill' => $primarySkill,
                     'skills' => $certifications,
                     'interests' => $interests,

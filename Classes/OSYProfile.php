@@ -237,6 +237,10 @@ class OSYProfile
     {
         try {
             unset($data['email'], $data['phone']);
+            if (isset($data['purok'])) {
+                $data['purok'] = $this->normalizePurok($data['purok'], $data['barangay'] ?? '');
+                $data['address'] = $data['purok'];
+            }
             // Handle image uploads if provided
             $profileImagePath = null;
             if ($profileImageFile) {
@@ -307,6 +311,27 @@ class OSYProfile
     {
         $query = $this->profileSelect('p.created_by = ?') . " LIMIT 1";
         return $this->db->fetchOne($query, [$userId], "i");
+    }
+
+    private function normalizePurok($purok, $barangay = '')
+    {
+        if (class_exists('Location') && method_exists('Location', 'normalizePurok')) {
+            return Location::normalizePurok($purok, $barangay);
+        }
+
+        $value = trim((string) $purok);
+        if ($value === '') {
+            return '';
+        }
+
+        $value = preg_replace('/\b(?:Panaon|Misamis Occidental)\b/i', '', $value);
+        $value = preg_replace('/\b(?:Baga|Bangko|Camanucan|Dela Paz|Lutao|Magsaysay|Map-an|Mohon|Poblacion|Punta|Salimpuno|Salimpono|San Andres|San Juan|San Roque|Sumasap|Villalin)\b/i', '', $value);
+        if ($barangay !== '') {
+            $value = preg_replace('/\b' . preg_quote(trim((string) $barangay), '/') . '\b/i', '', $value);
+        }
+        $value = preg_replace('/^[\s,;|-]+|[\s,;|-]+$/', '', $value);
+        $value = preg_replace('/\s{2,}/', ' ', $value);
+        return trim($value);
     }
 
     private function applyFilters(array $filters, string &$query): void
@@ -428,6 +453,11 @@ class OSYProfile
                 'date_of_birth',
                 'identity_document_path'
             ];
+
+            if (array_key_exists('purok', $data)) {
+                $data['purok'] = $this->normalizePurok($data['purok'], $data['barangay'] ?? $currentProfile['barangay'] ?? '');
+                $data['address'] = $data['purok'];
+            }
 
             foreach ($data as $key => $value) {
                 if (in_array($key, $allowedFields)) {

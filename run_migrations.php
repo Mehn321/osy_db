@@ -115,6 +115,27 @@ try {
     $errors[] = "✘ osy_profiles certificate document migration: " . $e->getMessage();
 }
 
+// ─── Purok/address normalization ─────────────────────────────────────────────
+try {
+    $profiles = $database->fetchAll("SELECT id, purok, address, barangay FROM `osy_profiles`");
+    $normalizedCount = 0;
+    foreach ($profiles as $profile) {
+        $source = trim((string) ($profile['purok'] ?? ($profile['address'] ?? '')));
+        $normalized = Location::normalizePurok($source, (string) ($profile['barangay'] ?? ''));
+        if ($normalized !== $source) {
+            $database->execute(
+                "UPDATE `osy_profiles` SET `purok` = ?, `address` = ? WHERE `id` = ?",
+                [$normalized, $normalized, (int) $profile['id']],
+                'ssi'
+            );
+            $normalizedCount++;
+        }
+    }
+    $success[] = "✔ Purok/address normalization completed ({$normalizedCount} profile(s) cleaned)";
+} catch (Exception $e) {
+    $errors[] = "✘ Purok/address normalization: " . $e->getMessage();
+}
+
 echo "<h2>Migration Results</h2>";
 echo "<h3 style='color:green'>Success (" . count($success) . ")</h3><ul>";
 foreach ($success as $s) echo "<li>$s</li>";

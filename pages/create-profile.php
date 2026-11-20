@@ -33,7 +33,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_profile'])) {
             'province' => Location::isValidProvince(trim($_POST['province'] ?? '')) ? trim($_POST['province']) : Location::DEFAULT_PROVINCE,
             'municipality' => Location::isValidMunicipality(trim($_POST['province'] ?? Location::DEFAULT_PROVINCE), trim($_POST['municipality'] ?? '')) ? trim($_POST['municipality']) : Location::DEFAULT_MUNICIPALITY,
             'purok' => trim($_POST['purok'] ?? ''),
-            'address' => trim($_POST['purok'] ?? ''),
             'education_level' => $_POST['education_level'],
             'occupation' => trim($_POST['occupation'] ?? ''),
             'primary_skill' => $_POST['primary_skill'],

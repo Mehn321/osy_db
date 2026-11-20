@@ -43,4 +43,27 @@ class Location
         $municipality = trim((string) $municipality);
         return $municipality !== '';
     }
+
+    public static function normalizePurok($purok, $barangay = '')
+    {
+        $value = trim((string) $purok);
+        if ($value === '') {
+            return '';
+        }
+
+        $value = preg_replace('/\b(?:Panaon|Misamis Occidental)\b/i', '', $value);
+        if (preg_match('/^P-(Baga|Bangko|Camanucan|Dela Paz|Lutao|Magsaysay|Map-an|Mohon|Poblacion|Punta|Salimpuno|Salimpono|San Andres|San Juan|San Roque|Sumasap|Villalin)\b/i', $value)) {
+            $value = preg_replace('/\b(?:Panaon|Misamis Occidental)\b/i', '', $value);
+            $value = preg_replace('/^[\s,;|-]+|[\s,;|-]+$/', '', $value);
+            $value = preg_replace('/\s{2,}/', ' ', $value);
+            return trim($value);
+        }
+        $value = preg_replace('/\b(?:Baga|Bangko|Camanucan|Dela Paz|Lutao|Magsaysay|Map-an|Mohon|Poblacion|Punta|Salimpuno|Salimpono|San Andres|San Juan|San Roque|Sumasap|Villalin)\b/i', '', $value);
+        $value = preg_replace('/^[\s,;|-]+|[\s,;|-]+$/', '', $value);
+        $value = preg_replace('/(?:\s*,\s*){2,}/', ', ', $value);
+        $value = preg_replace('/,\s*$/', '', $value);
+        $value = preg_replace('/\s{2,}/', ' ', $value);
+
+        return trim($value);
+    }
 }
