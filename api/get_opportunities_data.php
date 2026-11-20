@@ -149,10 +149,10 @@ try {
                 // Fetch matches
                 $youthMatches = [];
                 $matches = $database->fetchAll(
-                    "SELECT m.opportunity_id, m.status, m.match_score, o.type AS opportunity_type
+                    "SELECT m.opportunity_id, m.status, m.match_score, m.is_application, o.type AS opportunity_type
                      FROM osy_matches m
                      JOIN opportunities o ON o.id = m.opportunity_id
-                     WHERE m.osy_id = ?",
+                     WHERE m.osy_id = ? AND m.is_application = 1",
                     [$profile['id']],
                     'i'
                 );
@@ -167,29 +167,14 @@ try {
                     $youthMatches[(int)$m['opportunity_id']] = $m;
                 }
                 
-                require_once __DIR__ . '/../Classes/Matching.php';
-                $matching = new Matching($database);
-
-                // Process Match Scores & Application Statuses
+                // Show saved application scores only; do not score jobs while browsing.
                 foreach ($opportunities as &$opp) {
                     $oppId = (int)$opp['id'];
-                    $isJob = ($opp['type'] === 'Job Opening');
                     if (isset($youthMatches[$oppId])) {
                         $opp['application_status'] = $youthMatches[$oppId]['status'];
+                        $opp['match_score'] = $youthMatches[$oppId]['match_score'];
                     } else {
                         $opp['application_status'] = null;
-                    }
-                    if ($isJob) {
-                        $breakdown = $matching->calculateProfileBreakdown(
-                            $profile,
-                            $opp,
-                            $opp['required_skills'] ?? [],
-                            true
-                        );
-                        $opp['match_score'] = $breakdown['score'];
-                        $opp['match_factors'] = $breakdown['factors'];
-                        $opp['semantic_matching'] = $breakdown['semantic_available'];
-                    } else {
                         $opp['match_score'] = null;
                     }
                 }
@@ -207,16 +192,6 @@ try {
                         }
                     }
                     return true;
-                });
-                
-                // Sort by match score (highest first)
-                usort($opportunities, function($a, $b) {
-                    $scoreA = isset($a['match_score']) ? $a['match_score'] : -1;
-                    $scoreB = isset($b['match_score']) ? $b['match_score'] : -1;
-                    if ($scoreA !== $scoreB) {
-                        return $scoreB <=> $scoreA;
-                    }
-                    return $b['id'] <=> $a['id'];
                 });
                 
                 return array_values($opportunities);

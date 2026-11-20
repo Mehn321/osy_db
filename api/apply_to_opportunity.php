@@ -123,12 +123,32 @@ if (
     exit;
 }
 
-// Create new match/application
-$result = $matching->createMatchFromArray([
+$applicationData = [
     'profile_id' => $profile['id'],
     'opportunity_id' => $opportunity_id,
     'status' => 'Pending'
-]);
+];
+
+if ($opportunityDetails['type'] === 'Job Opening') {
+    $job = $database->fetchOne(
+        'SELECT * FROM opportunities WHERE id = ? LIMIT 1',
+        [(int) $opportunity_id],
+        'i'
+    );
+    if (!$job) {
+        echo json_encode(['success' => false, 'message' => 'Opportunity not found.']);
+        exit;
+    }
+    $requiredSkills = $database->fetchAll(
+        'SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?',
+        [(int) $opportunity_id],
+        'i'
+    );
+    $breakdown = $matching->calculateProfileBreakdown($profile, $job, $requiredSkills, true);
+    $applicationData['match_score'] = $breakdown['score'];
+}
+
+$result = $matching->createMatchFromArray($applicationData);
 
 if ($result['success']) {
     // Log the application in audit trail

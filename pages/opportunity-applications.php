@@ -524,8 +524,8 @@ require_once __DIR__ . '/../includes/header.php';
                             <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}</div>
                     <div class="mt-0.5">
                         ${isApplication
-                            ? '<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 rounded">Applicant</span>'
-                            : `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 rounded">Recommended · ${window.renderMatchFactorTooltip ? window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching) : score + '%'}</span>`}
+                            ? `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 rounded">Applicant${app.type === 'Job Opening' ? ` · ${score}% match` : ''}</span>`
+                            : `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 rounded">Recommended · ${score}%</span>`}
                     </div>
                     <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 break-all">${escapeHtml(app.email || '')}${app.email && app.phone ? ' | ' : ''}${escapeHtml(app.phone || '')}</div>
                         </div>

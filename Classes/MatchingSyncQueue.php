@@ -2,161 +2,39 @@
 
 class MatchingSyncQueue
 {
-    private const LOCK_NAME = 'panaon_global_matching_sync';
-    private Database $db;
+    private const DISABLED_MESSAGE = 'Background matching is disabled; match scores are calculated only when youth apply to job openings.';
 
     public function __construct(Database $database)
     {
-        $this->db = $database;
     }
 
     public function enqueueProfile(int $profileId): void
     {
-        if ($profileId < 1) {
-            throw new InvalidArgumentException('A valid youth profile ID is required.');
-        }
-
-        $this->enqueue('profile:' . $profileId);
+        throw new LogicException(self::DISABLED_MESSAGE);
     }
 
     public function enqueueAll(): void
     {
-        $this->enqueue('all');
+        throw new LogicException(self::DISABLED_MESSAGE);
     }
 
     public function requestProfileSync(int $profileId): bool
     {
-        try {
-            if (!$this->isAutomaticSyncEnabled()) {
-                return true;
-            }
-
-            $this->enqueueProfile($profileId);
-            return $this->startWorker();
-        } catch (Throwable $e) {
-            error_log("Matching sync queue: unable to queue profile {$profileId}: " . $e);
-            return false;
-        }
+        throw new LogicException(self::DISABLED_MESSAGE);
     }
 
     public function requestAllSync(): bool
     {
-        try {
-            if (!$this->isAutomaticSyncEnabled()) {
-                return true;
-            }
-
-            $this->enqueueAll();
-            return $this->startWorker();
-        } catch (Throwable $e) {
-            error_log('Matching sync queue: unable to queue all profiles: ' . $e);
-            return false;
-        }
+        throw new LogicException(self::DISABLED_MESSAGE);
     }
 
     public function startWorker(): bool
     {
-        if (!function_exists('exec')) {
-            error_log('Matching sync queue: unable to start worker because exec is disabled.');
-            return false;
-        }
-
-        $scriptPath = realpath(__DIR__ . '/../api/process_matching_sync_queue.php');
-        if ($scriptPath === false) {
-            error_log('Matching sync queue: worker script could not be found.');
-            return false;
-        }
-
-        $phpBinary = escapeshellarg(PHP_BINARY);
-        $escapedScript = escapeshellarg($scriptPath);
-        $command = PHP_OS_FAMILY === 'Windows'
-            ? 'start /B "" ' . $phpBinary . ' ' . $escapedScript . ' >NUL 2>&1'
-            : 'nohup ' . $phpBinary . ' ' . $escapedScript . ' >/dev/null 2>&1 </dev/null &';
-
-        $output = [];
-        $exitCode = 0;
-        exec($command, $output, $exitCode);
-        if ($exitCode !== 0) {
-            error_log('Matching sync queue: unable to start worker: ' . implode("\n", $output));
-            return false;
-        }
-
-        return true;
+        throw new LogicException(self::DISABLED_MESSAGE);
     }
 
     public function processPending(): bool
     {
-        $lock = $this->db->fetchOne(
-            "SELECT GET_LOCK('" . self::LOCK_NAME . "', 0) AS acquired"
-        );
-        if ((int) ($lock['acquired'] ?? 0) !== 1) {
-            return false;
-        }
-
-        try {
-            $matching = new Matching($this->db);
-            while (true) {
-                $work = $this->db->fetchOne(
-                    "SELECT work_key, generation
-                     FROM matching_score_sync_queue
-                     ORDER BY CASE WHEN work_key = 'all' THEN 0 ELSE 1 END, requested_at
-                     LIMIT 1"
-                );
-                if (!$work) {
-                    return true;
-                }
-
-                $workKey = (string) $work['work_key'];
-                if ($workKey === 'all') {
-                    $profiles = $this->db->fetchAll("SELECT id FROM osy_profiles");
-                    foreach ($profiles as $profile) {
-                        $profileId = (int) $profile['id'];
-                        if (!$matching->updateAllScoresForOSY($profileId)) {
-                            throw new RuntimeException("Unable to synchronize scores for youth profile {$profileId}.");
-                        }
-                    }
-                } elseif (preg_match('/^profile:([1-9][0-9]*)$/', $workKey, $matches) === 1) {
-                    $profileId = (int) $matches[1];
-                    $profile = $this->db->fetchOne(
-                        'SELECT id FROM osy_profiles WHERE id = ?',
-                        [$profileId],
-                        'i'
-                    );
-                    if ($profile && !$matching->updateAllScoresForOSY($profileId)) {
-                        throw new RuntimeException("Unable to synchronize scores for youth profile {$profileId}.");
-                    }
-                } else {
-                    throw new RuntimeException('Matching sync queue contains an invalid work item.');
-                }
-
-                $this->db->execute(
-                    "DELETE FROM matching_score_sync_queue WHERE work_key = ? AND generation = ?",
-                    [$workKey, (int) $work['generation']],
-                    'si'
-                );
-            }
-        } finally {
-            $this->db->fetchOne("SELECT RELEASE_LOCK('" . self::LOCK_NAME . "')");
-        }
-    }
-
-    private function enqueue(string $workKey): void
-    {
-        $this->db->execute(
-            "INSERT INTO matching_score_sync_queue (work_key, generation, requested_at)
-             VALUES (?, 1, NOW())
-             ON DUPLICATE KEY UPDATE generation = generation + 1, requested_at = NOW()",
-            [$workKey],
-            's'
-        );
-    }
-
-    private function isAutomaticSyncEnabled(): bool
-    {
-        $setting = $this->db->fetchOne(
-            "SELECT setting_value FROM system_settings WHERE setting_key = 'automatic_matching_sync' LIMIT 1"
-        );
-
-        return ($setting['setting_value'] ?? '0') === '1';
+        throw new LogicException(self::DISABLED_MESSAGE);
     }
 }

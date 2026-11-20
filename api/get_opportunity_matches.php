@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/Matching.php';
-require_once __DIR__ . '/../Classes/Cache.php';
 
 header('Content-Type: application/json');
 
@@ -33,7 +32,6 @@ if (!$opportunity_id) {
 
 $matching = new Matching($database);
 $opportunityObj = new Opportunity($database);
-$cache = new Cache(60);
 
 $opportunity = $opportunityObj->getById($opportunity_id);
 if (!$opportunity || ($role !== 'lydo' && (int)$opportunity['provider_id'] !== (int)$_SESSION['user_id'])) {
@@ -41,33 +39,8 @@ if (!$opportunity || ($role !== 'lydo' && (int)$opportunity['provider_id'] !== (
     exit;
 }
 
-// Get matches and opportunity details
+// Only submitted applications are returned; their saved score is not recalculated here.
 $matches = $matching->getMatchesForOpportunity($opportunity_id, 0, null, null, true);
-if ($opportunity['type'] === 'Job Opening') {
-    $requiredSkills = $database->fetchAll(
-        "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
-        [$opportunity_id],
-        'i'
-    );
-    foreach ($matches as &$match) {
-        $breakdownCacheKey = 'match_breakdown_' . hash(
-            'sha256',
-            serialize([$match, $opportunity, $requiredSkills])
-        );
-        $breakdown = $cache->remember(
-            $breakdownCacheKey,
-            // Listing a page of applicants must not make one Gemini API call
-            // per youth. Use the local breakdown; semantic matching is handled
-            // by the score-generation workflow, not this list endpoint.
-            fn() => $matching->calculateBreakdown($match, $opportunity, $requiredSkills),
-            60
-        );
-        $match['match_score'] = $breakdown['score'];
-        $match['match_factors'] = $breakdown['factors'];
-        $match['semantic_matching'] = $breakdown['semantic_available'];
-    }
-    unset($match);
-}
 
 echo json_encode([
     'success' => true,

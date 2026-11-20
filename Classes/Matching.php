@@ -19,28 +19,6 @@ class Matching
     /**
      * Create a match between OSY and opportunity
      */
-    public function createMatch(int $osy_id, int $opportunity_id, int $match_score): array
-    {
-        try {
-            $query = "INSERT INTO {$this->table} 
-                     (osy_id, opportunity_id, match_score, is_application, status, created_at)
-                     VALUES (?, ?, ?, 0, 'Pending', NOW())";
-
-            $this->db->execute($query, [$osy_id, $opportunity_id, $match_score], "iii");
-
-            return [
-                'success' => true,
-                'message' => 'Match created successfully',
-                'id' => $this->db->lastInsertId()
-            ];
-        } catch (Exception $e) {
-            return [
-                'success' => false,
-                'message' => $e->getMessage()
-            ];
-        }
-    }
-
     /**
      * Create a match using array parameters (for applications)
      */
@@ -53,22 +31,47 @@ class Matching
             }
 
             $existing = $this->getMatchByYouthAndOpportunity($osy_id, (int) $data['opportunity_id']);
+            $matchScore = isset($data['match_score'])
+                ? max(0, min(100, (int) $data['match_score']))
+                : null;
             if ($existing) {
-                $this->db->execute(
-                    "UPDATE {$this->table} SET is_application = 1, status = ?, updated_at = NOW() WHERE id = ?",
-                    [$data['status'] ?? 'Pending', (int) $existing['id']],
-                    'si'
-                );
+                if ($matchScore !== null) {
+                    $this->db->execute(
+                        "UPDATE {$this->table}
+                         SET match_score = ?, is_application = 1, status = ?, updated_at = NOW()
+                         WHERE id = ?",
+                        [$matchScore, $data['status'] ?? 'Pending', (int) $existing['id']],
+                        'isi'
+                    );
+                } else {
+                    $this->db->execute(
+                        "UPDATE {$this->table} SET is_application = 1, status = ?, updated_at = NOW() WHERE id = ?",
+                        [$data['status'] ?? 'Pending', (int) $existing['id']],
+                        'si'
+                    );
+                }
                 $matchId = (int) $existing['id'];
             } else {
-                $query = "INSERT INTO {$this->table}
-                         (osy_id, opportunity_id, status, is_application, created_at)
-                         VALUES (?, ?, ?, 1, NOW())";
-                $this->db->execute($query, [
-                    $osy_id,
-                    $data['opportunity_id'],
-                    $data['status'] ?? 'Pending'
-                ], "iis");
+                if ($matchScore !== null) {
+                    $query = "INSERT INTO {$this->table}
+                             (osy_id, opportunity_id, status, match_score, is_application, created_at)
+                             VALUES (?, ?, ?, ?, 1, NOW())";
+                    $this->db->execute($query, [
+                        $osy_id,
+                        $data['opportunity_id'],
+                        $data['status'] ?? 'Pending',
+                        $matchScore
+                    ], 'iisi');
+                } else {
+                    $query = "INSERT INTO {$this->table}
+                             (osy_id, opportunity_id, status, is_application, created_at)
+                             VALUES (?, ?, ?, 1, NOW())";
+                    $this->db->execute($query, [
+                        $osy_id,
+                        $data['opportunity_id'],
+                        $data['status'] ?? 'Pending'
+                    ], 'iis');
+                }
                 $matchId = (int) $this->db->lastInsertId();
             }
 
@@ -910,7 +913,7 @@ class Matching
                  FROM {$this->table} m
                  JOIN opportunities o ON m.opportunity_id = o.id
                  JOIN osy_profiles p ON m.osy_id = p.id
-                 WHERE m.osy_id = ? AND m.match_score >= ?
+                 WHERE m.osy_id = ? AND m.is_application = 1 AND m.match_score >= ?
                  ORDER BY m.match_score DESC";
 
         return $this->normalizeTrainingApplicationStatuses(
@@ -954,10 +957,8 @@ class Matching
                  JOIN osy_profiles p ON m.osy_id = p.id
                  LEFT JOIN users u ON u.id = p.created_by
                  JOIN opportunities o ON m.opportunity_id = o.id
-                 WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))";
-        if ($applicationsOnly) {
-            $query .= " AND m.is_application = 1";
-        }
+                 WHERE m.opportunity_id = ? AND m.is_application = 1
+                   AND (m.match_score >= ? OR m.match_score IS NULL)";
         $query .= " ORDER BY m.match_score DESC";
         $params = [$opportunity_id, $min_score];
         $types = "ii";
@@ -985,10 +986,9 @@ class Matching
         bool $applicationsOnly = false
     ): int
     {
-        $query = "SELECT COUNT(*) as cnt FROM {$this->table} WHERE opportunity_id = ? AND (match_score >= ? OR (is_application = 1 AND match_score IS NULL))";
-        if ($applicationsOnly) {
-            $query .= " AND is_application = 1";
-        }
+        $query = "SELECT COUNT(*) as cnt FROM {$this->table}
+                  WHERE opportunity_id = ? AND is_application = 1
+                    AND (match_score >= ? OR match_score IS NULL)";
         $result = $this->db->fetchOne($query, [$opportunity_id, $min_score], "ii");
         return (int) ($result['cnt'] ?? 0);
     }
@@ -1131,61 +1131,10 @@ class Matching
      */
     public function generateMatches(int $opportunity_id): array
     {
-        try {
-            $opp = $this->db->fetchOne(
-                "SELECT * FROM opportunities WHERE id = ? LIMIT 1",
-                [$opportunity_id],
-                "i"
-            );
-            if (!$opp || $opp['type'] !== 'Job Opening') {
-                return ['success' => false, 'message' => 'Match generation only applies to Job Openings.'];
-            }
-
-            $requiredSkills = $this->db->fetchAll(
-                "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
-                [$opportunity_id],
-                'i'
-            );
-            $osy_list = $this->db->fetchAll(
-                "SELECT * FROM osy_profiles WHERE verification_status = 'Verified'
-                 AND COALESCE(eligibility_status, 'Eligible') = 'Eligible'"
-            );
-            $created = 0;
-            $updated = 0;
-
-            foreach ($osy_list as $osy) {
-                $existing = $this->db->fetchOne(
-                    "SELECT id FROM {$this->table} WHERE osy_id = ? AND opportunity_id = ? LIMIT 1",
-                    [$osy['id'], $opportunity_id],
-                    "ii"
-                );
-                $breakdown = $this->calculateProfileBreakdown($osy, $opp, $requiredSkills);
-                if (!$existing) {
-                    $result = $this->createMatch($osy['id'], $opportunity_id, $breakdown['score']);
-                    if (!$result['success']) {
-                        throw new Exception($result['message']);
-                    }
-                    $created++;
-                }
-                if ($existing) {
-                    $this->db->execute(
-                        "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
-                        [$breakdown['score'], $existing['id']],
-                        'ii'
-                    );
-                    $updated++;
-                }
-            }
-
-            return [
-                'success' => true,
-                'message' => "Matches generated successfully ($created created, $updated updated)",
-                'created' => $created,
-                'updated' => $updated,
-            ];
-        } catch (Exception $e) {
-            return ['success' => false, 'message' => $e->getMessage()];
-        }
+        return [
+            'success' => false,
+            'message' => 'Match scores are calculated when a youth applies to a job opening.'
+        ];
     }
 
     /**
@@ -1193,57 +1142,8 @@ class Matching
      */
     public function updateAllScoresForOSY(int $osy_id): bool
     {
-        try {
-            $osy = $this->db->fetchOne(
-                "SELECT * FROM osy_profiles WHERE id = ?",
-                [$osy_id],
-                "i"
-            );
-            if (!$osy) return false;
-            if (
-                ($osy['verification_status'] ?? '') !== 'Verified'
-                || ($osy['eligibility_status'] ?? 'Eligible') !== 'Eligible'
-            ) {
-                return true;
-            }
-
-            $opportunities = $this->db->fetchAll(
-                "SELECT * FROM opportunities WHERE status = 'Open' AND type = 'Job Opening'"
-            );
-
-            foreach ($opportunities as $opp) {
-                $requiredSkills = $this->db->fetchAll(
-                    "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
-                    [$opp['id']],
-                    'i'
-                );
-                $existing = $this->db->fetchOne(
-                    "SELECT id FROM {$this->table} WHERE osy_id = ? AND opportunity_id = ? LIMIT 1",
-                    [$osy_id, $opp['id']],
-                    "ii"
-                );
-
-                $breakdown = $this->calculateProfileBreakdown($osy, $opp, $requiredSkills);
-
-                if ($existing) {
-                    $this->db->execute(
-                        "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
-                        [$breakdown['score'], $existing['id']],
-                        "ii"
-                    );
-                } else {
-                    $result = $this->createMatch($osy_id, $opp['id'], $breakdown['score']);
-                    if (!$result['success']) {
-                        throw new Exception($result['message']);
-                    }
-                }
-            }
-
-            return true;
-        } catch (Exception $e) {
-            error_log("Error in updateAllScoresForOSY: " . $e->getMessage());
-            return false;
-        }
+        error_log('Background match score generation is disabled; scores are calculated during job applications.');
+        return false;
     }
 
     /**

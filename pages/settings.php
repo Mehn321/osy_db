@@ -25,7 +25,6 @@ $raw_settings = $database->fetchAll("SELECT * FROM system_settings");
 foreach ($raw_settings as $s) {
     $sys_settings[$s['setting_key']] = $s['setting_value'];
 }
-$automaticMatchingSyncEnabled = ($sys_settings['automatic_matching_sync'] ?? '0') === '1';
 $brevoEnvironmentApiKey = trim((string) (getenv('BREVO_API_KEY') ?: ($_ENV['BREVO_API_KEY'] ?? $_SERVER['BREVO_API_KEY'] ?? '')));
 $brevoEnvironmentSenderEmail = trim((string) (getenv('BREVO_SENDER_EMAIL') ?: ($_ENV['BREVO_SENDER_EMAIL'] ?? $_SERVER['BREVO_SENDER_EMAIL'] ?? '')));
 $brevoConfigured = (!empty($sys_settings['brevo_api_key']) || $brevoEnvironmentApiKey !== '')
@@ -193,15 +192,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require_once __DIR__ . '/../Classes/GeminiService.php';
 $gemini = new GeminiService($database);
 $aiStats = $gemini->getUsageStats();
-
-// Load matching sync stats
-require_once __DIR__ . '/../Classes/Matching.php';
-$matching = new Matching($database);
-$syncStats = $matching->getGlobalSyncStats();
-
-$scoringPct = $syncStats['total_possible'] > 0
-    ? round(($syncStats['existing_matches'] / $syncStats['total_possible']) * 100, 1)
-    : 0;
 
 ?>
 
@@ -646,38 +636,6 @@ $scoringPct = $syncStats['total_possible'] > 0
                     </div>
                 </div>
 
-                <!-- Scoring Coverage -->
-                <div class="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-6 border border-slate-200 dark:border-slate-700 mb-8" id="scoringCoverageContainer">
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="flex items-center gap-2">
-                            <span class="material-symbols-outlined text-indigo-600">verified</span>
-                            <h4 class="font-bold text-slate-900 dark:text-white text-sm">AI Scoring Coverage</h4>
-                        </div>
-                        <div class="skeleton-pulse w-16 h-8 rounded"></div>
-                    </div>
-                    <div class="w-full h-3 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden mb-3">
-                        <div class="skeleton-pulse h-full rounded-full w-full"></div>
-                    </div>
-                    <div class="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
-                        <div class="skeleton-pulse w-48 h-3 rounded"></div>
-                        <div class="skeleton-pulse w-24 h-3 rounded"></div>
-                    </div>
-                    <div class="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-200 dark:border-slate-600">
-                        <div class="text-center flex flex-col items-center">
-                            <div class="skeleton-pulse w-12 h-6 rounded mb-1"></div>
-                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Youth Profiles</p>
-                        </div>
-                        <div class="text-center flex flex-col items-center">
-                            <div class="skeleton-pulse w-12 h-6 rounded mb-1"></div>
-                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Open Jobs</p>
-                        </div>
-                        <div class="text-center flex flex-col items-center">
-                            <div class="skeleton-pulse w-12 h-6 rounded mb-1"></div>
-                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">AI Scores Generated</p>
-                        </div>
-                    </div>
-                </div>
-
                 <!-- Last Call & Connection Info -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-5 border border-slate-200 dark:border-slate-700">
@@ -789,21 +747,15 @@ $scoringPct = $syncStats['total_possible'] > 0
         <div id="section-match-youth" class="<?php echo $activeTab !== 'match-youth' ? 'hidden' : ''; ?>">
             <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-8">
                 <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Match Youth</h3>
-                <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">Create and synchronize youth-to-opportunity matches. Employers review and decide on candidates.</p>
+                <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">Job match scores are calculated when a youth submits an application. Employers review submitted applications here.</p>
                 <div class="p-5 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-200 dark:border-amber-800">
-                    <div class="flex flex-col md:flex-row md:items-center gap-4">
+                    <div class="flex items-center gap-4">
                         <span class="material-symbols-outlined text-amber-600 text-3xl">sync</span>
                         <div class="flex-1">
-                            <h4 class="font-bold text-slate-900 dark:text-white">Match score synchronization</h4>
-                            <p class="text-sm text-amber-800 dark:text-amber-300"><strong><?php echo (int)$syncStats['missing_matches']; ?></strong> potential matches need scores.</p>
+                            <h4 class="font-bold text-slate-900 dark:text-white">Application-based matching</h4>
+                            <p class="text-sm text-amber-800 dark:text-amber-300">Profiles and job postings are not matched in the background. Scores are saved with job applications.</p>
                         </div>
-                        <label class="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-300">
-                            <input id="autoSyncToggle" type="checkbox" class="rounded" <?php echo $automaticMatchingSyncEnabled ? 'checked' : ''; ?> /> Automatic
-                        </label>
-                        <button type="button" id="syncNowButton" class="px-4 py-2.5 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700">Sync now</button>
                     </div>
-                    <p class="mt-3 text-xs text-slate-600 dark:text-slate-400">When Automatic is enabled, profile and opportunity changes trigger prompt score updates. A full recovery synchronization runs at most once every 10 minutes without requiring a LYDO to stay logged in.</p>
-                    <p id="syncStatus" class="hidden mt-3 text-sm text-blue-800 dark:text-blue-300"></p>
                 </div>
             </div>
         </div>
@@ -877,150 +829,6 @@ $scoringPct = $syncStats['total_possible'] > 0
         tabBtn.classList.add('bg-blue-50', 'dark:bg-blue-900/20', 'text-blue-900', 'dark:text-blue-400');
     }
 
-    async function triggerGlobalSync(confirmBeforeStart = true) {
-        const startSync = async () => {
-            const status = document.getElementById('syncStatus');
-            const button = document.getElementById('syncNowButton');
-            if (button) button.disabled = true;
-            if (status) {
-                status.textContent = 'Starting synchronization. The server will report completion in its logs.';
-                status.classList.remove('hidden');
-            }
-            try {
-                const response = await fetch('../api/trigger_global_sync.php', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    }
-                });
-                const result = await response.json();
-                if (!result.success && status) status.textContent = result.message || 'Synchronization could not be started.';
-            } catch (error) {
-                if (status) status.textContent = 'Synchronization could not be started.';
-            } finally {
-                if (button) button.disabled = false;
-            }
-        };
-
-        if (confirmBeforeStart) {
-            customConfirm('Start synchronization for all youth matches? This may take several minutes.', (confirmed) => {
-                if (confirmed) startSync();
-            });
-        } else {
-            startSync();
-        }
-    }
-
-    async function configureAutoSync(enabled) {
-        const toggle = document.getElementById('autoSyncToggle');
-        const status = document.getElementById('syncStatus');
-        if (toggle) toggle.disabled = true;
-        try {
-            const response = await fetch('../api/update_matching_sync_setting.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ enabled })
-            });
-            const result = await response.json();
-            if (!response.ok || !result.success) {
-                throw new Error(result.message || 'Unable to save automatic synchronization.');
-            }
-            if (status) {
-                status.textContent = enabled
-                    ? (result.message || 'Automatic synchronization is enabled. Changes update scores promptly; a full recovery synchronization runs every 10 minutes.')
-                    : 'Automatic synchronization is disabled.';
-                status.classList.remove('hidden');
-            }
-        } catch (error) {
-            if (toggle) toggle.checked = !enabled;
-            if (status) {
-                status.textContent = error.message || 'Unable to save automatic synchronization.';
-                status.classList.remove('hidden');
-            }
-        } finally {
-            if (toggle) toggle.disabled = false;
-        }
-    }
-
-    document.getElementById('syncNowButton')?.addEventListener('click', () => triggerGlobalSync());
-    document.getElementById('autoSyncToggle')?.addEventListener('change', function() {
-        configureAutoSync(this.checked);
-    });
 </script>
-
-
-<script>
-    (function() {
-        function loadSettingsData() {
-            fetch(`../api/get_settings_data.php`)
-                .then(r => r.json())
-                .then(res => {
-                    if (res.success && res.data.sync_stats) {
-                        const stats = res.data.sync_stats;
-                        const pct = stats.total_possible > 0 ? Math.round((stats.existing_matches / stats.total_possible) * 100 * 10) / 10 : 0;
-
-                        const pctColorClass = pct >= 100 ? 'text-emerald-600' : (pct >= 50 ? 'text-amber-600' : 'text-red-600');
-
-                        document.getElementById('scoringCoverageContainer').innerHTML = `
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="flex items-center gap-2">
-                            <span class="material-symbols-outlined text-indigo-600">verified</span>
-                            <h4 class="font-bold text-slate-900 dark:text-white text-sm">AI Scoring Coverage</h4>
-                        </div>
-                        <span class="text-2xl font-black ${pctColorClass}">
-                            ${pct}%
-                        </span>
-                    </div>
-                    <div class="w-full h-3 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden mb-3">
-                        <div class="h-full bg-indigo-500 rounded-full transition-all duration-700" style="width: ${Math.min(100, pct)}%"></div>
-                    </div>
-                    <div class="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
-                        <span><strong>${stats.existing_matches.toLocaleString()}</strong> scored out of <strong>${stats.total_possible.toLocaleString()}</strong> possible matches</span>
-                        <span>${stats.missing_matches.toLocaleString()} remaining</span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-200 dark:border-slate-600">
-                        <div class="text-center">
-                            <p class="text-lg font-black text-slate-900 dark:text-white">${stats.profiles_count.toLocaleString()}</p>
-                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Youth Profiles</p>
-                        </div>
-                        <div class="text-center">
-                            <p class="text-lg font-black text-slate-900 dark:text-white">${stats.opportunities_count.toLocaleString()}</p>
-                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Open Jobs</p>
-                        </div>
-                        <div class="text-center">
-                            <p class="text-lg font-black text-slate-900 dark:text-white">${stats.existing_matches.toLocaleString()}</p>
-                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">AI Scores Generated</p>
-                        </div>
-                    </div>`;
-                    }
-                });
-        }
-
-        loadSettingsData();
-    })();
-</script>
-<style>
-    .skeleton-pulse {
-        background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
-        background-size: 200% 100%;
-        animation: skeleton-shimmer 1.4s ease-in-out infinite;
-        display: block;
-    }
-
-    .dark .skeleton-pulse {
-        background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
-        background-size: 200% 100%;
-    }
-
-    @keyframes skeleton-shimmer {
-        0% {
-            background-position: 200% 0
-        }
-
-        100% {
-            background-position: -200% 0
-        }
-    }
-</style>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

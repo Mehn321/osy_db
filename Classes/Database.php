@@ -139,9 +139,15 @@ class Database
             throw new Exception("Error loading character set: " . $this->conn->error);
         }
 
-        // Aiven for MySQL can enforce sql_require_primary_key for new tables.
-        // Disable it for this session so the bundled schema import can succeed.
-        $this->conn->query("SET SESSION sql_require_primary_key = OFF");
+        $primaryKeySetting = $this->conn->query("SHOW VARIABLES LIKE 'sql_require_primary_key'");
+        if ($primaryKeySetting === false) {
+            throw new Exception("Unable to check sql_require_primary_key support: " . $this->conn->error);
+        }
+        $supportsPrimaryKeySetting = $primaryKeySetting->num_rows > 0;
+        $primaryKeySetting->free();
+        if ($supportsPrimaryKeySetting && !$this->conn->query("SET SESSION sql_require_primary_key = OFF")) {
+            throw new Exception("Unable to disable sql_require_primary_key: " . $this->conn->error);
+        }
     }
 
     /**

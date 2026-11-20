@@ -60,32 +60,6 @@ try {
             ];
         }, 30);
 
-        if ($data['matches']) {
-            $opportunityDetails = $opportunity->getById($oppId);
-            if ($opportunityDetails && $opportunityDetails['type'] === 'Job Opening') {
-                $requiredSkills = $database->fetchAll(
-                    "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
-                    [$oppId],
-                    'i'
-                );
-                foreach ($data['matches'] as &$match) {
-                    $breakdownCacheKey = 'match_breakdown_' . hash(
-                        'sha256',
-                        serialize([$match, $opportunityDetails, $requiredSkills])
-                    );
-                    $breakdown = $cache->remember(
-                        $breakdownCacheKey,
-                        fn() => $matching->calculateProfileBreakdown($match, $opportunityDetails, $requiredSkills),
-                        60
-                    );
-                    $match['match_score'] = $breakdown['score'];
-                    $match['match_factors'] = $breakdown['factors'];
-                    $match['semantic_matching'] = $breakdown['semantic_available'];
-                }
-                unset($match);
-            }
-        }
-
         echo json_encode(['success' => true] + $data);
         exit;
     }
@@ -131,7 +105,7 @@ try {
                     FROM osy_matches m
                     LEFT JOIN osy_profiles p ON p.id = m.osy_id
                     LEFT JOIN opportunities o ON o.id = m.opportunity_id
-                    {$where}
+                    {$where} AND m.is_application = 1
                     ORDER BY m.match_score DESC
                     LIMIT 200";
 

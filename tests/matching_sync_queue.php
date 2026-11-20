@@ -46,23 +46,29 @@ function assertMatchingSyncQueue(bool $condition, string $message): void
 }
 
 $database = new MatchingSyncQueueTestDatabase();
-$queue = new MatchingSyncQueueTestWorker($database);
-assertMatchingSyncQueue($queue->requestProfileSync(42), 'Disabled automatic sync should not fail profile updates.');
-assertMatchingSyncQueue($queue->requestAllSync(), 'Disabled automatic sync should not fail opportunity updates.');
+$queue = new MatchingSyncQueue($database);
+$disabledMethods = [
+    fn() => $queue->enqueueProfile(42),
+    fn() => $queue->enqueueAll(),
+    fn() => $queue->requestProfileSync(42),
+    fn() => $queue->requestAllSync(),
+    fn() => $queue->startWorker(),
+    fn() => $queue->processPending(),
+];
+foreach ($disabledMethods as $disabledMethod) {
+    try {
+        $disabledMethod();
+        assertMatchingSyncQueue(false, 'Background matching must be rejected.');
+    } catch (LogicException $e) {
+        assertMatchingSyncQueue(
+            str_contains($e->getMessage(), 'calculated only when youth apply to job openings'),
+            'Disabled matching must explain the application-only behavior.'
+        );
+    }
+}
 assertMatchingSyncQueue(
-    $database->executed === [] && $queue->workerStarts === 0,
-    'Profile and opportunity changes must not enqueue or start workers when automatic sync is disabled.'
+    $database->executed === [],
+    'Disabled background matching must not enqueue or update database rows.'
 );
 
-$database->enabled = true;
-assertMatchingSyncQueue($queue->requestProfileSync(42), 'Enabled automatic sync should accept profile updates.');
-assertMatchingSyncQueue($queue->requestAllSync(), 'Enabled automatic sync should accept opportunity updates.');
-assertMatchingSyncQueue(
-    count($database->executed) === 2
-        && $database->executed[0][1] === ['profile:42']
-        && $database->executed[1][1] === ['all']
-        && $queue->workerStarts === 2,
-    'Enabled automatic sync must enqueue profile and all-profile work and start workers.'
-);
-
-echo "Matching sync queue automatic-mode checks passed.\n";
+echo "Matching sync queue disablement checks passed.\n";

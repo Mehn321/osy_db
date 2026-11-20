@@ -13,6 +13,8 @@ class OSYProfile
     private Database $db;
     private string $table = 'osy_profiles';
     private string $uploadDir = __DIR__ . '/../uploads/profiles';
+    private bool $usersHavePhoneColumn = false;
+    private bool $usersHaveImagePathColumn = false;
     private array $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'];
     private array $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];
     private int $maxFileSize = 5242880; // 5MB
@@ -20,6 +22,10 @@ class OSYProfile
     public function __construct(Database $database)
     {
         $this->db = $database;
+        $userColumns = $this->db->fetchAll("SHOW COLUMNS FROM `users`");
+        $this->usersHavePhoneColumn = in_array('phone', array_column($userColumns, 'Field'), true);
+        $this->usersHaveImagePathColumn = in_array('image_path', array_column($userColumns, 'Field'), true);
+
         $documentColumn = $this->db->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'identity_document_path'");
         if (!$documentColumn) {
             $this->db->execute("ALTER TABLE `osy_profiles` ADD COLUMN `identity_document_path` TEXT DEFAULT NULL");
@@ -43,10 +49,26 @@ class OSYProfile
 
     private function profileSelect(string $where = ''): string
     {
-        return "SELECT p.*, u.email AS email, u.phone AS phone,
-                       COALESCE(NULLIF(u.image_path, ''), NULLIF(p.image_path, '')) AS image_path
+        return "SELECT p.*,
+                       COALESCE(NULLIF(p.email, ''), u.email) AS email,
+                       " . $this->profilePhoneExpression() . " AS phone,
+                       " . $this->profileImageExpression() . " AS image_path
                 FROM {$this->table} p
                 LEFT JOIN users u ON u.id = p.created_by" . ($where !== '' ? " WHERE {$where}" : '');
+    }
+
+    private function profilePhoneExpression(): string
+    {
+        return $this->usersHavePhoneColumn
+            ? "COALESCE(NULLIF(p.phone, ''), u.phone)"
+            : 'p.phone';
+    }
+
+    private function profileImageExpression(): string
+    {
+        return $this->usersHaveImagePathColumn
+            ? "COALESCE(NULLIF(u.image_path, ''), NULLIF(p.image_path, ''))"
+            : "NULLIF(p.image_path, '')";
     }
 
     /**
@@ -279,9 +301,6 @@ class OSYProfile
                 (new Cache())->forgetProfileImageData($createdBy);
             }
 
-            $syncQueue = new MatchingSyncQueue($this->db);
-            $syncQueue->requestProfileSync((int) $id);
-
             return [
                 'success' => true,
                 'message' => 'Youth profile registered successfully',
@@ -365,7 +384,8 @@ class OSYProfile
 
         if (isset($filters['search']) && !empty($filters['search'])) {
             $search = $this->db->escape($filters['search']);
-            $query .= " AND (first_name LIKE '%{$search}%' OR last_name LIKE '%{$search}%' OR u.email LIKE '%{$search}%')";
+            $query .= " AND (p.first_name LIKE '%{$search}%' OR p.last_name LIKE '%{$search}%'
+                            OR COALESCE(NULLIF(p.email, ''), u.email) LIKE '%{$search}%')";
         }
     }
 
@@ -609,9 +629,6 @@ class OSYProfile
                 (new Cache())->forgetProfileImageData($linkedUserId > 0 ? $linkedUserId : null);
             }
 
-            $syncQueue = new MatchingSyncQueue($this->db);
-            $syncQueue->requestProfileSync($id);
-
             return [
                 'success' => true,
                 'message' => 'Profile updated successfully',
@@ -749,8 +766,9 @@ class OSYProfile
     {
         return $this->db->fetchAll(
             "SELECT p.*, t.id AS transfer_id, t.from_barangay, t.to_barangay, t.request_remark, t.requested_at, 1 AS is_transfer,
-                    u.email AS email, u.phone AS phone,
-                    COALESCE(NULLIF(u.image_path, ''), NULLIF(p.image_path, '')) AS image_path
+                    COALESCE(NULLIF(p.email, ''), u.email) AS email,
+                    " . $this->profilePhoneExpression() . " AS phone,
+                    " . $this->profileImageExpression() . " AS image_path
              FROM youth_barangay_transfers t
              INNER JOIN osy_profiles p ON p.id = t.profile_id
              LEFT JOIN users u ON u.id = COALESCE(p.created_by, t.requested_by)
@@ -840,7 +858,10 @@ class OSYProfile
      */
     public function search(string $term): array
     {
-        $query = $this->profileSelect('p.first_name LIKE ? OR p.last_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?') .
+        $query = $this->profileSelect(
+            'p.first_name LIKE ? OR p.last_name LIKE ? OR COALESCE(NULLIF(p.email, \'\'), u.email) LIKE ? OR '
+            . $this->profilePhoneExpression() . ' LIKE ?'
+        ) .
             " ORDER BY p.created_at DESC";
 
         $searchTerm = "%{$term}%";

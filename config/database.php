@@ -55,19 +55,20 @@ loadDotEnvFile(__DIR__ . '/../.env');
 function getConfiguredValue($key, $fallback)
 {
     $candidates = [];
+    $allowEmpty = $key === 'DB_PASS';
 
-    if (isset($_SERVER[$key]) && $_SERVER[$key] !== '') {
+    if (isset($_SERVER[$key]) && ($_SERVER[$key] !== '' || $allowEmpty)) {
         $candidates[] = $_SERVER[$key];
     }
-    if (isset($_ENV[$key]) && $_ENV[$key] !== '') {
+    if (isset($_ENV[$key]) && ($_ENV[$key] !== '' || $allowEmpty)) {
         $candidates[] = $_ENV[$key];
     }
-    if (getenv($key) !== false && getenv($key) !== '') {
+    if (getenv($key) !== false && (getenv($key) !== '' || $allowEmpty)) {
         $candidates[] = getenv($key);
     }
 
     foreach ($candidates as $candidate) {
-        if ($candidate !== null && $candidate !== '') {
+        if ($candidate !== null && ($candidate !== '' || $allowEmpty)) {
             return $candidate;
         }
     }
