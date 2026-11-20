@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $pageTitle = 'Opportunity Applications';
 require_once __DIR__ . '/../init.php';
 

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $pageTitle = 'My Reports';
 require_once __DIR__ . '/../init.php';
 

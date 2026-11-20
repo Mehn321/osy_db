@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $file = __DIR__ . '/Classes/Matching.php';
 $src = file_get_contents($file);
 

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Quick debug: Check if modal button click triggers the function
 require_once __DIR__ . '/init.php';
 

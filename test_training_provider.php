@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * TRAINING PROVIDER FEATURE TEST RUNNER
  *

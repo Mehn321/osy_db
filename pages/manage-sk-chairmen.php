@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $pageTitle = 'Manage SK Chairmen';
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/User.php';

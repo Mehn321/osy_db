@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/../init.php';
 $basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
 $basePath = $basePath === '/' ? '' : $basePath;

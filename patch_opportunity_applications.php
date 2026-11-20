@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $content = <<<'PHPCODE'
 <?php
 $pageTitle = 'Opportunity Applications';

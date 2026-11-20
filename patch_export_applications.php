@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $content = <<<'PHPCODE'
 <?php
 require_once __DIR__ . '/../init.php';
