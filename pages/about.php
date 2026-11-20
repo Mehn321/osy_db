@@ -201,7 +201,7 @@ $pageTitle = 'About Us';
                     Connecting young people with a <span class="grad-text">clearer next step.</span>
                 </h1>
                 <p class="text-xl leading-relaxed text-on-surface-variant max-w-2xl mx-auto font-medium" data-aos="fade-up" data-aos-delay="200">
-                    The Youth Profiling System helps local communities understand the skills, interests, and goals of out-of-school youth in the Philippines.
+                    The Panaon Youth Portal helps profile and support the broader youth population of Panaon, including out-of-school and regular youth.
                 </p>
             </div>
         </section>
@@ -211,13 +211,13 @@ $pageTitle = 'About Us';
                 <!-- Content Block -->
                 <div class="bg-surface-container-lowest p-8 lg:p-12 rounded-2xl shadow-xl border border-outline-variant/15 space-y-6 text-lg leading-relaxed text-on-surface-variant" data-aos="fade-up" data-aos-delay="300">
                     <p>
-                        Young people can build a profile and discover relevant training (like TESDA), internships, and community opportunities tailored specifically to their location and career aspirations.
+                        Young people can maintain a profile and discover job openings, vocational training programs, and scholarships based on their profile information and location.
                     </p>
                     <p>
-                        Local providers, businesses, and organizations can share programs and connect directly with motivated local talent, ensuring that opportunities reach those who need them most.
+                        Authorized municipal offices and official opportunity providers can publish listings, review applications, and track follow-up through the portal.
                     </p>
                     <p class="font-headline font-semibold text-primary">
-                        Our goal is simple: make support easier to find, make skills more visible, and help communities create better pathways into learning and work.
+                        Our goal is simple: make local opportunities easier to discover and help youth information support clearer pathways into learning and work.
                     </p>
                 </div>
 
@@ -228,21 +228,21 @@ $pageTitle = 'About Us';
                             <span class="material-symbols-outlined">person</span>
                         </div>
                         <h2 class="mb-2 font-headline font-bold text-xl text-on-surface">Youth first</h2>
-                        <p class="text-sm leading-relaxed text-on-surface-variant">Profiles and pathways designed around real goals, prioritizing the needs of young job-seekers.</p>
+                        <p class="text-sm leading-relaxed text-on-surface-variant">Youth profiles record goals, skills, education, interests, and location to support discovery and follow-up.</p>
                     </div>
                     <div class="tilt-card border-t-4 border-tertiary bg-surface-container-lowest p-8 shadow-sm rounded-xl" data-aos="fade-up" data-aos-delay="100">
                         <div class="w-12 h-12 rounded-full flex items-center justify-center text-tertiary mb-4" style="background:linear-gradient(135deg,#f3eeff,#e9d8ff);">
                             <span class="material-symbols-outlined">map</span>
                         </div>
                         <h2 class="mb-2 font-headline font-bold text-xl text-on-surface">Local connection</h2>
-                        <p class="text-sm leading-relaxed text-on-surface-variant">Community providers and localized training programs aggregated in one accessible place.</p>
+                        <p class="text-sm leading-relaxed text-on-surface-variant">Job openings, vocational training programs, and scholarships are organized in one accessible municipal portal.</p>
                     </div>
                     <div class="tilt-card border-t-4 border-secondary bg-surface-container-lowest p-8 shadow-sm rounded-xl" data-aos="fade-up" data-aos-delay="200">
                         <div class="w-12 h-12 rounded-full flex items-center justify-center text-secondary mb-4" style="background:linear-gradient(135deg,#e8eaf6,#c5cae9);">
                             <span class="material-symbols-outlined">trending_up</span>
                         </div>
                         <h2 class="mb-2 font-headline font-bold text-xl text-on-surface">Practical progress</h2>
-                        <p class="text-sm leading-relaxed text-on-surface-variant">Smart skills matching that turns user information into concrete, actionable next steps.</p>
+                        <p class="text-sm leading-relaxed text-on-surface-variant">Profile information can be compared with opportunity requirements to support matches, applications, and follow-up.</p>
                     </div>
                 </section>
             </div>

@@ -343,12 +343,12 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
             <!-- Actions (Login & Register) -->
             <div class="hidden sm:flex items-center gap-3">
                 <a href="pages/youth-login.php"
-                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold text-primary border border-primary/20 hover:bg-primary/5 transition-all">
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold text-primary border border-primary/20 hover:bg-primary/5 transition-all whitespace-nowrap">
                     <span class="material-symbols-outlined text-[18px]">login</span>
                     Sign In
                 </a>
                 <a href="pages/youth-signup.php"
-                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-primary text-white hover:bg-primary-container shadow-md hover:shadow-lg transition-all">
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-primary text-white hover:bg-primary-container shadow-md hover:shadow-lg transition-all whitespace-nowrap">
                     <span class="material-symbols-outlined text-[18px]">how_to_reg</span>
                     Youth Sign Up
                 </a>
@@ -1388,7 +1388,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         Connecting young people with a <span class="text-primary">clearer next step.</span>
                     </h2>
                     <p class="text-base sm:text-lg leading-relaxed text-slate-600 dark:text-slate-300">
-                        The Youth Profiling System helps local communities understand the skills, interests, and goals of young people in Panaon, including out-of-school youth.
+                        The Panaon Youth Portal helps profile and support the broader youth population of Panaon, including out-of-school youth, regular youth, job-seekers, and learners.
                     </p>
                 </div>
 
@@ -1399,7 +1399,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         </div>
                         <h3 class="font-bold text-xl text-slate-900 dark:text-white mb-3">Youth first</h3>
                         <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                            Profiles and pathways are designed around real goals, prioritizing the needs of young job-seekers and learners.
+                            Youth profiles record skills, interests, education, location, and goals to support discovery and follow-up.
                         </p>
                     </article>
 
@@ -1409,7 +1409,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         </div>
                         <h3 class="font-bold text-xl text-slate-900 dark:text-white mb-3">Local connection</h3>
                         <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                            Community providers and localized training programs are brought together in one accessible place.
+                            Job openings, vocational training programs, and scholarships are organized in one accessible municipal portal.
                         </p>
                     </article>
 
@@ -1419,7 +1419,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         </div>
                         <h3 class="font-bold text-xl text-slate-900 dark:text-white mb-3">Practical progress</h3>
                         <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                            Profile information becomes concrete opportunities, training tracks, and actionable next steps.
+                            Profile information can be compared with opportunity requirements to support matches, applications, and follow-up.
                         </p>
                     </article>
                 </div>
