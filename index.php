@@ -335,7 +335,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                 <a href="#how-it-works" class="hover:text-primary transition-colors">How It Works</a>
                 <a href="#matching-system" class="hover:text-primary transition-colors">8-Factor AI Matching</a>
                 <a href="#opportunity-tracks" class="hover:text-primary transition-colors">PESO &amp; TESDA Tracks</a>
-                <a href="#available-opportunities" class="hover:text-primary transition-colors">Available Openings</a>
+                <a href="#opportunity-tracks" class="hover:text-primary transition-colors">Opportunity Pathways</a>
                 <a href="#faq" class="hover:text-primary transition-colors">FAQ</a>
                 <a href="#about" class="hover:text-primary transition-colors">About Us</a>
             </nav>
@@ -366,7 +366,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                 <a href="#how-it-works" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">How It Works</a>
                 <a href="#matching-system" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">8-Factor AI Matching</a>
                 <a href="#opportunity-tracks" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">PESO &amp; TESDA Tracks</a>
-                <a href="#available-opportunities" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">Available Openings</a>
+                <a href="#opportunity-tracks" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">Opportunity Pathways</a>
                 <a href="#faq" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">Frequently Asked Questions</a>
                 <a href="#about" @click="mobileNavOpen = false" class="py-2">About Portal</a>
             </nav>
@@ -963,13 +963,13 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
             <div class="max-w-7xl mx-auto px-6 lg:px-12">
                 <div class="text-center max-w-3xl mx-auto mb-16" data-aos="fade-up">
                     <span class="text-xs font-bold text-primary uppercase tracking-widest bg-primary/10 px-3 py-1 rounded-full">
-                        Structured Pathways
+                        Opportunity Pathways
                     </span>
                     <h2 class="font-headline font-extrabold text-3xl sm:text-4xl text-slate-900 dark:text-white mt-3 tracking-tight">
-                        Two Official Pathways for Panaon Youth
+                        Two Opportunity Pathways for Panaon Youth
                     </h2>
                     <p class="text-slate-600 dark:text-slate-300 text-base mt-4 leading-relaxed">
-                        Opportunities are organized into two dedicated municipal channels managed by designated government authorities.
+                        Explore two dedicated channels: local employment opportunities coordinated through PESO Panaon and technical-vocational training programs administered by TESDA.
                     </p>
                 </div>
 
@@ -1064,7 +1064,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
         </section>
 
         <!-- LIVE AVAILABLE OPPORTUNITIES DIRECTORY SECTION -->
-        <section id="available-opportunities" class="w-full py-20 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800">
+        <section id="available-opportunities" hidden class="w-full py-20 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800">
             <div class="max-w-7xl mx-auto px-6 lg:px-12">
                 <!-- Section Header -->
                 <div class="text-center max-w-3xl mx-auto mb-12" data-aos="fade-up">
@@ -1484,7 +1484,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         <a href="#how-it-works" class="hover:text-blue-400 transition-colors">How It Works</a>
                         <a href="#matching-system" class="hover:text-blue-400 transition-colors">8-Factor AI Matching</a>
                         <a href="#opportunity-tracks" class="hover:text-blue-400 transition-colors">PESO &amp; TESDA Tracks</a>
-                        <a href="#available-opportunities" class="hover:text-blue-400 transition-colors">Available Openings</a>
+                        <a href="#opportunity-tracks" class="hover:text-blue-400 transition-colors">Opportunity Pathways</a>
                         <a href="#faq" class="hover:text-blue-400 transition-colors">FAQ</a>
                         <a href="#about" class="hover:text-blue-400 transition-colors">About Us</a>
                     </nav>
