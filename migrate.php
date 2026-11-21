@@ -592,6 +592,11 @@ try {
         $conn->query("ALTER TABLE `notifications`
             MODIFY COLUMN `recipient_type` ENUM('All','OSY','Specific','Role') DEFAULT 'All'");
     }
+    $notificationTypeColumn = $database->fetchOne("SHOW COLUMNS FROM `notifications` LIKE 'type'");
+    if ($notificationTypeColumn && stripos((string) $notificationTypeColumn['Type'], "'AI_Credit'") === false) {
+        $conn->query("ALTER TABLE `notifications`
+            MODIFY COLUMN `type` ENUM('Opportunity','Match','System','Reminder','AI_Credit') DEFAULT 'System'");
+    }
     $conn->query("CREATE TABLE IF NOT EXISTS `notification_role_recipients` (
         `notification_id` int(11) NOT NULL,
         `role` varchar(32) NOT NULL,

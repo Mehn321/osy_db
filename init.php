@@ -187,6 +187,45 @@ try {
     die('Database Initialization Error: ' . $e->getMessage());
 }
 
+// Notification schema is required by every inbox and unread-count query.
+// Keep these guarantees outside .schema_upgraded because that lock may exist
+// while a deployment is upgraded with new notification features.
+try {
+    $notificationColumns = $database->fetchAll("SHOW COLUMNS FROM `notifications`");
+    foreach ($notificationColumns as $column) {
+        if (($column['Field'] ?? '') === 'type' && stripos((string) ($column['Type'] ?? ''), "'AI_Credit'") === false) {
+            $database->execute(
+                "ALTER TABLE `notifications`
+                 MODIFY COLUMN `type`
+                 ENUM('Opportunity','Match','System','Reminder','AI_Credit') DEFAULT 'System'"
+            );
+        }
+        if (($column['Field'] ?? '') === 'recipient_type' && stripos((string) ($column['Type'] ?? ''), "'Role'") === false) {
+            $database->execute(
+                "ALTER TABLE `notifications`
+                 MODIFY COLUMN `recipient_type`
+                 ENUM('All','OSY','Specific','Role') DEFAULT 'All'"
+            );
+        }
+    }
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `notification_reads` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `notification_id` int(11) NOT NULL,
+            `user_id` int(11) NOT NULL,
+            `read_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uniq_notification_user` (`notification_id`, `user_id`),
+            KEY `idx_notification` (`notification_id`),
+            KEY `idx_user` (`user_id`),
+            FOREIGN KEY (`notification_id`) REFERENCES `notifications`(`id`) ON DELETE CASCADE,
+            FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+} catch (Throwable $notificationSchemaError) {
+    error_log('Unable to verify notification schema: ' . $notificationSchemaError);
+}
+
 // Run migrations silently
 // if (file_exists(__DIR__ . '/migrate.php')) {
 //     require_once __DIR__ . '/migrate.php';

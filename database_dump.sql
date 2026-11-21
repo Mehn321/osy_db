@@ -295,7 +295,7 @@ CREATE TABLE `notifications` (
   `id` int(11) NOT NULL,
   `title` varchar(255) NOT NULL,
   `message` text NOT NULL,
-  `type` enum('Opportunity','Match','System','Reminder') DEFAULT 'System',
+  `type` enum('Opportunity','Match','System','Reminder','AI_Credit') DEFAULT 'System',
   `recipient_type` enum('All','OSY','Specific','Role') DEFAULT 'All',
   `recipient_id` int(11) DEFAULT NULL,
   `status` enum('Sent','Read','Failed') DEFAULT 'Sent',

@@ -278,7 +278,6 @@ switch ($target_group) {
 // If a specific barangay was provided, filter recipients to that barangay
 if (!empty($target_barangay)) {
   $recipients = array_values(array_filter($recipients, fn($p) => (trim($p['barangay'] ?? '') === trim($target_barangay))));
-  $recipient_type_db = 'Barangay';
 }
 
 if (!$recipients) {
