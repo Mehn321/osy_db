@@ -33,6 +33,14 @@ try {
         // Every user fetches their own inbox — no cache (realtime)
         $limit         = (int)($_GET['limit'] ?? 50);
         $notifications = $notification->getUserNotifications($userId, $limit);
+        foreach ($notifications as &$inboxNotification) {
+            $inboxNotification['attachments'] = $database->fetchAll(
+                'SELECT id, original_name, file_size FROM attachments WHERE entity_type = ? AND entity_id = ? ORDER BY id ASC',
+                ['notification', (int) $inboxNotification['id']],
+                'si'
+            ) ?: [];
+        }
+        unset($inboxNotification);
         $unread_count  = $notification->getUnreadCount($userId);
 
         echo json_encode([

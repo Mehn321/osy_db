@@ -30,17 +30,17 @@ try {
         static fn(int $id): bool => $id > 0
     )));
     if (!$userIds) {
-        throw new InvalidArgumentException('Select at least one valid active account.');
+        throw new InvalidArgumentException('Select at least one valid account.');
     }
 
     $placeholders = implode(',', array_fill(0, count($userIds), '?'));
-    $activeUsers = $database->fetchAll(
-        "SELECT id FROM users WHERE id IN ({$placeholders}) AND status = 'Active' AND COALESCE(is_active, 1) = 1",
+    $selectedUsers = $database->fetchAll(
+        "SELECT id FROM users WHERE id IN ({$placeholders})",
         $userIds,
         str_repeat('i', count($userIds))
     );
-    if (count($activeUsers) !== count($userIds)) {
-        throw new InvalidArgumentException('All group members must be active user accounts.');
+    if (count($selectedUsers) !== count($userIds)) {
+        throw new InvalidArgumentException('All group members must be valid user accounts.');
     }
 
     // Verify ownership

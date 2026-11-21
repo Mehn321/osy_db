@@ -199,6 +199,14 @@ require_once __DIR__ . '/../includes/header.php';
                         <textarea name="message" maxlength="5000" rows="4" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm" placeholder="Enter your message here. All recipients will receive plain text without placeholder codes."></textarea>
                     </div>
 
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Attachments</label>
+                        <input type="file" name="attachment[]" multiple
+                            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png"
+                            class="block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold hover:file:bg-slate-200">
+                        <p class="mt-1 text-xs text-slate-500">Up to 3 files, 10 MB each. PDF, DOC, XLS, PPT, TXT, JPG, or PNG.</p>
+                    </div>
+
                     <div class="border-t border-slate-200 dark:border-slate-700 pt-4 space-y-4">
                         <fieldset class="text-sm text-slate-700 dark:text-slate-200">
                             <legend class="font-semibold mb-2">Delivery Channels (3 options)</legend>

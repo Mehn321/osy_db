@@ -143,6 +143,59 @@ $fetchActiveUsers = static function (array $ids = [], array $roles = []) use ($d
   return $mapRegisteredUsers($database->fetchAll($query, $params, $types));
 };
 
+$fetchSelectedUsers = static function (array $ids) use ($database, $mapRegisteredUsers): array {
+  if (!$ids) return [];
+  $placeholders = implode(',', array_fill(0, count($ids), '?'));
+  $query = "SELECT id, fullname, email, phone, barangay, role
+            FROM users
+            WHERE id IN ({$placeholders})";
+  return $mapRegisteredUsers($database->fetchAll(
+    $query,
+    $ids,
+    str_repeat('i', count($ids))
+  ));
+};
+
+$fetchSelectedProfiles = static function (array $profileIds) use ($database): array {
+  if (!$profileIds) return [];
+  $placeholders = implode(',', array_fill(0, count($profileIds), '?'));
+  $profileCols = array_column($database->fetchAll("SHOW COLUMNS FROM osy_profiles"), 'Field');
+  $emailExpr = in_array('email', $profileCols, true) ? 'p.email' : 'NULL';
+  $phoneExpr = in_array('phone', $profileCols, true) ? 'p.phone' : 'NULL';
+  $profiles = $database->fetchAll(
+    "SELECT p.id AS profile_id, p.created_by, p.first_name, p.last_name,
+            CONCAT_WS(' ', p.first_name, p.middle_name, p.last_name) AS fullname,
+            {$emailExpr} AS profile_email, {$phoneExpr} AS profile_phone,
+            p.barangay, p.profile_type,
+            u.email AS user_email, u.phone AS user_phone, u.status AS account_status, u.is_active
+     FROM osy_profiles p
+     LEFT JOIN users u ON u.id = p.created_by
+     WHERE p.id IN ({$placeholders})
+       AND COALESCE(p.status, 'Active') NOT IN ('Deactivated','Inactive')
+       AND NOT (
+         p.created_by IS NOT NULL
+         AND (
+           COALESCE(u.status,'Deactivated') IN ('Deactivated','Inactive')
+           OR COALESCE(u.is_active,1)=0
+         )
+       )",
+    $profileIds,
+    str_repeat('i', count($profileIds))
+  ) ?: [];
+  return array_map(static fn(array $p): array => [
+    'id' => (int) ($p['created_by'] ?: 0),
+    'created_by' => (int) ($p['created_by'] ?: 0),
+    'profile_id' => (int) $p['profile_id'],
+    'first_name' => $p['first_name'] ?? '',
+    'last_name' => $p['last_name'] ?? '',
+    'fullname' => $p['fullname'] ?? '',
+    'email' => $p['user_email'] ?: $p['profile_email'],
+    'phone' => $p['user_phone'] ?: $p['profile_phone'],
+    'barangay' => $p['barangay'] ?? '',
+    'profile_type' => $p['profile_type'] ?? '',
+  ], $profiles);
+};
+
 $recipients        = [];
 $recipient_type_db = 'Specific';
 $recipient_roles = [];
@@ -171,10 +224,25 @@ switch ($target_group) {
     break;
   case 'Specific':
     $submittedIds = $_POST['specific_ids'] ?? [];
-    $specificIds = is_array($submittedIds)
-      ? array_values(array_unique(array_filter(array_map('intval', $submittedIds), static fn(int $id): bool => $id > 0)))
-      : [];
-    $recipients = $specificIds ? $fetchActiveUsers($specificIds) : [];
+    $submittedIds = is_array($submittedIds) ? $submittedIds : [];
+    $profileIds = [];
+    $legacyUserIds = [];
+    foreach ($submittedIds as $submittedId) {
+      $submittedId = trim((string) $submittedId);
+      if (str_starts_with($submittedId, 'p:')) {
+        $profileId = filter_var(substr($submittedId, 2), FILTER_VALIDATE_INT);
+        if ($profileId && $profileId > 0) $profileIds[] = (int) $profileId;
+      } else {
+        $userId = filter_var($submittedId, FILTER_VALIDATE_INT);
+        if ($userId && $userId > 0) $legacyUserIds[] = (int) $userId;
+      }
+    }
+    $profileIds = array_values(array_unique($profileIds));
+    $legacyUserIds = array_values(array_unique($legacyUserIds));
+    $recipients = array_merge(
+      $profileIds ? $fetchSelectedProfiles($profileIds) : [],
+      $legacyUserIds ? $fetchSelectedUsers($legacyUserIds) : []
+    );
     $recipient_type_db = 'Specific';
     break;
   case 'Non-OSY':
@@ -213,6 +281,23 @@ if (!empty($target_barangay)) {
 if (!$recipients) {
   echo json_encode(['success' => false, 'message' => 'No active recipients were found for the selected target.']);
   exit;
+}
+
+require_once __DIR__ . '/../Classes/AttachmentService.php';
+$attachmentService = new AttachmentService($database);
+$sourceAttachments = [];
+if (!empty($_FILES['attachment']['name'])) {
+  $attachmentResult = $attachmentService->storeUploadedFiles(
+    $_FILES['attachment'],
+    'notification',
+    0,
+    (int) $_SESSION['user_id']
+  );
+  if (!$attachmentResult['success']) {
+    echo json_encode(['success' => false, 'message' => $attachmentResult['message']]);
+    exit;
+  }
+  $sourceAttachments = $attachmentResult['attachments'];
 }
 
 /**
@@ -340,6 +425,21 @@ if ($smsEnabled || $emailEnabled) {
     if ($smsEnabled && !empty($rec['phone'])) {
       // SMS: strip HTML and send plain text
       $smsText = strip_tags($personalMsg);
+      if ($sourceAttachments) {
+        $recipientId = (int) ($rec['created_by'] ?? $rec['id'] ?? 0);
+        $recipientCopies = $recipientId > 0
+          ? $attachmentService->copyForEntity($sourceAttachments, 'notification', $recipientId, (int) $_SESSION['user_id'])
+          : [];
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+        $basePath = preg_replace('#/api$#', '', $basePath) ?: '';
+        $links = [];
+        foreach ($recipientCopies as $attachment) {
+          $links[] = $attachment['original_name'] . ': ' . $scheme . '://' . $host . $basePath . '/api/download_attachment.php?id=' . (int) $attachment['id'];
+        }
+        if ($links) $smsText .= "\n\nAttachment download links:\n" . implode("\n", $links);
+      }
       try {
         $r = $sms->send($rec['phone'], $smsText, $title);
         $r['success'] ? $sms_sent++ : $sms_failed++;
@@ -354,7 +454,11 @@ if ($smsEnabled || $emailEnabled) {
     if ($emailEnabled && $emailSvc instanceof EmailService && !empty($rec['email'])) {
       $htmlBody = buildEmailHtml($recipientName, $personalMsg, $title);
       try {
-        $r = $emailSvc->send($rec['email'], $title, $htmlBody);
+        $emailAttachments = array_map(static fn(array $a): array => [
+          'name' => $a['original_name'],
+          'path' => $a['path'],
+        ], $sourceAttachments);
+        $r = $emailSvc->send($rec['email'], $title, $htmlBody, $emailAttachments);
         $r['success'] ? $email_sent++ : $email_failed++;
         if (!$r['success']) $errors[] = $rec['email'] . ': ' . $r['message'];
       } catch (Throwable $e) {
@@ -394,6 +498,7 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
       $result['message'] = 'Notification sent to LYDO successfully.';
       $in_app_sent = 1;
       $push_sent += (int) ($note['push_delivered'] ?? 0);
+      if ($sourceAttachments) $attachmentService->copyForEntity($sourceAttachments, 'notification', (int) $note['id'], (int) $_SESSION['user_id']);
     } else {
       $result = $note;
       $in_app_failed = 1;
@@ -416,6 +521,7 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
     if ($note['success']) {
       $result['id'] = $note['id'];
       $push_sent += (int) ($note['push_delivered'] ?? 0);
+      if ($sourceAttachments) $attachmentService->copyForEntity($sourceAttachments, 'notification', (int) $note['id'], (int) $_SESSION['user_id']);
     } else {
       $result = $note;
     }
@@ -431,6 +537,7 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
     if ($note['success']) {
       $result['id'] = $note['id'];
       $push_sent += (int) ($note['push_delivered'] ?? 0);
+      if ($sourceAttachments) $attachmentService->copyForEntity($sourceAttachments, 'notification', (int) $note['id'], (int) $_SESSION['user_id']);
     } else {
       $result = $note;
     }
@@ -446,17 +553,24 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
     if ($note['success']) {
       $result['id'] = $note['id'];
       $push_sent += (int) ($note['push_delivered'] ?? 0);
+      if ($sourceAttachments) $attachmentService->copyForEntity($sourceAttachments, 'notification', (int) $note['id'], (int) $_SESSION['user_id']);
     } else {
       $result = $note;
     }
   } else {
     $created = 0;
     $failed = 0;
+    $profileOnlySelected = 0;
     $seenRecipients = [];
     foreach ($recipients as $rec) {
       $recipientId = $rec['created_by'] ?? null;
-      if (!$recipientId || isset($seenRecipients[$recipientId])) continue;
-      $seenRecipients[$recipientId] = true;
+      if (!$recipientId) {
+        $profileOnlySelected++;
+        continue;
+      }
+      $seenKey = 'user:' . (int) $recipientId;
+      if (isset($seenRecipients[$seenKey])) continue;
+      $seenRecipients[$seenKey] = true;
       $note = $notification->create([
         'title'          => $title,
         'message'        => replaceTemplateVars($message_text, $rec, $broadcastVars),
@@ -467,6 +581,7 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
       if ($note['success']) {
         $created++;
         $push_sent += (int) ($note['push_delivered'] ?? 0);
+        if ($sourceAttachments) $attachmentService->copyForEntity($sourceAttachments, 'notification', (int) $note['id'], (int) $_SESSION['user_id']);
       } else {
         $failed++;
         $errors[] = ($rec['fullname'] ?? trim(($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''))) . ': ' . $note['message'];
@@ -476,8 +591,15 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
     $in_app_failed = $failed;
     $result['id'] = $created > 0 ? 1 : null;
     if ($created === 0) {
-      $result['success'] = false;
-      $result['message'] = "In-system notification delivery failed for {$failed} recipient(s).";
+      if ($profileOnlySelected > 0 && !$inAppEnabled) {
+        $result['success'] = true;
+      } elseif ($profileOnlySelected > 0) {
+        $result['success'] = false;
+        $result['message'] = "No selected youth profile has a linked active account for in-system delivery.";
+      } else {
+        $result['success'] = false;
+        $result['message'] = "In-system notification delivery failed for {$failed} recipient(s).";
+      }
     } else {
       $result['message'] = $failed > 0
         ? "In-system notification created for {$created} recipient(s); {$failed} failed."

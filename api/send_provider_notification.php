@@ -91,7 +91,8 @@ try {
         $title,
         $message,
         $channels,
-        $purpose
+        $purpose,
+        isset($_FILES['attachment']) ? $_FILES['attachment'] : null
     );
 
     if (!empty($result['success'])) {

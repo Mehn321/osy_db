@@ -7,15 +7,26 @@ requireRole('lydo');
 
 $notification = new Notification($database);
 $accounts = $database->fetchAll(
-    "SELECT u.id, u.fullname, u.role, u.barangay, p.profile_type, p.profile_status
-     FROM users u
-     LEFT JOIN (
-        SELECT created_by, MAX(profile_type) AS profile_type, MAX(status) AS profile_status
-        FROM osy_profiles
-        GROUP BY created_by
-     ) p ON p.created_by = u.id
-     WHERE u.status = 'Active' AND COALESCE(u.is_active, 1) = 1
-     ORDER BY u.fullname"
+    "SELECT p.id AS profile_id,
+            p.created_by,
+            CONCAT_WS(' ', p.first_name, p.middle_name, p.last_name) AS fullname,
+            p.profile_type,
+            p.status AS profile_status,
+            p.barangay,
+            u.role,
+            u.status AS account_status,
+            u.is_active
+     FROM osy_profiles p
+     LEFT JOIN users u ON u.id = p.created_by
+     WHERE COALESCE(p.status, 'Active') NOT IN ('Deactivated', 'Inactive')
+       AND NOT (
+            p.created_by IS NOT NULL
+            AND (
+                COALESCE(u.status, 'Deactivated') IN ('Deactivated', 'Inactive')
+                OR COALESCE(u.is_active, 1) = 0
+            )
+       )
+     ORDER BY fullname ASC"
 );
 $templates = $notification->getAllTemplates();
 
@@ -242,11 +253,16 @@ if (isset($_GET['deleted'])) {
                     </div>
                     <div id="specific_recipients_list" class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl p-4 h-48 overflow-y-auto border border-slate-200 dark:border-slate-600 grid grid-cols-1 md:grid-cols-2 gap-2">
                         <?php foreach ($accounts as $account): ?>
-                            <label class="flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors" data-role="<?php echo htmlspecialchars($account['role']); ?>">
-                                <input type="checkbox" name="specific_ids[]" value="<?php echo (int) $account['id']; ?>" class="w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900" onchange="syncSpecificRecipientsCount()">
+                            <label class="flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors" data-role="<?php echo htmlspecialchars($account['role'] ?: 'youth'); ?>" data-user-id="<?php echo (int) ($account['created_by'] ?? 0); ?>">
+                                <input type="checkbox" name="specific_ids[]" value="p:<?php echo (int) $account['profile_id']; ?>" class="w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900" onchange="syncSpecificRecipientsCount()">
                                 <span class="text-sm text-slate-800 dark:text-slate-200 font-medium">
                                     <?php echo htmlspecialchars($account['fullname']); ?>
-                                    <span class="text-xs text-slate-500">(<?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $account['role']))); ?><?php echo $account['profile_type'] ? ' · ' . htmlspecialchars($account['profile_type']) : ''; ?>)</span>
+                                    <span class="text-xs text-slate-500">(<?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $account['role'] ?: 'Youth Profile'))); ?><?php echo $account['profile_type'] ? ' · ' . htmlspecialchars($account['profile_type']) : ''; ?>)</span>
+                                    <?php if (!empty($account['created_by']) && ($account['account_status'] ?? 'Active') !== 'Active'): ?>
+                                        <span class="ml-1 inline-flex rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                                            <?php echo htmlspecialchars($account['account_status']); ?>
+                                        </span>
+                                    <?php endif; ?>
                                 </span>
                             </label>
                         <?php endforeach; ?>
@@ -271,6 +287,13 @@ if (isset($_GET['deleted'])) {
                         </label>
                     </div>
                     <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">SMS is attempted separately for each recipient; one failed attempt will not stop the rest. “Accepted” means the gateway accepted the request and may queue it for delivery.</p>
+                    <div class="mt-4">
+                        <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Attachments</label>
+                        <input type="file" id="notificationAttachments" name="attachment[]" multiple
+                            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png"
+                            class="block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold hover:file:bg-slate-200">
+                        <p class="mt-1 text-xs text-slate-500">Up to 3 files, 10 MB each. Email receives the files directly; SMS includes secure download links.</p>
+                    </div>
                 </div>
 
                 <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700 mt-6">
@@ -392,7 +415,10 @@ if (isset($_GET['deleted'])) {
                     }
                     // Gather selected IDs
                     const selected = [];
-                    document.querySelectorAll('[name="specific_ids[]"]:checked').forEach(cb => selected.push(cb.value));
+                    document.querySelectorAll('[name="specific_ids[]"]:checked').forEach(cb => {
+                        const userId = Number(cb.closest('label')?.dataset.userId || 0);
+                        if (userId > 0) selected.push(String(userId));
+                    });
                     if (selected.length === 0) {
                         showNotifToast('Select at least one individual to save a group.', 'error');
                         return;
@@ -443,7 +469,8 @@ if (isset($_GET['deleted'])) {
                                 document.querySelectorAll('[name="specific_ids[]"]').forEach(cb => cb.checked = false);
                                 // Check the ones in the group
                                 data.user_ids.forEach(id => {
-                                    const cb = document.querySelector('[name="specific_ids[]"][value="' + id + '"]');
+                                    const cb = Array.from(document.querySelectorAll('[name="specific_ids[]"]'))
+                                        .find(input => Number(input.closest('label')?.dataset.userId || 0) === Number(id));
                                     if (cb) cb.checked = true;
                                 });
                                 syncSpecificRecipientsCount();
@@ -471,7 +498,10 @@ if (isset($_GET['deleted'])) {
                     }
 
                     const selected = [];
-                    document.querySelectorAll('[name="specific_ids[]"]:checked').forEach(cb => selected.push(cb.value));
+                    document.querySelectorAll('[name="specific_ids[]"]:checked').forEach(cb => {
+                        const userId = Number(cb.closest('label')?.dataset.userId || 0);
+                        if (userId > 0) selected.push(String(userId));
+                    });
                     if (selected.length === 0) {
                         showNotifToast('Select at least one individual.', 'error');
                         return;
@@ -546,6 +576,20 @@ if (isset($_GET['deleted'])) {
                     var groupVal = document.getElementById('target_group_select').value;
                     var sendSms = document.querySelector('[name="send_sms"]').checked;
                     var sendEmail = document.querySelector('[name="send_email"]').checked;
+                    var sendInApp = document.querySelector('[name="send_in_app"]')?.checked;
+                    var selectedProfiles = [];
+                    if (groupVal === 'Specific') {
+                        selectedProfiles = Array.from(document.querySelectorAll('[name="specific_ids[]"]:checked'));
+                    }
+                    if (sendInApp && selectedProfiles.length > 0) {
+                        var linkedCount = selectedProfiles.filter(function(input) {
+                            return Number(input.closest('label')?.dataset.userId || 0) > 0;
+                        }).length;
+                        if (linkedCount === 0) {
+                            showNotifToast('The selected profiles have no linked active account for in-system notifications. Enable SMS or Email instead.', 'error');
+                            return;
+                        }
+                    }
 
                     if (!titleVal || !msgVal) {
                         showNotifToast('Please fill in the title and message.', 'error');
@@ -566,6 +610,12 @@ if (isset($_GET['deleted'])) {
                     if (sendSms) formData.append('send_sms', '1');
                     if (sendEmail) formData.append('send_email', '1');
                     if (document.querySelector('[name="send_in_app"]')?.checked) formData.append('send_in_app', '1');
+                    var attachmentInput = document.getElementById('notificationAttachments');
+                    if (attachmentInput) {
+                        Array.from(attachmentInput.files).forEach(function(file) {
+                            formData.append('attachment[]', file);
+                        });
+                    }
 
 
                     // Specific IDs

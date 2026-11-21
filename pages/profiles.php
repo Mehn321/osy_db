@@ -76,7 +76,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'govt_id_type' => $_POST['govt_id_type'] ?? null,
                 'govt_id_number' => $_POST['govt_id_number'] ?? null,
                 'engagement_status' => $_POST['engagement_status'] ?? null,
-                'status' => $_POST['status'],
                 'date_of_birth' => $_POST['date_of_birth'] ?? null
             ]);
             $message = $result['message'];
@@ -85,12 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
         } elseif (isset($_POST['delete_profile'])) {
-            $result = $osyProfile->delete($_POST['profile_id']);
-            $message = $result['message'];
-            if ($result['success']) {
-                header('Location: profiles.php');
-                exit;
-            }
+            $message = 'Profiles can no longer be deleted. Deactivate the profile instead.';
         }
     }
 }
@@ -102,8 +96,12 @@ $filters = [
     'gender'       => $_GET['gender']        ?? 'All Genders',
     'education'    => $_GET['education']     ?? 'Any Level',
     'status'       => $_GET['status']        ?? 'All Status',
+    'profile_visibility' => $_GET['profile_visibility'] ?? 'active',
     'search'       => $_GET['search']        ?? '',
 ];
+if (!in_array($filters['profile_visibility'], ['active', 'deactivated', 'both'], true)) {
+    $filters['profile_visibility'] = 'active';
+}
 
 // Reference data for filter dropdowns (fast, cached separately)
 require_once __DIR__ . '/../Classes/Reference.php';
@@ -146,7 +144,7 @@ require_once __DIR__ . '/../includes/header.php';
         <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">search</span>
         <input type="text" name="search" id="filter_search" value="<?php echo htmlspecialchars($filters['search']); ?>" placeholder="Search profiles by name or email (Press Enter)..." class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-blue-900 transition-all text-slate-900 dark:text-white" onkeypress="if(event.key === 'Enter') { event.preventDefault(); this.form.submit(); }" />
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Profile Type</label>
             <select name="profile_type" id="filter_type" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
@@ -182,12 +180,20 @@ require_once __DIR__ . '/../includes/header.php';
             </select>
         </div>
         <div>
-            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Status</label>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Youth Status</label>
             <select name="status" id="filter_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
                 <option value="All Status" <?php echo $filters['status'] === 'All Status' ? 'selected' : ''; ?>>All Status</option>
                 <option value="Active" <?php echo $filters['status'] === 'Active' ? 'selected' : ''; ?>>Active</option>
                 <option value="Employed" <?php echo $filters['status'] === 'Employed' ? 'selected' : ''; ?>>Employed</option>
                 <option value="In Training" <?php echo $filters['status'] === 'In Training' ? 'selected' : ''; ?>>In Training</option>
+            </select>
+        </div>
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Profile Visibility</label>
+            <select name="profile_visibility" id="filter_visibility" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+                <option value="active" <?php echo $filters['profile_visibility'] === 'active' ? 'selected' : ''; ?>>Active</option>
+                <option value="deactivated" <?php echo $filters['profile_visibility'] === 'deactivated' ? 'selected' : ''; ?>>Deactivated</option>
+                <option value="both" <?php echo $filters['profile_visibility'] === 'both' ? 'selected' : ''; ?>>Both</option>
             </select>
         </div>
     </div>
@@ -381,7 +387,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <textarea name="interests" id="interests" rows="2" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
                 </div>
 
-                <div id="statusContainer" class="hidden grid-cols-2 gap-4">
+                <div id="statusContainer" class="hidden grid-cols-1 gap-4">
                     <div>
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Engagement Status</label>
                         <select name="engagement_status" id="engagement_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
@@ -392,15 +398,6 @@ require_once __DIR__ . '/../includes/header.php';
                             <option value="Seeking Employment">Seeking Employment</option>
                             <option value="Unemployed">Unemployed</option>
                             <option value="Homemaker">Homemaker</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Platform Status</label>
-                        <select name="status" id="status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                            <option value="Active">Active</option>
-                            <option value="Employed">Employed</option>
-                            <option value="In Training">In Training</option>
-                            <option value="Deactivated">Deactivated</option>
                         </select>
                     </div>
                 </div>
@@ -418,31 +415,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<!-- Delete Confirmation Modal -->
-<div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-    <div class="flex items-center justify-center min-h-screen p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full">
-            <div class="p-6">
-                <div class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/30 rounded-full mb-4">
-                    <span class="material-symbols-outlined text-red-600 dark:text-red-400">warning</span>
-                </div>
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Delete Profile</h3>
-                <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">Are you sure? This action cannot be undone.</p>
-                <form method="POST" class="flex gap-3">
-                    <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
-                    <input type="hidden" id="deleteProfileId" name="profile_id">
-                    <input type="hidden" name="delete_profile" value="1">
-                    <button type="button" onclick="closeDeleteModal()" class="flex-1 px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg font-bold text-sm hover:bg-slate-200">
-                        Cancel
-                    </button>
-                    <button type="submit" class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-sm hover:bg-red-700">
-                        Delete
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+<?php require __DIR__ . '/../includes/profile-deactivation-modal.php'; ?>
 
 <script>
     function openCreateModal(type) {
@@ -508,7 +481,6 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('primary_skill').value = profile.primary_skill || '';
             document.getElementById('skills').value = profile.skills || '';
             document.getElementById('interests').value = profile.interests || '';
-            document.getElementById('status').value = profile.status || 'Active';
             document.getElementById('engagement_status').value = profile.engagement_status || '';
 
             document.getElementById('profileModal').classList.remove('hidden');
@@ -519,20 +491,8 @@ require_once __DIR__ . '/../includes/header.php';
         document.getElementById('profileModal').classList.add('hidden');
     }
 
-    function deleteProfile(id) {
-        document.getElementById('deleteProfileId').value = id;
-        document.getElementById('deleteModal').classList.remove('hidden');
-    }
-
-    function closeDeleteModal() {
-        document.getElementById('deleteModal').classList.add('hidden');
-    }
-
     // Store profiles data for JS access
     var profilesData = {};
-    <?php foreach ($profiles as $profile): ?>
-        profilesData[<?php echo $profile['id']; ?>] = <?php echo json_encode($profile); ?>;
-    <?php endforeach; ?>
 
     // Real-time filtering handled by form submission now
 </script>
@@ -565,6 +525,7 @@ require_once __DIR__ . '/../includes/header.php';
             gender:       document.getElementById('filter_gender')?.value      || 'All Genders',
             education:    document.getElementById('filter_education')?.value   || 'Any Level',
             status:       document.getElementById('filter_status')?.value      || 'All Status',
+            profile_visibility: document.getElementById('filter_visibility')?.value || 'active',
             search:       document.getElementById('filter_search')?.value      || '',
         };
     }
@@ -576,12 +537,26 @@ require_once __DIR__ . '/../includes/header.php';
             : `<span class="text-xs font-semibold px-2 py-1 bg-green-100 text-green-900 rounded-md">${type}</span>`;
     }
     function statusBadge(status) {
-        const cls = status === 'Active'
+        const cls = ['Deactivated', 'Inactive'].includes(status)
+            ? 'bg-slate-100 text-slate-600'
+            : status === 'Active'
             ? 'bg-green-100 text-green-700'
             : status === 'Employed' ? 'bg-blue-100 text-blue-700'
             : status === 'In Training' ? 'bg-orange-100 text-orange-700'
             : 'bg-yellow-100 text-yellow-700';
-        return `<span class="inline-flex px-3 py-1 rounded-full text-xs font-bold ${cls}">${status}</span>`;
+        return `<span class="inline-flex px-3 py-1 rounded-full text-xs font-bold ${cls}">${escapeHtml(status || 'Unknown')}</span>`;
+    }
+    function statusAction(profile) {
+        const isDeactivated = ['Deactivated', 'Inactive'].includes(profile.status);
+        const isActive = ['Active', 'Employed', 'In Training'].includes(profile.status);
+        if (!isDeactivated && !isActive) return '';
+        const nextStatus = isDeactivated ? 'Active' : 'Deactivated';
+        const buttonClass = isDeactivated
+            ? 'text-emerald-700 hover:bg-emerald-100'
+            : 'text-amber-700 hover:bg-amber-100';
+        const label = isDeactivated ? 'Activate profile' : 'Deactivate profile';
+        const icon = isDeactivated ? 'check_circle' : 'block';
+        return `<button type="button" onclick="setProfileStatus(${Number(profile.id)}, '${nextStatus}')" class="p-2 ${buttonClass} rounded-lg transition-all inline-block" title="${label}" aria-label="${label}"><span class="material-symbols-outlined text-[20px]">${icon}</span></button>`;
     }
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -608,13 +583,15 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="flex flex-wrap gap-1 justify-end">
                     <a href="profile-detail.php?id=${p.id}" class="p-2 text-blue-900 hover:bg-blue-100 rounded-lg transition-all inline-block" title="View"><span class="material-symbols-outlined text-[20px]">visibility</span></a>
                     <button onclick="openEditModal(${p.id})" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-all inline-block" title="Edit"><span class="material-symbols-outlined text-[20px]">edit</span></button>
-                    <button onclick="deleteProfile(${p.id})" class="p-2 text-red-600 hover:bg-red-100 rounded-lg transition-all inline-block" title="Delete"><span class="material-symbols-outlined text-[20px]">delete</span></button>
+                    ${statusAction(p)}
                 </div>
             </td>
         </tr>`;
     }
 
     // ── Fetch & Render ────────────────────────────────────────────────────────
+    let profilesRequestController = null;
+
     function loadProfiles(page) {
         currentPage = page || 1;
         const filters = getFilters();
@@ -622,12 +599,18 @@ require_once __DIR__ . '/../includes/header.php';
 
         const tbody = document.getElementById('profilesTableBody');
         const loader = document.getElementById('profilesLoading');
+        if (profilesRequestController) profilesRequestController.abort();
+        profilesRequestController = new AbortController();
+        const requestController = profilesRequestController;
         if (loader) loader.style.display = 'flex';
 
-        fetch(`../api/get_profiles_data.php?${params}`)
-            .then(r => r.json())
+        fetch(`../api/get_profiles_data.php?${params}`, {signal: requestController.signal})
+            .then(response => {
+                if (!response.ok) throw new Error('The server could not load profiles.');
+                return response.json();
+            })
             .then(res => {
-                if (!res.success) return;
+                if (!res.success) throw new Error(res.message || 'The server could not load profiles.');
 
                 // Store for edit modal
                 window.profilesData = {};
@@ -653,7 +636,21 @@ require_once __DIR__ . '/../includes/header.php';
 
                 if (loader) loader.style.display = 'none';
             })
-            .catch(() => { if (loader) loader.innerHTML = '<span class="text-red-500">Failed to load. Refresh to retry.</span>'; });
+            .catch(error => {
+                if (error.name === 'AbortError') return;
+                if (tbody) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-12 text-center text-red-600">${escapeHtml(error.message || 'Failed to load profiles. Refresh to retry.')}</td></tr>`;
+                }
+                const countEl = document.getElementById('profilesCount');
+                if (countEl) countEl.textContent = 'Profiles could not be loaded.';
+                const pagEl = document.getElementById('profilesPagination');
+                if (pagEl) pagEl.innerHTML = '';
+            })
+            .finally(() => {
+                if (profilesRequestController === requestController && loader) {
+                    loader.style.display = 'none';
+                }
+            });
     }
 
     // Initial load
@@ -664,6 +661,8 @@ require_once __DIR__ . '/../includes/header.php';
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', () => loadProfiles(1));
     });
+    const visibilityFilter = document.getElementById('filter_visibility');
+    if (visibilityFilter) visibilityFilter.addEventListener('change', () => loadProfiles(1));
 
     // Search: debounce on keypress
     const searchEl = document.getElementById('filter_search');
@@ -683,6 +682,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     // Expose loadProfiles globally for pagination buttons
     window.loadProfiles = loadProfiles;
+    document.addEventListener('profile-status-updated', () => loadProfiles(1));
 })();
 </script>
 

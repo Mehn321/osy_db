@@ -117,7 +117,7 @@ HTML;
    * @param string $message Email body (HTML supported)
    * @return array{success: bool, message: string}
    */
-  public function send(string $to, string $subject, string $message): array
+  public function send(string $to, string $subject, string $message, array $attachments = []): array
   {
     if (empty($to)) {
       return ['success' => false, 'message' => 'Recipient email address is missing.'];
@@ -127,6 +127,18 @@ HTML;
       return [
         'success' => false, 
         'message' => 'Brevo API is not configured. Set BREVO_API_KEY and BREVO_SENDER_EMAIL in environment variables or Settings > Notifications.'
+      ];
+    }
+
+    $attachmentPayload = [];
+    foreach ($attachments as $attachment) {
+      $path = is_array($attachment) ? ($attachment['path'] ?? '') : '';
+      $name = is_array($attachment) ? ($attachment['name'] ?? basename($path)) : basename((string) $attachment);
+      $path = $path !== '' ? $path : (is_string($attachment) ? $attachment : '');
+      if ($path === '' || !is_file($path)) continue;
+      $attachmentPayload[] = [
+        'name' => basename((string) $name),
+        'content' => base64_encode((string) file_get_contents($path)),
       ];
     }
 
@@ -140,6 +152,7 @@ HTML;
       ],
       'subject'     => $subject,
       'htmlContent' => $message,
+      'attachment'  => $attachmentPayload,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
     $ch = curl_init();

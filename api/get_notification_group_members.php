@@ -42,8 +42,7 @@ try {
              FROM group_members gm
              JOIN osy_profiles p ON p.id = gm.osy_id
              JOIN users u ON u.id = p.created_by
-             WHERE gm.group_id = ?
-               AND u.status = 'Active' AND COALESCE(u.is_active, 1) = 1",
+             WHERE gm.group_id = ?",
             [(int) $groupId],
             'i'
         );

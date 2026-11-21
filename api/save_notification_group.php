@@ -29,18 +29,18 @@ try {
         static fn(int $id): bool => $id > 0
     )));
     if (!$userIds) {
-        throw new InvalidArgumentException('Select at least one valid active account.');
+        throw new InvalidArgumentException('Select at least one valid account.');
     }
 
     $placeholders = implode(',', array_fill(0, count($userIds), '?'));
-    $activeUsers = $database->fetchAll(
-        "SELECT id FROM users WHERE id IN ({$placeholders}) AND status = 'Active' AND COALESCE(is_active, 1) = 1",
+    $selectedUsers = $database->fetchAll(
+        "SELECT id FROM users WHERE id IN ({$placeholders})",
         $userIds,
         str_repeat('i', count($userIds))
     );
-    $activeIds = array_map('intval', array_column($activeUsers, 'id'));
-    if (count($activeIds) !== count($userIds)) {
-        throw new InvalidArgumentException('All group members must be active user accounts.');
+    $selectedIds = array_map('intval', array_column($selectedUsers, 'id'));
+    if (count($selectedIds) !== count($userIds)) {
+        throw new InvalidArgumentException('All group members must be valid user accounts.');
     }
 
     $database->beginTransaction();

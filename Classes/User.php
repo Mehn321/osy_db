@@ -1147,7 +1147,7 @@ class User
     {
         try {
             $user = $this->db->fetchOne(
-                "SELECT role, status, provider_document_path FROM users WHERE id = ? LIMIT 1",
+                "SELECT role, status FROM users WHERE id = ? LIMIT 1",
                 [$user_id],
                 'i'
             );
@@ -1157,10 +1157,6 @@ class User
 
             if ($user['status'] !== 'Pending') {
                 throw new Exception('Only pending provider registrations can be approved or declined.');
-            }
-
-            if ($status === 'Active' && empty($user['provider_document_path'])) {
-                throw new Exception('A legitimacy document is required before a provider can be approved.');
             }
 
             $validStatuses = ['Active', 'Pending', 'Declined', 'Suspended'];

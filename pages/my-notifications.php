@@ -228,6 +228,17 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
                         });
 
                         const senderHtml = notif.sender_name ? `<span class="flex items-center gap-1"><span class="material-symbols-outlined text-base">person</span>${escapeHtml(notif.sender_name)}</span>` : '';
+                        const attachmentHtml = (notif.attachments || []).length ? `
+                            <div class="flex flex-wrap gap-2 mb-3">
+                                ${notif.attachments.map(file => `
+                                    <a href="../api/download_attachment.php?id=${file.id}"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700">
+                                        <span class="material-symbols-outlined text-[15px]">description</span>
+                                        ${escapeHtml(file.original_name)}
+                                    </a>
+                                `).join('')}
+                            </div>
+                        ` : '';
 
                         const btnHtml = isNew ? `
                         <form method="POST" class="mark-read-form flex-shrink-0">
@@ -247,6 +258,7 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
                                     ${badgeHtml}
                                 </div>
                                 <p class="text-slate-600 dark:text-slate-300 mb-3">${escapeHtml(notif.message)}</p>
+                                ${attachmentHtml}
                                 <div class="flex items-center gap-4 text-sm text-slate-500">
                                     <span class="flex items-center gap-1">
                                         <span class="material-symbols-outlined text-base">schedule</span>

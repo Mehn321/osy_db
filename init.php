@@ -68,6 +68,22 @@ try {
 try {
     $database->initializeSchema(__DIR__ . '/database_dump.sql');
 
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `attachments` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `entity_type` enum('message','notification') NOT NULL,
+            `entity_id` int(11) NOT NULL,
+            `original_name` varchar(255) NOT NULL,
+            `stored_name` varchar(255) NOT NULL,
+            `mime_type` varchar(100) NOT NULL,
+            `file_size` int(11) NOT NULL,
+            `uploaded_by` int(11) NOT NULL,
+            `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_attachment_entity` (`entity_type`,`entity_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+
     $schemaLockFile = __DIR__ . '/.schema_upgraded';
     if (!file_exists($schemaLockFile)) {
         $notificationColumns = $database->fetchAll("SHOW COLUMNS FROM `notifications`");
@@ -95,6 +111,21 @@ try {
             KEY `idx_notification_role` (`role`),
             CONSTRAINT `fk_notification_role_notification`
                 FOREIGN KEY (`notification_id`) REFERENCES `notifications` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `attachments` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `entity_type` enum('message','notification') NOT NULL,
+            `entity_id` int(11) NOT NULL,
+            `original_name` varchar(255) NOT NULL,
+            `stored_name` varchar(255) NOT NULL,
+            `mime_type` varchar(100) NOT NULL,
+            `file_size` int(11) NOT NULL,
+            `uploaded_by` int(11) NOT NULL,
+            `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_attachment_entity` (`entity_type`,`entity_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
     $database->execute(

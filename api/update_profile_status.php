@@ -28,6 +28,8 @@ $rawInput = file_get_contents('php://input');
 $body = json_decode($rawInput, true);
 $profileId = intval($body['profile_id'] ?? $_POST['profile_id'] ?? 0);
 $newStatus  = trim($body['status']     ?? $_POST['status']     ?? '');
+$reason     = trim($body['reason']     ?? $_POST['reason']     ?? '');
+$reasonNote = trim($body['reason_note'] ?? $_POST['reason_note'] ?? '');
 
 // Normalization
 if ($newStatus === 'Deactivate' || $newStatus === 'Inactive') {
@@ -36,9 +38,21 @@ if ($newStatus === 'Deactivate' || $newStatus === 'Inactive') {
     $newStatus = 'Active';
 }
 
-$allowed = ['Active', 'Deactivated', 'Pending', 'Action Required', 'Verified'];
+$allowed = ['Active', 'Deactivated'];
 if (!$profileId || !in_array($newStatus, $allowed, true)) {
     echo json_encode(['success' => false, 'message' => 'Invalid profile_id or status value.']);
+    exit;
+}
+if ($newStatus === 'Deactivated' && !in_array($reason, OSYProfile::DEACTIVATION_REASONS, true)) {
+    echo json_encode(['success' => false, 'message' => 'Choose a valid reason for deactivation.']);
+    exit;
+}
+if ($newStatus === 'Deactivated' && $reason === 'Other' && $reasonNote === '') {
+    echo json_encode(['success' => false, 'message' => 'Add a short note when selecting Other.']);
+    exit;
+}
+if ($newStatus === 'Deactivated' && strlen($reasonNote) > 500) {
+    echo json_encode(['success' => false, 'message' => 'The deactivation note must be 500 characters or fewer.']);
     exit;
 }
 
@@ -56,33 +70,54 @@ if ($role === 'sk_chairman' && $profile['barangay'] !== ($_SESSION['barangay'] ?
     exit;
 }
 
-$result = $osyProfile->update($profileId, ['status' => $newStatus]);
+try {
+    $database->beginTransaction();
+    $result = $osyProfile->setStatus(
+        $profileId,
+        $newStatus,
+        $reason,
+        $reasonNote
+    );
+    if (!$result['success']) {
+        throw new RuntimeException($result['message'] ?? 'Profile status update failed.');
+    }
 
-if ($result['success']) {
-    // Also synchronize linked user account if exists
     if (!empty($profile['created_by'])) {
-        $userStatus = ($newStatus === 'Active') ? 'Active' : 'Deactivated';
-        try {
-            $database->execute("UPDATE users SET status = ? WHERE id = ?", [$userStatus, $profile['created_by']], "si");
-        } catch (Exception $e) {
-            error_log("Failed to update user account status: " . $e->getMessage());
-        }
+        $userStatus = $newStatus === 'Active' ? 'Active' : 'Suspended';
+        $userIsActive = $newStatus === 'Active' ? 1 : 0;
+        $database->execute(
+            "UPDATE users SET status = ?, is_active = ? WHERE id = ?",
+            [$userStatus, $userIsActive, (int) $profile['created_by']],
+            'sii'
+        );
+    }
+
+    (new AuditLog($database))->logAction(
+        (int) $_SESSION['user_id'],
+        $role,
+        $newStatus === 'Deactivated' ? 'Deactivated youth profile' : 'Reactivated youth profile',
+        'OSYProfile',
+        $profileId,
+        json_encode([
+            'status' => $newStatus,
+            'reason' => $result['deactivation_reason'],
+        ])
+    );
+    if (!$database->commit()) {
+        throw new RuntimeException('Could not commit the profile status update.');
     }
 
     (new Cache(60))->forgetPrefix('profiles_');
-    (new AuditLog($database))->logAction(
-        $_SESSION['user_id'],
-        $role,
-        "Changed youth profile status to {$newStatus}",
-        'OSYProfile',
-        $profileId,
-        json_encode(['status' => $newStatus])
-    );
+    (new Cache(60))->forgetPrefix('dashboard_');
     echo json_encode([
-        'success'    => true,
-        'status'     => $newStatus,
-        'profile_id' => $profileId
+        'success' => true,
+        'status' => $newStatus,
+        'deactivation_reason' => $result['deactivation_reason'],
+        'profile_id' => $profileId,
     ]);
-} else {
-    echo json_encode(['success' => false, 'message' => $result['message'] ?? 'Update failed.']);
+} catch (Throwable $e) {
+    $database->rollback();
+    http_response_code(500);
+    error_log('Youth profile status update failed: ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
 }

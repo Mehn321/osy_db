@@ -155,14 +155,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_transfer'])) {
 }
 
 // ── Fetch pending youth awaiting SK approval ───────────────────────────────
-$pendingYouth = $osyProfile->getPendingByBarangay($userBarangay);
+$pendingYouthCount = $database->fetchOne(
+    "SELECT COUNT(*) AS total
+     FROM osy_profiles
+     WHERE barangay = ? AND verification_status IN ('Pending', 'Drafting', 'Action Required')",
+    [$userBarangay],
+    's'
+);
+$pendingYouthCount = (int) ($pendingYouthCount['total'] ?? 0);
 $pendingTransfers = $osyProfile->getPendingTransfersToBarangay($userBarangay);
 
 // ── Fetch all (approved + others) for the full registry ───────────────────
 
 
 $countRes   = $database->fetchOne(
-    "SELECT COUNT(*) as total FROM osy_profiles WHERE barangay = ? AND verification_status = 'Verified'",
+    "SELECT COUNT(*) as total FROM osy_profiles
+     WHERE barangay = ? AND verification_status = 'Verified'
+       AND status IN ('Active', 'Employed', 'In Training')",
     [$userBarangay],
     "s"
 );
@@ -188,10 +197,10 @@ require_once __DIR__ . '/../includes/header.php';
                     <?= count($pendingTransfers) ?> Transfer <?= count($pendingTransfers) === 1 ? 'Request' : 'Requests' ?>
                 </span>
             <?php endif; ?>
-            <?php if (!empty($pendingYouth)): ?>
+            <?php if ($pendingYouthCount > 0): ?>
                 <a href="verify-youth.php" class="bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 px-4 py-2 rounded-xl flex items-center gap-2 text-sm font-bold border border-amber-200 dark:border-amber-800 hover:bg-amber-200 dark:hover:bg-amber-900/60 transition-colors">
                     <span class="material-symbols-outlined text-base">pending_actions</span>
-                    <?= count($pendingYouth) ?> Awaiting Verification
+                    <?= $pendingYouthCount ?> Awaiting Verification
                 </a>
             <?php endif; ?>
             <div class="bg-blue-100 dark:bg-blue-900/30 text-blue-900 dark:text-blue-200 px-4 py-2 rounded-xl flex items-center gap-2 border border-blue-200 dark:border-blue-800">
@@ -225,7 +234,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 <?php endif; ?>
 
-<?php if (false && !empty($pendingYouth)): ?>
+<?php /* Dead pending-approval block removed from runtime; verification is handled on verify-youth.php.
     <!-- ══ PENDING APPROVALS SECTION ══════════════════════════════════════════ -->
     <div class="mb-10 hidden">
         <div class="flex items-center gap-3 mb-5">
@@ -375,7 +384,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endforeach; ?>
         </div>
     </div>
-<?php endif; ?>
+*/ ?>
 
 <!-- ══ FULL REGISTRY TABLE ═══════════════════════════════════════════════ -->
 <div class="mb-4 flex items-center justify-between gap-3 flex-wrap">
@@ -419,11 +428,11 @@ require_once __DIR__ . '/../includes/header.php';
             </select>
         </div>
         <div>
-            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Status</label>
-            <select id="filter_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
-                <option value="All Status">All Status</option>
-                <option value="Active">Active</option>
-                <option value="Deactivated">Deactivated</option>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Profile Visibility</label>
+            <select id="filter_visibility" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
+                <option value="active">Active</option>
+                <option value="deactivated">Deactivated</option>
+                <option value="both">Both</option>
             </select>
         </div>
     </div>
@@ -460,6 +469,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div id="paginationContainer" class="p-6 border-t border-slate-200 dark:border-slate-700 flex justify-center hidden"></div>
 </div>
 
+<?php require __DIR__ . '/../includes/profile-deactivation-modal.php'; ?>
 
 <script>
 (function() {
@@ -490,77 +500,54 @@ require_once __DIR__ . '/../includes/header.php';
     }
 
     function statusBadgeHtml(status) {
-        const isActive = (status === 'Active');
+        const isActive = ['Active', 'Employed', 'In Training'].includes(status);
+        const isDeactivated = ['Deactivated', 'Inactive'].includes(status);
         if (isActive) {
             return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
             </span>`;
-        } else {
+        } else if (isDeactivated) {
             return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                 <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Deactivated
             </span>`;
         }
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">${escapeHtml(status || 'Unknown')}</span>`;
     }
 
     function statusButtonHtml(id, status) {
-        const isActive = (status === 'Active');
+        const isActive = ['Active', 'Employed', 'In Training'].includes(status);
+        const isDeactivated = ['Deactivated', 'Inactive'].includes(status);
+        if (!isActive && !isDeactivated) return '';
         if (isActive) {
-            return `<button type="button" onclick="toggleYouthStatus(${id}, 'Deactivated', this)" class="inline-flex items-center gap-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-2.5 py-1 text-xs font-bold transition-all shadow-sm">
+            return `<button type="button" onclick="setProfileStatus(${Number(id)}, 'Deactivated')" class="inline-flex items-center gap-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-2.5 py-1 text-xs font-bold transition-all shadow-sm">
                 <span class="material-symbols-outlined text-[13px]">block</span> Deactivate
             </button>`;
         } else {
-            return `<button type="button" onclick="toggleYouthStatus(${id}, 'Active', this)" class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-xs font-bold transition-all shadow-sm">
+            return `<button type="button" onclick="setProfileStatus(${Number(id)}, 'Active')" class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-xs font-bold transition-all shadow-sm">
                 <span class="material-symbols-outlined text-[13px]">check_circle</span> Activate
             </button>`;
         }
     }
 
-    window.toggleYouthStatus = function(id, targetStatus, btnEl) {
-        if (btnEl) {
-            btnEl.disabled = true;
-            btnEl.innerHTML = '<span class="material-symbols-outlined text-[13px] animate-spin">refresh</span> Updating...';
-        }
-
-        fetch('../api/update_profile_status.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ profile_id: parseInt(id), status: targetStatus })
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.success) {
-                const badgeEl = document.getElementById(`status-badge-${id}`);
-                if (badgeEl) badgeEl.innerHTML = statusBadgeHtml(data.status);
-                const btnWrap = document.getElementById(`status-btn-wrap-${id}`);
-                if (btnWrap) btnWrap.innerHTML = statusButtonHtml(id, data.status);
-            } else {
-                alert('Could not update status: ' + (data.message || 'Unknown error'));
-                const btnWrap = document.getElementById(`status-btn-wrap-${id}`);
-                if (btnWrap) btnWrap.innerHTML = statusButtonHtml(id, targetStatus === 'Active' ? 'Deactivated' : 'Active');
-            }
-        })
-        .catch(() => {
-            alert('Network error while updating status. Please try again.');
-            const btnWrap = document.getElementById(`status-btn-wrap-${id}`);
-            if (btnWrap) btnWrap.innerHTML = statusButtonHtml(id, targetStatus === 'Active' ? 'Deactivated' : 'Active');
-        });
-    };
-
     let currentPage = 1;
     let searchDebounceTimer = null;
+    let registryRequestController = null;
 
     function getFilterParams() {
         const search = encodeURIComponent(document.getElementById('filter_search')?.value?.trim() || '');
         const pType  = encodeURIComponent(document.getElementById('filter_type')?.value || 'All Types');
         const gender = encodeURIComponent(document.getElementById('filter_gender')?.value || 'All Genders');
         const edu    = encodeURIComponent(document.getElementById('filter_education')?.value || 'Any Level');
-        const status = encodeURIComponent(document.getElementById('filter_status')?.value || 'All Status');
-        return `&search=${search}&profile_type=${pType}&gender=${gender}&education=${edu}&status=${status}`;
+        const visibility = encodeURIComponent(document.getElementById('filter_visibility')?.value || 'active');
+        return `&search=${search}&profile_type=${pType}&gender=${gender}&education=${edu}&profile_visibility=${visibility}`;
     }
     
     function loadRegistry(page = 1) {
         currentPage = page;
         const tbody = document.getElementById('registryTableBody');
+        if (registryRequestController) registryRequestController.abort();
+        registryRequestController = new AbortController();
+        const requestController = registryRequestController;
         
         tbody.innerHTML = Array(5).fill(0).map(() => `
             <tr class="bg-white dark:bg-slate-800">
@@ -574,9 +561,15 @@ require_once __DIR__ . '/../includes/header.php';
         `).join('');
         
         const filterParams = getFilterParams();
-        fetch(`../api/get_profiles_data.php?limit=10&page=${page}&verification_status=verified${filterParams}`)
-            .then(r => r.json())
+        fetch(`../api/get_profiles_data.php?limit=10&page=${page}&verification_status=verified${filterParams}`, {
+            signal: requestController.signal
+        })
+            .then(response => {
+                if (!response.ok) throw new Error('The server could not load youth records.');
+                return response.json();
+            })
             .then(res => {
+                if (!res.success) throw new Error(res.message || 'The server could not load youth records.');
                 const countEl = document.getElementById('registryMemberCount');
                 if (countEl && typeof res.total !== 'undefined') {
                     countEl.textContent = `(${res.total} member${res.total === 1 ? '' : 's'})`;
@@ -657,8 +650,9 @@ require_once __DIR__ . '/../includes/header.php';
                 }
             })
             .catch(err => {
+                if (err.name === 'AbortError') return;
                 console.error('Failed to load registry:', err);
-                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-rose-500"><p class="font-medium">Unable to load youth registry. Please refresh.</p></td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-rose-500"><p class="font-medium">${escapeHtml(err.message || 'Unable to load youth registry. Please refresh.')}</p></td></tr>`;
                 document.getElementById('paginationContainer')?.classList.add('hidden');
             });
     }
@@ -672,7 +666,7 @@ require_once __DIR__ . '/../includes/header.php';
         });
     }
 
-    ['filter_type', 'filter_gender', 'filter_education', 'filter_status'].forEach(id => {
+    ['filter_type', 'filter_gender', 'filter_education', 'filter_visibility'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             el.addEventListener('change', () => loadRegistry(1));
@@ -681,6 +675,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     // Expose to global for pagination buttons
     window.loadRegistryPage = loadRegistry;
+    document.addEventListener('profile-status-updated', () => loadRegistry(1));
     
     // Initialize
     loadRegistry(1);
@@ -774,6 +769,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 space-y-3">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Status</p>
                     <div><span class="text-slate-500 dark:text-slate-400">Profile Status:</span> <span id="modalViewStatus" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div id="modalViewDeactivationReasonWrap" class="hidden"><span class="text-slate-500 dark:text-slate-400">Deactivation reason:</span> <span id="modalViewDeactivationReason" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Verification:</span> <span id="modalViewVerif" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">ID Type:</span> <span id="modalViewGovtId" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Registered:</span> <span id="modalViewRegistered" class="font-semibold text-slate-900 dark:text-white"></span></div>
@@ -924,13 +920,6 @@ require_once __DIR__ . '/../includes/header.php';
                             <option value="Seeking Employment">Seeking Employment</option>
                         </select>
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status</label>
-                        <select name="status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
-                            <option value="Active">Active</option>
-                            <option value="Deactivated">Deactivated</option>
-                        </select>
-                    </div>
                 </div>
 
                 <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
@@ -1045,6 +1034,13 @@ require_once __DIR__ . '/../includes/header.php';
         document.getElementById('modalViewEngagement').textContent = fmt(p.engagement_status);
         document.getElementById('modalViewSkill').textContent = fmt(p.primary_skill);
         document.getElementById('modalViewStatus').textContent = fmt(p.status);
+        const deactivationReasonWrap = document.getElementById('modalViewDeactivationReasonWrap');
+        if (p.deactivation_reason) {
+            document.getElementById('modalViewDeactivationReason').textContent = p.deactivation_reason;
+            deactivationReasonWrap.classList.remove('hidden');
+        } else {
+            deactivationReasonWrap.classList.add('hidden');
+        }
         document.getElementById('modalViewVerif').textContent = fmt(p.verification_status);
         document.getElementById('modalViewGovtId').textContent = p.govt_id_type ? (p.govt_id_type + (p.govt_id_number ? ' — ' + p.govt_id_number : '')) : '—';
         document.getElementById('modalViewRegistered').textContent = fmtDate(p.created_at);

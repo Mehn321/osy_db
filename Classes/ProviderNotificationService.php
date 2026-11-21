@@ -9,7 +9,7 @@ class ProviderNotificationService
         $this->db = $database;
     }
 
-    public function send(int $providerId, int $opportunityId, string $audience, array $matchIds, string $title, string $message, array $channels, string $purpose): array
+    public function send(int $providerId, int $opportunityId, string $audience, array $matchIds, string $title, string $message, array $channels, string $purpose, ?array $uploadedFiles = null): array
     {
         if ($providerId <= 0 || $opportunityId <= 0 || !in_array($audience, ['applicants', 'matched'], true)) {
             return ['success' => false, 'message' => 'Invalid provider notification request.'];
@@ -104,6 +104,21 @@ class ProviderNotificationService
             return ['success' => false, 'message' => 'Select at least one delivery channel.'];
         }
 
+        $sourceAttachments = [];
+        if ($uploadedFiles !== null) {
+            require_once __DIR__ . '/AttachmentService.php';
+            $attachmentResult = (new AttachmentService($this->db))->storeUploadedFiles(
+                $uploadedFiles,
+                'notification',
+                $opportunityId,
+                $providerId
+            );
+            if (!$attachmentResult['success']) {
+                return $attachmentResult;
+            }
+            $sourceAttachments = $attachmentResult['attachments'];
+        }
+
         $counts = [];
         foreach (['in_app', 'email', 'sms'] as $channel) {
             $counts[$channel] = ['sent' => 0, 'failed' => 0, 'skipped' => 0];
@@ -122,6 +137,8 @@ class ProviderNotificationService
             $smsService = new SmsService($this->db);
         }
         $deliveryErrors = [];
+        require_once __DIR__ . '/AttachmentService.php';
+        $attachmentService = new AttachmentService($this->db);
         $senderLabel = match (strtolower(trim((string) ($provider['official_provider_key'] ?? '')))) {
             'peso' => 'PESO',
             'tesda' => 'TESDA',
@@ -142,6 +159,14 @@ class ProviderNotificationService
                 ]);
                 $counts['in_app'][$saved['success'] ? 'sent' : 'failed']++;
                 if (!$saved['success']) $deliveryErrors[] = $saved['message'];
+                if (!empty($saved['success']) && $sourceAttachments) {
+                    $attachmentService->copyForEntity(
+                        $sourceAttachments,
+                        'notification',
+                        (int) $saved['id'],
+                        $providerId
+                    );
+                }
             }
 
             if (!empty($channels['email'])) {
@@ -153,7 +178,11 @@ class ProviderNotificationService
                     $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
                     $safeMessage = nl2br(htmlspecialchars($personalMessage, ENT_QUOTES, 'UTF-8'));
                     $body = $emailService->buildStyledEmail($safeTitle, '<p>Hello ' . $safeName . ',</p><p>' . $safeMessage . '</p>');
-                    $result = $emailService->send($email, $title, $body);
+                    $emailAttachments = array_map(static fn(array $a): array => [
+                        'name' => $a['original_name'],
+                        'path' => $a['path'],
+                    ], $sourceAttachments);
+                    $result = $emailService->send($email, $title, $body, $emailAttachments);
                     $counts['email'][!empty($result['success']) ? 'sent' : 'failed']++;
                     if (empty($result['success'])) $deliveryErrors[] = $result['message'] ?? 'Email delivery failed.';
                 }
@@ -164,7 +193,19 @@ class ProviderNotificationService
                 if (!$phone) {
                     $counts['sms']['skipped']++;
                 } else {
-                    $result = $smsService->send($phone, $personalMessage, $title);
+                    $smsMessage = $personalMessage;
+                    if ($sourceAttachments) {
+                        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+                        $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+                        $basePath = preg_replace('#/api$#', '', $basePath) ?: '';
+                        $links = [];
+                        foreach ($sourceAttachments as $attachment) {
+                            $links[] = $attachment['original_name'] . ': ' . $scheme . '://' . $host . $basePath . '/api/download_attachment.php?id=' . (int) $attachment['id'];
+                        }
+                        $smsMessage .= "\n\nAttachment download links:\n" . implode("\n", $links);
+                    }
+                    $result = $smsService->send($phone, $smsMessage, $title);
                     $counts['sms'][!empty($result['success']) ? 'sent' : 'failed']++;
                     if (empty($result['success'])) $deliveryErrors[] = $result['message'] ?? 'SMS delivery failed.';
                 }

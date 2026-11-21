@@ -41,6 +41,7 @@ try {
         'gender'       => $_GET['gender']        ?? 'All Genders',
         'education'    => $_GET['education']     ?? 'Any Level',
         'status'       => $_GET['status']        ?? 'All Status',
+        'profile_visibility' => $_GET['profile_visibility'] ?? 'active',
         'search'       => $_GET['search']        ?? '',
         'verification_status' => $_GET['verification_status'] ?? '',
     ];

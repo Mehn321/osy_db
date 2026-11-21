@@ -44,24 +44,6 @@ $profile = [
     'created_at' => date('Y-m-d')
 ];
 
-// Handle delete (Restricted to LYDO only)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_profile'])) {
-    if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
-        $message = 'Duplicate or invalid form submission detected.';
-        $messageType = 'error';
-    } else {
-        requireRole('lydo'); // Double check role for destructive action
-        $result = $osyProfile->delete(intval($_POST['profile_id']));
-        if ($result['success']) {
-            header('Location: profiles.php?success=deleted');
-            exit;
-        } else {
-            $message = $result['message'];
-            $messageType = 'error';
-        }
-    }
-}
-
 $matches = [];
 ?>
 
@@ -127,6 +109,7 @@ $matches = [];
                     <span id="profile-age-text" class="text-slate-600 dark:text-slate-400"></span>
                     <span id="profile-gender-text" class="text-slate-600 dark:text-slate-400"></span>
                 </div>
+                <p id="profile-deactivation-reason" class="hidden mb-5 text-sm text-slate-600 dark:text-slate-400"></p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                     <div>
                         <span class="text-slate-600 dark:text-slate-400 font-medium">Email:</span>
@@ -252,21 +235,14 @@ $matches = [];
                             Edit Profile
                         </span>
                     </a>
-                    <form method="POST" data-confirm="Are you sure you want to delete this profile? This cannot be undone.">
-                        <input type="hidden" name="profile_id" id="form-profile-id" value="<?php echo $profile_id; ?>">
-                        <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
-                        <button type="submit" name="delete_profile" value="1" class="w-full px-4 py-2 bg-red-100 dark:bg-red-900/20 hover:bg-red-200 dark:hover:bg-red-900/30 text-red-700 dark:text-red-400 rounded-lg font-semibold text-sm transition-colors">
-                            <span class="flex items-center justify-center gap-2">
-                                <span class="material-symbols-outlined text-base">delete</span>
-                                Delete Profile
-                            </span>
-                        </button>
-                    </form>
+                    <button id="btn-toggle-status" type="button" class="hidden w-full px-4 py-2 rounded-lg font-semibold text-sm transition-colors"></button>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<?php require __DIR__ . '/../includes/profile-deactivation-modal.php'; ?>
 
 <script>
     (function() {
@@ -315,6 +291,12 @@ $matches = [];
                 else if (profile.status == 'Deactivated' || profile.status == 'Inactive') statusClass += 'bg-slate-100 text-slate-500';
                 else statusClass += 'bg-slate-100 text-slate-900';
                 statusEl.className = statusClass;
+                updateStatusAction(profile.status);
+                if (profile.deactivation_reason) {
+                    var deactivationReason = document.getElementById('profile-deactivation-reason');
+                    deactivationReason.textContent = 'Deactivation reason: ' + profile.deactivation_reason;
+                    deactivationReason.classList.remove('hidden');
+                }
 
                 document.getElementById('profile-age-text').innerText = profile.age + ' years old';
                 if (profile.gender) {
@@ -385,7 +367,6 @@ $matches = [];
                 });
 
                 document.getElementById('btn-edit').href = 'edit-profile.php?id=' + profile.id;
-                document.getElementById('form-profile-id').value = profile.id;
 
                 var matchesContainer = document.getElementById('matches-container');
                 if (matches && matches.length > 0) {
@@ -421,6 +402,52 @@ $matches = [];
                 console.error('Failed to load profile:', err);
             });
     })();
+
+    function updateStatusAction(status) {
+        var button = document.getElementById('btn-toggle-status');
+        if (!button) return;
+        var isDeactivated = status === 'Deactivated' || status === 'Inactive';
+        var isActive = status === 'Active' || status === 'Employed' || status === 'In Training';
+        if (!isDeactivated && !isActive) {
+            button.classList.add('hidden');
+            return;
+        }
+        var nextStatus = isDeactivated ? 'Active' : 'Deactivated';
+        var label = isDeactivated ? 'Activate Profile' : 'Deactivate Profile';
+        button.textContent = label;
+        button.className = 'w-full px-4 py-2 rounded-lg font-semibold text-sm transition-colors ' +
+            (isDeactivated
+                ? 'bg-emerald-100 dark:bg-emerald-900/20 hover:bg-emerald-200 dark:hover:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400'
+                : 'bg-amber-100 dark:bg-amber-900/20 hover:bg-amber-200 dark:hover:bg-amber-900/30 text-amber-700 dark:text-amber-400');
+        button.classList.remove('hidden');
+        button.onclick = function () {
+            window.setProfileStatus(<?php echo $profile_id; ?>, nextStatus);
+        };
+    }
+
+    document.addEventListener('profile-status-updated', function (event) {
+        if (!event.detail || Number(event.detail.profile_id) !== <?php echo $profile_id; ?>) return;
+        var status = event.detail.status;
+        var statusEl = document.getElementById('profile-status');
+        var statsStatus = document.getElementById('stat-status');
+        if (statusEl) {
+            statusEl.textContent = status;
+            statusEl.className = 'inline-flex px-4 py-2 rounded-lg font-semibold text-sm ' +
+                (status === 'Deactivated' ? 'bg-slate-100 text-slate-500' : 'bg-green-100 text-green-900');
+        }
+        if (statsStatus) statsStatus.textContent = status;
+        var reasonEl = document.getElementById('profile-deactivation-reason');
+        if (reasonEl) {
+            if (event.detail.deactivation_reason) {
+                reasonEl.textContent = 'Deactivation reason: ' + event.detail.deactivation_reason;
+                reasonEl.classList.remove('hidden');
+            } else {
+                reasonEl.textContent = '';
+                reasonEl.classList.add('hidden');
+            }
+        }
+        updateStatusAction(status);
+    });
 </script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

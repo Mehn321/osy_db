@@ -78,7 +78,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
             'interests' => $_POST['interests'] ?? null,
             'govt_id_type' => $_POST['govt_id_type'] ?? null,
             'govt_id_number' => $_POST['govt_id_number'] ?? null,
-            'status' => $_POST['status'] ?? $profile['status'],
             'engagement_status' => $_POST['engagement_status'] ?? $profile['engagement_status']
         ];
 
@@ -280,10 +279,9 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Status</label>
-                    <select name="status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                        <option value="Active" <?php echo ($profile['status'] === 'Active') ? 'selected' : ''; ?>>Active</option>
-                        <option value="Deactivated" <?php echo in_array($profile['status'], ['Deactivated', 'Inactive'], true) ? 'selected' : ''; ?>>Deactivated</option>
-                    </select>
+                    <p class="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700 dark:bg-slate-700 dark:text-slate-300">
+                        <?= htmlspecialchars($profile['status'] ?? 'Active') ?> — change status from the profile actions.
+                    </p>
                 </div>
             </div>
 

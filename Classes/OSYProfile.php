@@ -9,10 +9,19 @@
 class OSYProfile
 {
     public const PENDING_VERIFICATION_STATUSES = ['Pending', 'Drafting', 'Action Required'];
+    public const DEACTIVATION_REASONS = [
+        'Over age',
+        'Moved/transferred outside the area',
+        'Requested deactivation',
+        'Duplicate/inaccurate record',
+        'Other',
+    ];
 
     private Database $db;
     private string $table = 'osy_profiles';
     private string $uploadDir = __DIR__ . '/../uploads/profiles';
+    private array $profileColumns = [];
+    private bool $usersHaveEmailColumn = false;
     private bool $usersHavePhoneColumn = false;
     private bool $usersHaveImagePathColumn = false;
     private array $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'];
@@ -23,6 +32,9 @@ class OSYProfile
     {
         $this->db = $database;
         $userColumns = $this->db->fetchAll("SHOW COLUMNS FROM `users`");
+        $profileColumns = $this->db->fetchAll("SHOW COLUMNS FROM `{$this->table}`");
+        $this->profileColumns = array_column($profileColumns, 'Field');
+        $this->usersHaveEmailColumn = in_array('email', array_column($userColumns, 'Field'), true);
         $this->usersHavePhoneColumn = in_array('phone', array_column($userColumns, 'Field'), true);
         $this->usersHaveImagePathColumn = in_array('image_path', array_column($userColumns, 'Field'), true);
 
@@ -39,7 +51,12 @@ class OSYProfile
             $this->db->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `certificate_document_path` TEXT DEFAULT NULL");
         }
 
+        $this->ensureDeactivationSchema();
         $this->ensureTransferSchema();
+        $this->profileColumns = array_column(
+            $this->db->fetchAll("SHOW COLUMNS FROM `{$this->table}`"),
+            'Field'
+        );
 
         // Create upload directory if it doesn't exist
         if (!is_dir($this->uploadDir)) {
@@ -47,28 +64,113 @@ class OSYProfile
         }
     }
 
+    private function ensureDeactivationSchema(): void
+    {
+        $statusColumn = $this->db->fetchOne("SHOW COLUMNS FROM `{$this->table}` LIKE 'status'");
+        if ($statusColumn && stripos((string) ($statusColumn['Type'] ?? ''), 'enum(') === 0
+            && stripos((string) $statusColumn['Type'], "'Deactivated'") === false) {
+            $this->db->execute(
+                "ALTER TABLE `{$this->table}` MODIFY COLUMN `status` VARCHAR(50) DEFAULT 'Active'"
+            );
+        }
+
+        $reasonColumn = $this->db->fetchOne("SHOW COLUMNS FROM `{$this->table}` LIKE 'deactivation_reason'");
+        if (!$reasonColumn) {
+            $this->db->execute(
+                "ALTER TABLE `{$this->table}` ADD COLUMN `deactivation_reason` TEXT DEFAULT NULL"
+            );
+        }
+    }
+
     private function profileSelect(string $where = ''): string
     {
         return "SELECT p.*,
-                       COALESCE(NULLIF(p.email, ''), u.email) AS email,
+                       " . $this->profileEmailExpression() . " AS email,
                        " . $this->profilePhoneExpression() . " AS phone,
                        " . $this->profileImageExpression() . " AS image_path
                 FROM {$this->table} p
                 LEFT JOIN users u ON u.id = p.created_by" . ($where !== '' ? " WHERE {$where}" : '');
     }
 
+    private function profileListSelect(string $where = ''): string
+    {
+        $listFields = [
+            'id',
+            'profile_type',
+            'first_name',
+            'middle_name',
+            'last_name',
+            'suffix',
+            'age',
+            'gender',
+            'civil_status',
+            'education_level',
+            'barangay',
+            'province',
+            'municipality',
+            'purok',
+            'address',
+            'govt_id_type',
+            'govt_id_number',
+            'occupation',
+            'primary_skill',
+            'skills',
+            'interests',
+            'eligibility_status',
+            'status',
+            'date_of_birth',
+            'registration_status',
+            'verification_status',
+            'engagement_status',
+            'deactivation_reason',
+        ];
+        $selectedFields = array_map(
+            static fn(string $field): string => 'p.`' . $field . '`',
+            array_values(array_intersect($listFields, $this->profileColumns))
+        );
+        $selectedFields[] = $this->profileEmailExpression() . ' AS email';
+        $selectedFields[] = $this->profilePhoneExpression() . ' AS phone';
+        $selectedFields[] = $this->profileImageExpression() . ' AS image_path';
+
+        return "SELECT " . implode(', ', $selectedFields) . "
+                FROM {$this->table} p
+                LEFT JOIN users u ON u.id = p.created_by" . ($where !== '' ? " WHERE {$where}" : '');
+    }
+
+    private function profileEmailExpression(): string
+    {
+        $profileHasEmail = in_array('email', $this->profileColumns, true);
+        if ($profileHasEmail && $this->usersHaveEmailColumn) {
+            return "COALESCE(NULLIF(p.email, ''), u.email)";
+        }
+        if ($profileHasEmail) {
+            return "NULLIF(p.email, '')";
+        }
+        return $this->usersHaveEmailColumn ? 'u.email' : 'NULL';
+    }
+
     private function profilePhoneExpression(): string
     {
-        return $this->usersHavePhoneColumn
-            ? "COALESCE(NULLIF(p.phone, ''), u.phone)"
-            : 'p.phone';
+        $profileHasPhone = in_array('phone', $this->profileColumns, true);
+        if ($profileHasPhone && $this->usersHavePhoneColumn) {
+            return "COALESCE(NULLIF(p.phone, ''), u.phone)";
+        }
+        if ($profileHasPhone) {
+            return "NULLIF(p.phone, '')";
+        }
+        return $this->usersHavePhoneColumn ? 'u.phone' : 'NULL';
     }
 
     private function profileImageExpression(): string
     {
-        return $this->usersHaveImagePathColumn
-            ? "COALESCE(NULLIF(u.image_path, ''), NULLIF(p.image_path, ''))"
-            : "NULLIF(p.image_path, '')";
+        $profileHasImagePath = in_array('image_path', $this->profileColumns, true);
+        if ($profileHasImagePath && $this->usersHaveImagePathColumn) {
+            return "COALESCE(NULLIF(u.image_path, ''), NULLIF(p.image_path, ''))";
+        }
+        if ($profileHasImagePath) {
+            return "NULLIF(p.image_path, '')";
+        }
+        return $this->usersHaveImagePathColumn ? "NULLIF(u.image_path, '')" : 'NULL';
     }
 
     /**
@@ -335,7 +437,7 @@ class OSYProfile
         return $this->db->fetchOne($query, [$userId], "i");
     }
 
-    private function normalizePurok($purok, $barangay = '')
+    private function normalizePurok(mixed $purok, string $barangay = ''): string
     {
         if (class_exists('Location') && method_exists('Location', 'normalizePurok')) {
             return Location::normalizePurok($purok, $barangay);
@@ -358,6 +460,13 @@ class OSYProfile
 
     private function applyFilters(array $filters, string &$query): void
     {
+        $profileVisibility = strtolower(trim((string) ($filters['profile_visibility'] ?? 'active')));
+        if ($profileVisibility === 'deactivated') {
+            $query .= " AND p.status IN ('Deactivated', 'Inactive')";
+        } elseif ($profileVisibility !== 'both') {
+            $query .= " AND p.status IN ('Active', 'Employed', 'In Training')";
+        }
+
         if (isset($filters['profile_type']) && $filters['profile_type'] != 'All Types') {
             $query .= " AND TRIM(p.profile_type) = '" . $this->db->escape(trim($filters['profile_type'])) . "'";
         }
@@ -388,7 +497,7 @@ class OSYProfile
         if (isset($filters['search']) && !empty($filters['search'])) {
             $search = $this->db->escape($filters['search']);
             $query .= " AND (p.first_name LIKE '%{$search}%' OR p.last_name LIKE '%{$search}%'
-                            OR COALESCE(NULLIF(p.email, ''), u.email) LIKE '%{$search}%')";
+                            OR " . $this->profileEmailExpression() . " LIKE '%{$search}%')";
         }
     }
 
@@ -397,9 +506,11 @@ class OSYProfile
      */
     public function getAll(array $filters = [], ?int $limit = null, int $offset = 0): array
     {
-        $query = $this->profileSelect('1=1');
+        $query = $limit === null
+            ? $this->profileSelect('1=1')
+            : $this->profileListSelect('1=1');
         $this->applyFilters($filters, $query);
-        $query .= " ORDER BY created_at DESC";
+        $query .= " ORDER BY p.created_at DESC";
 
         if ($limit !== null) {
             $query .= " LIMIT " . (int)$limit . " OFFSET " . (int)$offset;
@@ -413,7 +524,11 @@ class OSYProfile
      */
     public function getFilteredCount(array $filters = []): int
     {
-        $query = "SELECT COUNT(*) as total FROM {$this->table} p LEFT JOIN users u ON u.id = p.created_by WHERE 1=1";
+        $query = "SELECT COUNT(*) as total FROM {$this->table} p";
+        if (!empty($filters['search'])) {
+            $query .= " LEFT JOIN users u ON u.id = p.created_by";
+        }
+        $query .= " WHERE 1=1";
         $this->applyFilters($filters, $query);
         $result = $this->db->fetchOne($query);
         return (int) ($result['total'] ?? 0);
@@ -471,7 +586,6 @@ class OSYProfile
                 'primary_skill',
                 'skills',
                 'interests',
-                'status',
                 'registration_status',
                 'date_of_birth',
                 'identity_document_path'
@@ -656,6 +770,58 @@ class OSYProfile
     /**
      * Set verification status for a youth profile
      */
+    public function setStatus(int $id, string $status, ?string $reason = null, ?string $reasonNote = null): array
+    {
+        try {
+            $reasonValue = null;
+            if (!in_array($status, ['Active', 'Deactivated'], true)) {
+                throw new Exception('Invalid profile status.');
+            }
+
+            $profile = $this->db->fetchOne(
+                "SELECT id, deactivation_reason FROM {$this->table} WHERE id = ? LIMIT 1",
+                [$id],
+                'i'
+            );
+            if (!$profile) {
+                throw new Exception('Profile not found.');
+            }
+
+            if ($status === 'Deactivated') {
+                $reason = trim((string) $reason);
+                $reasonNote = trim((string) $reasonNote);
+                if (!in_array($reason, self::DEACTIVATION_REASONS, true)) {
+                    throw new Exception('Choose a valid reason for deactivation.');
+                }
+                if ($reason === 'Other' && $reasonNote === '') {
+                    throw new Exception('Add a short note when selecting Other.');
+                }
+                $reasonValue = $reason === 'Other' ? 'Other: ' . $reasonNote : $reason;
+                $this->db->execute(
+                    "UPDATE {$this->table} SET status = ?, deactivation_reason = ?, updated_at = NOW() WHERE id = ?",
+                    [$status, $reasonValue, $id],
+                    'ssi'
+                );
+            } else {
+                $this->db->execute(
+                    "UPDATE {$this->table} SET status = ?, updated_at = NOW() WHERE id = ?",
+                    [$status, $id],
+                    'si'
+                );
+            }
+
+            return [
+                'success' => true,
+                'status' => $status,
+                'deactivation_reason' => $status === 'Deactivated'
+                    ? $reasonValue
+                    : $profile['deactivation_reason'],
+            ];
+        } catch (Exception $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
     public function setVerificationStatus(int $profile_id, string $status, ?string $remark = null, ?int $approved_by = null): array
     {
         try {
@@ -821,27 +987,6 @@ class OSYProfile
         } catch (Exception $e) {
             $conn->rollback();
             return ['success' => false, 'message' => $e->getMessage()];
-        }
-    }
-
-    /**
-     * Delete profile
-     */
-    public function delete(int $id): array
-    {
-        try {
-            $query = "DELETE FROM {$this->table} WHERE id = ?";
-            $this->db->execute($query, [$id], "i");
-
-            return [
-                'success' => true,
-                'message' => 'Profile deleted successfully'
-            ];
-        } catch (Exception $e) {
-            return [
-                'success' => false,
-                'message' => $e->getMessage()
-            ];
         }
     }
 
