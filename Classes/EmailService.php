@@ -142,7 +142,7 @@ HTML;
       ];
     }
 
-    $payload = json_encode([
+    $payloadData = [
       'sender'      => [
         'name'  => $this->brevoSenderName,
         'email' => $this->brevoSenderEmail,
@@ -152,8 +152,12 @@ HTML;
       ],
       'subject'     => $subject,
       'htmlContent' => $message,
-      'attachment'  => $attachmentPayload,
-    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    ];
+    // Only include attachments key if there are actual attachments (empty array causes Brevo HTTP 400)
+    if (!empty($attachmentPayload)) {
+      $payloadData['attachment'] = $attachmentPayload;
+    }
+    $payload = json_encode($payloadData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
     $ch = curl_init();
     curl_setopt_array($ch, [
