@@ -70,7 +70,10 @@ if (empty($_SESSION['form_nonce']) || !hash_equals($_SESSION['form_nonce'], $for
 $title        = trim($_POST['title']        ?? '');
 $message_text = trim($_POST['message']      ?? '');
 $type         = $_POST['type']              ?? 'System';
-$target_group = $_POST['target_group']      ?? 'All';
+
+// Trim target group to ensure consistent comparison
+$target_group = trim($_POST['target_group'] ?? 'All');
+
 $smsEnabled   = !empty($_POST['send_sms']);
 $emailEnabled = !empty($_POST['send_email']);
 $inAppEnabled = !empty($_POST['send_in_app']);
