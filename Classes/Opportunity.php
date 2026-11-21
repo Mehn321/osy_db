@@ -7,6 +7,7 @@
  */
 
 require_once __DIR__ . '/User.php';
+require_once __DIR__ . '/MatchingSyncQueue.php';
 
 class Opportunity
 {
@@ -65,6 +66,8 @@ class Opportunity
                 $_SESSION['user_id']
             ]);
             $opportunityId = $this->db->lastInsertId();
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Opportunity created successfully', 'id' => $opportunityId];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -179,6 +182,8 @@ class Opportunity
             $this->db->execute($query, $params, $types);
             require_once __DIR__ . '/Cache.php';
             (new Cache())->forgetPrefix('opportunities_');
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Opportunity updated successfully'];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -360,6 +365,8 @@ class Opportunity
         try {
             $query = "INSERT INTO opportunity_required_skills (opportunity_id, skill, importance_level) VALUES (?, ?, ?)";
             $this->db->execute($query, [$opportunityId, $skill, $importanceLevel], "iss");
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Skill added successfully'];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -388,6 +395,10 @@ class Opportunity
             );
             $query = "DELETE FROM opportunity_required_skills WHERE id = ?";
             $this->db->execute($query, [$skillId], "i");
+            if ($skill) {
+                $syncQueue = new MatchingSyncQueue($this->db);
+                $syncQueue->requestAllSync();
+            }
             return ['success' => true, 'message' => 'Skill removed successfully'];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -416,6 +427,8 @@ class Opportunity
                 }
             }
             $conn->commit();
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Skills updated successfully'];
         } catch (Exception $e) {
             if ($conn instanceof mysqli) {

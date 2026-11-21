@@ -5,6 +5,7 @@ require_once __DIR__ . '/../Classes/MatchingSyncQueue.php';
 class MatchingSyncQueueTestDatabase extends Database
 {
     public bool $enabled = false;
+    public bool $settingExists = true;
     public array $executed = [];
 
     public function __construct()
@@ -14,7 +15,7 @@ class MatchingSyncQueueTestDatabase extends Database
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
         if (str_contains($query, "setting_key = 'automatic_matching_sync'")) {
-            return ['setting_value' => $this->enabled ? '1' : '0'];
+            return $this->settingExists ? ['setting_value' => $this->enabled ? '1' : '0'] : null;
         }
 
         throw new RuntimeException('Unexpected query in matching sync queue test: ' . $query);
@@ -46,29 +47,34 @@ function assertMatchingSyncQueue(bool $condition, string $message): void
 }
 
 $database = new MatchingSyncQueueTestDatabase();
-$queue = new MatchingSyncQueue($database);
-$disabledMethods = [
-    fn() => $queue->enqueueProfile(42),
-    fn() => $queue->enqueueAll(),
-    fn() => $queue->requestProfileSync(42),
-    fn() => $queue->requestAllSync(),
-    fn() => $queue->startWorker(),
-    fn() => $queue->processPending(),
-];
-foreach ($disabledMethods as $disabledMethod) {
-    try {
-        $disabledMethod();
-        assertMatchingSyncQueue(false, 'Background matching must be rejected.');
-    } catch (LogicException $e) {
-        assertMatchingSyncQueue(
-            str_contains($e->getMessage(), 'calculated only when youth apply to job openings'),
-            'Disabled matching must explain the application-only behavior.'
-        );
-    }
-}
+$queue = new MatchingSyncQueueTestWorker($database);
+assertMatchingSyncQueue($queue->requestProfileSync(42), 'Disabled automatic sync should not fail profile updates.');
+assertMatchingSyncQueue($queue->requestAllSync(), 'Disabled automatic sync should not fail opportunity updates.');
 assertMatchingSyncQueue(
-    $database->executed === [],
-    'Disabled background matching must not enqueue or update database rows.'
+    $database->executed === [] && $queue->workerStarts === 0,
+    'Profile and opportunity changes must not enqueue or start workers when automatic sync is disabled.'
 );
 
-echo "Matching sync queue disablement checks passed.\n";
+$database->enabled = true;
+assertMatchingSyncQueue($queue->requestProfileSync(42), 'Enabled automatic sync should accept profile updates.');
+assertMatchingSyncQueue($queue->requestAllSync(), 'Enabled automatic sync should accept opportunity updates.');
+assertMatchingSyncQueue(
+    count($database->executed) === 2
+        && $database->executed[0][1] === ['profile:42']
+        && $database->executed[1][1] === ['all']
+        && $queue->workerStarts === 2,
+    'Enabled automatic sync must enqueue profile and all-profile work and start workers.'
+);
+
+$defaultDatabase = new MatchingSyncQueueTestDatabase();
+$defaultDatabase->settingExists = false;
+$defaultQueue = new MatchingSyncQueueTestWorker($defaultDatabase);
+assertMatchingSyncQueue(
+    $defaultQueue->requestProfileSync(84)
+        && count($defaultDatabase->executed) === 1
+        && $defaultDatabase->executed[0][1] === ['profile:84']
+        && $defaultQueue->workerStarts === 1,
+    'Automatic profile matching should be enabled when no setting has been saved.'
+);
+
+echo "Matching sync queue automatic-mode checks passed.\n";

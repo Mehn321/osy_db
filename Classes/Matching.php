@@ -19,6 +19,28 @@ class Matching
     /**
      * Create a match between OSY and opportunity
      */
+    public function createMatch(int $osy_id, int $opportunity_id, int $match_score): array
+    {
+        try {
+            $query = "INSERT INTO {$this->table} 
+                     (osy_id, opportunity_id, match_score, is_application, status, created_at)
+                     VALUES (?, ?, ?, 0, 'Pending', NOW())";
+
+            $this->db->execute($query, [$osy_id, $opportunity_id, $match_score], "iii");
+
+            return [
+                'success' => true,
+                'message' => 'Match created successfully',
+                'id' => $this->db->lastInsertId()
+            ];
+        } catch (Exception $e) {
+            return [
+                'success' => false,
+                'message' => $e->getMessage()
+            ];
+        }
+    }
+
     /**
      * Create a match using array parameters (for applications)
      */
@@ -31,47 +53,22 @@ class Matching
             }
 
             $existing = $this->getMatchByYouthAndOpportunity($osy_id, (int) $data['opportunity_id']);
-            $matchScore = isset($data['match_score'])
-                ? max(0, min(100, (int) $data['match_score']))
-                : null;
             if ($existing) {
-                if ($matchScore !== null) {
-                    $this->db->execute(
-                        "UPDATE {$this->table}
-                         SET match_score = ?, is_application = 1, status = ?, updated_at = NOW()
-                         WHERE id = ?",
-                        [$matchScore, $data['status'] ?? 'Pending', (int) $existing['id']],
-                        'isi'
-                    );
-                } else {
-                    $this->db->execute(
-                        "UPDATE {$this->table} SET is_application = 1, status = ?, updated_at = NOW() WHERE id = ?",
-                        [$data['status'] ?? 'Pending', (int) $existing['id']],
-                        'si'
-                    );
-                }
+                $this->db->execute(
+                    "UPDATE {$this->table} SET is_application = 1, status = ?, updated_at = NOW() WHERE id = ?",
+                    [$data['status'] ?? 'Pending', (int) $existing['id']],
+                    'si'
+                );
                 $matchId = (int) $existing['id'];
             } else {
-                if ($matchScore !== null) {
-                    $query = "INSERT INTO {$this->table}
-                             (osy_id, opportunity_id, status, match_score, is_application, created_at)
-                             VALUES (?, ?, ?, ?, 1, NOW())";
-                    $this->db->execute($query, [
-                        $osy_id,
-                        $data['opportunity_id'],
-                        $data['status'] ?? 'Pending',
-                        $matchScore
-                    ], 'iisi');
-                } else {
-                    $query = "INSERT INTO {$this->table}
-                             (osy_id, opportunity_id, status, is_application, created_at)
-                             VALUES (?, ?, ?, 1, NOW())";
-                    $this->db->execute($query, [
-                        $osy_id,
-                        $data['opportunity_id'],
-                        $data['status'] ?? 'Pending'
-                    ], 'iis');
-                }
+                $query = "INSERT INTO {$this->table}
+                         (osy_id, opportunity_id, status, is_application, created_at)
+                         VALUES (?, ?, ?, 1, NOW())";
+                $this->db->execute($query, [
+                    $osy_id,
+                    $data['opportunity_id'],
+                    $data['status'] ?? 'Pending'
+                ], "iis");
                 $matchId = (int) $this->db->lastInsertId();
             }
 
@@ -658,7 +655,8 @@ class Matching
         array $profile,
         array $opportunity,
         array $requiredSkills,
-        bool $useSemanticMatching = true
+        bool $useSemanticMatching = true,
+        ?array $semanticMatchesOverride = null
     ): array
     {
         $semanticMatches = [
@@ -667,7 +665,9 @@ class Matching
             'interest_indices' => [],
             'available' => false,
         ];
-        if ($useSemanticMatching) {
+        if ($semanticMatchesOverride !== null) {
+            $semanticMatches = $semanticMatchesOverride;
+        } elseif ($useSemanticMatching) {
             try {
                 require_once __DIR__ . '/GeminiService.php';
                 $gemini = new GeminiService($this->db);
@@ -913,7 +913,7 @@ class Matching
                  FROM {$this->table} m
                  JOIN opportunities o ON m.opportunity_id = o.id
                  JOIN osy_profiles p ON m.osy_id = p.id
-                 WHERE m.osy_id = ? AND m.is_application = 1 AND m.match_score >= ?
+                 WHERE m.osy_id = ? AND m.match_score >= ?
                  ORDER BY m.match_score DESC";
 
         return $this->normalizeTrainingApplicationStatuses(
@@ -957,8 +957,10 @@ class Matching
                  JOIN osy_profiles p ON m.osy_id = p.id
                  LEFT JOIN users u ON u.id = p.created_by
                  JOIN opportunities o ON m.opportunity_id = o.id
-                 WHERE m.opportunity_id = ? AND m.is_application = 1
-                   AND (m.match_score >= ? OR m.match_score IS NULL)";
+                 WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))";
+        if ($applicationsOnly) {
+            $query .= " AND m.is_application = 1";
+        }
         $query .= " ORDER BY m.match_score DESC";
         $params = [$opportunity_id, $min_score];
         $types = "ii";
@@ -986,9 +988,10 @@ class Matching
         bool $applicationsOnly = false
     ): int
     {
-        $query = "SELECT COUNT(*) as cnt FROM {$this->table}
-                  WHERE opportunity_id = ? AND is_application = 1
-                    AND (match_score >= ? OR match_score IS NULL)";
+        $query = "SELECT COUNT(*) as cnt FROM {$this->table} WHERE opportunity_id = ? AND (match_score >= ? OR (is_application = 1 AND match_score IS NULL))";
+        if ($applicationsOnly) {
+            $query .= " AND is_application = 1";
+        }
         $result = $this->db->fetchOne($query, [$opportunity_id, $min_score], "ii");
         return (int) ($result['cnt'] ?? 0);
     }
@@ -1131,10 +1134,73 @@ class Matching
      */
     public function generateMatches(int $opportunity_id): array
     {
-        return [
-            'success' => false,
-            'message' => 'Match scores are calculated when a youth applies to a job opening.'
-        ];
+        try {
+            $opp = $this->db->fetchOne(
+                "SELECT * FROM opportunities WHERE id = ? LIMIT 1",
+                [$opportunity_id],
+                "i"
+            );
+            if (!$opp || $opp['type'] !== 'Job Opening') {
+                return ['success' => false, 'message' => 'Match generation only applies to Job Openings.'];
+            }
+
+            $requiredSkills = $this->db->fetchAll(
+                "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
+                [$opportunity_id],
+                'i'
+            );
+            $osy_list = $this->db->fetchAll(
+                "SELECT * FROM osy_profiles WHERE verification_status = 'Verified'
+                 AND COALESCE(eligibility_status, 'Eligible') = 'Eligible'"
+            );
+            $semanticMatches = $this->getBulkSemanticMatches(
+                $osy_list,
+                [$opp],
+                [(int) $opportunity_id => $requiredSkills]
+            );
+            $created = 0;
+            $updated = 0;
+
+            foreach ($osy_list as $osy) {
+                $existing = $this->db->fetchOne(
+                    "SELECT id FROM {$this->table} WHERE osy_id = ? AND opportunity_id = ? LIMIT 1",
+                    [$osy['id'], $opportunity_id],
+                    "ii"
+                );
+                $pairKey = $this->semanticPairKey((int) $osy['id'], $opportunity_id);
+                $breakdown = $this->calculateProfileBreakdown(
+                    $osy,
+                    $opp,
+                    $requiredSkills,
+                    false,
+                    $semanticMatches[$pairKey] ?? null
+                );
+                if (!$existing) {
+                    $result = $this->createMatch($osy['id'], $opportunity_id, $breakdown['score']);
+                    if (!$result['success']) {
+                        throw new Exception($result['message']);
+                    }
+                    $created++;
+                }
+                if ($existing) {
+                    $this->db->execute(
+                        "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
+                        [$breakdown['score'], $existing['id']],
+                        'ii'
+                    );
+                    $updated++;
+                }
+            }
+
+            return [
+                'success' => true,
+                'message' => "Matches generated successfully ($created created, $updated updated)",
+                'created' => $created,
+                'updated' => $updated,
+            ];
+        } catch (Exception $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
     }
 
     /**
@@ -1142,8 +1208,179 @@ class Matching
      */
     public function updateAllScoresForOSY(int $osy_id): bool
     {
-        error_log('Background match score generation is disabled; scores are calculated during job applications.');
-        return false;
+        if ($osy_id < 1) {
+            return false;
+        }
+        try {
+            $profile = $this->db->fetchOne(
+                'SELECT id FROM osy_profiles WHERE id = ? LIMIT 1',
+                [$osy_id],
+                'i'
+            );
+            if (!$profile) {
+                return false;
+            }
+            return $this->updateScoresForProfiles([$osy_id]);
+        } catch (Throwable $e) {
+            error_log('Error in updateAllScoresForOSY: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Recalculate scores for a group of youth profiles using grouped semantic requests.
+     */
+    public function updateScoresForProfiles(array $profileIds): bool
+    {
+        $profileIds = array_values(array_unique(array_filter(
+            array_map('intval', $profileIds),
+            static fn(int $profileId): bool => $profileId > 0
+        )));
+        foreach (array_chunk($profileIds, 25) as $profileIdChunk) {
+            if (!$this->updateScoresForProfileBatch($profileIdChunk)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function updateScoresForProfileBatch(array $profileIds): bool
+    {
+        try {
+            $placeholders = implode(',', array_fill(0, count($profileIds), '?'));
+            $profiles = $this->db->fetchAll(
+                "SELECT * FROM osy_profiles WHERE id IN ({$placeholders})",
+                $profileIds,
+                str_repeat('i', count($profileIds))
+            );
+            if (!$profiles) {
+                return true;
+            }
+            $profiles = array_values(array_filter(
+                $profiles,
+                static fn(array $profile): bool =>
+                    ($profile['verification_status'] ?? '') === 'Verified'
+                    && ($profile['eligibility_status'] ?? 'Eligible') === 'Eligible'
+            ));
+            if (!$profiles) {
+                return true;
+            }
+
+            $opportunities = $this->db->fetchAll(
+                "SELECT * FROM opportunities WHERE status = 'Open' AND type = 'Job Opening'"
+            );
+            $requiredSkillsByOpportunity = [];
+            foreach ($opportunities as $opportunity) {
+                $opportunityId = (int) $opportunity['id'];
+                $requiredSkillsByOpportunity[$opportunityId] = $this->db->fetchAll(
+                    "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
+                    [$opportunityId],
+                    'i'
+                );
+            }
+
+            $semanticMatches = $this->getBulkSemanticMatches(
+                $profiles,
+                $opportunities,
+                $requiredSkillsByOpportunity
+            );
+            foreach ($profiles as $profile) {
+                $profileId = (int) $profile['id'];
+                foreach ($opportunities as $opportunity) {
+                    $opportunityId = (int) $opportunity['id'];
+                    $existing = $this->db->fetchOne(
+                        "SELECT id FROM {$this->table} WHERE osy_id = ? AND opportunity_id = ? LIMIT 1",
+                        [$profileId, $opportunityId],
+                        'ii'
+                    );
+                    $pairKey = $this->semanticPairKey($profileId, $opportunityId);
+                    $breakdown = $this->calculateProfileBreakdown(
+                        $profile,
+                        $opportunity,
+                        $requiredSkillsByOpportunity[$opportunityId] ?? [],
+                        false,
+                        $semanticMatches[$pairKey] ?? null
+                    );
+
+                    if ($existing) {
+                        $this->db->execute(
+                            "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
+                            [$breakdown['score'], $existing['id']],
+                            'ii'
+                        );
+                    } else {
+                        $result = $this->createMatch($profileId, $opportunityId, $breakdown['score']);
+                        if (!$result['success']) {
+                            throw new Exception($result['message']);
+                        }
+                    }
+                }
+            }
+
+            return true;
+        } catch (Exception $e) {
+            error_log('Error in updateScoresForProfiles: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    protected function getBulkSemanticMatches(
+        array $profiles,
+        array $opportunities,
+        array $requiredSkillsByOpportunity
+    ): array {
+        $comparisons = [];
+        foreach ($profiles as $profile) {
+            $profileId = (int) ($profile['id'] ?? 0);
+            foreach ($opportunities as $opportunity) {
+                $opportunityId = (int) ($opportunity['id'] ?? 0);
+                $profileSkills = $this->splitTerms(
+                    (string) ($profile['primary_skill'] ?? '') . ',' . (string) ($profile['skills'] ?? '')
+                );
+                $interests = $this->splitTerms((string) ($profile['interests'] ?? ''));
+                $requiredSkills = array_values(array_filter(array_map(
+                    static fn(array $item): string => trim((string) ($item['skill'] ?? '')),
+                    $requiredSkillsByOpportunity[$opportunityId] ?? []
+                )));
+                if (!$profileSkills && !$requiredSkills && !$interests) {
+                    continue;
+                }
+
+                $comparisons[] = [
+                    'id' => $this->semanticPairKey($profileId, $opportunityId),
+                    'profile_skills' => $profileSkills,
+                    'required_skills' => $requiredSkills,
+                    'interests' => $interests,
+                    'listing_text' => trim(
+                        (string) ($opportunity['title'] ?? '') . "\n"
+                            . (string) ($opportunity['description'] ?? '') . "\n"
+                            . (string) ($opportunity['certification'] ?? '')
+                    ),
+                ];
+            }
+        }
+        if (!$comparisons) {
+            return [];
+        }
+
+        try {
+            require_once __DIR__ . '/GeminiService.php';
+            $gemini = new GeminiService($this->db);
+            $matches = $gemini->matchProfileItemsSemanticallyBulk($comparisons);
+            if ($matches !== false) {
+                return $matches;
+            }
+            error_log('Semantic batch lookup failed; exact text matches are being used.');
+        } catch (Throwable $e) {
+            error_log('Semantic batch lookup failed; exact text matches are being used: ' . $e->getMessage());
+        }
+
+        return [];
+    }
+
+    private function semanticPairKey(int $profileId, int $opportunityId): string
+    {
+        return $profileId . ':' . $opportunityId;
     }
 
     /**

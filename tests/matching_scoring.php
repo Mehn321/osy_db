@@ -1,16 +1,132 @@
 <?php
 require_once __DIR__ . '/../Classes/Matching.php';
 require_once __DIR__ . '/../Classes/GeminiService.php';
+require_once __DIR__ . '/../Classes/Database.php';
 
 class MatchingScoringTestGemini extends GeminiService
 {
     public string $response = '';
     public string $prompt = '';
+    public array $prompts = [];
+    public array $queuedResponses = [];
 
     public function generateContent(string $prompt): string|false
     {
         $this->prompt = $prompt;
+        $this->prompts[] = $prompt;
+        if ($this->queuedResponses) {
+            return array_shift($this->queuedResponses);
+        }
         return $this->response;
+    }
+}
+
+class MatchingScoringTestDatabase extends Database
+{
+    private array $settings;
+
+    public function __construct(array $settings = [])
+    {
+        $this->settings = $settings;
+    }
+
+    public function fetchAll(string $query, array $params = [], string $types = ''): array
+    {
+        if (strpos($query, 'FROM system_settings') !== false) {
+            return $this->settings;
+        }
+        return [];
+    }
+
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        if (strpos($query, 'INSERT INTO system_settings') !== false && isset($params[0], $params[1])) {
+            foreach ($this->settings as &$setting) {
+                if ($setting['setting_key'] === $params[0]) {
+                    $setting['setting_value'] = $params[1];
+                    unset($setting);
+                    return 1;
+                }
+            }
+            unset($setting);
+            $this->settings[] = ['setting_key' => $params[0], 'setting_value' => $params[1]];
+        }
+        return 1;
+    }
+}
+
+class MatchingScoringTestKeyRotation extends GeminiService
+{
+    public array $attemptedKeys = [];
+    public array $responses = [];
+
+    protected function sendApiRequest(string $url, array $data, string $apiKey): array
+    {
+        $this->attemptedKeys[] = $apiKey;
+        return array_shift($this->responses);
+    }
+}
+
+class MatchingScoringBatchDatabase extends Database
+{
+    public array $profiles;
+    public array $opportunities;
+    public array $requiredSkills;
+    public array $scoreUpdates = [];
+
+    public function __construct(array $profiles, array $opportunities, array $requiredSkills)
+    {
+        $this->profiles = $profiles;
+        $this->opportunities = $opportunities;
+        $this->requiredSkills = $requiredSkills;
+    }
+
+    public function fetchAll(string $query, array $params = [], string $types = ''): array
+    {
+        if (strpos($query, 'FROM osy_profiles') !== false) {
+            return array_values(array_filter(
+                $this->profiles,
+                static fn(array $profile): bool => in_array((int) $profile['id'], array_map('intval', $params), true)
+            ));
+        }
+        if (strpos($query, 'FROM opportunities') !== false) {
+            return $this->opportunities;
+        }
+        if (strpos($query, 'FROM opportunity_required_skills') !== false) {
+            return $this->requiredSkills[(int) ($params[0] ?? 0)] ?? [];
+        }
+        return [];
+    }
+
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        if (strpos($query, 'FROM osy_matches') !== false) {
+            return ['id' => (int) $params[0] * 100 + (int) $params[1]];
+        }
+        return null;
+    }
+
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        if (strpos($query, 'UPDATE osy_matches') !== false) {
+            $this->scoreUpdates[] = $params;
+        }
+        return 1;
+    }
+}
+
+class MatchingScoringBatchMatcher extends Matching
+{
+    public int $bulkCallCount = 0;
+    public int $profileCount = 0;
+    public int $opportunityCount = 0;
+
+    protected function getBulkSemanticMatches(array $profiles, array $opportunities, array $requiredSkillsByOpportunity): array
+    {
+        $this->bulkCallCount++;
+        $this->profileCount += count($profiles);
+        $this->opportunityCount += count($opportunities);
+        return [];
     }
 }
 
@@ -115,15 +231,142 @@ assertMatching(
 );
 
 $gemini = (new ReflectionClass(MatchingScoringTestGemini::class))->newInstanceWithoutConstructor();
-$gemini->response = '{"required_skill_indices":[0],"profile_skill_indices":[1],"interest_indices":[]}';
+$gemini->response = '{"comparisons":[{"id":"single","required_skill_indices":[0],"profile_skill_indices":[1],"interest_indices":[]}]}';
 $semanticMatches = $gemini->matchProfileItemsSemantically(['Cooking', 'Food preparation'], ['Culinary'], [], 'Kitchen assistant');
 assertMatching($semanticMatches !== false && $semanticMatches['required_skill_indices'] === [0], 'Expected valid semantic match indexes to be accepted.');
 assertMatching(str_contains($gemini->prompt, 'Food preparation'), 'Expected semantic matching to receive the full youth skills list.');
 
-$gemini->response = '{"required_skill_indices":["0"],"profile_skill_indices":[],"interest_indices":[]}';
+$gemini->response = '{"comparisons":[{"id":"single","required_skill_indices":["0"],"profile_skill_indices":[],"interest_indices":[]}]}';
 assertMatching(
     $gemini->matchProfileItemsSemantically(['Cooking'], ['Culinary'], [], 'Kitchen assistant') === false,
     'Expected malformed semantic indexes to trigger exact-match fallback.'
+);
+
+$gemini->response = '{"comparisons":[{"id":"2:5","required_skill_indices":[0],"profile_skill_indices":[],"interest_indices":[]},{"id":"1:5","required_skill_indices":[],"profile_skill_indices":[1],"interest_indices":[]}]}';
+$bulkMatches = $gemini->matchProfileItemsSemanticallyBulk([
+    ['id' => '1:5', 'profile_skills' => ['Cooking', 'Food preparation'], 'required_skills' => ['Culinary'], 'interests' => [], 'listing_text' => 'Kitchen assistant'],
+    ['id' => '2:5', 'profile_skills' => ['Baking'], 'required_skills' => ['Pastry'], 'interests' => ['Cooking'], 'listing_text' => 'Pastry chef'],
+]);
+assertMatching(
+    $bulkMatches !== false
+        && $bulkMatches['1:5']['profile_skill_indices'] === [1]
+        && $bulkMatches['2:5']['required_skill_indices'] === [0],
+    'Expected grouped semantic results to be validated and associated by comparison ID.'
+);
+$lastBulkPrompt = $gemini->prompts[count($gemini->prompts) - 1];
+assertMatching(
+    strpos($lastBulkPrompt, '"id":"1:5"') !== false
+        && strpos($lastBulkPrompt, '"id":"2:5"') !== false,
+    'Expected one Gemini prompt to include every comparison in the batch.'
+);
+
+$largeComparisonBatch = [];
+foreach (range(0, 10) as $index) {
+    $largeComparisonBatch[] = [
+        'id' => 'batch:' . $index,
+        'profile_skills' => ['Skill'],
+        'required_skills' => ['Requirement'],
+        'interests' => [],
+        'listing_text' => 'Job',
+    ];
+}
+$chunkResponses = [];
+foreach (array_chunk($largeComparisonBatch, 10) as $chunk) {
+    $chunkResults = [];
+    foreach ($chunk as $comparison) {
+        $chunkResults[] = [
+            'id' => $comparison['id'],
+            'required_skill_indices' => [],
+            'profile_skill_indices' => [],
+            'interest_indices' => [],
+        ];
+    }
+    $chunkResponses[] = json_encode(['comparisons' => $chunkResults]);
+}
+$gemini->queuedResponses = $chunkResponses;
+$promptCountBeforeBatch = count($gemini->prompts);
+$largeBatchResults = $gemini->matchProfileItemsSemanticallyBulk($largeComparisonBatch);
+assertMatching(
+    $largeBatchResults !== false
+        && count($largeBatchResults) === 11
+        && count($gemini->prompts) - $promptCountBeforeBatch === 2,
+    'Expected large semantic batches to be split into requests of at most 10 comparisons.'
+);
+
+$keyDatabase = new MatchingScoringTestDatabase([
+    ['setting_key' => 'gemini_api_keys', 'setting_value' => '["first-key","second-key"]'],
+]);
+$keyService = new MatchingScoringTestKeyRotation($keyDatabase);
+$keyService->responses = [
+    ['response' => '{"error":{"message":"quota exceeded"}}', 'http_code' => 429, 'error' => '', 'error_code' => 0],
+    ['response' => '{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}', 'http_code' => 200, 'error' => '', 'error_code' => 0],
+];
+assertMatching($keyService->generateContent('test prompt') === 'ok', 'Expected a quota-limited key to fall back to another Gemini key.');
+assertMatching(
+    $keyService->attemptedKeys === ['first-key', 'second-key'],
+    'Expected quota fallback to try the next saved key without exposing keys in the response.'
+);
+
+$continuedService = new MatchingScoringTestKeyRotation($keyDatabase);
+$continuedService->responses = [
+    ['response' => '{"candidates":[{"content":{"parts":[{"text":"next call"}]}}]}', 'http_code' => 200, 'error' => '', 'error_code' => 0],
+];
+assertMatching($continuedService->generateContent('test prompt') === 'next call', 'Expected later service instances to use the previously selected key.');
+assertMatching(
+    $continuedService->attemptedKeys === ['second-key'],
+    'Expected the active key selection to persist across service instances without repeating a known rate-limited key.'
+);
+
+$legacyDatabase = new MatchingScoringTestDatabase([
+    ['setting_key' => 'gemini_api_key', 'setting_value' => 'legacy-key'],
+]);
+$legacyKeyService = new MatchingScoringTestKeyRotation($legacyDatabase);
+$legacyKeyService->responses = [
+    ['response' => '{"candidates":[{"content":{"parts":[{"text":"legacy"}]}}]}', 'http_code' => 200, 'error' => '', 'error_code' => 0],
+];
+assertMatching(
+    $legacyKeyService->generateContent('test prompt') === 'legacy'
+        && $legacyKeyService->attemptedKeys === ['legacy-key'],
+    'Expected the existing single-key setting to remain usable.'
+);
+
+$nonQuotaDatabase = new MatchingScoringTestDatabase([
+    ['setting_key' => 'gemini_api_keys', 'setting_value' => '["first-key","second-key"]'],
+]);
+$nonQuotaService = new MatchingScoringTestKeyRotation($nonQuotaDatabase);
+$nonQuotaService->responses = [
+    ['response' => '{"error":{"message":"invalid key"}}', 'http_code' => 403, 'error' => '', 'error_code' => 0],
+];
+assertMatching($nonQuotaService->generateContent('test prompt') === false, 'Expected non-quota provider failures to be returned.');
+assertMatching(
+    $nonQuotaService->attemptedKeys === ['first-key'],
+    'Expected non-quota failures not to rotate through additional keys.'
+);
+
+$batchProfileOne = $profile;
+$batchProfileOne['id'] = 1;
+$batchProfileOne['verification_status'] = 'Verified';
+$batchProfileOne['eligibility_status'] = 'Eligible';
+$batchProfileTwo = $batchProfileOne;
+$batchProfileTwo['id'] = 2;
+$batchOpportunityOne = $opportunity;
+$batchOpportunityOne['id'] = 5;
+$batchOpportunityOne['type'] = 'Job Opening';
+$batchOpportunityTwo = $batchOpportunityOne;
+$batchOpportunityTwo['id'] = 6;
+$batchDatabase = new MatchingScoringBatchDatabase(
+    [$batchProfileOne, $batchProfileTwo],
+    [$batchOpportunityOne, $batchOpportunityTwo],
+    [5 => [['skill' => 'Cooking']], 6 => [['skill' => 'Food preparation']]]
+);
+$batchMatcher = new MatchingScoringBatchMatcher($batchDatabase);
+assertMatching($batchMatcher->updateScoresForProfiles([1, 2]), 'Expected grouped profile scoring to complete.');
+assertMatching(
+    $batchMatcher->bulkCallCount === 1
+        && $batchMatcher->profileCount === 2
+        && $batchMatcher->opportunityCount === 2
+        && count($batchDatabase->scoreUpdates) === 4,
+    'Expected one grouped semantic lookup for all queued profiles and opportunities.'
 );
 
 echo "Matching score checks passed.\n";

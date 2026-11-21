@@ -716,7 +716,7 @@ Total Pages Documented: 49 pages in pages/ + 3 root handlers = 52 pages
     * *Security*: Password policies, session timeouts, login attempt limits.
     * *Notifications*: Brevo API keys / SMTP credentials, Semaphore SMS API token, Web Push VAPID keys.
     * *AI Integration*: Google Gemini API key configuration, model selection (`gemini-1.5-flash` / `gemini-pro`), semantic matching toggle, explanation toggle.
-    * *Skills Matching*: Job match scores are calculated and saved when a youth submits an application; profiles and opportunities are not matched in the background.
+    * *Skills Matching Engine*: Automatic background sync toggle (`automatic_matching_sync`), queue status monitor, "Trigger Full Global Recalculation" button.
     * *About & Version*: Build metadata, environment diagnostics, database status.
 - **Technical Processes**:
   - Reads and writes key-value pairs in `system_settings` table.

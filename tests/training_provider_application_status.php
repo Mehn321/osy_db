@@ -95,20 +95,4 @@ assertTrainingStatus(
     'Reapplication should reset the existing application to Pending.'
 );
 
-$database->updates = [];
-$database->match['opportunity_type'] = 'Job Opening';
-$database->match['status'] = 'Cancelled';
-$reappliedJob = $matching->createMatchFromArray([
-    'profile_id' => 17,
-    'opportunity_id' => 30,
-    'status' => 'Pending',
-    'match_score' => 73,
-]);
-assertTrainingStatus($reappliedJob['success'], 'A cancelled job application should be re-applicable.');
-assertTrainingStatus(
-    strpos($database->updates[0][0], 'SET match_score = ?, is_application = 1') !== false
-        && $database->updates[0][1] === [73, 'Pending', 42],
-    'A job application should save its score when submitted.'
-);
-
 echo "Training provider application status checks passed.\n";

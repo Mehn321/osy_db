@@ -152,7 +152,7 @@ Depending on which requirements are present in the opportunity, factor compariso
 
 Only specified/available requirements become factors. The implemented behavior equally weights the applicable factors and rebalances those weights to total 100%. If no specific restrictions are present, the matcher can return a 100% general-eligibility score. Missing profile data can produce an unmet or unspecified factor; it should not be interpreted as proof that the youth does not have the qualification.
 
-The matching interface and related endpoints support retrieving match/profile/opportunity data, generating or recalculating matches/scores, viewing match factors, and updating match/application status. The exact trigger (automatic background job, staff request, or page action) depends on the workflow; do not assume every profile-opportunity pair is continuously recalculated.
+The matching interface and related endpoints support retrieving match/profile/opportunity data, generating or recalculating matches/scores, viewing match factors, and updating match/application status. Automatic matching synchronization is enabled when no setting has been saved and can be turned off in LYDO Settings > Match Youth. When enabled, profile and opportunity changes are collected for up to 30 seconds and processed in grouped work; the worker submits at most 10 profile–opportunity comparisons per Gemini request. Persisted recommendation matches are generated for verified, eligible youth. The youth opportunity list also calculates a local rule-based percentage preview for each open job before application, so a new youth can see an estimate while background synchronization is pending; this page does not make a Gemini request for each job. A manual or scheduled recovery synchronization can also queue all profiles.
 
 ### 4.6 Applications and outcome tracking
 
@@ -166,10 +166,10 @@ The portal records workflow state; it does not independently confirm that a hiri
 
 The project has two distinct uses of Gemini:
 
-1. **Semantic-equivalence assistance for matching.** The service can compare lists of youth skills/interests with opportunity requirements and return indexes for clear semantic equivalents. PHP uses the result as an input to its own calculation. The AI is instructed not to infer qualifications unsupported by the profile. If the service is unavailable, the application can fall back to non-semantic matching.
+1. **Semantic-equivalence assistance for matching.** The service can compare lists of youth skills/interests with opportunity requirements and return indexes for clear semantic equivalents. Background synchronization groups up to 10 profile–opportunity comparisons in one Gemini request. PHP validates the returned indexes and calculates the score itself. The AI is instructed not to infer qualifications unsupported by the profile. If the service is unavailable or its response is invalid, the application can fall back to non-semantic matching.
 2. **Match explanation.** An authorized user can request a short explanation of why a profile and opportunity may align. The generated insight can be stored on the match and returned from cache on a later request.
 
-Gemini does not make the final hiring, scholarship, provider-approval, identity-verification, or training-enrollment decision. Results can be incomplete or wrong and require human review. AI availability depends on a valid configuration/API key, network availability, and provider service.
+Gemini does not make the final hiring, scholarship, provider-approval, identity-verification, or training-enrollment decision. Results can be incomplete or wrong and require human review. LYDO settings can manage multiple Gemini API keys; the service tries another configured key only after a quota/rate-limit response (HTTP 429). AI availability depends on a valid configuration/API key, network availability, and provider service.
 
 AI usage metadata is logged (such as model, token counts, HTTP status, and success). This does not mean the usage log is a transcript of the full prompt or response.
 
@@ -340,7 +340,7 @@ Do not conflate the following:
 | Function | What it does | What it does not do |
 |---|---|---|
 | Rule-based matcher | Compares profile data with configured listing requirements, builds factors, calculates a weighted score, and stores/retrieves match/application data. | It does not guarantee job eligibility or a hiring/training/scholarship outcome. |
-| Gemini semantic matching | May help identify clear meaning-equivalent skills from provided text and return match indexes; the PHP application calculates the score. | It should not create unsupported qualifications or independently decide who is eligible. |
+| Gemini semantic matching | May compare up to 10 profile–opportunity pairs in one request and identify clear meaning-equivalent skills; PHP validates the indexes and calculates the score. | It should not create unsupported qualifications or independently decide who is eligible. |
 | Gemini match explanation | Generates a text explanation of apparent profile/listing alignment and may cache it on a match. | It is not a verified assessment and is not a human decision. |
 | AI usage logging | Tracks request metadata such as model, token counts, HTTP status, and success. | It does not imply a complete transcript or prove AI accuracy. |
 
@@ -412,7 +412,7 @@ Example request the user can give an AI:
 
 ## 13. Compact system summary for AI context
 
-The Panaon Youth Portal is a PHP/MySQL municipal web system for profiling and supporting youth broadly, including OSY and Regular youth. Youth can register, maintain profiles, verify contact channels where prompted, discover job/training/scholarship opportunities, apply, receive notifications, and use communication/account features where enabled. Employers can manage job listings; training providers can manage training and scholarship listings after applicable approval. LYDO administers municipal records, providers, opportunities, matching, reports, communications, settings, and SK accounts. SK Chairmen support barangay-scoped registry and verification work. The portal compares profile information with opportunity requirements through a PHP rule-based matcher; optional Gemini services can help with semantic skill equivalence and explanations, but do not make final decisions. Applications, statuses, communications, dashboards, reports, and exports support follow-up. Integration availability, role permissions, exact deployment behavior, and research outcomes must not be assumed beyond what this guide states.
+The Panaon Youth Portal is a PHP/MySQL municipal web system for profiling and supporting youth broadly, including OSY and Regular youth. Youth can register, maintain profiles, verify contact channels where prompted, discover job/training/scholarship opportunities, see a rule-based job-match percentage preview before applying, apply, receive notifications, and use communication/account features where enabled. Employers can manage job listings; training providers can manage training and scholarship listings after applicable approval. LYDO administers municipal records, providers, opportunities, matching, reports, communications, settings, and SK accounts. SK Chairmen support barangay-scoped registry and verification work. The portal compares profile information with opportunity requirements through a PHP rule-based matcher; optional Gemini services can batch semantic skill comparisons and generate explanations, but do not make final decisions. Applications, statuses, communications, dashboards, reports, and exports support follow-up. Integration availability, role permissions, exact deployment behavior, and research outcomes must not be assumed beyond what this guide states.
 
 ## 14. Maintenance note
 

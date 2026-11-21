@@ -1,7 +1,7 @@
 <?php
 /**
  * API: Settings Data
- * Serves system settings for settings.php (LYDO only).
+ * Serves system settings and sync stats for settings.php (LYDO only).
  */
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/Cache.php';
@@ -16,8 +16,11 @@ if (!$user->isLoggedIn() || ($_SESSION['role'] ?? '') !== 'lydo') {
 $cache = new Cache(30);
 
 try {
+    require_once __DIR__ . '/../Classes/Matching.php';
+    $matching = new Matching($database);
+
     $cacheKey = 'settings_data';
-    $data = $cache->remember($cacheKey, function () use ($database) {
+    $data = $cache->remember($cacheKey, function () use ($database, $matching) {
         // System settings key-value store
         $raw = $database->fetchAll("SELECT * FROM system_settings");
         $settings = [];
@@ -25,7 +28,10 @@ try {
             $settings[$s['setting_key']] = $s['setting_value'];
         }
 
-        return ['system_settings' => $settings];
+        return [
+            'system_settings' => $settings,
+            'sync_stats'      => $matching->getGlobalSyncStats(),
+        ];
     }, 30);
 
     echo json_encode(['success' => true, 'data' => $data]);

@@ -152,29 +152,41 @@ try {
                     "SELECT m.opportunity_id, m.status, m.match_score, m.is_application, o.type AS opportunity_type
                      FROM osy_matches m
                      JOIN opportunities o ON o.id = m.opportunity_id
-                     WHERE m.osy_id = ? AND m.is_application = 1",
+                     WHERE m.osy_id = ?",
                     [$profile['id']],
                     'i'
                 );
                 foreach ($matches as $m) {
-                    if ($m['opportunity_type'] !== 'Job Opening') {
+                    if (!empty($m['is_application']) && $m['opportunity_type'] !== 'Job Opening') {
                         if ($m['status'] === 'In Progress') {
                             $m['status'] = 'Pending';
                         } elseif ($m['status'] === 'Completed') {
                             $m['status'] = 'Training Completed';
                         }
                     }
+                    $m['application_status'] = !empty($m['is_application']) ? $m['status'] : null;
                     $youthMatches[(int)$m['opportunity_id']] = $m;
                 }
                 
-                // Show saved application scores only; do not score jobs while browsing.
+                require_once __DIR__ . '/../Classes/Matching.php';
+                $matching = new Matching($database);
+
+                // Process Match Scores & Application Statuses
                 foreach ($opportunities as &$opp) {
                     $oppId = (int)$opp['id'];
-                    if (isset($youthMatches[$oppId])) {
-                        $opp['application_status'] = $youthMatches[$oppId]['status'];
-                        $opp['match_score'] = $youthMatches[$oppId]['match_score'];
+                    $isJob = ($opp['type'] === 'Job Opening');
+                    $opp['application_status'] = $youthMatches[$oppId]['application_status'] ?? null;
+                    if ($isJob) {
+                        $breakdown = $matching->calculateProfileBreakdown(
+                            $profile,
+                            $opp,
+                            $opp['required_skills'] ?? [],
+                            false
+                        );
+                        $opp['match_score'] = $breakdown['score'];
+                        $opp['match_factors'] = $breakdown['factors'];
+                        $opp['semantic_matching'] = 'preview';
                     } else {
-                        $opp['application_status'] = null;
                         $opp['match_score'] = null;
                     }
                 }
@@ -192,6 +204,16 @@ try {
                         }
                     }
                     return true;
+                });
+                
+                // Sort by match score (highest first)
+                usort($opportunities, function($a, $b) {
+                    $scoreA = isset($a['match_score']) ? $a['match_score'] : -1;
+                    $scoreB = isset($b['match_score']) ? $b['match_score'] : -1;
+                    if ($scoreA !== $scoreB) {
+                        return $scoreB <=> $scoreA;
+                    }
+                    return $b['id'] <=> $a['id'];
                 });
                 
                 return array_values($opportunities);

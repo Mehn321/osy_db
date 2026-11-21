@@ -25,6 +25,21 @@ $raw_settings = $database->fetchAll("SELECT * FROM system_settings");
 foreach ($raw_settings as $s) {
     $sys_settings[$s['setting_key']] = $s['setting_value'];
 }
+$managedGeminiKeys = [];
+$savedGeminiKeys = json_decode((string) ($sys_settings['gemini_api_keys'] ?? '[]'), true);
+if (is_array($savedGeminiKeys)) {
+    $managedGeminiKeys = $savedGeminiKeys;
+} elseif (!empty($sys_settings['gemini_api_keys'])) {
+    error_log('Gemini API key settings contain invalid JSON.');
+}
+if (!empty($sys_settings['gemini_api_key'])) {
+    array_unshift($managedGeminiKeys, $sys_settings['gemini_api_key']);
+}
+$managedGeminiKeys = array_values(array_unique(array_filter(
+    array_map(static fn($key): string => is_string($key) ? trim($key) : '', $managedGeminiKeys),
+    static fn(string $key): bool => $key !== ''
+)));
+$automaticMatchingSyncEnabled = ($sys_settings['automatic_matching_sync'] ?? '1') === '1';
 $brevoEnvironmentApiKey = trim((string) (getenv('BREVO_API_KEY') ?: ($_ENV['BREVO_API_KEY'] ?? $_SERVER['BREVO_API_KEY'] ?? '')));
 $brevoEnvironmentSenderEmail = trim((string) (getenv('BREVO_SENDER_EMAIL') ?: ($_ENV['BREVO_SENDER_EMAIL'] ?? $_SERVER['BREVO_SENDER_EMAIL'] ?? '')));
 $brevoConfigured = (!empty($sys_settings['brevo_api_key']) || $brevoEnvironmentApiKey !== '')
@@ -156,34 +171,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $messageType = $testResult['success'] ? 'success' : 'error';
             $activeTab = 'notifications';
         } elseif (isset($_POST['update_ai_settings'])) {
-            $fields = ['gemini_api_key', 'ai_enabled'];
-
-            // Handle AI enabled toggle
-            $aiEnabled = isset($_POST['ai_enabled']) ? '1' : '0';
-            $database->execute(
-                "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
-                ['ai_enabled', $aiEnabled],
-                "ss"
-            );
-
-            // Handle API key (only update if not empty)
-            if (!empty($_POST['gemini_api_key'])) {
-                $database->execute(
-                    "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
-                    ['gemini_api_key', $_POST['gemini_api_key']],
-                    "ss"
+            $newGeminiApiKeyInput = $_POST['new_gemini_api_key'] ?? '';
+            $removeKeyFingerprints = $_POST['remove_gemini_api_keys'] ?? [];
+            if (!is_string($newGeminiApiKeyInput)) {
+                $message = 'Invalid Gemini API key value.';
+                $messageType = 'error';
+            } elseif (!is_array($removeKeyFingerprints)) {
+                $message = 'Invalid Gemini key selection.';
+                $messageType = 'error';
+            } elseif (strlen($newGeminiApiKeyInput) > 512) {
+                $message = 'Gemini API keys must be 512 characters or fewer.';
+                $messageType = 'error';
+            } else {
+                $newGeminiApiKey = trim($newGeminiApiKeyInput);
+                $removeKeyFingerprints = array_filter(
+                    $removeKeyFingerprints,
+                    static fn($fingerprint): bool =>
+                        is_string($fingerprint) && preg_match('/^[a-f0-9]{64}$/', $fingerprint) === 1
                 );
-            }
+                $managedGeminiKeys = array_values(array_filter(
+                    $managedGeminiKeys,
+                    static fn(string $key): bool => !in_array(hash('sha256', $key), $removeKeyFingerprints, true)
+                ));
+                if ($newGeminiApiKey !== '' && !in_array($newGeminiApiKey, $managedGeminiKeys, true)) {
+                    $managedGeminiKeys[] = $newGeminiApiKey;
+                }
 
-            $message = "AI settings updated successfully.";
-            $messageType = "success";
+                $encodedGeminiKeys = json_encode($managedGeminiKeys, JSON_UNESCAPED_SLASHES);
+                if ($encodedGeminiKeys === false) {
+                    $message = 'Gemini API keys could not be saved. Check the key value and try again.';
+                    $messageType = 'error';
+                } else {
+                    $aiEnabled = isset($_POST['ai_enabled']) ? '1' : '0';
+                    $database->execute(
+                        "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
+                        ['ai_enabled', $aiEnabled],
+                        'ss'
+                    );
+                    $database->execute(
+                        "INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
+                        ['gemini_api_keys', $encodedGeminiKeys],
+                        'ss'
+                    );
+                    $database->execute(
+                        "DELETE FROM system_settings WHERE setting_key = ?",
+                        ['gemini_api_key'],
+                        's'
+                    );
+
+                    $sys_settings['ai_enabled'] = $aiEnabled;
+                    $sys_settings['gemini_api_keys'] = $encodedGeminiKeys;
+                    unset($sys_settings['gemini_api_key']);
+                    $message = 'AI settings updated successfully.';
+                    $messageType = 'success';
+                }
+            }
             $activeTab = 'ai';
-
-            // Refresh sys_settings array
-            $sys_settings['ai_enabled'] = $aiEnabled;
-            if (!empty($_POST['gemini_api_key'])) {
-                $sys_settings['gemini_api_key'] = $_POST['gemini_api_key'];
-            }
         }
     }
 }
@@ -192,6 +235,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require_once __DIR__ . '/../Classes/GeminiService.php';
 $gemini = new GeminiService($database);
 $aiStats = $gemini->getUsageStats();
+
+// Load matching sync stats
+require_once __DIR__ . '/../Classes/Matching.php';
+$matching = new Matching($database);
+$syncStats = $matching->getGlobalSyncStats();
+
+$scoringPct = $syncStats['total_possible'] > 0
+    ? round(($syncStats['existing_matches'] / $syncStats['total_possible']) * 100, 1)
+    : 0;
 
 ?>
 
@@ -636,6 +688,38 @@ $aiStats = $gemini->getUsageStats();
                     </div>
                 </div>
 
+                <!-- Scoring Coverage -->
+                <div class="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-6 border border-slate-200 dark:border-slate-700 mb-8" id="scoringCoverageContainer">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-indigo-600">verified</span>
+                            <h4 class="font-bold text-slate-900 dark:text-white text-sm">AI Scoring Coverage</h4>
+                        </div>
+                        <div class="skeleton-pulse w-16 h-8 rounded"></div>
+                    </div>
+                    <div class="w-full h-3 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden mb-3">
+                        <div class="skeleton-pulse h-full rounded-full w-full"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                        <div class="skeleton-pulse w-48 h-3 rounded"></div>
+                        <div class="skeleton-pulse w-24 h-3 rounded"></div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-200 dark:border-slate-600">
+                        <div class="text-center flex flex-col items-center">
+                            <div class="skeleton-pulse w-12 h-6 rounded mb-1"></div>
+                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Youth Profiles</p>
+                        </div>
+                        <div class="text-center flex flex-col items-center">
+                            <div class="skeleton-pulse w-12 h-6 rounded mb-1"></div>
+                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Open Jobs</p>
+                        </div>
+                        <div class="text-center flex flex-col items-center">
+                            <div class="skeleton-pulse w-12 h-6 rounded mb-1"></div>
+                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">AI Scores Generated</p>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Last Call & Connection Info -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-5 border border-slate-200 dark:border-slate-700">
@@ -713,25 +797,43 @@ $aiStats = $gemini->getUsageStats();
                             </div>
                         </div>
 
-                        <!-- API Key Field -->
-                        <div>
-                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Google Gemini API Key</label>
-                            <div class="relative">
-                                <input
-                                    type="password"
-                                    name="gemini_api_key"
-                                    placeholder="Leave blank to keep current key"
-                                    value="<?php echo !empty($sys_settings['gemini_api_key']) ? str_repeat('*', strlen($sys_settings['gemini_api_key']) - 4) . substr($sys_settings['gemini_api_key'], -4) : ''; ?>"
-                                    class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
-                                <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
-                            </div>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-                                Get your API key from <a href="https://ai.google.dev/tutorials/python_quickstart" target="_blank" class="text-blue-600 hover:underline">Google AI Studio</a>.
-                                <?php if (!empty($sys_settings['gemini_api_key'])): ?>
-                                    <span class="text-emerald-600 ml-2">✓ API key is configured</span>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Configured Google Gemini API Keys</label>
+                                <?php if ($managedGeminiKeys): ?>
+                                    <div class="space-y-2">
+                                        <?php foreach ($managedGeminiKeys as $key): ?>
+                                            <?php $keyHint = strlen($key) > 4 ? substr($key, -4) : substr(hash('sha256', $key), 0, 4); ?>
+                                            <label class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-600 px-4 py-3">
+                                                <span class="text-sm text-slate-700 dark:text-slate-300">Key fingerprint ending in <?php echo htmlspecialchars($keyHint); ?></span>
+                                                <span class="flex items-center gap-2 text-xs text-red-600">
+                                                    <input type="checkbox" name="remove_gemini_api_keys[]" value="<?php echo htmlspecialchars(hash('sha256', $key)); ?>" class="rounded" />
+                                                    Remove
+                                                </span>
+                                            </label>
+                                        <?php endforeach; ?>
+                                    </div>
                                 <?php else: ?>
-                                    <span class="text-amber-600 ml-2">⚠ No API key configured. AI features will not work.</span>
+                                    <p class="text-sm text-amber-700 dark:text-amber-300">No Gemini key is saved in system settings.</p>
                                 <?php endif; ?>
+                            </div>
+                            <div>
+                                <label for="new-gemini-api-key" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Add another Google Gemini API Key</label>
+                                <input
+                                    id="new-gemini-api-key"
+                                    type="password"
+                                    name="new_gemini_api_key"
+                                    autocomplete="new-password"
+                                    maxlength="512"
+                                    placeholder="Enter a new Gemini API key"
+                                    class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+                                    Keys are never displayed after saving. When Gemini reports quota exhaustion (HTTP 429), the service tries the next configured key. Other errors do not trigger key rotation.
+                                    <a href="https://ai.google.dev/tutorials/python_quickstart" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">Get a key from Google AI Studio</a>.
+                                </p>
+                            </div>
+                            <p class="text-xs <?php echo $gemini->getConfiguredApiKeyCount() > 0 ? 'text-emerald-600' : 'text-amber-600'; ?>">
+                                <?php echo $gemini->getConfiguredApiKeyCount(); ?> Gemini key(s) available, including any environment-configured key.
                             </p>
                         </div>
 
@@ -747,15 +849,21 @@ $aiStats = $gemini->getUsageStats();
         <div id="section-match-youth" class="<?php echo $activeTab !== 'match-youth' ? 'hidden' : ''; ?>">
             <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-8">
                 <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Match Youth</h3>
-                <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">Job match scores are calculated when a youth submits an application. Employers review submitted applications here.</p>
+                <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">Create and synchronize youth-to-opportunity matches. Employers review and decide on candidates.</p>
                 <div class="p-5 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-200 dark:border-amber-800">
-                    <div class="flex items-center gap-4">
+                    <div class="flex flex-col md:flex-row md:items-center gap-4">
                         <span class="material-symbols-outlined text-amber-600 text-3xl">sync</span>
                         <div class="flex-1">
-                            <h4 class="font-bold text-slate-900 dark:text-white">Application-based matching</h4>
-                            <p class="text-sm text-amber-800 dark:text-amber-300">Profiles and job postings are not matched in the background. Scores are saved with job applications.</p>
+                            <h4 class="font-bold text-slate-900 dark:text-white">Match score synchronization</h4>
+                            <p class="text-sm text-amber-800 dark:text-amber-300"><strong><?php echo (int)$syncStats['missing_matches']; ?></strong> potential matches need scores.</p>
                         </div>
+                        <label class="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-300">
+                            <input id="autoSyncToggle" type="checkbox" class="rounded" <?php echo $automaticMatchingSyncEnabled ? 'checked' : ''; ?> /> Automatic
+                        </label>
+                        <button type="button" id="syncNowButton" class="px-4 py-2.5 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700">Sync now</button>
                     </div>
+                    <p class="mt-3 text-xs text-slate-600 dark:text-slate-400">Automatic synchronization is enabled by default unless turned off. Profile and opportunity changes are collected for up to 30 seconds, then synchronized in batches. Each Gemini request compares up to 10 profile–job pairs; PHP still calculates the score and falls back to text matching if AI is unavailable. A full recovery synchronization runs at most once every 10 minutes.</p>
+                    <p id="syncStatus" class="hidden mt-3 text-sm text-blue-800 dark:text-blue-300"></p>
                 </div>
             </div>
         </div>
@@ -829,6 +937,150 @@ $aiStats = $gemini->getUsageStats();
         tabBtn.classList.add('bg-blue-50', 'dark:bg-blue-900/20', 'text-blue-900', 'dark:text-blue-400');
     }
 
+    async function triggerGlobalSync(confirmBeforeStart = true) {
+        const startSync = async () => {
+            const status = document.getElementById('syncStatus');
+            const button = document.getElementById('syncNowButton');
+            if (button) button.disabled = true;
+            if (status) {
+                status.textContent = 'Starting synchronization. The server will report completion in its logs.';
+                status.classList.remove('hidden');
+            }
+            try {
+                const response = await fetch('../api/trigger_global_sync.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const result = await response.json();
+                if (!result.success && status) status.textContent = result.message || 'Synchronization could not be started.';
+            } catch (error) {
+                if (status) status.textContent = 'Synchronization could not be started.';
+            } finally {
+                if (button) button.disabled = false;
+            }
+        };
+
+        if (confirmBeforeStart) {
+            customConfirm('Start synchronization for all youth matches? This may take several minutes.', (confirmed) => {
+                if (confirmed) startSync();
+            });
+        } else {
+            startSync();
+        }
+    }
+
+    async function configureAutoSync(enabled) {
+        const toggle = document.getElementById('autoSyncToggle');
+        const status = document.getElementById('syncStatus');
+        if (toggle) toggle.disabled = true;
+        try {
+            const response = await fetch('../api/update_matching_sync_setting.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled })
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Unable to save automatic synchronization.');
+            }
+            if (status) {
+                status.textContent = enabled
+                    ? (result.message || 'Automatic synchronization is enabled. Changes are collected for up to 30 seconds before grouped processing; recovery synchronization runs every 10 minutes.')
+                    : 'Automatic synchronization is disabled.';
+                status.classList.remove('hidden');
+            }
+        } catch (error) {
+            if (toggle) toggle.checked = !enabled;
+            if (status) {
+                status.textContent = error.message || 'Unable to save automatic synchronization.';
+                status.classList.remove('hidden');
+            }
+        } finally {
+            if (toggle) toggle.disabled = false;
+        }
+    }
+
+    document.getElementById('syncNowButton')?.addEventListener('click', () => triggerGlobalSync());
+    document.getElementById('autoSyncToggle')?.addEventListener('change', function() {
+        configureAutoSync(this.checked);
+    });
 </script>
+
+
+<script>
+    (function() {
+        function loadSettingsData() {
+            fetch(`../api/get_settings_data.php`)
+                .then(r => r.json())
+                .then(res => {
+                    if (res.success && res.data.sync_stats) {
+                        const stats = res.data.sync_stats;
+                        const pct = stats.total_possible > 0 ? Math.round((stats.existing_matches / stats.total_possible) * 100 * 10) / 10 : 0;
+
+                        const pctColorClass = pct >= 100 ? 'text-emerald-600' : (pct >= 50 ? 'text-amber-600' : 'text-red-600');
+
+                        document.getElementById('scoringCoverageContainer').innerHTML = `
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-indigo-600">verified</span>
+                            <h4 class="font-bold text-slate-900 dark:text-white text-sm">AI Scoring Coverage</h4>
+                        </div>
+                        <span class="text-2xl font-black ${pctColorClass}">
+                            ${pct}%
+                        </span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden mb-3">
+                        <div class="h-full bg-indigo-500 rounded-full transition-all duration-700" style="width: ${Math.min(100, pct)}%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                        <span><strong>${stats.existing_matches.toLocaleString()}</strong> scored out of <strong>${stats.total_possible.toLocaleString()}</strong> possible matches</span>
+                        <span>${stats.missing_matches.toLocaleString()} remaining</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-200 dark:border-slate-600">
+                        <div class="text-center">
+                            <p class="text-lg font-black text-slate-900 dark:text-white">${stats.profiles_count.toLocaleString()}</p>
+                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Youth Profiles</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-lg font-black text-slate-900 dark:text-white">${stats.opportunities_count.toLocaleString()}</p>
+                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Open Jobs</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-lg font-black text-slate-900 dark:text-white">${stats.existing_matches.toLocaleString()}</p>
+                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">AI Scores Generated</p>
+                        </div>
+                    </div>`;
+                    }
+                });
+        }
+
+        loadSettingsData();
+    })();
+</script>
+<style>
+    .skeleton-pulse {
+        background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+        background-size: 200% 100%;
+        animation: skeleton-shimmer 1.4s ease-in-out infinite;
+        display: block;
+    }
+
+    .dark .skeleton-pulse {
+        background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+        background-size: 200% 100%;
+    }
+
+    @keyframes skeleton-shimmer {
+        0% {
+            background-position: 200% 0
+        }
+
+        100% {
+            background-position: -200% 0
+        }
+    }
+</style>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

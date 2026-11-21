@@ -301,6 +301,9 @@ class OSYProfile
                 (new Cache())->forgetProfileImageData($createdBy);
             }
 
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestProfileSync((int) $id);
+
             return [
                 'success' => true,
                 'message' => 'Youth profile registered successfully',
@@ -629,6 +632,9 @@ class OSYProfile
                 (new Cache())->forgetProfileImageData($linkedUserId > 0 ? $linkedUserId : null);
             }
 
+            $syncQueue = new MatchingSyncQueue($this->db);
+            $syncQueue->requestProfileSync($id);
+
             return [
                 'success' => true,
                 'message' => 'Profile updated successfully',
@@ -684,6 +690,11 @@ class OSYProfile
 
             $query = "UPDATE {$this->table} SET " . implode(', ', $updates) . " WHERE id = ?";
             $this->db->execute($query, $params, $types);
+
+            if ($status === 'Verified') {
+                $syncQueue = new MatchingSyncQueue($this->db);
+                $syncQueue->requestProfileSync($profile_id);
+            }
 
             return [
                 'success' => true,

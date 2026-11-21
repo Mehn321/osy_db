@@ -40,6 +40,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = $matching->updateMatchStatus(intval($_POST['match_id']), 'Rejected');
             $message = $result['message'];
             $messageType = $result['success'] ? 'success' : 'error';
+        } elseif (isset($_POST['generate_matches'])) {
+            $targetOpportunity = $opportunityObj->getById(intval($_POST['opportunity_id']));
+            $result = canManageMatchingOpportunity($targetOpportunity)
+                ? $matching->generateMatches(intval($_POST['opportunity_id']))
+                : ['success' => false, 'message' => 'You can only generate matches for your own opportunities.'];
+            $message = $result['message'];
+            $messageType = $result['success'] ? 'success' : 'error';
         } elseif (isset($_POST['create_broadcast_template'])) {
             $role = $_SESSION['role'] ?? '';
             $templateName = trim((string) ($_POST['template_name'] ?? ''));
@@ -192,6 +199,21 @@ $minScore = $filters['min_score'];
 <div>
     <div class="flex items-center justify-between gap-4">
         <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Skills Alignment Analysis</h1>
+
+        <?php
+        $syncStats = $matching->getGlobalSyncStats();
+        if (($_SESSION['role'] ?? '') === 'lydo' && $syncStats['missing_matches'] > 0):
+        ?>
+            <div id="syncAlert"
+                class="flex items-center gap-3 px-4 py-2 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm">
+                <span class="material-symbols-outlined text-amber-600">warning</span>
+                <span><strong>Data Gap:</strong> <?php echo $syncStats['missing_matches']; ?> potential matches are missing
+                    AI scores.</span>
+                <button onclick="triggerGlobalSync()"
+                    class="ml-2 px-3 py-1 bg-amber-600 text-white rounded font-bold hover:bg-amber-700 transition-colors">Sync
+                    All Now</button>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -1019,7 +1041,7 @@ $minScore = $filters['min_score'];
                         </div>
                     </div>
                     <div class="text-right">
-                        <div class="text-sm font-black ${scoreClass} tracking-tighter">${Math.round(Number(match.match_score) || 0)}% match</div>
+                        <div class="text-sm font-black ${scoreClass} tracking-tighter">${window.renderMatchFactorTooltip(match.match_score, match.match_factors, match.semantic_matching)}</div>
                     </div>
                 </div>
                 ${actionHtml}
@@ -1180,6 +1202,30 @@ $minScore = $filters['min_score'];
         }
 
         window.analyzeMatchAI = analyzeMatchAI;
+
+        async function triggerGlobalSync() {
+            customConfirm(
+                "This will start a background process to calculate AI scores for all profiles against all jobs. This may take several minutes. Proceed?",
+                async (confirmed) => {
+                    if (!confirmed) return;
+
+                    const alertBox = document.getElementById('syncAlert');
+                    try {
+                        const res = await fetch('../api/trigger_global_sync.php');
+                        const data = await res.json();
+                        if (data.success) {
+                            alertBox.innerHTML =
+                                `<span class="material-symbols-outlined text-blue-600 animate-spin">sync</span><span class="text-blue-800">Background sync started. Scores will populate automatically over the next few minutes.</span>`;
+                            alertBox.className =
+                                "flex items-center gap-3 px-4 py-2 bg-blue-50 border border-blue-200 rounded-lg text-sm";
+                        } else {
+                            customAlert(data.message, "Error", "error");
+                        }
+                    } catch (e) {
+                        customAlert("Failed to trigger sync.", "Error", "error");
+                    }
+                });
+        }
 
         if (window.currentOpportunityId) {
             window.loadMatchesAJAX(window.currentOpportunityId);

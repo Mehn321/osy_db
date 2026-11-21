@@ -468,11 +468,11 @@ $filters = [
             const skills = (opp.required_skills || []).map(skill =>
                 `<li class="flex items-start gap-2"><span class="material-symbols-outlined text-sm text-blue-600 mt-0.5">check_circle</span><span>${opportunityValue(skill.skill)} <span class="text-xs text-slate-500">(${opportunityValue(skill.importance_level)})</span></span></li>`
             ).join('');
-            const matchSummary = isJob && opp.application_status && opp.match_score !== null && opp.match_score !== undefined
+            const matchSummary = isJob && opp.match_score !== null && opp.match_score !== undefined
                 ? `<div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-800">
-                    <p class="text-xs font-semibold text-blue-700 dark:text-blue-300 uppercase mb-1">Application match score</p>
+                    <p class="text-xs font-semibold text-blue-700 dark:text-blue-300 uppercase mb-1">Estimated profile match</p>
                     <p class="text-2xl font-extrabold text-blue-900 dark:text-blue-100">${escapeHtml(opp.match_score)}%</p>
-                    <p class="text-sm text-blue-800 dark:text-blue-200 mt-1">Calculated when you applied.</p>
+                    <p class="text-sm text-blue-800 dark:text-blue-200 mt-1">This estimate uses your current profile and job requirements. Review the details before applying; it does not guarantee selection.</p>
                 </div>`
                 : '';
             let html = `
@@ -692,8 +692,9 @@ $filters = [
 
     function renderOppCard(opp) {
         let scoreBadge = '';
-        if (sessionRole === 'youth' && opp.application_status && opp.match_score !== null && opp.type === 'Job Opening') {
-            scoreBadge = `<div class="mb-3 text-sm font-semibold text-blue-800 dark:text-blue-300">Application match score: ${escapeHtml(opp.match_score)}%</div>`;
+        if (sessionRole === 'youth' && opp.match_score !== null && opp.type === 'Job Opening') {
+            const score = parseInt(opp.match_score);
+            scoreBadge = `<div class="mb-3">${window.renderMatchFactorTooltip(score, opp.match_factors, opp.semantic_matching)}</div>`;
         }
 
         const typeDisplay = opp.type === 'Vocational Training' ? 'Training Opportunity' : opp.type;

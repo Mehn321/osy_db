@@ -121,6 +121,13 @@
             }).join('')
             : '<li class="match-factor-empty">No profile comparison details are available.</li>';
         const semanticUsed = rows.some((factor) => factor.semantic_used);
+        const methodNote = semanticUsed
+            ? 'AI identified semantic equivalents; the final score is rule-based.'
+            : (semanticAvailable === 'preview'
+                ? 'This live estimate uses text and rule-based comparisons; background matching may include semantic AI assistance. The final score remains rule-based.'
+                : (semanticAvailable
+                    ? 'AI found no additional semantic equivalents; exact matches determined the item comparisons.'
+                    : 'Semantic matching was unavailable; exact text matching determined the item comparisons.'));
 
         return `<span class="match-factor-wrap">
             <span class="match-factor-trigger ${scoreValue >= 70 ? 'score-high' : (scoreValue >= 40 ? 'score-medium' : 'score-low')}" tabindex="0" aria-describedby="${currentId}" aria-label="${scoreValue}% match. Hover or focus to see profile comparisons.">
@@ -130,7 +137,7 @@
                 <strong class="match-factor-heading">Profile compared with listing</strong>
                 <span class="match-factor-score">Overall match score: ${scoreValue}%</span>
                 <ul>${factorMarkup}</ul>
-                <span class="match-factor-note">The score is the equal-weight average of all profile factors above. A factor with no provider requirement is considered matched at 100%. ${semanticUsed ? 'AI identified semantic equivalents; the final score is rule-based.' : (semanticAvailable ? 'AI found no additional semantic equivalents; exact matches determined the item comparisons.' : 'Semantic matching was unavailable; exact text matching determined the item comparisons.')} Review the listing and full profile before making a decision.</span>
+                <span class="match-factor-note">The score is the equal-weight average of all profile factors above. A factor with no provider requirement is considered matched at 100%. ${methodNote} Review the listing and full profile before making a decision.</span>
             </span>
         </span>`;
     };
