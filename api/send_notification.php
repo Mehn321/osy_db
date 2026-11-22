@@ -166,28 +166,24 @@ $fetchSelectedProfiles = static function (array $profileIds) use ($database): ar
   $emailExpr = in_array('email', $profileCols, true) ? 'p.email' : 'NULL';
   $phoneExpr = in_array('phone', $profileCols, true) ? 'p.phone' : 'NULL';
   $profiles = $database->fetchAll(
-    "SELECT p.id AS profile_id, p.created_by, p.first_name, p.last_name,
+    "SELECT p.id AS profile_id, u.id AS linked_user_id, p.first_name, p.last_name,
             CONCAT_WS(' ', p.first_name, p.middle_name, p.last_name) AS fullname,
             {$emailExpr} AS profile_email, {$phoneExpr} AS profile_phone,
             p.barangay, p.profile_type,
-            u.email AS user_email, u.phone AS user_phone, u.status AS account_status, u.is_active
+            u.email AS user_email, u.phone AS user_phone
      FROM osy_profiles p
      LEFT JOIN users u ON u.id = p.created_by
+       AND u.role = 'youth'
+       AND u.status = 'Active'
+       AND COALESCE(u.is_active, 1) = 1
      WHERE p.id IN ({$placeholders})
-       AND COALESCE(p.status, 'Active') NOT IN ('Deactivated','Inactive')
-       AND NOT (
-         p.created_by IS NOT NULL
-         AND (
-           COALESCE(u.status,'Deactivated') IN ('Deactivated','Inactive')
-           OR COALESCE(u.is_active,1)=0
-         )
-       )",
+       AND COALESCE(p.status, 'Active') NOT IN ('Deactivated','Inactive')",
     $profileIds,
     str_repeat('i', count($profileIds))
   ) ?: [];
   return array_map(static fn(array $p): array => [
-    'id' => (int) ($p['created_by'] ?: 0),
-    'created_by' => (int) ($p['created_by'] ?: 0),
+    'id' => (int) ($p['linked_user_id'] ?: 0),
+    'created_by' => (int) ($p['linked_user_id'] ?: 0),
     'profile_id' => (int) $p['profile_id'],
     'first_name' => $p['first_name'] ?? '',
     'last_name' => $p['last_name'] ?? '',
@@ -270,7 +266,7 @@ switch ($target_group) {
       static fn(array $profile): int => (int) ($profile['created_by'] ?? 0),
       $profiles
     ), static fn(int $id): bool => $id > 0)));
-    $recipients = $profileUserIds ? $fetchActiveUsers($profileUserIds) : [];
+    $recipients = $profileUserIds ? $fetchActiveUsers($profileUserIds, ['youth']) : [];
     $recipient_type_db = 'OSY';
     break;
 }
@@ -283,6 +279,19 @@ if (!empty($target_barangay)) {
 if (!$recipients) {
   echo json_encode(['success' => false, 'message' => 'No active recipients were found for the selected target.']);
   exit;
+}
+
+if ($target_group === 'Specific' && $inAppEnabled && ($smsEnabled || $emailEnabled)) {
+  $hasLinkedActiveYouthAccount = false;
+  foreach ($recipients as $recipient) {
+    if ((int) ($recipient['created_by'] ?? 0) > 0) {
+      $hasLinkedActiveYouthAccount = true;
+      break;
+    }
+  }
+  if (!$hasLinkedActiveYouthAccount) {
+    $inAppEnabled = false;
+  }
 }
 
 require_once __DIR__ . '/../Classes/AttachmentService.php';
@@ -430,7 +439,13 @@ if ($smsEnabled || $emailEnabled) {
       if ($sourceAttachments) {
         $recipientId = (int) ($rec['created_by'] ?? $rec['id'] ?? 0);
         $recipientCopies = $recipientId > 0
-          ? $attachmentService->copyForEntity($sourceAttachments, 'notification', $recipientId, (int) $_SESSION['user_id'])
+          ? $attachmentService->copyForEntity(
+            $sourceAttachments,
+            'notification',
+            $recipientId,
+            (int) $_SESSION['user_id'],
+            $recipientId
+          )
           : [];
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
         $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -593,19 +608,19 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
     $in_app_failed = $failed;
     $result['id'] = $created > 0 ? 1 : null;
     if ($created === 0) {
-      if ($profileOnlySelected > 0 && !$inAppEnabled) {
+      if ($profileOnlySelected > 0 && (!$inAppEnabled || $smsEnabled || $emailEnabled)) {
         $result['success'] = true;
       } elseif ($profileOnlySelected > 0) {
         $result['success'] = false;
-        $result['message'] = "No selected youth profile has a linked active account for in-system delivery.";
+        $result['message'] = "No selected youth profile has a linked active account for in-app delivery.";
       } else {
         $result['success'] = false;
-        $result['message'] = "In-system notification delivery failed for {$failed} recipient(s).";
+        $result['message'] = "In-app notification delivery failed for {$failed} recipient(s).";
       }
     } else {
       $result['message'] = $failed > 0
-        ? "In-system notification created for {$created} recipient(s); {$failed} failed."
-        : "In-system notification created for {$created} recipient(s).";
+        ? "In-app notification created for {$created} recipient(s); {$failed} failed."
+        : "In-app notification created for {$created} recipient(s).";
     }
   }
 }
@@ -618,7 +633,7 @@ if ($smsEnabled || $emailEnabled) {
   $summary .= ' | ' . implode(' | ', $parts);
 }
 if ($inAppEnabled) {
-  $summary .= " | In-system: {$in_app_sent} created, {$in_app_failed} failed";
+  $summary .= " | In-app: {$in_app_sent} created, {$in_app_failed} failed";
   $summary .= " | Browser/device push: {$push_sent} delivered";
 }
 
@@ -636,7 +651,7 @@ echo json_encode([
   'email_failed' => $email_failed,
   'push_sent'    => $push_sent,
   'errors'       => array_slice($errors, 0, 5),
-  'notification' => $result['success'] ? [
+  'notification' => $result['success'] && $result['id'] !== null ? [
     'id'             => $result['id'],
     'title'          => htmlspecialchars($title),
     'message'        => htmlspecialchars($message_text),

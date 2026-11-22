@@ -117,14 +117,14 @@ $filters = [
         </nav>
         <?php if ($isProvider): ?>
             <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">My Opportunities</h1>
-            <p class="text-slate-600 max-w-2xl">Manage your posted job openings, training programs, and scholarships.</p>
+            <p class="text-slate-600 max-w-2xl">Manage your posted job openings and training programs.</p>
         <?php elseif ($_SESSION['role'] === 'youth'): ?>
             <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Available Opportunities</h1>
-            <p class="text-slate-600 max-w-2xl">Browse and apply to job openings, training programs, and scholarships
+            <p class="text-slate-600 max-w-2xl">Browse and apply to job openings and training programs
                 matching your profile.</p>
         <?php else: ?>
             <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Opportunity Management</h1>
-            <p class="text-slate-600 max-w-2xl">Curate and manage vocational training, employment roles, and scholarships.
+            <p class="text-slate-600 max-w-2xl">Curate and manage vocational training and employment roles.
             </p>
         <?php endif; ?>
     </div>
@@ -247,7 +247,6 @@ $filters = [
                         <option value="">Select Type</option>
                         <option value="Job Opening">Job Opening</option>
                         <option value="Vocational Training">Training Opportunity</option>
-                        <option value="Scholarship">Scholarship</option>
                     </select>
                 </div>
 
@@ -387,8 +386,7 @@ $filters = [
     var opportunitiesData = {};
 
     function openCreateModal(type) {
-        document.getElementById('modalTitle').textContent = 'Create New ' + (type === 'Job Opening' ? 'Job' : (type ===
-            'Scholarship' ? 'Scholarship' : 'Training'));
+        document.getElementById('modalTitle').textContent = 'Create New ' + (type === 'Job Opening' ? 'Job' : 'Training');
         document.getElementById('opp_type').value = type;
         document.getElementById('isUpdate').value = '0';
         document.getElementById('isUpdate').name = 'create_opportunity';
@@ -863,11 +861,6 @@ $filters = [
                     } else {
                         html +=
                             `<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-xl border border-slate-200"><span class="material-symbols-outlined text-4xl text-slate-300">school</span><p class="text-slate-400 text-sm mt-2">None available.</p></div>`;
-                    }
-                    if (otherOpps.length) {
-                        html +=
-                            `<h2 class="text-base font-bold text-yellow-700 dark:text-yellow-400 mt-8 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">workspace_premium</span> Scholarships</h2>`;
-                        html += `<div class="space-y-6">${otherOpps.map(renderOppCard).join('')}</div>`;
                     }
                     html += `</div>`;
 

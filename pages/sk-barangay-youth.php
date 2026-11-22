@@ -53,12 +53,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
             // 'Active' = full access. 'Action Required' = youth CAN still log in, but only
             // to fix and resubmit their profile (see User::login() and my-profile.php).
             $updateSuccess = false;
-            if (!empty($checkProfile['created_by'])) {
+            if (!empty($checkProfile['linked_user_id'])) {
                 $userStatus = ($newStatus === 'Verified') ? 'Active' : 'Action Required';
                 try {
                     $updateResult = $database->execute(
-                        "UPDATE users SET status = ? WHERE id = ?",
-                        [$userStatus, $checkProfile['created_by']],
+                        "UPDATE users SET status = ? WHERE id = ? AND role = 'youth'",
+                        [$userStatus, $checkProfile['linked_user_id']],
                         "si"
                     );
 
@@ -67,20 +67,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                         $updateSuccess = true;
                     } else {
                         // Log warning but don't fail the approval
-                        error_log("WARNING: Users table update returned {$updateResult} affected rows. User ID: " . $checkProfile['created_by'] . ", Status: {$userStatus}");
+                        error_log("WARNING: Users table update returned {$updateResult} affected rows. User ID: " . $checkProfile['linked_user_id'] . ", Status: {$userStatus}");
                     }
                 } catch (Exception $e) {
                     error_log("ERROR: Failed to update user status. Exception: " . $e->getMessage());
                 }
             } else {
-                error_log("WARNING: Profile created_by is missing or invalid. Profile ID: {$profileId}");
+                error_log("WARNING: Profile has no linked youth account. Profile ID: {$profileId}");
             }
 
             // Notify the youth
-            if (!empty($checkProfile['created_by'])) {
+            if (!empty($checkProfile['linked_user_id'])) {
 
             $notif->sendToUser(
-                    $checkProfile['created_by'],
+                    $checkProfile['linked_user_id'],
                     'Profile Verification ' . ($newStatus === 'Verified' ? 'Approved ✅' : 'Needs Action ⚠️'),
                     $newStatus === 'Verified'
                         ? "Your registration in Barangay {$userBarangay} has been approved by your SK Chairman. You can now log in to your account."
@@ -311,7 +311,7 @@ require_once __DIR__ . '/../includes/header.php';
                             $pendingDocs[] = [
                                 'label' => 'Certification / Document ' . ($index + 1),
                                 'path' => 'youth-document.php?type=certification&profile_id=' . intval($p['id']) . '&index=' . $index,
-                                'isImage' => (bool) preg_match('/\.(jpe?g|png|gif)$/i', $certificationPath),
+                                'isImage' => (bool) preg_match('/\.(jpe?g|png|gif|webp)$/i', $certificationPath),
                             ];
                         }
                     }

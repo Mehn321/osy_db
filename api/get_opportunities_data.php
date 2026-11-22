@@ -132,7 +132,11 @@ try {
             $opportunities = $enrichOpportunities($opportunity->getForYouth($filters));
             
             $profile = $database->fetchOne(
-                "SELECT * FROM osy_profiles WHERE created_by = ? LIMIT 1",
+                "SELECT p.*
+                 FROM osy_profiles p
+                 JOIN users u ON u.id = p.created_by AND u.role = 'youth'
+                 WHERE p.created_by = ?
+                 LIMIT 1",
                 [$userId],
                 'i'
             );

@@ -9,7 +9,7 @@ header('Pragma: no-cache');
 
 // Bug 2 fix: check already-logged-in BEFORE processing POST
 if ($user->isLoggedIn()) {
-    header('Location: dashboard.php');
+    header('Location: ' . (getPendingAttachmentDownloadUrl() ?? 'dashboard.php'));
     exit;
 }
 
@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: verify-otp.php');
             exit;
         } else {
-            header('Location: dashboard.php');
+            header('Location: ' . (getPendingAttachmentDownloadUrl() ?? 'dashboard.php'));
             exit;
         }
     } else {
@@ -140,6 +140,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="mb-6 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg text-sm font-medium">
                             <span class="material-symbols-outlined text-base align-middle mr-2">error</span>
                             <?php echo htmlspecialchars($login_error); ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if (hasPendingAttachmentDownload()): ?>
+                        <div class="mb-6 p-4 bg-blue-50 border border-blue-200 text-blue-900 rounded-lg text-sm font-medium">
+                            Sign in to view the attachment. You will be returned to it after login.
                         </div>
                     <?php endif; ?>
 

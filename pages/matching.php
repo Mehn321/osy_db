@@ -139,9 +139,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($send_email && !empty($m['email'])) {
                         $email->send($m['email'], $notification_title, "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");
                     }
-                    if ($send_in_app && !empty($m['created_by'])) {
+                    if ($send_in_app && !empty($m['active_linked_user_id'])) {
                         $notification->sendToUser(
-                            (int) $m['created_by'],
+                            (int) $m['active_linked_user_id'],
                             $notification_title,
                             $personalMsg,
                             'Match'

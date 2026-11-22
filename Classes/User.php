@@ -919,7 +919,14 @@ class User
 
             // If user has an osy_profiles record, also update that
             try {
-                $this->db->execute("UPDATE osy_profiles SET image_path = ? WHERE created_by = ?", [$relativePath, $user_id], 'si');
+                $this->db->execute(
+                    "UPDATE osy_profiles p
+                     JOIN users u ON u.id = p.created_by AND u.role = 'youth'
+                     SET p.image_path = ?
+                     WHERE p.created_by = ?",
+                    [$relativePath, $user_id],
+                    'si'
+                );
             } catch (Throwable $e) {
                 // ignore
             }

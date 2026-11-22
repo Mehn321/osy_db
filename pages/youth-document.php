@@ -36,7 +36,7 @@ if ($role === 'lydo') {
     $authorized = true;
 } elseif ($role === 'sk_chairman' && (strcasecmp(trim((string)($profile['barangay'] ?? '')), trim((string)($_SESSION['barangay'] ?? ''))) === 0 || (bool) $database->fetchOne("SELECT id FROM youth_barangay_transfers WHERE profile_id = ? AND LOWER(TRIM(to_barangay)) = LOWER(TRIM(?)) AND status = 'Pending' LIMIT 1", [$profileId, $_SESSION['barangay'] ?? ''], 'is'))) {
     $authorized = true;
-} elseif ($role === 'youth' && (int) ($profile['created_by'] ?? 0) === (int) ($_SESSION['user_id'] ?? 0)) {
+} elseif ($role === 'youth' && (int) ($profile['linked_user_id'] ?? 0) === (int) ($_SESSION['user_id'] ?? 0)) {
     $authorized = true;
 }
 

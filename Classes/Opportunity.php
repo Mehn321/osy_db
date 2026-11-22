@@ -3,7 +3,7 @@
 /**
  * Opportunity Class
  * 
- * Handles job opportunities, training programs, and scholarships
+ * Handles job opportunities and training programs
  */
 
 require_once __DIR__ . '/User.php';
@@ -281,7 +281,7 @@ class Opportunity
 
     /**
      * Employers may publish jobs only; training providers may publish training
-     * programs and scholarships. LYDO staff may manage municipal listings.
+     * programs. LYDO staff may manage municipal listings.
      */
     private function assertRoleCanManageOpportunityType(string $type): void
     {
@@ -297,7 +297,7 @@ class Opportunity
         }
         if ($role === 'training_provider') {
             if ($type !== 'Vocational Training') {
-                throw new Exception('TESDA may manage vocational training programs only. Scholarships are managed by LYDO.');
+                throw new Exception('TESDA may manage vocational training programs only.');
             }
             return;
         }
@@ -315,7 +315,7 @@ class Opportunity
     }
 
     /**
-     * Get opportunities for youth (only open, active providers, no scholarships)
+     * Get opportunities for youth (only open, active providers)
      */
     public function getForYouth(array $filters = []): array
     {
@@ -324,7 +324,7 @@ class Opportunity
         $query = "SELECT o.*, u.fullname as provider_name, u.provider_type 
                  FROM {$this->table} o 
                  LEFT JOIN users u ON o.provider_id = u.id 
-                 WHERE o.status = ? AND u.status = ? AND o.type != 'Scholarship'";
+                 WHERE o.status = ? AND u.status = ?";
 
         $params = ['Open', 'Active'];
         $types = 'ss';

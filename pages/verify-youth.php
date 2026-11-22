@@ -99,8 +99,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
         if ($result['success']) {
             $profile = $osyProfile->getById($profileId);
 
-            if ($profile && isset($profile['created_by'])) {
-                $userId = $profile['created_by'];
+            if ($profile && !empty($profile['linked_user_id'])) {
+                $userId = $profile['linked_user_id'];
 
                 // Bug 4 fix: set user status based on action and CHECK the result
                 if ($action === 'Verified') {

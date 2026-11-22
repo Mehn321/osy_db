@@ -231,7 +231,7 @@ class Dashboard
     public function getRecentRegistrations($limit = 5)
     {
         $query = "SELECT p.id, p.first_name, p.last_name, u.email, p.age, p.primary_skill, p.status, p.created_at
-             FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by
+             FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
              ORDER BY p.created_at DESC LIMIT ?";
         return $this->db->fetchAll($query, [$limit], "i");
     }
@@ -242,7 +242,7 @@ class Dashboard
     public function getRecentRegistrationsByBarangay($barangay, $limit = 5)
     {
         $query = "SELECT p.id, p.first_name, p.last_name, u.email, p.age, p.primary_skill, p.status, p.created_at
-             FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by
+             FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
              WHERE p.barangay = ? ORDER BY p.created_at DESC LIMIT ?";
         return $this->db->fetchAll($query, [$barangay, $limit], "si");
     }

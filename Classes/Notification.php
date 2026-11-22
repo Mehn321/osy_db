@@ -122,6 +122,10 @@ class Notification
                 "SELECT DISTINCT p.created_by AS user_id
                      FROM osy_profiles p
                      JOIN osy_matches m ON p.id = m.osy_id
+                     JOIN users u ON u.id = p.created_by
+                       AND u.role = 'youth'
+                       AND u.status = 'Active'
+                       AND COALESCE(u.is_active, 1) = 1
                      WHERE m.opportunity_id = ? AND m.match_score >= 75
                        AND p.created_by IS NOT NULL",
                 [$opportunity_id],

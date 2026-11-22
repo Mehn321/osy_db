@@ -15,17 +15,14 @@ $accounts = $database->fetchAll(
             p.barangay,
             u.role,
             u.status AS account_status,
-            u.is_active
+            u.is_active,
+            CASE
+                WHEN u.status = 'Active' AND COALESCE(u.is_active, 1) = 1 THEN u.id
+                ELSE NULL
+            END AS linked_user_id
      FROM osy_profiles p
-     LEFT JOIN users u ON u.id = p.created_by
+     LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
      WHERE COALESCE(p.status, 'Active') NOT IN ('Deactivated', 'Inactive')
-       AND NOT (
-            p.created_by IS NOT NULL
-            AND (
-                COALESCE(u.status, 'Deactivated') IN ('Deactivated', 'Inactive')
-                OR COALESCE(u.is_active, 1) = 0
-            )
-       )
      ORDER BY fullname ASC"
 );
 $templates = $notification->getAllTemplates();
@@ -253,7 +250,7 @@ if (isset($_GET['deleted'])) {
                     </div>
                     <div id="specific_recipients_list" class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl p-4 h-48 overflow-y-auto border border-slate-200 dark:border-slate-600 grid grid-cols-1 md:grid-cols-2 gap-2">
                         <?php foreach ($accounts as $account): ?>
-                            <label class="flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors" data-role="<?php echo htmlspecialchars($account['role'] ?: 'youth'); ?>" data-user-id="<?php echo (int) ($account['created_by'] ?? 0); ?>">
+                            <label class="flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors" data-role="<?php echo htmlspecialchars($account['role'] ?: 'youth'); ?>" data-user-id="<?php echo (int) ($account['linked_user_id'] ?? 0); ?>">
                                 <input type="checkbox" name="specific_ids[]" value="p:<?php echo (int) $account['profile_id']; ?>" class="w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900" onchange="syncSpecificRecipientsCount()">
                                 <span class="text-sm text-slate-800 dark:text-slate-200 font-medium">
                                     <?php echo htmlspecialchars($account['fullname']); ?>
@@ -275,7 +272,7 @@ if (isset($_GET['deleted'])) {
                     <div class="flex gap-6">
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" name="send_in_app" value="1" checked class="w-4 h-4 text-blue-900 bg-slate-100 border-slate-300 rounded focus:ring-blue-900">
-                            <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">In-system notification</span>
+                            <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">In-app inbox notification</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" name="send_sms" class="w-4 h-4 text-blue-900 bg-slate-100 border-slate-300 rounded focus:ring-blue-900">
@@ -286,7 +283,7 @@ if (isset($_GET['deleted'])) {
                             <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">Auto-send via SMTP Email</span>
                         </label>
                     </div>
-                    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">SMS is attempted separately for each recipient; one failed attempt will not stop the rest. “Accepted” means the gateway accepted the request and may queue it for delivery.</p>
+                    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">In-app notifications are saved to the recipient's portal inbox; browser/device push is a separate alert that requires an enabled device subscription. SMS is attempted separately for each recipient; one failed attempt will not stop the rest. “Accepted” means the gateway accepted the request and may queue it for delivery.</p>
                     <div class="mt-4">
                         <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Attachments</label>
                         <input type="file" id="notificationAttachments" name="attachment[]" multiple
@@ -576,7 +573,8 @@ if (isset($_GET['deleted'])) {
                     var groupVal = document.getElementById('target_group_select').value;
                     var sendSms = document.querySelector('[name="send_sms"]').checked;
                     var sendEmail = document.querySelector('[name="send_email"]').checked;
-                    var sendInApp = document.querySelector('[name="send_in_app"]')?.checked;
+                    var sendInAppInput = document.querySelector('[name="send_in_app"]');
+                    var sendInApp = !!sendInAppInput?.checked;
                     var selectedProfiles = [];
                     if (groupVal === 'Specific') {
                         selectedProfiles = Array.from(document.querySelectorAll('[name="specific_ids[]"]:checked'));
@@ -586,8 +584,11 @@ if (isset($_GET['deleted'])) {
                             return Number(input.closest('label')?.dataset.userId || 0) > 0;
                         }).length;
                         if (linkedCount === 0) {
-                            showNotifToast('The selected profiles have no linked active account for in-system notifications. Enable SMS or Email instead.', 'error');
-                            return;
+                            if (!sendSms && !sendEmail) {
+                                showNotifToast('The selected profiles have no linked active account for in-app notifications. Enable SMS or Email instead.', 'error');
+                                return;
+                            }
+                            sendInApp = false;
                         }
                     }
 
@@ -609,7 +610,7 @@ if (isset($_GET['deleted'])) {
                     formData.append('form_nonce', document.querySelector('[name="form_nonce"]')?.value || '');
                     if (sendSms) formData.append('send_sms', '1');
                     if (sendEmail) formData.append('send_email', '1');
-                    if (document.querySelector('[name="send_in_app"]')?.checked) formData.append('send_in_app', '1');
+                    if (sendInApp) formData.append('send_in_app', '1');
                     var attachmentInput = document.getElementById('notificationAttachments');
                     if (attachmentInput) {
                         Array.from(attachmentInput.files).forEach(function(file) {
@@ -704,11 +705,18 @@ if (isset($_GET['deleted'])) {
                 }
 
                 window.showNotifToast = function(msg, type) {
+                    var toastContainer = document.getElementById('notificationToastContainer');
+                    if (!toastContainer) {
+                        toastContainer = document.createElement('div');
+                        toastContainer.id = 'notificationToastContainer';
+                        toastContainer.className = 'fixed bottom-6 right-6 z-50 flex flex-col-reverse gap-2';
+                        document.body.appendChild(toastContainer);
+                    }
                     var toast = document.createElement('div');
-                    toast.className = 'fixed bottom-6 right-6 z-50 max-w-sm px-5 py-3 rounded-xl shadow-xl text-sm font-semibold ' +
-                        (type === 'error' ? 'bg-red-600 text-white' : 'bg-green-600 text-white');
+                    toast.className = 'max-w-sm px-5 py-3 rounded-xl shadow-xl text-sm font-semibold ' +
+                        (type === 'error' ? 'bg-red-600 text-white' : type === 'warning' ? 'bg-amber-500 text-white' : 'bg-green-600 text-white');
                     toast.textContent = msg;
-                    document.body.appendChild(toast);
+                    toastContainer.appendChild(toast);
                     setTimeout(() => {
                         toast.style.opacity = '0';
                         setTimeout(() => toast.remove(), 400);

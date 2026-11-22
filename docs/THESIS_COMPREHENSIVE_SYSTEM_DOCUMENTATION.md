@@ -169,7 +169,7 @@ Recalculation does not block user transactions. `Classes/MatchingSyncQueue.php` 
 The portal features an integrated communications pipeline (`Classes/Notification.php`, `ProviderNotificationService.php`):
 1. **In-App Notifications**: Stored in `notifications`, tracked per user in `notification_reads` with unread badges and single-click read markers.
 2. **Transactional Email**: Powered by Brevo SMTP / API (`Classes/EmailService.php`) for account activation, OTP login codes, password resets, and formal opportunity acceptance letters.
-3. **Transactional SMS**: Powered by Semaphore API (`Classes/SmsService.php`) for urgent notifications, verification codes, and reach-out to youth in low-bandwidth barangays without reliable internet.
+3. **Transactional SMS**: Powered by Semaphore API (`Classes/SmsService.php`) for urgent notifications, verification codes, and reach-out to youth in low-bandwidth barangays without reliable internet. SMS attachment links require the intended youth to sign in; the portal returns them to the file after login and any required OTP verification, then checks the attachment's recipient authorization.
 4. **Browser Web Push**: Modern VAPID Web Push protocol (`Classes/PushNotificationService.php`, `assets/js/push-notifications.js`, and `sw.js`) sending alerts directly to mobile and desktop browsers even when the tab is closed.
 5. **Audience Segmentation**: Enables broadcasting to specific roles, specific barangays (e.g., all youth in Brgy. Punta), pre-defined custom groups (`notification_groups`), or matched applicant cohorts.
 

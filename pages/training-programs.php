@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($_SESSION['role'] !== 'lydo' && (int) $opp['provider_id'] !== (int) $_SESSION['user_id']) {
                 $message = 'You can only send broadcasts for your own training programs.';
             } elseif ($opp['type'] === 'Job Opening') {
-                $message = 'Broadcasts can only be sent for training programs or scholarships.';
+                $message = 'Broadcasts can only be sent for training programs.';
             } else {
                 $message_text = $_POST['custom_message'];
                 $target_group = $_POST['target_group'];
@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($target_group === 'Specific') {
                     foreach ($recipients as $r) {
-                        if (empty($r['created_by'])) {
+                        if (empty($r['active_linked_user_id'])) {
                             continue;
                         }
                         $notification->create([
@@ -87,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'message' => str_replace(['{{name}}', '{{opportunity}}'], [$r['first_name'], $opp['title']], $message_text),
                             'type' => 'Opportunity',
                             'recipient_type' => 'Specific',
-                            'recipient_id' => $r['created_by']
+                            'recipient_id' => $r['active_linked_user_id']
                         ]);
                     }
                 } else {
@@ -204,7 +204,7 @@ require_once __DIR__ . '/../includes/header.php';
             <span class="text-blue-900">Training Programs</span>
         </nav>
         <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Training Programs</h1>
-        <p class="text-slate-600 max-w-2xl">Manage vocational training programs and scholarships available for youth
+        <p class="text-slate-600 max-w-2xl">Manage vocational training programs available for youth
             upskilling.</p>
     </div>
     <div class="flex flex-col sm:flex-row gap-3">
@@ -295,7 +295,7 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div>
                 <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
-                <input type="text" name="type" id="opp_type" required placeholder="e.g., Vocational Training, Scholarship, Technical Skills..."
+                <input type="text" name="type" id="opp_type" required placeholder="e.g., Vocational Training, Technical Skills..."
                     class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
             </div>
 
@@ -557,7 +557,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 
     function openCreateModal(type) {
-            document.getElementById('modalTitle').textContent = type === 'Scholarship' ? 'Create New Scholarship' : 'Create New Training Program';
+            document.getElementById('modalTitle').textContent = 'Create New Training Program';
             document.getElementById('opp_type').value = type;
             document.getElementById('isUpdate').value = '0';
             document.getElementById('isUpdate').name = 'create_opportunity';

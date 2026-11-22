@@ -3,7 +3,10 @@ $pageTitle = 'Email Verification';
 require_once __DIR__ . '/../init.php';
 
 if ($user->isLoggedIn()) {
-    if (($_SESSION['role'] ?? '') !== 'youth' && !empty($_SESSION['temp_password_required'])) {
+    $attachmentReturnUrl = getPendingAttachmentDownloadUrl();
+    if ($attachmentReturnUrl !== null) {
+        header('Location: ' . $attachmentReturnUrl);
+    } elseif (($_SESSION['role'] ?? '') !== 'youth' && !empty($_SESSION['temp_password_required'])) {
         header('Location: password-reset.php');
     } else {
         header('Location: dashboard.php');
@@ -48,7 +51,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result = $user->verifyEmailOtpForPendingLogin($otp);
 
         if ($result['success']) {
-            if (($_SESSION['role'] ?? '') !== 'youth' && !empty($_SESSION['temp_password_required'])) {
+            $attachmentReturnUrl = getPendingAttachmentDownloadUrl();
+            if ($attachmentReturnUrl !== null) {
+                header('Location: ' . $attachmentReturnUrl);
+            } elseif (($_SESSION['role'] ?? '') !== 'youth' && !empty($_SESSION['temp_password_required'])) {
                 header('Location: password-reset.php');
             } else {
                 header('Location: dashboard.php');
@@ -104,6 +110,12 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
         </div>
 
         <div id="status-message">
+            <?php if (hasPendingAttachmentDownload()): ?>
+                <div class="mb-4 p-3 bg-blue-50 border border-blue-200 text-blue-900 rounded-lg text-sm">
+                    After verification, you will be returned to the attachment.
+                </div>
+            <?php endif; ?>
+
             <?php if ($error): ?>
                 <div class="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
                     <?php echo htmlspecialchars($error); ?>

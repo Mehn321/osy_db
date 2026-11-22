@@ -89,7 +89,7 @@ class Messages
                   ORDER BY created_at DESC LIMIT 1) as last_message_time,
                  (SELECT COUNT(*) FROM {$this->table} 
                   WHERE sender_type = 'osy' AND sender_id = p.id AND is_read = 0) as unread_count
-                 FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by
+                 FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
                  ORDER BY last_message_time DESC, p.first_name ASC";
 
         return $this->db->fetchAll($query);

@@ -159,6 +159,22 @@ assertNotificationAudience(
     'All and specific notifications should use the same push audience dispatcher as role notifications.'
 );
 
+$database->queries = [];
+$matchBroadcast = $notification->broadcastToMatches(42, 'Matched opportunity', 'You may be interested.');
+$matchQueries = array_values(array_filter(
+    $database->queries,
+    static fn(string $query): bool => str_contains($query, 'SELECT DISTINCT p.created_by AS user_id')
+));
+$matchQuery = $matchQueries[0] ?? null;
+assertNotificationAudience(
+    $matchBroadcast['success']
+        && is_string($matchQuery)
+        && str_contains($matchQuery, "u.role = 'youth'")
+        && str_contains($matchQuery, "u.status = 'Active'")
+        && str_contains($matchQuery, 'COALESCE(u.is_active, 1) = 1'),
+    'Match broadcasts should only resolve active youth accounts linked to profiles.'
+);
+
 $notification->getUserNotifications(12);
 assertNotificationAudience(
     str_contains(end($database->queries), "OR n.recipient_type = 'All'")

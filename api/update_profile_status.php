@@ -82,12 +82,12 @@ try {
         throw new RuntimeException($result['message'] ?? 'Profile status update failed.');
     }
 
-    if (!empty($profile['created_by'])) {
+    if (!empty($profile['linked_user_id'])) {
         $userStatus = $newStatus === 'Active' ? 'Active' : 'Suspended';
         $userIsActive = $newStatus === 'Active' ? 1 : 0;
         $database->execute(
-            "UPDATE users SET status = ?, is_active = ? WHERE id = ?",
-            [$userStatus, $userIsActive, (int) $profile['created_by']],
+            "UPDATE users SET status = ?, is_active = ? WHERE id = ? AND role = 'youth'",
+            [$userStatus, $userIsActive, (int) $profile['linked_user_id']],
             'sii'
         );
     }

@@ -1,0 +1,119 @@
+<?php
+require_once __DIR__ . '/../Classes/Database.php';
+require_once __DIR__ . '/../Classes/AttachmentService.php';
+require_once __DIR__ . '/../includes/access_control.php';
+
+class AttachmentLoginAccessTestDatabase extends Database
+{
+    public array $executed = [];
+
+    public function __construct()
+    {
+    }
+
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        $this->executed[] = [$query, $params, $types];
+        return 1;
+    }
+
+    public function lastInsertId()
+    {
+        return 91;
+    }
+}
+
+function assertAttachmentLoginAccess(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+$_SESSION = [];
+assertAttachmentLoginAccess(
+    !hasPendingAttachmentDownload() && getPendingAttachmentDownloadUrl() === null,
+    'No return URL should be available when there is no pending attachment.'
+);
+
+$_SESSION['pending_attachment_download_id'] = '57';
+$_SESSION['role'] = 'youth';
+assertAttachmentLoginAccess(
+    hasPendingAttachmentDownload()
+        && getPendingAttachmentDownloadUrl() === '../api/download_attachment.php?id=57',
+    'A youth login should return only to the pending attachment download route.'
+);
+
+$_SESSION['role'] = 'employer';
+assertAttachmentLoginAccess(
+    getPendingAttachmentDownloadUrl() === null,
+    'The attachment return flow must not redirect a non-youth session through youth login.'
+);
+
+$_SESSION['role'] = 'youth';
+$_SESSION['pending_attachment_download_id'] = '57&next=https://example.com';
+assertAttachmentLoginAccess(
+    !hasPendingAttachmentDownload() && getPendingAttachmentDownloadUrl() === null,
+    'The pending attachment ID must reject values that could alter the local return URL.'
+);
+
+assertAttachmentLoginAccess(
+    AttachmentService::getRecipientUserId(['recipient_user_id' => 12]) === 12,
+    'The SMS attachment should retain its explicitly assigned recipient.'
+);
+assertAttachmentLoginAccess(
+    AttachmentService::isRecipient(['recipient_user_id' => 12], 12)
+        && !AttachmentService::isRecipient(['recipient_user_id' => 12], 13)
+        && !AttachmentService::isRecipient(['recipient_user_id' => null], 12),
+    'A mismatched recipient or an attachment without explicit ownership must not be mistaken for a recipient-scoped copy.'
+);
+
+$testUploadDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'osy-attachment-test-' . bin2hex(random_bytes(8));
+if (!mkdir($testUploadDir)) {
+    throw new RuntimeException('Unable to create the temporary attachment test directory.');
+}
+
+try {
+    $sourcePath = $testUploadDir . DIRECTORY_SEPARATOR . 'source.txt';
+    file_put_contents($sourcePath, 'test attachment');
+
+    $database = new AttachmentLoginAccessTestDatabase();
+    $serviceReflection = new ReflectionClass(AttachmentService::class);
+    $attachmentService = $serviceReflection->newInstanceWithoutConstructor();
+    $uploadDirectory = $serviceReflection->getProperty('uploadDir');
+    $uploadDirectory->setAccessible(true);
+    $uploadDirectory->setValue($attachmentService, $testUploadDir);
+    $serviceDatabase = $serviceReflection->getProperty('db');
+    $serviceDatabase->setAccessible(true);
+    $serviceDatabase->setValue($attachmentService, $database);
+
+    $copies = $attachmentService->copyForEntity(
+        [[
+            'stored_name' => 'source.txt',
+            'original_name' => 'notice.txt',
+            'mime_type' => 'text/plain',
+            'file_size' => strlen('test attachment'),
+        ]],
+        'notification',
+        12,
+        4,
+        12
+    );
+    $insert = $database->executed[0] ?? null;
+    assertAttachmentLoginAccess(
+        count($copies) === 1
+            && is_array($insert)
+            && str_contains($insert[0], 'recipient_user_id')
+            && ($insert[1][7] ?? null) === 12,
+        'Copied SMS attachments must persist their intended recipient separately from the notification entity ID.'
+    );
+} finally {
+    foreach (scandir($testUploadDir) ?: [] as $testFile) {
+        if ($testFile !== '.' && $testFile !== '..') {
+            unlink($testUploadDir . DIRECTORY_SEPARATOR . $testFile);
+        }
+    }
+    rmdir($testUploadDir);
+}
+
+echo "Attachment login and recipient access checks passed.\n";

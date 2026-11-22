@@ -2,11 +2,6 @@
 header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/../init.php';
 
-if (!$user->isLoggedIn()) {
-    http_response_code(401);
-    exit;
-}
-
 $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
 if (!$id || $id <= 0) {
     http_response_code(400);
@@ -21,11 +16,44 @@ if (!$attachment) {
     exit;
 }
 
+if (!$user->isLoggedIn()) {
+    $recipientUserId = AttachmentService::getRecipientUserId($attachment);
+    if ($recipientUserId === null && $attachment['entity_type'] === 'notification') {
+        $notification = $database->fetchOne(
+            'SELECT id FROM notifications WHERE id = ? LIMIT 1',
+            [(int) $attachment['entity_id']],
+            'i'
+        );
+        if (!$notification) {
+            $recipientUserId = (int) $attachment['entity_id'];
+        }
+    }
+
+    $recipient = $recipientUserId !== null
+        ? $database->fetchOne('SELECT role FROM users WHERE id = ? LIMIT 1', [$recipientUserId], 'i')
+        : null;
+    if (($recipient['role'] ?? '') !== 'youth') {
+        http_response_code(401);
+        exit;
+    }
+
+    $_SESSION['pending_attachment_download_id'] = (int) $id;
+    header('Location: ../pages/youth-login.php?attachment=1');
+    exit;
+}
+
+$pendingAttachmentId = filter_var($_SESSION['pending_attachment_download_id'] ?? null, FILTER_VALIDATE_INT);
+if ($pendingAttachmentId === (int) $id) {
+    unset($_SESSION['pending_attachment_download_id']);
+}
+
 $sessionUserId = (int) ($_SESSION['user_id'] ?? 0);
 $sessionRole = (string) ($_SESSION['role'] ?? '');
-$authorized = false;
+$recipientUserId = AttachmentService::getRecipientUserId($attachment);
+$hasRecipientScope = $recipientUserId !== null;
+$authorized = AttachmentService::isRecipient($attachment, $sessionUserId);
 
-if ($attachment['entity_type'] === 'message') {
+if (!$hasRecipientScope && $attachment['entity_type'] === 'message') {
     $message = $database->fetchOne(
         'SELECT * FROM messages WHERE id = ? LIMIT 1',
         [(int) $attachment['entity_id']],
@@ -37,13 +65,21 @@ if ($attachment['entity_type'] === 'message') {
         $youthProfile = null;
         if ($message['sender_type'] === 'osy') {
             $youthProfile = $database->fetchOne(
-                'SELECT created_by FROM osy_profiles WHERE id = ? LIMIT 1',
+                "SELECT p.created_by
+                 FROM osy_profiles p
+                 JOIN users u ON u.id = p.created_by AND u.role = 'youth'
+                 WHERE p.id = ?
+                 LIMIT 1",
                 [(int) $message['sender_id']],
                 'i'
             );
         } elseif ($message['recipient_type'] === 'osy') {
             $youthProfile = $database->fetchOne(
-                'SELECT created_by FROM osy_profiles WHERE id = ? LIMIT 1',
+                "SELECT p.created_by
+                 FROM osy_profiles p
+                 JOIN users u ON u.id = p.created_by AND u.role = 'youth'
+                 WHERE p.id = ?
+                 LIMIT 1",
                 [(int) $message['recipient_id']],
                 'i'
             );
@@ -53,7 +89,7 @@ if ($attachment['entity_type'] === 'message') {
             ? ($isStaffSender || $isStaffRecipient)
             : $isYouthParty;
     }
-} elseif ($attachment['entity_type'] === 'notification') {
+} elseif (!$hasRecipientScope && $attachment['entity_type'] === 'notification') {
     $notification = $database->fetchOne(
         'SELECT * FROM notifications WHERE id = ? LIMIT 1',
         [(int) $attachment['entity_id']],

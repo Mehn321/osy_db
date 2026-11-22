@@ -41,7 +41,10 @@ try {
             "SELECT DISTINCT p.created_by AS user_id
              FROM group_members gm
              JOIN osy_profiles p ON p.id = gm.osy_id
-             JOIN users u ON u.id = p.created_by
+            JOIN users u ON u.id = p.created_by
+              AND u.role = 'youth'
+              AND u.status = 'Active'
+              AND COALESCE(u.is_active, 1) = 1
              WHERE gm.group_id = ?",
             [(int) $groupId],
             'i'

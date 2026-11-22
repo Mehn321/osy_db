@@ -30,7 +30,7 @@ if ($current_osy_id > 0) {
                 {$phoneExpr} AS phone,
                 COALESCE(NULLIF(u.image_path, ''), NULLIF(p.image_path, '')) AS image_path
          FROM osy_profiles p
-         LEFT JOIN users u ON u.id = p.created_by
+         LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
          WHERE p.id = ?",
         [$current_osy_id],
         'i'

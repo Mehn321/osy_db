@@ -53,7 +53,6 @@ class ProviderNotificationService
             'interview_invitation' => ['applicants'],
             'information_request' => ['applicants'],
             'training_details' => ['applicants'],
-            'scholarship_details' => ['applicants'],
             'opportunity_outreach' => ['matched'],
         ];
         if (!isset($purposeAudiences[$purpose]) || !in_array($audience, $purposeAudiences[$purpose], true)) {
@@ -64,9 +63,6 @@ class ProviderNotificationService
         }
         if ($purpose === 'training_details' && $opportunity['type'] !== 'Vocational Training') {
             return ['success' => false, 'message' => 'Training details are available only for vocational training opportunities.'];
-        }
-        if ($purpose === 'scholarship_details' && $opportunity['type'] !== 'Scholarship') {
-            return ['success' => false, 'message' => 'Scholarship details are available only for scholarship opportunities.'];
         }
         if ($purpose === 'opportunity_outreach' && $opportunity['type'] !== 'Job Opening') {
             return ['success' => false, 'message' => 'Matched-youth outreach is available only for job opportunities.'];
@@ -90,7 +86,10 @@ class ProviderNotificationService
              FROM osy_matches m
              JOIN opportunities o ON o.id = m.opportunity_id AND o.provider_id = ?
              JOIN osy_profiles p ON p.id = m.osy_id
-             JOIN users u ON u.id = p.created_by AND u.status = 'Active'
+             JOIN users u ON u.id = p.created_by
+               AND u.role = 'youth'
+               AND u.status = 'Active'
+               AND COALESCE(u.is_active, 1) = 1
              WHERE m.opportunity_id = ? AND m.id IN ({$placeholders}) AND {$audienceFilter}",
             [$providerId, ...$params],
             'i' . $types

@@ -9,7 +9,7 @@ A complete implementation of the Integrated Web Based Information System for You
 - ✅ **Tailwind CSS Styling** - Modern, responsive UI matching the original design
 - ✅ **User Authentication** - Secure login system with role-based access
 - ✅ **youth Profile Management** - Create, read, update, delete youth profiles
-- ✅ **Opportunity Management** - Job openings, training programs, scholarships
+- ✅ **Opportunity Management** - Job openings and vocational training programs
 - ✅ **Skills Matching Engine** - Matches youth with opportunities
 - ✅ **Notifications System** - Broadcasting notifications to matched candidates
 - ✅ **Reports & Analytics** - Dashboard with key metrics and statistics
@@ -26,19 +26,19 @@ A complete implementation of the Integrated Web Based Information System for You
 
 ### Step 1: Extract Files
 
-Place the `youth_db` folder in your XAMPP `htdocs` directory:
+Place the `osy_db` folder in your XAMPP `htdocs` directory:
 
 ```
-C:\xampp\htdocs\youth_db
+C:\xampp\htdocs\osy_db
 ```
 
 ### Step 2: Create Database
 
 1. Open phpMyAdmin: `http://localhost/phpmyadmin`
-2. Create a new database named `civic_horizon_youth`
+2. Create a new database named `municipal_kk_profiling`
 3. Import the SQL dump:
    - Go to **Import** tab
-   - Select `database_dump.sql` file from the `youth_db` folder
+   - Select `database_dump.sql` file from the `osy_db` folder
    - Click **Go**
 
 **OR use command line:**
@@ -55,7 +55,7 @@ Edit `config/database.php` and update credentials if needed:
 define('DB_HOST', 'localhost');
 define('DB_USER', 'root');
 define('DB_PASS', '');  // Add password if set
-define('DB_NAME', 'civic_horizon_youth');
+define('DB_NAME', 'municipal_kk_profiling');
 ```
 
 ### Step 4: Start Apache & MySQL
@@ -65,7 +65,7 @@ define('DB_NAME', 'civic_horizon_youth');
 
 ### Step 5: Access the Application
 
-Visit: `http://localhost/youth_db`
+Visit: `http://localhost/osy_db`
 
 ## 👤 Default Login Credentials
 
@@ -92,7 +92,7 @@ Visit: `http://localhost/youth_db`
 
 1. **users** - System users (admin, staff, managers)
 2. **youth_profiles** - Out-of-School Youth profiles with skills
-3. **opportunities** - Job openings, training, scholarships
+3. **opportunities** - Job openings and vocational training listings
 4. **youth_matches** - Matching between youth and opportunities
 5. **notifications** - System notifications and broadcasts
 
@@ -161,7 +161,7 @@ $profiles = $youth->getAll(['status' => 'Active']);
 
 ### Opportunity Class
 
-Manages job opportunities, training, and scholarships.
+Manages job opportunities and vocational training programs.
 
 ```php
 $opportunity = new Opportunity($database);
@@ -189,7 +189,7 @@ $stats = $dashboard->getStats();
 ## 📊 Sample Data Included
 
 - **12 youth Profiles** with various skills (Welding, Culinary, IT, etc.)
-- **8 Opportunities** including jobs, training, and scholarships
+- **8 Opportunities** including jobs and vocational training programs
 - **15 Skill Matches** with scoring
 - **6 Notifications** sent to users
 - **9 User Accounts** (4 admins + 5 staff)
@@ -214,7 +214,7 @@ $stats = $dashboard->getStats();
 ### Opportunities
 
 - View all opportunities
-- Filter by type (Job/Training/Scholarship)
+- Filter by type (Job Opening / Vocational Training)
 - Manage deadline and slots
 - Track filled slots
 
@@ -267,7 +267,7 @@ For issues or questions, please contact the development team.
 
 ## Local Philippine Demo Data
 
-`seed_demo_data.php` provides repeatable, synthetic data using fictional people and organizations, Philippine pesos, and Panaon barangay names. It covers LYDO, SK Chairman, youth (OSY and Regular), employer, and training-provider accounts; pending provider review; job, training, and scholarship listings; matches and applications; notifications, templates, and in-app LYDO/youth messages.
+`seed_demo_data.php` provides repeatable, synthetic data using fictional people and organizations, Philippine pesos, and Panaon barangay names. It covers LYDO, SK Chairman, youth (OSY and Regular), employer, and training-provider accounts; pending provider review; job and training listings; matches and applications; notifications, templates, and in-app LYDO/youth messages.
 
 Preview the seed plan without inserting demo records:
 

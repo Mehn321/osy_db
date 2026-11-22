@@ -211,7 +211,7 @@ $pageTitle = 'About Us';
                 <!-- Content Block -->
                 <div class="bg-surface-container-lowest p-8 lg:p-12 rounded-2xl shadow-xl border border-outline-variant/15 space-y-6 text-lg leading-relaxed text-on-surface-variant" data-aos="fade-up" data-aos-delay="300">
                     <p>
-                        Young people can maintain a profile and discover job openings, vocational training programs, and scholarships based on their profile information and location.
+                        Young people can maintain a profile and discover job openings and vocational training programs based on their profile information and location.
                     </p>
                     <p>
                         Authorized municipal offices and official opportunity providers can publish listings, review applications, and track follow-up through the portal.
@@ -235,7 +235,7 @@ $pageTitle = 'About Us';
                             <span class="material-symbols-outlined">map</span>
                         </div>
                         <h2 class="mb-2 font-headline font-bold text-xl text-on-surface">Local connection</h2>
-                        <p class="text-sm leading-relaxed text-on-surface-variant">Job openings, vocational training programs, and scholarships are organized in one accessible municipal portal.</p>
+                        <p class="text-sm leading-relaxed text-on-surface-variant">Job openings and vocational training programs are organized in one accessible municipal portal.</p>
                     </div>
                     <div class="tilt-card border-t-4 border-secondary bg-surface-container-lowest p-8 shadow-sm rounded-xl" data-aos="fade-up" data-aos-delay="200">
                         <div class="w-12 h-12 rounded-full flex items-center justify-center text-secondary mb-4" style="background:linear-gradient(135deg,#e8eaf6,#c5cae9);">

@@ -227,7 +227,11 @@ if (!empty($_SESSION['user_id'])) {
                     );
                     if (!$profileImage) {
                         $profileImage = $database->fetchOne(
-                            "SELECT image_path FROM osy_profiles WHERE created_by = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
+                            "SELECT p.image_path
+                             FROM osy_profiles p
+                             JOIN users u ON u.id = p.created_by AND u.role = 'youth'
+                             WHERE p.created_by = ? AND p.image_path IS NOT NULL AND p.image_path <> ''
+                             LIMIT 1",
                             [$uid],
                             'i'
                         );

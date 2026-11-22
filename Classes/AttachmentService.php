@@ -126,8 +126,13 @@ class AttachmentService
         return ['success' => true, 'attachments' => $stored];
     }
 
-    public function copyForEntity(array $sourceAttachments, string $entityType, int $entityId, int $uploadedBy): array
-    {
+    public function copyForEntity(
+        array $sourceAttachments,
+        string $entityType,
+        int $entityId,
+        int $uploadedBy,
+        ?int $recipientUserId = null
+    ): array {
         $copies = [];
         foreach ($sourceAttachments as $source) {
             $sourcePath = $this->uploadDir . '/' . $source['stored_name'];
@@ -137,10 +142,19 @@ class AttachmentService
             if (!copy($sourcePath, $target)) continue;
             $this->db->execute(
                 "INSERT INTO attachments
-                 (entity_type, entity_id, original_name, stored_name, mime_type, file_size, uploaded_by, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, NOW())",
-                [$entityType, $entityId, $source['original_name'], $storedName, $source['mime_type'], (int) $source['file_size'], $uploadedBy],
-                'sisssii'
+                 (entity_type, entity_id, original_name, stored_name, mime_type, file_size, uploaded_by, recipient_user_id, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())",
+                [
+                    $entityType,
+                    $entityId,
+                    $source['original_name'],
+                    $storedName,
+                    $source['mime_type'],
+                    (int) $source['file_size'],
+                    $uploadedBy,
+                    $recipientUserId,
+                ],
+                'sisssiii'
             );
             $copies[] = [
                 'id' => (int) $this->db->lastInsertId(),
@@ -152,6 +166,18 @@ class AttachmentService
             ];
         }
         return $copies;
+    }
+
+    public static function getRecipientUserId(array $attachment): ?int
+    {
+        $recipientUserId = filter_var($attachment['recipient_user_id'] ?? null, FILTER_VALIDATE_INT);
+        return $recipientUserId !== false && $recipientUserId > 0 ? $recipientUserId : null;
+    }
+
+    public static function isRecipient(array $attachment, int $userId): bool
+    {
+        $recipientUserId = self::getRecipientUserId($attachment);
+        return $recipientUserId !== null && $recipientUserId === $userId;
     }
 
     public function getAttachments(string $entityType, int $entityId): array

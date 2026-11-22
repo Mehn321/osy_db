@@ -277,7 +277,7 @@ if ($type === 'applicants') {
          FROM osy_matches m
          JOIN opportunities o ON o.id = m.opportunity_id
          JOIN osy_profiles  p ON p.id = m.osy_id
-         LEFT JOIN users    u ON u.id = p.created_by
+         LEFT JOIN users    u ON u.id = p.created_by AND u.role = 'youth'
          {$whereClause}
          {$matchJoin}
          {$matchWhere}

@@ -78,11 +78,23 @@ try {
             `mime_type` varchar(100) NOT NULL,
             `file_size` int(11) NOT NULL,
             `uploaded_by` int(11) NOT NULL,
+            `recipient_user_id` int(11) DEFAULT NULL,
             `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (`id`),
             KEY `idx_attachment_entity` (`entity_type`,`entity_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
+    $attachmentColumns = $database->fetchAll("SHOW COLUMNS FROM `attachments`");
+    $hasRecipientUserId = false;
+    foreach ($attachmentColumns as $column) {
+        if (($column['Field'] ?? '') === 'recipient_user_id') {
+            $hasRecipientUserId = true;
+            break;
+        }
+    }
+    if (!$hasRecipientUserId) {
+        $database->execute("ALTER TABLE `attachments` ADD COLUMN `recipient_user_id` int(11) DEFAULT NULL AFTER `uploaded_by`");
+    }
 
     $schemaLockFile = __DIR__ . '/.schema_upgraded';
     if (!file_exists($schemaLockFile)) {
@@ -123,6 +135,7 @@ try {
             `mime_type` varchar(100) NOT NULL,
             `file_size` int(11) NOT NULL,
             `uploaded_by` int(11) NOT NULL,
+            `recipient_user_id` int(11) DEFAULT NULL,
             `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (`id`),
             KEY `idx_attachment_entity` (`entity_type`,`entity_id`)
@@ -184,6 +197,48 @@ try {
         @file_put_contents($schemaLockFile, '1');
     }
 } catch (Exception $e) {
+    die('Database Initialization Error: ' . $e->getMessage());
+}
+
+try {
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `application_migrations` (
+            `migration_key` varchar(100) NOT NULL,
+            `applied_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`migration_key`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+
+    $migrationStarted = false;
+    try {
+        if (!$database->beginTransaction()) {
+            throw new RuntimeException('Unable to start the profile account-link migration.');
+        }
+        $migrationStarted = true;
+        $migrationInserted = $database->execute(
+            "INSERT IGNORE INTO `application_migrations` (`migration_key`) VALUES (?)",
+            ['clear_non_youth_profile_account_links'],
+            's'
+        );
+        if ($migrationInserted > 0) {
+            $database->execute(
+                "UPDATE `osy_profiles` p
+                 JOIN `users` u ON u.id = p.created_by
+                 SET p.created_by = NULL
+                 WHERE COALESCE(u.role, '') <> 'youth'"
+            );
+        }
+        if (!$database->commit()) {
+            throw new RuntimeException('Unable to commit the profile account-link migration.');
+        }
+        $migrationStarted = false;
+    } catch (Throwable $e) {
+        if ($migrationStarted) {
+            $database->rollback();
+        }
+        throw $e;
+    }
+} catch (Throwable $e) {
     die('Database Initialization Error: ' . $e->getMessage());
 }
 

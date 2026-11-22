@@ -182,7 +182,6 @@ require_once __DIR__ . '/../includes/header.php';
                     <option value="">Select Type</option>
                     <option value="Job Opening">Job Opening</option>
                     <option value="Vocational Training">Vocational Training</option>
-                    <option value="Scholarship">Scholarship</option>
                 </select>
             </div>
 
@@ -509,7 +508,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 
     function openCreateModal(type) {
-        document.getElementById('modalTitle').textContent = 'Create New ' + (type === 'Job Opening' ? 'Job' : (type === 'Scholarship' ? 'Scholarship' : 'Training'));
+        document.getElementById('modalTitle').textContent = 'Create New ' + (type === 'Job Opening' ? 'Job' : 'Training');
         document.getElementById('opp_type').value = type;
         document.getElementById('isUpdate').value = '0';
         document.getElementById('isUpdate').name = 'create_opportunity';

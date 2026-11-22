@@ -840,11 +840,11 @@ if ($isAjaxRequest && !empty($errors)) {
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Certification
                                             Document</label>
                                         <input type="file" name="certification_file[]"
-                                            accept="image/jpeg,image/png,image/gif,application/pdf"
+                                            accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
                                             multiple
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                         <p class="text-xs text-slate-500 mt-1">Upload your certification file if
-                                            available. You may select multiple files. Accepted: JPG, PNG, GIF, PDF (max 5MB each).</p>
+                                        available. You may select multiple files. Accepted: JPG, PNG, GIF, WebP, PDF (max 5MB each).</p>
                                     </div>
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Reason Not in
@@ -966,9 +966,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">Upload Certificate</label>
                                                 <input type="file" name="certificate_document"
                                                     id="certificateDocumentInput"
-                                                    accept="image/jpeg,image/png,image/gif,application/pdf"
+                                                    accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                <p class="text-xs text-slate-500 mt-1">Accepted: JPEG, PNG, GIF, or PDF (max 5MB).</p>
+                                                <p class="text-xs text-slate-500 mt-1">Accepted: JPEG, PNG, GIF, WebP, or PDF (max 5MB).</p>
                                             </div>
                                         </div>
                                     </div>

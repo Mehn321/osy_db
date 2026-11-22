@@ -24,8 +24,8 @@ class OSYProfile
     private bool $usersHaveEmailColumn = false;
     private bool $usersHavePhoneColumn = false;
     private bool $usersHaveImagePathColumn = false;
-    private array $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'];
-    private array $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];
+    private array $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+    private array $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
     private int $maxFileSize = 5242880; // 5MB
 
     public function __construct(Database $database)
@@ -85,11 +85,13 @@ class OSYProfile
     private function profileSelect(string $where = ''): string
     {
         return "SELECT p.*,
+                       u.id AS linked_user_id,
+                       CASE WHEN u.status = 'Active' AND COALESCE(u.is_active, 1) = 1 THEN u.id ELSE NULL END AS active_linked_user_id,
                        " . $this->profileEmailExpression() . " AS email,
                        " . $this->profilePhoneExpression() . " AS phone,
                        " . $this->profileImageExpression() . " AS image_path
                 FROM {$this->table} p
-                LEFT JOIN users u ON u.id = p.created_by" . ($where !== '' ? " WHERE {$where}" : '');
+                LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'" . ($where !== '' ? " WHERE {$where}" : '');
     }
 
     private function profileListSelect(string $where = ''): string
@@ -131,10 +133,11 @@ class OSYProfile
         $selectedFields[] = $this->profileEmailExpression() . ' AS email';
         $selectedFields[] = $this->profilePhoneExpression() . ' AS phone';
         $selectedFields[] = $this->profileImageExpression() . ' AS image_path';
+        $selectedFields[] = "CASE WHEN u.status = 'Active' AND COALESCE(u.is_active, 1) = 1 THEN u.id ELSE NULL END AS active_linked_user_id";
 
         return "SELECT " . implode(', ', $selectedFields) . "
                 FROM {$this->table} p
-                LEFT JOIN users u ON u.id = p.created_by" . ($where !== '' ? " WHERE {$where}" : '');
+                LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'" . ($where !== '' ? " WHERE {$where}" : '');
     }
 
     private function profileEmailExpression(): string
@@ -207,7 +210,7 @@ class OSYProfile
             ? $this->allowedTypes
             : ['image/jpeg', 'image/png', 'image/gif'];
         if (!in_array($ext, $allowedExtensions, true)) {
-            $allowedFormats = $type === 'certification' ? 'JPG, PNG, GIF, and PDF' : 'JPG, PNG, and GIF';
+            $allowedFormats = $type === 'certification' ? 'JPG, PNG, GIF, WebP, and PDF' : 'JPG, PNG, and GIF';
             throw new Exception("Invalid file extension. Only {$allowedFormats} are allowed.");
         }
 
@@ -225,7 +228,7 @@ class OSYProfile
 
         // Validate file type based on server-detected content when possible
         if (!in_array($detectedMime, $allowedTypes, true)) {
-            $allowedFormats = $type === 'certification' ? 'JPEG, PNG, GIF, and PDF' : 'JPEG, PNG, and GIF';
+            $allowedFormats = $type === 'certification' ? 'JPEG, PNG, GIF, WebP, and PDF' : 'JPEG, PNG, and GIF';
             throw new Exception("Invalid file type. Only {$allowedFormats} are allowed.");
         }
 
@@ -433,7 +436,7 @@ class OSYProfile
      */
     public function getByUserId(int $userId): ?array
     {
-        $query = $this->profileSelect('p.created_by = ?') . " LIMIT 1";
+        $query = $this->profileSelect("p.created_by = ? AND u.role = 'youth'") . " LIMIT 1";
         return $this->db->fetchOne($query, [$userId], "i");
     }
 
@@ -526,7 +529,7 @@ class OSYProfile
     {
         $query = "SELECT COUNT(*) as total FROM {$this->table} p";
         if (!empty($filters['search'])) {
-            $query .= " LEFT JOIN users u ON u.id = p.created_by";
+            $query .= " LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'";
         }
         $query .= " WHERE 1=1";
         $this->applyFilters($filters, $query);
@@ -610,9 +613,9 @@ class OSYProfile
                 $updates[] = "image_path = ?";
                 $params[] = $profileImagePath;
                 $types .= 's';
-                if (!empty($currentProfile['created_by'])) {
+                if (!empty($currentProfile['linked_user_id'])) {
                     try {
-                        $this->db->execute("UPDATE users SET image_path = ? WHERE id = ?", [$profileImagePath, (int)$currentProfile['created_by']], 'si');
+                        $this->db->execute("UPDATE users SET image_path = ? WHERE id = ? AND role = 'youth'", [$profileImagePath, (int)$currentProfile['linked_user_id']], 'si');
                     } catch (Throwable $e) {
                         // ignore if user record update fails
                     }
@@ -683,7 +686,7 @@ class OSYProfile
                 throw new Exception("No valid fields to update");
             }
 
-            $linkedUserId = !empty($currentProfile['created_by']) ? (int) $currentProfile['created_by'] : 0;
+            $linkedUserId = !empty($currentProfile['linked_user_id']) ? (int) $currentProfile['linked_user_id'] : 0;
             $newFirstName = trim((string) ($data['first_name'] ?? $currentProfile['first_name'] ?? ''));
             $newLastName = trim((string) ($data['last_name'] ?? $currentProfile['last_name'] ?? ''));
             $newFullname = trim($newFirstName . ' ' . $newLastName);
@@ -890,7 +893,7 @@ class OSYProfile
         try {
             $profile = $this->getById($profileId);
             $toBarangay = trim((string) $toBarangay);
-            if (!$profile || (int) $profile['created_by'] !== (int) $requestedBy) {
+            if (!$profile || (int) ($profile['linked_user_id'] ?? 0) !== (int) $requestedBy) {
                 throw new Exception('You can only request a transfer for your own profile.');
             }
             if ($toBarangay === '' || $toBarangay === $profile['barangay']) {
@@ -948,7 +951,7 @@ class OSYProfile
                     " . $this->profileImageExpression() . " AS image_path
              FROM youth_barangay_transfers t
              INNER JOIN osy_profiles p ON p.id = t.profile_id
-             LEFT JOIN users u ON u.id = COALESCE(p.created_by, t.requested_by)
+             LEFT JOIN users u ON u.id = COALESCE(p.created_by, t.requested_by) AND u.role = 'youth'
              WHERE t.to_barangay = ? AND t.status = 'Pending'
              ORDER BY t.requested_at ASC",
             [$barangay],

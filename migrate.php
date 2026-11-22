@@ -489,12 +489,12 @@ try {
                       SELECT `id`, `created_by`, {$profileEmailSelect}, {$profilePhoneSelect} FROM `osy_profiles`");
 
         if (in_array('email', $existingProfileCols, true)) {
-            $conn->query("UPDATE `users` u INNER JOIN `osy_profiles` p ON p.created_by = u.id
+            $conn->query("UPDATE `users` u INNER JOIN `osy_profiles` p ON p.created_by = u.id AND u.role = 'youth'
                           SET u.email = p.email
                           WHERE (u.email IS NULL OR u.email = '') AND p.email IS NOT NULL AND p.email <> ''");
         }
         if (in_array('phone', $existingProfileCols, true)) {
-            $conn->query("UPDATE `users` u INNER JOIN `osy_profiles` p ON p.created_by = u.id
+            $conn->query("UPDATE `users` u INNER JOIN `osy_profiles` p ON p.created_by = u.id AND u.role = 'youth'
                           SET u.phone = p.phone
                           WHERE (u.phone IS NULL OR u.phone = '') AND p.phone IS NOT NULL AND p.phone <> ''");
         }

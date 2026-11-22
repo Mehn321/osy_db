@@ -952,10 +952,11 @@ class Matching
                  m.id AS id, m.id AS match_id, m.status AS status, m.created_at AS applied_at,
                  p.id AS osy_id, p.status AS profile_status,
                  u.email AS email, u.phone AS phone,
+                 CASE WHEN u.status = 'Active' AND COALESCE(u.is_active, 1) = 1 THEN u.id ELSE NULL END AS active_linked_user_id,
                  o.title, o.type
                  FROM {$this->table} m
                  JOIN osy_profiles p ON m.osy_id = p.id
-                 LEFT JOIN users u ON u.id = p.created_by
+                 LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
                  JOIN opportunities o ON m.opportunity_id = o.id
                  WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))";
         if ($applicationsOnly) {

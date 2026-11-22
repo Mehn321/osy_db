@@ -42,6 +42,26 @@ function getPublicPageUrl(string $page): string
     return rtrim($applicationPrefix, '/') . '/pages/' . ltrim($page, '/');
 }
 
+function hasPendingAttachmentDownload(): bool
+{
+    $attachmentId = filter_var($_SESSION['pending_attachment_download_id'] ?? null, FILTER_VALIDATE_INT);
+    return $attachmentId !== false && $attachmentId > 0;
+}
+
+function getPendingAttachmentDownloadUrl(): ?string
+{
+    if (($_SESSION['role'] ?? '') !== 'youth') {
+        return null;
+    }
+
+    $attachmentId = filter_var($_SESSION['pending_attachment_download_id'] ?? null, FILTER_VALIDATE_INT);
+    if ($attachmentId === false || $attachmentId <= 0) {
+        return null;
+    }
+
+    return '../api/download_attachment.php?id=' . $attachmentId;
+}
+
 function requireLogin()
 {
     global $user;

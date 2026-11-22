@@ -46,7 +46,7 @@ if ($action === 'apply') {
     $opportunity = $database->fetchOne(
         "SELECT o.id, o.type FROM opportunities o JOIN users u ON u.id = o.provider_id
          WHERE o.id = ? AND o.status = 'Open' AND (o.deadline IS NULL OR o.deadline >= CURDATE())
-           AND u.status = 'Active' AND u.is_active = 1 AND o.type <> 'Scholarship' LIMIT 1",
+           AND u.status = 'Active' AND u.is_active = 1 LIMIT 1",
         [(int) $opportunity_id],
         'i'
     );

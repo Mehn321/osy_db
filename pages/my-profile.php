@@ -186,7 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                                     'Youth Barangay Transfer Awaiting Review',
                                     "{$firstName} {$lastName} is requesting a transfer from {$profile['barangay']} to {$requestedBarangay}.",
                                     'System',
-                                    $profile['created_by']
+                                    $profile['linked_user_id']
                                 );
                             }
                         }
@@ -195,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                     $resubmitted = false;
                     if (in_array($profile['verification_status'], ['Rejected', 'Declined', 'Action Required'], true)) {
                         $osyProfile->setVerificationStatus($profile['id'], 'Pending', 'Resubmitted by user');
-                        $database->execute("UPDATE users SET status = 'Pending' WHERE id = ?", [$profile['created_by']], 'i');
+                        $database->execute("UPDATE users SET status = 'Pending' WHERE id = ? AND role = 'youth'", [$profile['linked_user_id']], 'i');
                         $_SESSION['status'] = 'Pending';
                         $resubmitted = true;
                     }
@@ -212,7 +212,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                                 'Resubmitted Youth Profile',
                                 "Youth member {$firstName} {$lastName} has updated and resubmitted their profile for verification.",
                                 'System',
-                                $profile['created_by']
+                                $profile['linked_user_id']
                             );
                         }
                     }
@@ -612,8 +612,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                     </div>
                     <div>
                         <label class="<?php echo $labelClass; ?>">Certificate of Residency / Indigency</label>
-                        <input type="file" name="certificate_document" accept="image/jpeg,image/png,image/gif,application/pdf" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
-                        <p class="mt-1 text-xs text-slate-500">Maximum file size: 5 MB. Uploading a new certificate replaces the current one.</p>
+                        <input type="file" name="certificate_document" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
+                        <p class="mt-1 text-xs text-slate-500">Accepted: JPEG, PNG, GIF, WebP, or PDF. Maximum file size: 5 MB. Uploading a new certificate replaces the current one.</p>
                         <?php if ($certificateDocumentPath !== ''): ?>
                             <a href="<?php echo htmlspecialchars($certificateDocumentUrl); ?>" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-2 text-sm font-semibold text-blue-700 hover:text-blue-800">
                                 <span class="material-symbols-outlined text-base">open_in_new</span> View current certificate
@@ -628,8 +628,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                     </div>
                     <div>
                         <label class="<?php echo $labelClass; ?>">Certification / supporting documents</label>
-                        <input type="file" name="certification_file[]" accept="image/jpeg,image/png,image/gif,application/pdf" multiple class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
-                        <p class="mt-1 text-xs text-slate-500">Maximum file size: 5 MB per file. New files are added to the existing list.</p>
+                        <input type="file" name="certification_file[]" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" multiple class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:bg-blue-100 file:text-blue-800 file:font-semibold">
+                        <p class="mt-1 text-xs text-slate-500">Accepted: JPEG, PNG, GIF, WebP, or PDF. Maximum file size: 5 MB per file. New files are added to the existing list.</p>
                         <?php if ($certificationDocumentPaths): ?>
                             <div class="mt-3 space-y-3">
                                 <?php foreach ($certificationDocumentPaths as $documentIndex => $documentPath): ?>
@@ -640,7 +640,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                                     <div class="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-600 p-2">
                                         <?php if ($isDocumentImage): ?>
                                             <a href="<?php echo htmlspecialchars($documentUrl); ?>" target="_blank" rel="noopener" class="shrink-0">
-                                                <img src="<?php echo htmlspecialchars($documentUrl); ?>" alt="Supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" class="h-14 w-14 rounded object-cover">
+                                                <img src="<?php echo htmlspecialchars($documentUrl); ?>" alt="Supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" class="h-14 w-14 rounded object-cover" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
+                                                <span class="hidden text-xs text-amber-700">Preview unavailable</span>
                                             </a>
                                         <?php else: ?>
                                             <a href="<?php echo htmlspecialchars($documentUrl); ?>" target="_blank" rel="noopener" class="shrink-0 text-blue-700 font-semibold">PDF <?php echo $documentIndex + 1; ?></a>
@@ -856,7 +857,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                                 <?php $isDocumentImage = in_array(strtolower(pathinfo($documentPath, PATHINFO_EXTENSION)), $imageExtensions, true); ?>
                                 <?php if ($isDocumentImage): ?>
                                     <a href="<?php echo htmlspecialchars($documentUrl); ?>" target="_blank" rel="noopener" class="group" title="Open supporting document in full size">
-                                        <img src="<?php echo htmlspecialchars($documentUrl); ?>" alt="Certification or supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" class="w-full h-32 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all">
+                                        <img src="<?php echo htmlspecialchars($documentUrl); ?>" alt="Certification or supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" class="w-full h-32 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
+                                        <span class="hidden text-xs text-amber-700">Preview unavailable. Use the document link to open the file.</span>
                                     </a>
                                 <?php else: ?>
                                     <a href="<?php echo htmlspecialchars($documentUrl); ?>" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-blue-700 font-semibold"><span class="material-symbols-outlined text-base">open_in_new</span> View file <?php echo $documentIndex + 1; ?></a>

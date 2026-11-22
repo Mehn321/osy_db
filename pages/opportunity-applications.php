@@ -171,10 +171,8 @@ require_once __DIR__ . '/../includes/header.php';
                                 <option value="application_update" data-audience="applicants">Application status update</option>
                                 <?php if ($opportunity['type'] === 'Job Opening'): ?>
                                     <option value="interview_invitation" data-audience="applicants">Interview invitation or schedule</option>
-                                <?php elseif ($opportunity['type'] === 'Vocational Training'): ?>
-                                    <option value="training_details" data-audience="applicants">Training or enrollment details</option>
                                 <?php else: ?>
-                                    <option value="scholarship_details" data-audience="applicants">Scholarship details</option>
+                                    <option value="training_details" data-audience="applicants">Training or enrollment details</option>
                                 <?php endif; ?>
                                 <option value="information_request" data-audience="applicants">Request more information</option>
                                 <?php if ($opportunity['type'] === 'Job Opening'): ?>
@@ -733,7 +731,6 @@ require_once __DIR__ . '/../includes/header.php';
                 interview_invitation: 'Share interview timing or next steps with job applicants.',
                 information_request: 'Ask applicants for details needed to review their application.',
                 training_details: 'Share training, enrollment, or program-start information with applicants.',
-                scholarship_details: 'Share scholarship eligibility, funding, or next-step information with applicants.',
                 opportunity_outreach: 'Invite eligible, verified matched youth who have not applied.',
             };
 
