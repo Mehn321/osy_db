@@ -109,7 +109,7 @@ try {
         $cacheKey = 'matches_global_' . md5(serialize($filters));
 
         $data = $cache->remember($cacheKey, function () use ($database, $filters) {
-            $where  = ' WHERE 1=1';
+            $where  = " WHERE (m.is_application = 1 OR o.status = 'Open')";
             $params = [];
             $types  = '';
 

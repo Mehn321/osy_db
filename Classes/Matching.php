@@ -914,6 +914,7 @@ class Matching
                  JOIN opportunities o ON m.opportunity_id = o.id
                  JOIN osy_profiles p ON m.osy_id = p.id
                  WHERE m.osy_id = ? AND m.match_score >= ?
+                   AND (m.is_application = 1 OR o.status = 'Open')
                  ORDER BY m.match_score DESC";
 
         return $this->normalizeTrainingApplicationStatuses(
@@ -958,7 +959,8 @@ class Matching
                  JOIN osy_profiles p ON m.osy_id = p.id
                  LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
                  JOIN opportunities o ON m.opportunity_id = o.id
-                 WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))";
+                 WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))
+                   AND (m.is_application = 1 OR o.status = 'Open')";
         if ($applicationsOnly) {
             $query .= " AND m.is_application = 1";
         }
@@ -989,9 +991,13 @@ class Matching
         bool $applicationsOnly = false
     ): int
     {
-        $query = "SELECT COUNT(*) as cnt FROM {$this->table} WHERE opportunity_id = ? AND (match_score >= ? OR (is_application = 1 AND match_score IS NULL))";
+        $query = "SELECT COUNT(*) as cnt
+                  FROM {$this->table} m
+                  JOIN opportunities o ON o.id = m.opportunity_id
+                  WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))
+                    AND (m.is_application = 1 OR o.status = 'Open')";
         if ($applicationsOnly) {
-            $query .= " AND is_application = 1";
+            $query .= " AND m.is_application = 1";
         }
         $result = $this->db->fetchOne($query, [$opportunity_id, $min_score], "ii");
         return (int) ($result['cnt'] ?? 0);
