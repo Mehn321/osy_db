@@ -21,6 +21,11 @@ $barangay = $_SESSION['barangay'] ?? '';
 $cache    = new Cache(60);
 $osyProfile = new OSYProfile($database);
 
+if (!in_array($role, ['lydo', 'sk_chairman'], true)) {
+    echo json_encode(['success' => false, 'message' => 'Forbidden']);
+    exit;
+}
+
 try {
     // ── Single profile detail ──────────────────────────────────────────────
     if (isset($_GET['profile_id'])) {
@@ -30,6 +35,19 @@ try {
             echo json_encode(['success' => false, 'message' => 'Profile not found']);
             exit;
         }
+        if ($role === 'sk_chairman' && $profile['barangay'] !== $barangay) {
+            echo json_encode(['success' => false, 'message' => 'Unauthorized barangay']);
+            exit;
+        }
+        unset(
+            $profile['created_by'],
+            $profile['linked_user_id'],
+            $profile['active_linked_user_id'],
+            $profile['govt_id_number'],
+            $profile['govt_id_image'],
+            $profile['identity_document_path'],
+            $profile['certificate_document_path']
+        );
         echo json_encode(['success' => true, 'profile' => $profile]);
         exit;
     }
@@ -58,9 +76,23 @@ try {
     // Build a deterministic cache key from filters + pagination
     $cacheKey = 'profiles_' . md5($role . $barangay . serialize($filters) . $page . $limit);
 
-    $result = $cache->remember($cacheKey, function () use ($osyProfile, $filters, $limit, $offset) {
+    $result = $cache->remember($cacheKey, function () use ($osyProfile, $filters, $limit, $offset, $role) {
         $total    = $osyProfile->getFilteredCount($filters);
         $profiles = $osyProfile->getAll($filters, $limit, $offset);
+        if ($role === 'sk_chairman') {
+            foreach ($profiles as &$profile) {
+                unset(
+                    $profile['created_by'],
+                    $profile['linked_user_id'],
+                    $profile['active_linked_user_id'],
+                    $profile['govt_id_number'],
+                    $profile['govt_id_image'],
+                    $profile['identity_document_path'],
+                    $profile['certificate_document_path']
+                );
+            }
+            unset($profile);
+        }
         return ['total' => $total, 'profiles' => $profiles];
     }, 60);
 

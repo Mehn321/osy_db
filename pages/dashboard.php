@@ -40,8 +40,8 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 </div>
 
 <!-- Summary Cards (skeleton → filled by JS) -->
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10" id="statsGrid">
-    <?php foreach (['Total KK Youth','OSY Members','Opportunities','Matches Made','Notifications','AI Scoring'] as $label): ?>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10" id="statsGrid">
+    <?php foreach (['Total Youth','OSY Members','Job Opportunities','Training Opportunities'] as $label): ?>
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
         <div class="w-full">
             <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1"><?= $label ?></p>
@@ -53,7 +53,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 </div>
 
 <!-- Charts Row -->
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
+<div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-10">
     <div class="lg:col-span-2 bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
         <div class="flex justify-between items-center mb-4">
             <h4 class="text-lg font-bold text-slate-900 dark:text-white">Skill Category Distribution</h4>
@@ -72,9 +72,15 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
         </div>
     </div>
     <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <h4 class="text-lg font-bold text-slate-900 dark:text-white mb-4">OSY Status</h4>
+        <h4 class="text-lg font-bold text-slate-900 dark:text-white mb-4">Employment / Engagement Status</h4>
         <div id="statusBreakdown" class="w-full h-64 flex justify-center items-center">
             <!-- Skeleton circle -->
+            <div class="skeleton-pulse w-48 h-48 rounded-full"></div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+        <h4 class="text-lg font-bold text-slate-900 dark:text-white mb-4">Application Outcomes</h4>
+        <div id="applicationOutcomes" class="w-full h-64 flex justify-center items-center">
             <div class="skeleton-pulse w-48 h-48 rounded-full"></div>
         </div>
     </div>
@@ -181,8 +187,8 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
         : 'Manage your training programs, review applicants, and track training progress.' ?></p>
 </div>
 
-<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10" id="providerStatsGrid">
-    <?php foreach ([$isEmployer ? 'Job Openings' : 'Training Programs', $isEmployer ? 'Job Applications' : 'Program Applications'] as $lbl): ?>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-10" id="providerStatsGrid">
+    <?php foreach ([$isEmployer ? 'Job Openings' : 'Training Programs', 'Applications','Accepted','Hired','Rejected','Fired','Pending'] as $lbl): ?>
     <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
         <div class="w-full">
             <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1"><?= $lbl ?></p>
@@ -294,15 +300,13 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 
                 // Stat cards
                 const cards = [
-                    { label:'Total KK Youth',   val: s.total_kk,               sub: 'All registered youth 15–30', color: 'text-blue-900 dark:text-blue-200' },
+                    { label:'Total Youth',      val: s.total_kk,               sub: 'All registered youth profiles', color: 'text-blue-900 dark:text-blue-200' },
                     { label:'OSY Members',       val: s.total_osy,              sub: (s.total_kk>0?Math.round(s.total_osy/s.total_kk*100):0)+'% of total KK', color:'text-orange-600' },
-                    { label:'Opportunities',     val: s.total_opportunities,    sub: 'Active training & jobs', color:'text-blue-900 dark:text-blue-200' },
-                    { label:'Matches Made',      val: s.accepted_matches,       sub: s.pending_matches+' pending', color:'text-blue-900 dark:text-blue-200' },
-                    { label:'Notifications',     val: s.total_notifications_sent, sub:'Sent to residents', color:'text-blue-900 dark:text-blue-200' },
-                    { label:'AI Scoring',        val: '—',                      sub: 'Scoring coverage', color:'text-indigo-600' },
+                    { label:'Job Opportunities', val: s.total_job_opportunities, sub:'Total job openings', color:'text-blue-900 dark:text-blue-200' },
+                    { label:'Training Opportunities', val: s.total_training_opportunities, sub:'Total training programs', color:'text-indigo-600' },
                 ];
-                const icons = ['groups','person_off','work_history','handshake','campaign','auto_awesome'];
-                const iconBg = ['bg-blue-100 text-blue-900','bg-orange-100 text-orange-600','bg-green-100 text-green-900','bg-purple-100 text-purple-900','bg-orange-100 text-orange-900','bg-indigo-100 text-indigo-700'];
+                const icons = ['groups','person_off','work','school','how_to_reg','check_circle','badge','cancel','person_remove'];
+                const iconBg = ['bg-blue-100 text-blue-900','bg-orange-100 text-orange-600','bg-blue-100 text-blue-900','bg-indigo-100 text-indigo-700','bg-orange-100 text-orange-900','bg-green-100 text-green-700','bg-blue-100 text-blue-700','bg-red-100 text-red-700','bg-rose-100 text-rose-700'];
                 const grid = document.getElementById('statsGrid');
                 if (grid) {
                     grid.innerHTML = cards.map((c,i) => `
@@ -357,13 +361,11 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                 if (statusEl) {
                     statusEl.innerHTML = '';
                     const dist = data.status_distribution || [];
-                    const inTr = dist.find(d => d.status === 'In Training') ? Number(dist.find(d => d.status === 'In Training').count) : 0;
-                    
                     const options = {
-                        series: [Number(s.active_osy) || 0, inTr || 0, Number(s.employed_osy) || 0],
+                        series: dist.map(d => Number(d.count)),
                         chart: { type: 'donut', height: 260, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-                        labels: ['Active/Profiling', 'In Training', 'Employed'],
-                        colors: ['#1e3a8a', '#fb923c', '#22c55e'],
+                        labels: dist.map(d => d.status),
+                        colors: ['#1e3a8a', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#64748b', '#ec4899'],
                         plotOptions: { pie: { donut: { size: '70%', labels: { show: true, name: { show: true }, value: { show: true } } } } },
                         dataLabels: { enabled: false },
                         legend: { position: 'bottom', fontSize: '13px', markers: { radius: 12 }, itemMargin: { horizontal: 10, vertical: 5 } },
@@ -372,6 +374,32 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                     };
                     const chart2 = new ApexCharts(statusEl, options);
                     chart2.render();
+                }
+
+                const applicationEl = document.getElementById('applicationOutcomes');
+                if (applicationEl) {
+                    applicationEl.innerHTML = '';
+                    const applicationLabels = ['Applied', 'Accepted', 'Hired', 'Rejected', 'Fired'];
+                    const applicationSeries = [
+                        Number(s.total_applied || 0),
+                        Number(s.accepted_matches || 0),
+                        Number(s.hired_matches || 0),
+                        Number(s.rejected_matches || 0),
+                        Number(s.fired_matches || 0)
+                    ];
+                    const applicationChart = new ApexCharts(applicationEl, {
+                        series: [{ name: 'Applications', data: applicationSeries }],
+                        chart: { type: 'bar', height: 260, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
+                        plotOptions: { bar: { borderRadius: 4, horizontal: false, distributed: true, columnWidth: '45%' } },
+                        colors: ['#f59e0b', '#22c55e', '#2563eb', '#ef4444', '#e11d48'],
+                        dataLabels: { enabled: false },
+                        xaxis: { categories: applicationLabels, labels: { style: { fontSize: '10px' } } },
+                        yaxis: { labels: { style: { fontSize: '10px' } } },
+                        legend: { show: false },
+                        grid: { borderColor: '#e2e8f0', strokeDashArray: 4 },
+                        theme: { mode: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
+                    });
+                    applicationChart.render();
                 }
 
                 // Recent registrations
@@ -434,7 +462,7 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                 const grid = document.getElementById('providerStatsGrid');
                 if (grid) {
                     grid.innerHTML = `
-                        <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
+                        <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
                             <div>
                                 <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">${postingLabel}</p>
                                 <h3 class="text-4xl font-black ${isEmployer ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'}">${s.total_posted}</h3>
@@ -443,14 +471,26 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                             </div>
                             <div class="p-3 ${isEmployer ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'} rounded-lg"><span class="material-symbols-outlined text-3xl">${isEmployer?'work':'school'}</span></div>
                         </div>
-                        <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
+                        <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
                             <div>
                                 <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">${applicationLabel}</p>
                                 <h3 class="text-4xl font-black ${isEmployer ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'}">${s.total_applications}</h3>
                                 <p class="text-xs text-slate-500 mt-2">Received across your ${isEmployer ? 'job openings' : 'training programs'}</p>
                             </div>
                             <div class="p-3 ${isEmployer ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'} rounded-lg"><span class="material-symbols-outlined text-3xl">${isEmployer ? 'work' : 'school'}</span></div>
-                        </div>`;
+                        </div>
+                        ${[
+                            ['Accepted','accepted_applications','text-green-600'],
+                            ['Hired','hired_applications','text-blue-700'],
+                            ['Rejected','rejected_applications','text-red-600'],
+                            ['Fired','fired_applications','text-rose-600'],
+                            ['Pending','pending_applications','text-orange-600']
+                        ].map(([label,key,color]) => `
+                        <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                            <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">${label}</p>
+                            <h3 class="text-4xl font-black ${color}">${s[key]}</h3>
+                            <p class="text-xs text-slate-500 mt-2">${applicationLabel}</p>
+                        </div>`).join('')}`;
                 }
                 const tbody = document.getElementById('providerOppBody');
                 if (tbody) {

@@ -248,6 +248,97 @@ require_once __DIR__ . '/../includes/header.php';
     <span class="material-symbols-outlined text-base animate-spin">refresh</span> Loading profiles…
 </div>
 
+<!-- Youth Profile Detail Modal -->
+<div id="lydoProfileModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="lydoProfileModalTitle">
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeLydoProfileModal()"></div>
+    <div class="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-700 dark:bg-slate-800/95">
+            <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-2xl text-blue-700 dark:text-blue-400">person</span>
+                <div>
+                    <h2 id="lydoProfileModalTitle" class="text-lg font-extrabold text-slate-900 dark:text-white"></h2>
+                    <p id="lydoProfileModalSubtitle" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                </div>
+            </div>
+            <button type="button" onclick="closeLydoProfileModal()" class="rounded-lg p-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700" aria-label="Close profile details">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+
+        <div id="lydoProfileModalLoading" class="flex flex-col items-center justify-center gap-4 p-10">
+            <div class="h-10 w-10 animate-spin rounded-full border-4 border-blue-200 border-t-blue-700"></div>
+            <p class="text-sm text-slate-500">Loading profile...</p>
+        </div>
+
+        <div id="lydoProfileModalError" class="hidden p-10 text-center">
+            <span class="material-symbols-outlined mb-3 block text-4xl text-rose-400">error</span>
+            <p class="font-medium text-slate-600 dark:text-slate-300">Failed to load profile details.</p>
+        </div>
+
+        <div id="lydoProfileModalContent" class="hidden p-6 space-y-6">
+            <div class="flex items-start gap-5">
+                <div id="lydoProfilePhoto" class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-2xl font-bold uppercase text-slate-400 dark:bg-slate-700"></div>
+                <div class="min-w-0 flex-1">
+                    <h3 id="lydoProfileName" class="break-words text-2xl font-extrabold text-slate-900 dark:text-white"></h3>
+                    <div class="mt-1 flex flex-wrap items-center gap-2">
+                        <span id="lydoProfileType" class="rounded px-2 py-0.5 text-[10px] font-black uppercase tracking-widest"></span>
+                        <span id="lydoProfileVerification" class="rounded-full px-2 py-0.5 text-xs font-bold"></span>
+                    </div>
+                    <p id="lydoProfileAgeSex" class="mt-1 text-sm text-slate-500 dark:text-slate-400"></p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                <section class="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Personal Information</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Date of Birth:</span> <span id="lydoProfileDob" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Civil Status:</span> <span id="lydoProfileCivil" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Email:</span> <span id="lydoProfileEmail" class="break-all font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Phone:</span> <span id="lydoProfilePhone" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                </section>
+                <section class="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Address</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Purok:</span> <span id="lydoProfilePurok" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Barangay:</span> <span id="lydoProfileBarangay" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Municipality:</span> <span id="lydoProfileMunicipality" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Province:</span> <span id="lydoProfileProvince" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                </section>
+                <section class="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Education and Employment</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Education:</span> <span id="lydoProfileEducation" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Occupation:</span> <span id="lydoProfileOccupation" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Engagement:</span> <span id="lydoProfileEngagement" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Primary Skill:</span> <span id="lydoProfileSkill" class="font-semibold text-blue-700 dark:text-blue-400"></span></div>
+                </section>
+                <section class="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Profile Status</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Youth Status:</span> <span id="lydoProfileStatus" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Registration:</span> <span id="lydoProfileRegistration" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Verification:</span> <span id="lydoProfileVerif" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">ID Type:</span> <span id="lydoProfileGovtId" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Registered:</span> <span id="lydoProfileRegistered" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                </section>
+            </div>
+
+            <div id="lydoProfileDeactivationWrap" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/30">
+                <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">Deactivation Reason</p>
+                <p id="lydoProfileDeactivation" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+            <div id="lydoProfileReasonWrap" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
+                <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400">Reason Not in School</p>
+                <p id="lydoProfileReason" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+            <div id="lydoProfileSkillsWrap" class="hidden rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
+                <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">All Skills</p>
+                <p id="lydoProfileSkills" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+            <div id="lydoProfileInterestsWrap" class="hidden rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
+                <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">Interests</p>
+                <p id="lydoProfileInterests" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- Create/Edit Profile Modal -->
 <div id="profileModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
@@ -418,6 +509,101 @@ require_once __DIR__ . '/../includes/header.php';
 <?php require __DIR__ . '/../includes/profile-deactivation-modal.php'; ?>
 
 <script>
+    function closeLydoProfileModal() {
+        document.getElementById('lydoProfileModal').classList.add('hidden');
+        document.getElementById('lydoProfileModal').classList.remove('flex');
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    function openLydoProfileModal(id) {
+        const modal = document.getElementById('lydoProfileModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+        document.getElementById('lydoProfileModalLoading').classList.remove('hidden');
+        document.getElementById('lydoProfileModalContent').classList.add('hidden');
+        document.getElementById('lydoProfileModalError').classList.add('hidden');
+
+        fetch('../api/get_profile_detail.php?id=' + encodeURIComponent(id))
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('lydoProfileModalLoading').classList.add('hidden');
+                if (!data.success || !data.profile) {
+                    document.getElementById('lydoProfileModalError').classList.remove('hidden');
+                    return;
+                }
+
+                const p = data.profile;
+                const value = value => value && String(value).trim() ? String(value).trim() : '—';
+                const dateValue = value => {
+                    if (!value) return '—';
+                    const date = new Date(value);
+                    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                };
+                let fullName = [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' ').trim();
+                if (p.suffix) fullName += ' ' + p.suffix;
+
+                document.getElementById('lydoProfileModalTitle').textContent = fullName;
+                document.getElementById('lydoProfileModalSubtitle').textContent = value(p.profile_type) + ' · ' + value(p.barangay);
+                document.getElementById('lydoProfileName').textContent = fullName;
+                document.getElementById('lydoProfileType').textContent = value(p.profile_type);
+                document.getElementById('lydoProfileType').className = 'rounded px-2 py-0.5 text-[10px] font-black uppercase tracking-widest ' + (p.profile_type === 'OSY' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700');
+
+                const verification = value(p.verification_status);
+                const verificationEl = document.getElementById('lydoProfileVerification');
+                verificationEl.textContent = verification;
+                verificationEl.className = 'rounded-full px-2 py-0.5 text-xs font-bold ' +
+                    (verification === 'Verified' ? 'bg-emerald-100 text-emerald-700' :
+                    verification === 'Action Required' ? 'bg-rose-100 text-rose-700' :
+                    verification === 'Pending' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600');
+
+                document.getElementById('lydoProfileAgeSex').textContent = value(p.age) + ' yrs old · ' + value(p.gender);
+                document.getElementById('lydoProfileDob').textContent = dateValue(p.date_of_birth);
+                document.getElementById('lydoProfileCivil').textContent = value(p.civil_status);
+                document.getElementById('lydoProfileEmail').textContent = value(p.email);
+                document.getElementById('lydoProfilePhone').textContent = value(p.phone);
+                document.getElementById('lydoProfilePurok').textContent = value(p.purok || p.address);
+                document.getElementById('lydoProfileBarangay').textContent = value(p.barangay);
+                document.getElementById('lydoProfileMunicipality').textContent = value(p.municipality);
+                document.getElementById('lydoProfileProvince').textContent = value(p.province);
+                document.getElementById('lydoProfileEducation').textContent = value(p.education_level);
+                document.getElementById('lydoProfileOccupation').textContent = value(p.occupation);
+                document.getElementById('lydoProfileEngagement').textContent = value(p.engagement_status);
+                document.getElementById('lydoProfileSkill').textContent = value(p.primary_skill);
+                document.getElementById('lydoProfileStatus').textContent = value(p.status);
+                document.getElementById('lydoProfileRegistration').textContent = value(p.registration_status);
+                document.getElementById('lydoProfileVerif').textContent = value(p.verification_status);
+                document.getElementById('lydoProfileGovtId').textContent = value(p.govt_id_type);
+                document.getElementById('lydoProfileRegistered').textContent = dateValue(p.created_at);
+
+                const photo = document.getElementById('lydoProfilePhoto');
+                if (p.image_path) {
+                    photo.innerHTML = '<img src="../' + String(p.image_path).replace(/^\/+/, '').replace(/[&<>"']/g, '') + '" alt="" class="h-full w-full object-cover">';
+                } else {
+                    photo.textContent = ((p.first_name || '').charAt(0) + (p.last_name || '').charAt(0)).toUpperCase() || '?';
+                }
+
+                document.getElementById('lydoProfileDeactivationWrap').classList.toggle('hidden', !p.deactivation_reason);
+                document.getElementById('lydoProfileDeactivation').textContent = value(p.deactivation_reason);
+                document.getElementById('lydoProfileReasonWrap').classList.toggle('hidden', !p.reason_for_not_in_school);
+                document.getElementById('lydoProfileReason').textContent = value(p.reason_for_not_in_school);
+                document.getElementById('lydoProfileSkillsWrap').classList.toggle('hidden', !p.skills);
+                document.getElementById('lydoProfileSkills').textContent = value(p.skills);
+                document.getElementById('lydoProfileInterestsWrap').classList.toggle('hidden', !p.interests);
+                document.getElementById('lydoProfileInterests').textContent = value(p.interests);
+
+                document.getElementById('lydoProfileModalContent').classList.remove('hidden');
+            })
+            .catch(() => {
+                document.getElementById('lydoProfileModalLoading').classList.add('hidden');
+                document.getElementById('lydoProfileModalError').classList.remove('hidden');
+            });
+    }
+
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') closeLydoProfileModal();
+    });
+
     function openCreateModal(type) {
         document.getElementById('modalTitle').textContent = 'Add New Profile (' + type + ')';
         document.getElementById('isUpdate').value = '0';
@@ -581,7 +767,7 @@ require_once __DIR__ . '/../includes/header.php';
             <td data-label="Status" class="px-6 py-4">${statusBadge(p.status)}</td>
             <td data-label="Actions" class="table-actions px-6 py-4">
                 <div class="flex flex-wrap gap-1 justify-end">
-                    <a href="profile-detail.php?id=${p.id}" class="p-2 text-blue-900 hover:bg-blue-100 rounded-lg transition-all inline-block" title="View"><span class="material-symbols-outlined text-[20px]">visibility</span></a>
+                    <button type="button" onclick="openLydoProfileModal(${p.id})" class="p-2 text-blue-900 hover:bg-blue-100 rounded-lg transition-all inline-block" title="View"><span class="material-symbols-outlined text-[20px]">visibility</span></button>
                     <button onclick="openEditModal(${p.id})" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-all inline-block" title="Edit"><span class="material-symbols-outlined text-[20px]">edit</span></button>
                     ${statusAction(p)}
                 </div>

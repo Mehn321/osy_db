@@ -223,10 +223,14 @@ require_once __DIR__ . '/../includes/header.php';
                 <div>
                     <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Civil Status</label>
                     <select name="civil_status" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                        <option value="Single" <?php echo ($profile['civil_status'] === 'Single') ? 'selected' : ''; ?>>Single</option>
-                        <option value="Married" <?php echo ($profile['civil_status'] === 'Married') ? 'selected' : ''; ?>>Married</option>
-                        <option value="Widowed" <?php echo ($profile['civil_status'] === 'Widowed') ? 'selected' : ''; ?>>Widowed</option>
-                        <option value="Solo Parent" <?php echo ($profile['civil_status'] === 'Solo Parent') ? 'selected' : ''; ?>>Solo Parent</option>
+                        <option value="Single" <?php echo (($profile['civil_status'] ?? '') === 'Single') ? 'selected' : ''; ?>>Single</option>
+                        <option value="Married" <?php echo (($profile['civil_status'] ?? '') === 'Married') ? 'selected' : ''; ?>>Married</option>
+                        <option value="Widowed" <?php echo (($profile['civil_status'] ?? '') === 'Widowed') ? 'selected' : ''; ?>>Widowed</option>
+                        <option value="Divorced" <?php echo (($profile['civil_status'] ?? '') === 'Divorced') ? 'selected' : ''; ?>>Divorced</option>
+                        <option value="Separated" <?php echo (($profile['civil_status'] ?? '') === 'Separated') ? 'selected' : ''; ?>>Separated</option>
+                        <option value="Annulled" <?php echo (($profile['civil_status'] ?? '') === 'Annulled') ? 'selected' : ''; ?>>Annulled</option>
+                        <option value="Unknown" <?php echo (($profile['civil_status'] ?? '') === 'Unknown') ? 'selected' : ''; ?>>Unknown</option>
+                        <option value="Live-in" <?php echo (($profile['civil_status'] ?? '') === 'Live-in') ? 'selected' : ''; ?>>Live-in</option>
                     </select>
                 </div>
                 <div>

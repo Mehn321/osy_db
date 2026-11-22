@@ -1,0 +1,40 @@
+- main [ref=f1e2]:
+  - generic [ref=f1e5]:
+    - generic [ref=f1e6]:
+      - generic [ref=f1e10]:
+        - generic [ref=f1e11]:
+          - generic [ref=f1e12]: admin_panel_settings
+          - generic [ref=f1e14]: Administrator
+        - heading "Manage Data. Empower Youth." [level=1] [ref=f1e15]: Manage Data.Empower Youth.
+        - paragraph [ref=f1e16]: Access comprehensive analytics, oversee youth profiling, and ensure the community's programs run smoothly and securely.
+      - generic [ref=f1e18]:
+        - generic [ref=f1e19]: monitoring
+        - generic [ref=f1e21]:
+          - paragraph [ref=f1e22]: Real-time Analytics
+          - paragraph [ref=f1e23]: Monitor registrations, match rates, and system health from your dashboard.
+    - generic [ref=f1e24]:
+      - generic [ref=f1e25]:
+        - link "arrow_back Back" [ref=f1e26] [cursor=pointer]:
+          - /url: ../index.php
+          - generic [ref=f1e27]: arrow_back
+          - text: Back
+        - heading "Welcome Back" [level=2] [ref=f1e28]
+        - paragraph [ref=f1e29]: Enter your account credentials to access the portal.
+      - generic [ref=f1e30]:
+        - generic [ref=f1e31]:
+          - generic [ref=f1e32]: Username
+          - generic [ref=f1e33]:
+            - generic: person
+            - textbox "Username" [ref=f1e34]
+        - generic [ref=f1e35]:
+          - generic [ref=f1e36]:
+            - generic [ref=f1e37]: Password
+            - link "Forgot?" [ref=f1e38] [cursor=pointer]:
+              - /url: forgot-password.php?return=lydo
+          - generic [ref=f1e39]:
+            - textbox "••••••••" [ref=f1e40]
+            - button "visibility" [ref=f1e41] [cursor=pointer]
+        - button "login Sign In" [ref=f1e43] [cursor=pointer]:
+          - generic [ref=f1e44]:
+            - generic [ref=f1e45]: login
+            - text: Sign In

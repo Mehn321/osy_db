@@ -1042,7 +1042,7 @@ require_once __DIR__ . '/../includes/header.php';
             deactivationReasonWrap.classList.add('hidden');
         }
         document.getElementById('modalViewVerif').textContent = fmt(p.verification_status);
-        document.getElementById('modalViewGovtId').textContent = p.govt_id_type ? (p.govt_id_type + (p.govt_id_number ? ' — ' + p.govt_id_number : '')) : '—';
+        document.getElementById('modalViewGovtId').textContent = fmt(p.govt_id_type);
         document.getElementById('modalViewRegistered').textContent = fmtDate(p.created_at);
 
         if (p.reason_for_not_in_school) {

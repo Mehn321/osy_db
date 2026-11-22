@@ -55,7 +55,16 @@ $profilingFilters = [
 ];
 
 $report = new Report($database);
-$stats = ["total_matches_made" => "...", "pending_matches" => "...", "average_match_score" => "...", "employment_success_rate" => "..."];
+$stats = [
+    "total_youth" => "...",
+    "total_job_opportunities" => "...",
+    "total_training_opportunities" => "...",
+    "total_applied" => "...",
+    "accepted_matches" => "...",
+    "hired_matches" => "...",
+    "rejected_matches" => "...",
+    "fired_matches" => "..."
+];
 $message = $dateError;
 $messageType = $dateError !== '' ? 'error' : '';
 
@@ -285,46 +294,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
 </div>
 
 <!-- Statistics Cards -->
-<div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-6 mb-10">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Total Matches</p>
-        <h3 class="text-4xl font-black text-blue-900 dark:text-blue-400"><span id="stat_total_matches">...</span></h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Accepted matches</p>
+        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Total Youth</p>
+        <h3 class="text-4xl font-black text-slate-900 dark:text-white"><span id="stat_total_youth">...</span></h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Registered youth profiles</p>
     </div>
 
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Pending</p>
-        <h3 class="text-4xl font-black text-orange-600 dark:text-orange-400"><span id="stat_pending_matches">...</span></h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Awaiting response</p>
+        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Job Opportunities</p>
+        <h3 class="text-4xl font-black text-blue-900 dark:text-blue-400"><span id="stat_total_job_opportunities">...</span></h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Total job openings</p>
     </div>
 
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Hired</p>
-        <h3 class="text-4xl font-black text-blue-700 dark:text-blue-400"><span id="stat_hired_matches">...</span></h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Youth hired from matches</p>
-    </div>
-
-    <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Fired</p>
-        <h3 class="text-4xl font-black text-rose-600 dark:text-rose-400"><span id="stat_fired_matches">...</span></h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Previously hired youth</p>
-    </div>
-
-    <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Avg Score</p>
-        <h3 class="text-4xl font-black text-green-600 dark:text-green-400"><span id="stat_avg_score">...</span>%</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Average match score</p>
-    </div>
-
-    <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Success Rate</p>
-        <h3 class="text-4xl font-black text-purple-600 dark:text-purple-400"><span id="stat_success_rate">...</span>%</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Employment success</p>
+        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Training Opportunities</p>
+        <h3 class="text-4xl font-black text-indigo-600 dark:text-indigo-400"><span id="stat_total_training_opportunities">...</span></h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Total training programs</p>
     </div>
 </div>
 
 <!-- Charts Grid -->
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">
     <!-- Chart 1: Profiles by Type -->
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
         <div>
@@ -334,11 +325,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         <div class="relative h-[250px] w-full flex items-center justify-center" id="chart-profile-types"></div>
     </div>
 
-    <!-- Chart 2: Employment Status -->
+    <!-- Chart 2: Application Outcomes -->
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
         <div>
-            <h3 class="font-bold text-slate-900 dark:text-white mb-2">Employment Status</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">Current employment status breakdown</p>
+            <h3 class="font-bold text-slate-900 dark:text-white mb-2">Youth Application Outcomes</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">Submitted applications only, excluding match recommendations</p>
+        </div>
+        <div class="relative h-[250px] w-full flex items-center justify-center" id="chart-application-outcomes"></div>
+    </div>
+
+    <!-- Chart 3: Employment Status -->
+    <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
+        <div>
+            <h3 class="font-bold text-slate-900 dark:text-white mb-2">Employment / Engagement Status</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">Employed, unemployed, students, and other engagement statuses</p>
         </div>
         <div class="relative h-[250px] w-full flex items-center justify-center" id="chart-employment-status"></div>
     </div>
@@ -522,12 +522,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             });
 
             if (data.stats) {
-                document.getElementById('stat_total_matches').textContent = data.stats.total_matches_made;
-                document.getElementById('stat_pending_matches').textContent = data.stats.pending_matches;
-                document.getElementById('stat_hired_matches').textContent = data.stats.hired_matches;
-                document.getElementById('stat_fired_matches').textContent = data.stats.fired_matches;
-                document.getElementById('stat_avg_score').textContent = Math.round(data.stats.average_match_score || 0);
-                document.getElementById('stat_success_rate').textContent = data.stats.employment_success_rate;
+                document.getElementById('stat_total_youth').textContent = data.stats.total_youth;
+                document.getElementById('stat_total_job_opportunities').textContent = data.stats.total_job_opportunities;
+                document.getElementById('stat_total_training_opportunities').textContent = data.stats.total_training_opportunities;
             }
             if (data.profilingCount !== undefined) {
                 document.getElementById('profilingCountSpan').textContent = data.profilingCount;
@@ -592,7 +589,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                 charts.profileTypes.render();
             }
 
-            // 2. Employment Status Chart
+            // 2. Application Outcomes Chart
+            if (data.stats) {
+                const elApplications = document.getElementById('chart-application-outcomes');
+                if (elApplications) {
+                    charts.applicationOutcomes = new ApexCharts(elApplications, {
+                        series: [{
+                            name: 'Applications',
+                            data: [
+                                Number(data.stats.total_applied || 0),
+                                Number(data.stats.accepted_matches || 0),
+                                Number(data.stats.hired_matches || 0),
+                                Number(data.stats.rejected_matches || 0),
+                                Number(data.stats.fired_matches || 0)
+                            ]
+                        }],
+                        chart: {
+                            type: 'bar',
+                            height: 250,
+                            toolbar: { show: false },
+                            fontFamily: 'Inter, sans-serif'
+                        },
+                        plotOptions: {
+                            bar: {
+                                borderRadius: 4,
+                                columnWidth: '45%',
+                                distributed: true
+                            }
+                        },
+                        colors: ['#f59e0b', '#10b981', '#2563eb', '#ef4444', '#e11d48'],
+                        dataLabels: { enabled: true },
+                        xaxis: {
+                            categories: ['Applied', 'Accepted', 'Hired', 'Rejected', 'Fired'],
+                            labels: { style: { colors: textColor } }
+                        },
+                        yaxis: {
+                            min: 0,
+                            forceNiceScale: true,
+                            labels: { style: { colors: textColor } }
+                        },
+                        legend: { show: false },
+                        grid: {
+                            borderColor: isDark ? '#334155' : '#e2e8f0',
+                            strokeDashArray: 4
+                        },
+                        theme: { mode: isDark ? 'dark' : 'light' }
+                    });
+                    charts.applicationOutcomes.render();
+                }
+            }
+
+            // 3. Employment Status Chart
             const statusLabels = data.employment_status.map(item => item.status);
             const statusCounts = data.employment_status.map(item => item.count);
             const elStatus = document.getElementById('chart-employment-status');

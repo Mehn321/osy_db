@@ -79,18 +79,6 @@ $test_scenarios = [
                 'verification' => 'Verify audit log entry created'
             ],
             [
-                'id' => 'LYDO_002',
-                'description' => 'Manage Official Provider Accounts',
-                'steps' => [
-                    '1. Login as LYDO',
-                    '2. Go to Official Providers',
-                    '3. Review PESO and TESDA account status',
-                    '4. Confirm no public approval buttons are available'
-                ],
-                'expected' => 'Official provider status is visible',
-                'verification' => 'Only LYDO can review official account administration'
-            ],
-            [
                 'id' => 'LYDO_003',
                 'description' => 'Provider Account Boundary',
                 'steps' => [

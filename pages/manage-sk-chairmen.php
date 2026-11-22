@@ -216,20 +216,21 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
 
 <?php require_once __DIR__ . '/../includes/header.php'; ?>
 
-<div class="mb-10">
-    <nav class="flex items-center gap-2 text-xs font-semibold text-slate-600 tracking-wider uppercase mb-4">
+<div class="mb-8">
+    <nav class="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wider uppercase mb-3" aria-label="Breadcrumb">
         <span>Administration</span>
         <span class="material-symbols-outlined text-[14px]">chevron_right</span>
-        <span class="text-blue-900 font-bold">SK Chairmen</span>
+        <span class="text-blue-900 dark:text-blue-300 font-bold">SK Chairmen</span>
     </nav>
-    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-            <h1 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Manage SK Chairmen</h1>
-            <p class="text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">Create, update, and remove SK Chairman accounts for barangay-level youth verification.</p>
+            <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">Manage SK Chairmen</h1>
+            <p class="text-slate-600 dark:text-slate-400 mt-1.5 max-w-2xl">Create accounts and maintain barangay-level youth verification assignments.</p>
         </div>
-        <div class="inline-flex items-center gap-2 rounded-full bg-blue-50 dark:bg-blue-900/20 px-4 py-2 text-sm font-bold text-blue-800 dark:text-blue-300">
-            <span class="material-symbols-outlined text-base">groups</span><span id="chairmenCount">...</span> chairmen
-        </div>
+        <button type="button" id="focusCreateChairman" class="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-blue-900 text-white text-sm font-bold shadow-sm hover:bg-blue-800">
+            <span class="material-symbols-outlined text-lg">person_add</span>
+            New Chairman
+        </button>
     </div>
 </div>
 
@@ -250,28 +251,66 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
     </div>
 <?php endif; ?>
 
-<div class="grid grid-cols-1 xl:grid-cols-[1fr_420px] gap-8">
-    <div class="space-y-6">
-        <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8">
-            <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-4">New SK Chairman Account</h2>
-            <form method="POST" class="space-y-6">
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6" aria-label="SK Chairman summary">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 px-5 py-4 shadow-sm">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Chairmen</p>
+                <p id="chairmenCount" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">—</p>
+            </div>
+            <span class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 inline-flex items-center justify-center"><span class="material-symbols-outlined">groups</span></span>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 px-5 py-4 shadow-sm">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Active Accounts</p>
+                <p id="activeChairmenCount" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">—</p>
+            </div>
+            <span class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center"><span class="material-symbols-outlined">verified_user</span></span>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 px-5 py-4 shadow-sm">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Assigned Barangays</p>
+                <p id="assignedBarangaysCount" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">—</p>
+            </div>
+            <span class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center"><span class="material-symbols-outlined">location_city</span></span>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start">
+    <div class="xl:sticky xl:top-24">
+        <div id="createChairmanPanel" class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700">
+                <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 inline-flex items-center justify-center"><span class="material-symbols-outlined text-xl">person_add</span></span>
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">New SK Chairman</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Create a barangay account</p>
+                    </div>
+                </div>
+            </div>
+            <form method="POST" class="p-5 space-y-4">
                 <input type="hidden" name="create_chairman" value="1">
                 <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
                 <div>
-                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Full Name</label>
-                    <input name="fullname" required class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="Juan dela Cruz">
+                    <label for="createFullname" class="text-xs font-bold text-slate-600 dark:text-slate-300">Full Name</label>
+                    <input id="createFullname" name="fullname" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Juan dela Cruz">
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Username</label>
-                    <input name="username" required class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="skchairman01">
+                    <label for="createUsername" class="text-xs font-bold text-slate-600 dark:text-slate-300">Username</label>
+                    <input id="createUsername" name="username" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="skchairman01">
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Email Address</label>
-                    <input type="email" name="email" required class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="chairman@example.com">
+                    <label for="createEmail" class="text-xs font-bold text-slate-600 dark:text-slate-300">Email Address</label>
+                    <input id="createEmail" type="email" name="email" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="chairman@example.com">
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Assigned Barangay</label>
-                    <select name="barangay" required class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white">
+                    <label for="createBarangay" class="text-xs font-bold text-slate-600 dark:text-slate-300">Assigned Barangay</label>
+                    <select id="createBarangay" name="barangay" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white">
                         <option value="">Select Barangay</option>
                         <?php foreach ($barangays as $barangay): ?>
                             <option value="<?php echo htmlspecialchars($barangay); ?>"><?php echo htmlspecialchars($barangay); ?></option>
@@ -279,55 +318,74 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
                     </select>
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Official Position</label>
-                    <input name="official_position" maxlength="150" class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="e.g. SK Chairperson">
+                    <label for="createPosition" class="text-xs font-bold text-slate-600 dark:text-slate-300">Official Position</label>
+                    <input id="createPosition" name="official_position" maxlength="150" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="e.g. SK Chairperson">
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Term Start</label>
-                        <input type="date" name="term_start" class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white">
+                        <label for="createTermStart" class="text-xs font-bold text-slate-600 dark:text-slate-300">Term Start</label>
+                        <input id="createTermStart" type="date" name="term_start" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white">
                     </div>
                     <div>
-                        <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Term End</label>
-                        <input type="date" name="term_end" class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white">
+                        <label for="createTermEnd" class="text-xs font-bold text-slate-600 dark:text-slate-300">Term End</label>
+                        <input id="createTermEnd" type="date" name="term_end" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white">
                     </div>
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">SK Office Contact</label>
-                    <input type="tel" name="office_contact" maxlength="50" class="w-full mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="Optional office phone number">
+                    <label for="createOfficeContact" class="text-xs font-bold text-slate-600 dark:text-slate-300">SK Office Contact</label>
+                    <input id="createOfficeContact" type="tel" name="office_contact" maxlength="50" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Optional office phone number">
                 </div>
-                <button type="submit" class="inline-flex items-center justify-center rounded-2xl bg-blue-900 text-white py-3 px-6 text-sm font-semibold hover:bg-blue-800 transition">Create SK Chairman</button>
+                <button type="submit" class="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-blue-900 text-white text-sm font-bold shadow-sm hover:bg-blue-800">
+                    <span class="material-symbols-outlined text-lg">add</span>
+                    Create Account
+                </button>
             </form>
         </div>
+    </div>
 
-        <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8">
-            <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-4">Current SK Chairmen</h2>
-            <div class="overflow-x-auto">
-    <table class="responsive-table w-full text-left text-sm text-slate-700 dark:text-slate-300">
-        <thead>
-            <tr>
-                <th class="px-4 py-3 font-semibold uppercase">Name</th>
-                <th class="px-4 py-3 font-semibold uppercase">Username</th>
-                <th class="px-4 py-3 font-semibold uppercase">Barangay</th>
-                <th class="px-4 py-3 font-semibold uppercase">Status</th>
-                <th class="px-4 py-3 font-semibold uppercase">Created</th>
-                <th class="px-4 py-3 font-semibold uppercase text-right">Actions</th>
-            </tr>
-        </thead>
-        <tbody id="chairmenTableBody">
-            <?php for ($i=0; $i<3; $i++): ?>
-                <tr class="border-t border-slate-200 dark:border-slate-700">
-                    <td class="px-4 py-4"><div class="skeleton-pulse h-4 w-32 rounded"></div></td>
-                    <td class="px-4 py-4"><div class="skeleton-pulse h-4 w-24 rounded"></div></td>
-                    <td class="px-4 py-4"><div class="skeleton-pulse h-4 w-24 rounded"></div></td>
-                    <td class="px-4 py-4"><div class="skeleton-pulse h-6 w-16 rounded-full"></div></td>
-                    <td class="px-4 py-4"><div class="skeleton-pulse h-4 w-20 rounded"></div></td>
-                    <td class="px-4 py-4 text-right"><div class="skeleton-pulse h-8 w-24 rounded float-right"></div></td>
-                </tr>
-            <?php endfor; ?>
-        </tbody>
-    </table>
-</div>
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+        <div class="px-5 md:px-6 py-4 border-b border-slate-200 dark:border-slate-700">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-base md:text-lg font-bold text-slate-900 dark:text-white">Chairman Accounts</h2>
+                    <p id="chairmenListStatus" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" aria-live="polite">Loading accounts...</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="relative flex-1 sm:flex-none">
+                        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
+                        <input id="chairmenSearch" type="search" placeholder="Search name or barangay" class="w-full sm:w-56 h-10 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 pl-9 pr-3 text-sm text-slate-900 dark:text-white">
+                    </div>
+                    <select id="chairmenStatusFilter" class="h-10 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-700 dark:text-slate-200">
+                        <option value="">All status</option>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="responsive-table w-full text-left text-sm text-slate-700 dark:text-slate-300">
+                <thead>
+                    <tr>
+                        <th class="px-5 py-3 font-bold uppercase">Chairman</th>
+                        <th class="px-4 py-3 font-bold uppercase">Barangay</th>
+                        <th class="px-4 py-3 font-bold uppercase">Status</th>
+                        <th class="px-4 py-3 font-bold uppercase">Created</th>
+                        <th class="px-5 py-3 font-bold uppercase text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="chairmenTableBody">
+                    <?php for ($i=0; $i<4; $i++): ?>
+                        <tr class="border-t border-slate-200 dark:border-slate-700">
+                            <td class="px-5 py-4"><div class="skeleton-pulse h-9 w-44 rounded-xl"></div></td>
+                            <td class="px-4 py-4"><div class="skeleton-pulse h-4 w-24 rounded"></div></td>
+                            <td class="px-4 py-4"><div class="skeleton-pulse h-6 w-16 rounded-full"></div></td>
+                            <td class="px-4 py-4"><div class="skeleton-pulse h-4 w-20 rounded"></div></td>
+                            <td class="px-5 py-4 text-right"><div class="skeleton-pulse h-8 w-20 rounded-lg float-right"></div></td>
+                        </tr>
+                    <?php endfor; ?>
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
@@ -381,56 +439,172 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
 
 <script>
 (function() {
+    let chairmen = [];
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, char => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        })[char]);
+    }
+
+    function formatCreatedDate(value) {
+        if (!value) return '—';
+        const date = new Date(String(value).replace(' ', 'T'));
+        return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        });
+    }
+
+    function getInitials(fullname) {
+        return String(fullname || '?')
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map(part => part.charAt(0))
+            .join('')
+            .toUpperCase();
+    }
+
+    function renderChairmen() {
+        const tbody = document.getElementById('chairmenTableBody');
+        const search = document.getElementById('chairmenSearch').value.trim().toLowerCase();
+        const status = document.getElementById('chairmenStatusFilter').value;
+        const visible = chairmen.filter(chairman => {
+            const matchesSearch = !search || [
+                chairman.fullname,
+                chairman.username,
+                chairman.email,
+                chairman.barangay
+            ].some(value => String(value || '').toLowerCase().includes(search));
+            const matchesStatus = !status || String(chairman.status) === status;
+            return matchesSearch && matchesStatus;
+        });
+
+        document.getElementById('chairmenListStatus').textContent =
+            visible.length === chairmen.length
+                ? `${visible.length} account${visible.length === 1 ? '' : 's'}`
+                : `${visible.length} of ${chairmen.length} accounts`;
+
+        if (visible.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="px-6 py-12 text-center">
+                        <div class="w-12 h-12 mx-auto rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-400 inline-flex items-center justify-center mb-3">
+                            <span class="material-symbols-outlined">person_search</span>
+                        </div>
+                        <p class="font-bold text-slate-700 dark:text-slate-200">No chairmen found</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Try changing the search or status filter.</p>
+                    </td>
+                </tr>`;
+            return;
+        }
+
+        tbody.innerHTML = visible.map(chairman => {
+            const isActive = chairman.status === 'Active';
+            const statusClass = isActive
+                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
+            const fullname = escapeHtml(chairman.fullname);
+            const username = escapeHtml(chairman.username);
+            const email = escapeHtml(chairman.email || 'No email');
+            const barangay = escapeHtml(chairman.barangay || 'Unassigned');
+            const statusLabel = escapeHtml(chairman.status || 'Inactive');
+            return `
+                <tr class="border-t border-slate-200 dark:border-slate-700">
+                    <td data-label="Chairman" class="px-5 py-4">
+                        <div class="flex items-center gap-3">
+                            <span class="w-9 h-9 shrink-0 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 inline-flex items-center justify-center text-xs font-extrabold">${escapeHtml(getInitials(chairman.fullname))}</span>
+                            <div class="min-w-0">
+                                <p class="font-bold text-slate-900 dark:text-white truncate">${fullname}</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">@${username}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td data-label="Barangay" class="px-4 py-4">
+                        <div class="inline-flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-base text-slate-400">location_on</span>
+                            <span>${barangay}</span>
+                        </div>
+                    </td>
+                    <td data-label="Status" class="px-4 py-4">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${statusClass}">
+                            <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${statusLabel}
+                        </span>
+                    </td>
+                    <td data-label="Created" class="px-4 py-4 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(formatCreatedDate(chairman.created_at))}</td>
+                    <td data-label="Actions" class="table-actions px-5 py-4 text-right">
+                        <div class="flex flex-wrap items-center justify-end gap-2">
+                            <button type="button" onclick="openEditChairman(${Number(chairman.id)})" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300 text-xs font-bold transition" title="Edit ${fullname}">
+                                <span class="material-symbols-outlined text-base">edit</span>Edit
+                            </button>
+                            <form method="POST" class="inline-block" data-confirm="Permanently delete this SK Chairman account? This cannot be undone." data-confirm-title="Delete Chairman">
+                                <input type="hidden" name="form_nonce" value="${escapeHtml(document.querySelector('input[name="form_nonce"]')?.value || '')}">
+                                <input type="hidden" name="delete_chairman" value="1">
+                                <input type="hidden" name="chairman_id" value="${Number(chairman.id)}">
+                                <button type="submit" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-300 text-xs font-bold transition" title="Delete ${fullname}">
+                                    <span class="material-symbols-outlined text-base">delete</span>Delete
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>`;
+        }).join('');
+    }
+
     function loadChairmen() {
         fetch(`../api/get_system_data.php?view=sk_chairmen`)
             .then(r => r.json())
             .then(res => {
                 const tbody = document.getElementById('chairmenTableBody');
                 if (!res.success || !res.sk_chairmen || res.sk_chairmen.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No SK Chairman accounts have been created yet.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500">No SK Chairman accounts have been created yet.</td></tr>`;
                     document.getElementById('chairmenCount').textContent = '0';
+                    document.getElementById('activeChairmenCount').textContent = '0';
+                    document.getElementById('assignedBarangaysCount').textContent = '0';
+                    document.getElementById('chairmenListStatus').textContent = '0 accounts';
                     return;
                 }
-                
-                document.getElementById('chairmenCount').textContent = res.sk_chairmen.length;
-                const nonce = document.querySelector('input[name="form_nonce"]')?.value || '<?php echo htmlspecialchars(getFormNonce()); ?>';
-                
-                tbody.innerHTML = res.sk_chairmen.map(chairman => {
-                    const statusClass = chairman.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
-                    
-                    return `
-                    <tr class="border-t border-slate-200 dark:border-slate-700">
-                        <td data-label="Name" class="px-4 py-4 font-semibold text-slate-900 dark:text-white">${chairman.fullname}</td>
-                        <td data-label="Username" class="px-4 py-4">${chairman.username}</td>
-                        <td data-label="Barangay" class="px-4 py-4">${chairman.barangay || 'N/A'}</td>
-                        <td data-label="Status" class="px-4 py-4"><span class="px-3 py-1 rounded-full text-xs font-semibold ${statusClass}">${chairman.status}</span></td>
-                        <td data-label="Created" class="px-4 py-4 text-xs text-slate-500">${chairman.created_at || '-'}</td>
-                        <td data-label="Actions" class="table-actions px-4 py-4 text-right">
-                            <div class="flex flex-wrap items-center justify-end gap-2">
-                                <button type="button" onclick="openEditChairman(${chairman.id}, '${chairman.fullname.replace(/'/g, "\'")}', '${chairman.username.replace(/'/g, "\'")}', '${(chairman.email || '').replace(/'/g, "\'")}', '${(chairman.barangay || '').replace(/'/g, "\'")}')" class="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 font-semibold transition"><span class="material-symbols-outlined text-base">edit</span>Edit</button>
-                                <form method="POST" class="inline-block" data-confirm="Permanently delete this SK Chairman account? This cannot be undone.">
-                                    <input type="hidden" name="form_nonce" value="${nonce}">
-                                    <input type="hidden" name="delete_chairman" value="1">
-                                    <input type="hidden" name="chairman_id" value="${chairman.id}">
-                                    <button type="submit" class="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-800 font-semibold transition"><span class="material-symbols-outlined text-base">delete</span>Delete</button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>`;
-                }).join('');
+
+                chairmen = res.sk_chairmen;
+                document.getElementById('chairmenCount').textContent = chairmen.length;
+                document.getElementById('activeChairmenCount').textContent =
+                    chairmen.filter(chairman => chairman.status === 'Active').length;
+                document.getElementById('assignedBarangaysCount').textContent =
+                    new Set(chairmen.map(chairman => chairman.barangay).filter(Boolean)).size;
+                renderChairmen();
+            })
+            .catch(() => {
+                document.getElementById('chairmenTableBody').innerHTML =
+                    `<tr><td colspan="5" class="px-6 py-12 text-center text-red-600">Unable to load chairman accounts.</td></tr>`;
+                document.getElementById('chairmenListStatus').textContent = 'Could not load accounts';
             });
     }
     
-    window.openEditChairman = function(id, fullname, username, email, barangay) {
+    window.openEditChairman = function(id) {
+        const chairman = chairmen.find(item => Number(item.id) === Number(id));
+        if (!chairman) return;
         document.getElementById('editChairmanId').value = id;
-        document.getElementById('editFullname').value = fullname;
-        document.getElementById('editUsername').value = username;
-        document.getElementById('editEmail').value = email;
-        document.getElementById('editBarangay').value = barangay;
+        document.getElementById('editFullname').value = chairman.fullname || '';
+        document.getElementById('editUsername').value = chairman.username || '';
+        document.getElementById('editEmail').value = chairman.email || '';
+        document.getElementById('editBarangay').value = chairman.barangay || '';
         document.getElementById('editChairmanModal').classList.replace('hidden', 'flex');
         document.getElementById('editFullname').focus();
     };
-    
+
+    document.getElementById('chairmenSearch')?.addEventListener('input', renderChairmen);
+    document.getElementById('chairmenStatusFilter')?.addEventListener('change', renderChairmen);
+    document.getElementById('focusCreateChairman')?.addEventListener('click', () => {
+        document.getElementById('createChairmanPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(() => document.getElementById('createFullname')?.focus(), 350);
+    });
+
     loadChairmen();
 })();
 </script>

@@ -4,7 +4,6 @@
  * Serves administrative lists for:
  *   - manage-sk-chairmen.php (LYDO)
  *   - verify-youth.php (SK Chairman)
- *   - provider-approvals.php (LYDO — official provider account profiles)
  */
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/Cache.php';
@@ -42,33 +41,6 @@ try {
         }, 60);
 
         echo json_encode(['success' => true, 'sk_chairmen' => $data]);
-        exit;
-    }
-
-    // ── Provider approvals (LYDO only) ───────────────────────────────────
-    if ($view === 'provider_approvals') {
-        if ($role !== 'lydo') { echo json_encode(['success' => false, 'message' => 'Unauthorized']); exit; }
-
-        $userModel = new User($database);
-        $userModel->ensureAccountProfileSchema();
-        $status   = $_GET['status'] ?? 'Pending';
-        $data = $database->fetchAll(
-            "SELECT u.id, u.username, u.fullname, u.email, u.phone, u.role, u.status,
-                    u.barangay, u.created_at, u.updated_at AS account_updated_at,
-                    rp.organization_name, rp.industry, rp.organization_address, rp.website,
-                    rp.hiring_focus, rp.accreditation, rp.training_specializations,
-                    rp.updated_at AS profile_updated_at
-             FROM users u
-             LEFT JOIN user_role_profiles rp ON rp.user_id = u.id AND rp.role = u.role
-             WHERE u.role IN ('employer','training_provider')
-               AND u.official_provider_key IN ('peso', 'tesda')
-               AND (? = '' OR u.status = ?)
-             ORDER BY u.created_at DESC",
-            [$status, $status],
-            'ss'
-        );
-
-        echo json_encode(['success' => true, 'providers' => $data]);
         exit;
     }
 

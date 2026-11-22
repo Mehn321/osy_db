@@ -53,6 +53,7 @@ class OSYProfile
 
         $this->ensureDeactivationSchema();
         $this->ensureTransferSchema();
+        $this->ensureKkSurveySchema();
         $this->profileColumns = array_column(
             $this->db->fetchAll("SHOW COLUMNS FROM `{$this->table}`"),
             'Field'
@@ -591,7 +592,18 @@ class OSYProfile
                 'interests',
                 'registration_status',
                 'date_of_birth',
-                'identity_document_path'
+                'identity_document_path',
+                'region',
+                'youth_age_group',
+                'youth_classification',
+                'specific_needs',
+                'work_status',
+                'is_sk_voter',
+                'is_national_voter',
+                'attended_kk_assembly',
+                'kk_assembly_attendance_count',
+                'kk_assembly_absence_reason',
+                'voted_last_sk_election'
             ];
 
             if (array_key_exists('purok', $data)) {
@@ -940,6 +952,35 @@ class OSYProfile
                 KEY `idx_transfer_profile` (`profile_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
+    }
+
+    public function ensureKkSurveySchema(): void
+    {
+        $statusColumn = $this->db->fetchOne("SHOW COLUMNS FROM `{$this->table}` LIKE 'civil_status'");
+        if ($statusColumn && stripos((string) ($statusColumn['Type'] ?? ''), 'varchar') === false) {
+            $this->db->execute("ALTER TABLE `{$this->table}` MODIFY COLUMN `civil_status` VARCHAR(50) DEFAULT 'Single'");
+        }
+
+        $newCols = [
+            'region' => "VARCHAR(100) DEFAULT 'Region X (Northern Mindanao)'",
+            'youth_age_group' => "VARCHAR(50) DEFAULT NULL",
+            'youth_classification' => "VARCHAR(50) DEFAULT NULL",
+            'specific_needs' => "TEXT DEFAULT NULL",
+            'work_status' => "VARCHAR(60) DEFAULT NULL",
+            'is_sk_voter' => "VARCHAR(10) DEFAULT NULL",
+            'is_national_voter' => "VARCHAR(10) DEFAULT NULL",
+            'attended_kk_assembly' => "VARCHAR(10) DEFAULT NULL",
+            'kk_assembly_attendance_count' => "VARCHAR(50) DEFAULT NULL",
+            'kk_assembly_absence_reason' => "VARCHAR(150) DEFAULT NULL",
+            'voted_last_sk_election' => "VARCHAR(10) DEFAULT NULL"
+        ];
+
+        foreach ($newCols as $col => $def) {
+            $colExists = $this->db->fetchOne("SHOW COLUMNS FROM `{$this->table}` LIKE '{$col}'");
+            if (!$colExists) {
+                $this->db->execute("ALTER TABLE `{$this->table}` ADD COLUMN `{$col}` {$def}");
+            }
+        }
     }
 
     public function getPendingTransfersToBarangay(string $barangay): array

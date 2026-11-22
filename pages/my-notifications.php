@@ -64,6 +64,10 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
                 </span>
             <?php endif; ?>
         </div>
+        <button id="mark-all-read-btn" type="button" class="<?= $unreadCount > 0 ? 'inline-flex' : 'hidden' ?> items-center gap-2 px-4 py-2 rounded-lg border border-blue-200 bg-white text-blue-800 text-sm font-bold hover:bg-blue-50 transition-colors">
+            <span class="material-symbols-outlined text-base">done_all</span>
+            <span>Mark all as read</span>
+        </button>
     </div>
     <p class="text-slate-600 mt-2 max-w-2xl"><?= htmlspecialchars($notificationIntro) ?></p>
 </div>
@@ -99,6 +103,75 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
 
 <script>
     (function() {
+        function updateUnreadUi(count) {
+            const badgeTop = document.querySelector('#notificationBell [data-notification-count]');
+            const badgePage = document.getElementById('unread-badge-container');
+            const markAllButton = document.getElementById('mark-all-read-btn');
+
+            if (count > 0) {
+                if (badgeTop) {
+                    badgeTop.textContent = count > 99 ? '99+' : count;
+                }
+                if (badgePage) {
+                    badgePage.innerHTML = `
+                        <span class="inline-flex items-center gap-2 rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-sm font-semibold">
+                            <span class="material-symbols-outlined text-base">notifications_active</span>
+                            ${count} unread
+                        </span>
+                    `;
+                }
+                if (markAllButton) {
+                    markAllButton.classList.remove('hidden');
+                    markAllButton.classList.add('inline-flex');
+                }
+            } else {
+                if (badgeTop) badgeTop.remove();
+                if (badgePage) badgePage.innerHTML = '';
+                if (markAllButton) {
+                    markAllButton.classList.add('hidden');
+                    markAllButton.classList.remove('inline-flex');
+                }
+            }
+        }
+
+        const markAllButton = document.getElementById('mark-all-read-btn');
+        if (markAllButton) {
+            markAllButton.addEventListener('click', function() {
+                markAllButton.disabled = true;
+                markAllButton.innerHTML = '<span class="material-symbols-outlined text-base">progress_activity</span><span>Marking...</span>';
+
+                fetch('../api/mark_all_notifications_read.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (!data.success) {
+                            customAlert(data.message || 'Failed to mark notifications as read', 'Error', 'error');
+                            markAllButton.disabled = false;
+                            markAllButton.innerHTML = '<span class="material-symbols-outlined text-base">done_all</span><span>Mark all as read</span>';
+                            return;
+                        }
+
+                        document.querySelectorAll('.notification-card').forEach(card => {
+                            card.classList.remove('notification-unread');
+                            card.querySelector('.new-badge')?.remove();
+                            card.querySelector('.mark-read-form')?.remove();
+                        });
+                        updateUnreadUi(0);
+                        customAlert(data.message || 'All notifications marked as read', 'Success', 'success');
+                    })
+                    .catch(err => {
+                        console.error(err);
+                        customAlert('Network error occurred.', 'Error', 'error');
+                        markAllButton.disabled = false;
+                        markAllButton.innerHTML = '<span class="material-symbols-outlined text-base">done_all</span><span>Mark all as read</span>';
+                    });
+            });
+        }
+
         document.addEventListener('submit', function(e) {
             const form = e.target.closest('.mark-read-form');
             if (!form) return;

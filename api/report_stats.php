@@ -67,8 +67,20 @@ try {
         $profileTypes = $database->fetchAll($queryTypes);
     }
 
-    // 2. Employment Status
-    $queryStatus = "SELECT COALESCE(NULLIF(TRIM(status), ''), 'Unspecified') as status, COUNT(*) as count FROM osy_profiles {$where} GROUP BY status";
+    // 2. Engagement / employment status
+    $statusExpression = "CASE
+        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working student%' OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working and studying%' THEN 'Working Student'
+        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('studying', 'student', 'in school') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%studying%' THEN 'Student'
+        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('working', 'employed', 'full-time work', 'part-time work', 'self-employed') THEN 'Employed'
+        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('unemployed', 'seeking employment', 'currently looking for a job') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%looking for a job%' THEN 'Unemployed'
+        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) = 'in training' THEN 'In Training'
+        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) = 'homemaker' THEN 'Homemaker'
+        WHEN NULLIF(TRIM(engagement_status), '') IS NOT NULL THEN TRIM(engagement_status)
+        WHEN status = 'Employed' THEN 'Employed'
+        WHEN status = 'In Training' THEN 'In Training'
+        ELSE 'Unspecified'
+    END";
+    $queryStatus = "SELECT {$statusExpression} AS status, COUNT(*) AS count FROM osy_profiles {$where} GROUP BY status";
     if (!empty($params)) {
         $employmentStatus = $database->fetchAll($queryStatus, $params, $types);
     } else {

@@ -216,7 +216,6 @@ $pages = [
     'pages/verify-youth.php' => 'Youth Verification',
     'pages/sk-barangay-youth.php' => 'SK Barangay Youth',
     'pages/manage-sk-chairmen.php' => 'Manage SK Chairmen',
-    'pages/provider-approvals.php' => 'Provider Approvals',
     'pages/audit-logs.php' => 'Audit Logs',
     'pages/messages.php' => 'Messages',
     'pages/profiles.php' => 'Profiles',

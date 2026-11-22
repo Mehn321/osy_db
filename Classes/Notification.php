@@ -433,6 +433,58 @@ class Notification
     }
 
     /**
+     * Mark every notification accessible to a user as read
+     */
+    public function markAllAsRead(int $user_id)
+    {
+        $transactionStarted = false;
+        try {
+            $notifications = $this->getUserNotifications($user_id, 2147483647);
+            $marked = 0;
+
+            $this->db->beginTransaction();
+            $transactionStarted = true;
+            foreach ($notifications as $notification) {
+                $notificationId = (int) $notification['id'];
+                $existing = $this->db->fetchOne(
+                    'SELECT 1 AS read_exists FROM notification_reads WHERE notification_id = ? AND user_id = ? LIMIT 1',
+                    [$notificationId, $user_id],
+                    'ii'
+                );
+                if ($existing) {
+                    continue;
+                }
+
+                $this->db->execute(
+                    'INSERT INTO notification_reads (notification_id, user_id, read_at)
+                     VALUES (?, ?, NOW())',
+                    [$notificationId, $user_id],
+                    'ii'
+                );
+                $marked++;
+            }
+            $this->db->commit();
+
+            return [
+                'success' => true,
+                'message' => $marked > 0
+                    ? "{$marked} notification(s) marked as read"
+                    : 'All notifications are already read',
+                'unread_count' => 0,
+                'marked_count' => $marked
+            ];
+        } catch (Exception $e) {
+            if ($transactionStarted) {
+                $this->db->rollback();
+            }
+            return [
+                'success' => false,
+                'message' => $e->getMessage()
+            ];
+        }
+    }
+
+    /**
      * Get unread count for user
      */
     public function getUnreadCount(int $user_id)

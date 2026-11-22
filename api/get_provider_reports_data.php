@@ -95,7 +95,7 @@ try {
         }
         $allApplicationParams = array_merge($postingParams, $applicationParams);
         $allApplicationTypes = $postingTypes . $applicationTypes;
-        $applicationScope = $postingWhere . $applicationJoin . $applicationWhere;
+        $applicationScope = $postingWhere . " AND m.is_application = 1" . $applicationJoin . $applicationWhere;
 
         // ── 1. Summary stats ──────────────────────────────────────────────────
         $totalRow = $database->fetchOne(
@@ -193,14 +193,14 @@ try {
         // ── 2. Applications per posting ───────────────────────────────────────
         $perPosting = $database->fetchAll(
             "SELECT o.id, o.title, o.type, o.status, o.deadline, o.total_slots,
-                    COUNT(m.id)                                              AS total_apps,
-                    SUM(CASE WHEN m.status = 'Accepted'  THEN 1 ELSE 0 END) AS accepted,
-                    SUM(CASE WHEN m.status = 'Rejected'  THEN 1 ELSE 0 END) AS rejected,
-                    SUM(CASE WHEN m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending,
-                    SUM(CASE WHEN m.status = 'Hired'     THEN 1 ELSE 0 END) AS hired,
-                    SUM(CASE WHEN m.status = 'Fired'     THEN 1 ELSE 0 END) AS fired,
-                    SUM(CASE WHEN m.status = 'Training Started'   THEN 1 ELSE 0 END) AS training_started,
-                    SUM(CASE WHEN m.status = 'Training Completed' THEN 1 ELSE 0 END) AS training_completed
+                    COUNT(CASE WHEN m.is_application = 1 THEN m.id END) AS total_apps,
+                    SUM(CASE WHEN m.is_application = 1 AND m.status = 'Accepted'  THEN 1 ELSE 0 END) AS accepted,
+                    SUM(CASE WHEN m.is_application = 1 AND m.status = 'Rejected'  THEN 1 ELSE 0 END) AS rejected,
+                    SUM(CASE WHEN m.is_application = 1 AND m.status = 'Pending'   THEN 1 ELSE 0 END) AS pending,
+                    SUM(CASE WHEN m.is_application = 1 AND m.status = 'Hired'     THEN 1 ELSE 0 END) AS hired,
+                    SUM(CASE WHEN m.is_application = 1 AND m.status = 'Fired'     THEN 1 ELSE 0 END) AS fired,
+                    SUM(CASE WHEN m.is_application = 1 AND m.status = 'Training Started'   THEN 1 ELSE 0 END) AS training_started,
+                    SUM(CASE WHEN m.is_application = 1 AND m.status = 'Training Completed' THEN 1 ELSE 0 END) AS training_completed
              FROM opportunities o
              LEFT JOIN osy_matches m ON m.opportunity_id = o.id
              WHERE {$applicationScope}

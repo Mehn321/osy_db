@@ -186,7 +186,11 @@ require_once __DIR__ . '/../includes/header.php';
                         <option value="Single">Single</option>
                         <option value="Married">Married</option>
                         <option value="Widowed">Widowed</option>
-                        <option value="Solo Parent">Solo Parent</option>
+                        <option value="Divorced">Divorced</option>
+                        <option value="Separated">Separated</option>
+                        <option value="Annulled">Annulled</option>
+                        <option value="Unknown">Unknown</option>
+                        <option value="Live-in">Live-in</option>
                     </select>
                 </div>
                 <div>

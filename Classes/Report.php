@@ -175,19 +175,52 @@ class Report
     public function generateMatchingStats(array $filters = []): array
     {
         $profileWhere = $this->buildProfileFilterSql($filters, 'p');
+        $opportunityDateWhere = '';
+        if (!empty($filters['start_date'])) {
+            $opportunityDateWhere .= " AND o.created_at >= '" . $this->db->escape($filters['start_date']) . " 00:00:00'";
+        }
+        if (!empty($filters['end_date'])) {
+            $opportunityDateWhere .= " AND o.created_at <= '" . $this->db->escape($filters['end_date']) . " 23:59:59'";
+        }
+        $matchDateWhere = '';
+        if (!empty($filters['start_date'])) {
+            $matchDateWhere .= " AND m.created_at >= '" . $this->db->escape($filters['start_date']) . " 00:00:00'";
+        }
+        if (!empty($filters['end_date'])) {
+            $matchDateWhere .= " AND m.created_at <= '" . $this->db->escape($filters['end_date']) . " 23:59:59'";
+        }
 
         return [
-            'total_matches_made' => $this->getQueryResult(
-                "SELECT COUNT(*) as count FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . " AND m.status = 'Accepted'"
+            'total_youth' => $this->getQueryResult(
+                "SELECT COUNT(*) AS count FROM osy_profiles p " . $profileWhere
             ),
-            'pending_matches' => $this->getQueryResult(
-                "SELECT COUNT(*) as count FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . " AND m.status = 'Pending'"
+            'total_job_opportunities' => $this->getQueryResult(
+                "SELECT COUNT(*) AS count FROM opportunities o
+                 WHERE o.type = 'Job Opening'" . $opportunityDateWhere
+            ),
+            'total_training_opportunities' => $this->getQueryResult(
+                "SELECT COUNT(*) AS count FROM opportunities o
+                 WHERE o.type = 'Vocational Training'" . $opportunityDateWhere
+            ),
+            'total_applied' => $this->getQueryResult(
+                "SELECT COUNT(*) AS count FROM osy_matches m
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1"
+            ),
+            'accepted_matches' => $this->getQueryResult(
+                "SELECT COUNT(*) AS count FROM osy_matches m
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1 AND m.status = 'Accepted'"
+            ),
+            'rejected_matches' => $this->getQueryResult(
+                "SELECT COUNT(*) AS count FROM osy_matches m
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1 AND m.status = 'Rejected'"
             ),
             'hired_matches' => $this->getQueryResult(
-                "SELECT COUNT(*) as count FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . " AND m.status = 'Hired'"
+                "SELECT COUNT(*) AS count FROM osy_matches m
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1 AND m.status = 'Hired'"
             ),
             'fired_matches' => $this->getQueryResult(
-                "SELECT COUNT(*) as count FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . " AND m.status = 'Fired'"
+                "SELECT COUNT(*) AS count FROM osy_matches m
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1 AND m.status = 'Fired'"
             ),
             'average_match_score' => $this->getQueryResult(
                 "SELECT AVG(m.match_score) as avg FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere

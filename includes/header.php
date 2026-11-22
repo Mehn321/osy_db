@@ -219,28 +219,24 @@ if (!empty($_SESSION['user_id'])) {
         try {
             if (isset($_SESSION['user_id'])) {
                 $uid = (int) $_SESSION['user_id'];
-                if ($headerProfileImage === '') {
+                $profileImage = $database->fetchOne(
+                    "SELECT image_path FROM users WHERE id = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
+                    [$uid],
+                    'i'
+                );
+                if (!$profileImage && ($_SESSION['role'] ?? '') === 'youth') {
                     $profileImage = $database->fetchOne(
-                        "SELECT image_path FROM users WHERE id = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
+                        "SELECT p.image_path
+                         FROM osy_profiles p
+                         JOIN users u ON u.id = p.created_by AND u.role = 'youth'
+                         WHERE p.created_by = ? AND p.image_path IS NOT NULL AND p.image_path <> ''
+                         LIMIT 1",
                         [$uid],
                         'i'
                     );
-                    if (!$profileImage) {
-                        $profileImage = $database->fetchOne(
-                            "SELECT p.image_path
-                             FROM osy_profiles p
-                             JOIN users u ON u.id = p.created_by AND u.role = 'youth'
-                             WHERE p.created_by = ? AND p.image_path IS NOT NULL AND p.image_path <> ''
-                             LIMIT 1",
-                            [$uid],
-                            'i'
-                        );
-                    }
-                    if (!empty($profileImage['image_path'])) {
-                        $headerProfileImage = (string) $profileImage['image_path'];
-                        $_SESSION['image_path'] = $headerProfileImage;
-                    }
                 }
+                $headerProfileImage = (string) ($profileImage['image_path'] ?? '');
+                $_SESSION['image_path'] = $headerProfileImage;
 
                 $now = time();
                 $lastCountCheck = (int) ($_SESSION['header_counts_cached_at'] ?? 0);
@@ -298,8 +294,6 @@ if (!empty($_SESSION['user_id'])) {
                         ['name' => 'Reports',            'icon' => 'assessment',         'path' => 'reports.php'],
                         ['name' => 'Activity Logs',      'icon' => 'history',            'path' => 'logs.php'],
                         ['name' => 'SK Chairmen',        'icon' => 'supervisor_account', 'path' => 'manage-sk-chairmen.php'],
-                        ['name' => 'Official Providers', 'icon' => 'business',           'path' => 'provider-approvals.php'],
-
                         ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
@@ -444,27 +438,29 @@ if (!empty($_SESSION['user_id'])) {
                     <?php endif; ?>
                 </a>
                 <div class="flex items-center gap-3 border-l border-slate-200 dark:border-slate-700 pl-4">
-                    <a href="<?php echo $basePath; ?>/pages/<?php echo $profileHref; ?>" title="View profile" aria-label="View profile" class="w-10 h-10 rounded-full overflow-hidden bg-blue-100 dark:bg-blue-900 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors">
-                        <?php if ($headerProfileImage): ?>
-                            <img src="<?php echo $basePath; ?>/<?php echo ltrim(htmlspecialchars($headerProfileImage), '/'); ?>" alt="Profile photo" class="w-full h-full object-cover">
-                        <?php else: ?>
-                            <span class="material-symbols-outlined text-blue-900 dark:text-blue-200">account_circle</span>
-                        <?php endif; ?>
+                    <a href="<?php echo $basePath; ?>/pages/<?php echo $profileHref; ?>" title="View profile" aria-label="View profile" class="flex items-center gap-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <div class="w-10 h-10 rounded-full overflow-hidden bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
+                            <?php if ($headerProfileImage): ?>
+                                <img src="<?php echo $basePath; ?>/<?php echo ltrim(htmlspecialchars($headerProfileImage), '/'); ?>" alt="" class="w-full h-full object-cover">
+                            <?php else: ?>
+                                <span class="material-symbols-outlined text-blue-900 dark:text-blue-200">account_circle</span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="text-sm hidden sm:block text-left">
+                            <p class="font-semibold text-slate-900 dark:text-white"><?php echo htmlspecialchars($_SESSION['fullname'] ?? 'User'); ?></p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400"><?php
+                                $roleLabels = [
+                                    'admin'             => 'Administrator',
+                                    'lydo'              => 'LYDO / Administrator',
+                                    'sk_chairman'       => 'SK Chairman',
+                                    'employer'          => 'Employer',
+                                    'training_provider' => 'Training Provider',
+                                    'youth'             => 'Youth Member',
+                                ];
+                                echo $roleLabels[$_SESSION['role'] ?? ''] ?? ucfirst($_SESSION['role'] ?? 'User');
+                            ?></p>
+                        </div>
                     </a>
-                    <div class="text-sm hidden sm:block">
-                        <p class="font-semibold text-slate-900 dark:text-white"><?php echo htmlspecialchars($_SESSION['fullname'] ?? 'User'); ?></p>
-                        <p class="text-xs text-slate-500 dark:text-slate-400"><?php
-                                                                                $roleLabels = [
-                                                                                    'admin'             => 'Administrator',
-                                                                                    'lydo'              => 'LYDO / Administrator',
-                                                                                    'sk_chairman'       => 'SK Chairman',
-                                                                                    'employer'          => 'Employer',
-                                                                                    'training_provider' => 'Training Provider',
-                                                                                    'youth'             => 'Youth Member',
-                                                                                ];
-                                                                                echo $roleLabels[$_SESSION['role'] ?? ''] ?? ucfirst($_SESSION['role'] ?? 'User');
-                                                                                ?></p>
-                    </div>
                 </div>
             </div>
         </div>

@@ -46,20 +46,37 @@ $lastName = '';
 $suffix = '';
 $gender = '';
 $dateOfBirth = '';
+$region = Location::DEFAULT_REGION;
 $province = Location::DEFAULT_PROVINCE;
 $municipality = Location::DEFAULT_MUNICIPALITY;
 $barangay = '';
 $purok = '';
 $phone = '';
 $age = '';
-$educationLevel = '';
+
+// KK Survey Variables (Annex 3)
 $civilStatus = '';
+$youthAgeGroup = '';
+$educationLevel = '';
+$youthClassification = '';
+$specificNeeds = [];
+$workStatus = '';
+$isSkVoter = '';
+$isNationalVoter = '';
+$attendedKkAssembly = '';
+$kkAssemblyAttendanceCount = '';
+$kkAssemblyAbsenceReason = '';
+$votedLastSkElection = '';
+
+// Optional Livelihood & Skills
 $occupation = '';
 $primarySkill = '';
 $certifications = '';
 $interests = '';
 $reasonNotInSchool = '';
 $engagementStatus = '';
+
+// Document & Verification
 $govtIdType = '';
 $govtIdNumber = '';
 $govtIdImage = '';
@@ -79,20 +96,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
     $suffix = trim($_POST['suffix'] ?? '');
     $gender = $_POST['gender'] ?? '';
     $dateOfBirth = $_POST['date_of_birth'] ?? '';
+    $region = trim($_POST['region'] ?? Location::DEFAULT_REGION);
     $province = trim($_POST['province'] ?? '');
     $municipality = trim($_POST['municipality'] ?? '');
     $barangay = trim($_POST['barangay'] ?? '');
     $purok = trim($_POST['purok'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
     $age = trim($_POST['age'] ?? '');
-    $educationLevel = trim($_POST['education_level'] ?? '');
+
+    // KK Demographics
     $civilStatus = $_POST['civil_status'] ?? '';
+    $youthAgeGroup = trim($_POST['youth_age_group'] ?? '');
+    $educationLevel = trim($_POST['education_level'] ?? '');
+    $youthClassification = trim($_POST['youth_classification'] ?? '');
+    $specificNeeds = isset($_POST['specific_needs']) && is_array($_POST['specific_needs']) ? array_values(array_filter($_POST['specific_needs'])) : [];
+    $workStatus = trim($_POST['work_status'] ?? '');
+    $isSkVoter = trim($_POST['is_sk_voter'] ?? '');
+    $isNationalVoter = trim($_POST['is_national_voter'] ?? '');
+    $attendedKkAssembly = trim($_POST['attended_kk_assembly'] ?? '');
+    $kkAssemblyAttendanceCount = trim($_POST['kk_assembly_attendance_count'] ?? '');
+    $kkAssemblyAbsenceReason = trim($_POST['kk_assembly_absence_reason'] ?? '');
+    $votedLastSkElection = trim($_POST['voted_last_sk_election'] ?? '');
+
+    // Optional Livelihood & Skills
     $occupation = trim($_POST['occupation'] ?? '');
     $primarySkill = trim($_POST['primary_skill'] ?? '');
     $certifications = trim($_POST['certifications'] ?? '');
     $interests = trim($_POST['interests'] ?? '');
     $reasonNotInSchool = trim($_POST['reason_not_in_school'] ?? '');
     $engagementStatus = trim($_POST['engagement_status'] ?? '');
+
+    // Documents & Verification
     $govtIdType = $_POST['govt_id_type'] ?? '';
     $govtIdNumber = trim($_POST['govt_id_number'] ?? '');
     $consentAccepted = isset($_POST['consent_accepted']) ? 1 : 0;
@@ -221,7 +255,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             }
         }
 
-        // Step 2: Profile Information Validation
+        // Step 2: Demographic Characteristics Validation (Annex 3)
+        $validCivilStatuses = ['Single', 'Married', 'Widowed', 'Divorced', 'Separated', 'Annulled', 'Unknown', 'Live-in'];
+        if (empty($civilStatus)) {
+            $errors[] = 'Civil status is required.';
+            $fieldErrors['civil_status'][] = end($errors);
+        } elseif (!in_array($civilStatus, $validCivilStatuses, true)) {
+            $errors[] = 'Please choose a valid civil status.';
+            $fieldErrors['civil_status'][] = end($errors);
+        }
+
         if (empty($educationLevel)) {
             $errors[] = 'Educational attainment is required.';
             $fieldErrors['education_level'][] = end($errors);
@@ -230,12 +273,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $fieldErrors['education_level'][] = end($errors);
         }
 
-        if (empty($civilStatus)) {
-            $errors[] = 'Civil status is required.';
-            $fieldErrors['civil_status'][] = end($errors);
-        } elseif (!in_array($civilStatus, ['Single', 'Married', 'Widowed', 'Solo Parent'], true)) {
-            $errors[] = 'Please choose a valid civil status.';
-            $fieldErrors['civil_status'][] = end($errors);
+        $validClassifications = ['In school Youth', 'Out of School Youth', 'Working Youth', 'Youth w/ Specific needs'];
+        if (empty($youthClassification)) {
+            $errors[] = 'Youth classification is required.';
+            $fieldErrors['youth_classification'][] = end($errors);
+        } elseif (!in_array($youthClassification, $validClassifications, true)) {
+            $errors[] = 'Please choose a valid youth classification.';
+            $fieldErrors['youth_classification'][] = end($errors);
+        }
+
+        $validSpecificNeeds = ['Person w/ Disability', 'Children in Conflict w/ Law', 'Indigenous People'];
+        if ($youthClassification === 'Youth w/ Specific needs' && empty($specificNeeds)) {
+            $errors[] = 'Please select at least one specific need category (Person w/ Disability, Children in Conflict w/ Law, or Indigenous People).';
+            $fieldErrors['specific_needs'][] = end($errors);
+        }
+
+        $validWorkStatuses = ['Employed', 'Unemployed', 'Self-Employed', 'Currently looking for a Job', 'Not Interested Looking for a Job'];
+        if (empty($workStatus)) {
+            $errors[] = 'Work status is required.';
+            $fieldErrors['work_status'][] = end($errors);
+        } elseif (!in_array($workStatus, $validWorkStatuses, true)) {
+            $errors[] = 'Please choose a valid work status.';
+            $fieldErrors['work_status'][] = end($errors);
+        }
+
+        if (empty($isSkVoter) || !in_array($isSkVoter, ['Yes', 'No'], true)) {
+            $errors[] = 'Please indicate whether you are a registered SK voter.';
+            $fieldErrors['is_sk_voter'][] = end($errors);
+        }
+
+        if (empty($isNationalVoter) || !in_array($isNationalVoter, ['Yes', 'No'], true)) {
+            $errors[] = 'Please indicate whether you are a registered National voter.';
+            $fieldErrors['is_national_voter'][] = end($errors);
+        }
+
+        if (empty($votedLastSkElection) || !in_array($votedLastSkElection, ['Yes', 'No'], true)) {
+            $errors[] = 'Please indicate whether you voted in the last SK election.';
+            $fieldErrors['voted_last_sk_election'][] = end($errors);
+        }
+
+        if (empty($attendedKkAssembly) || !in_array($attendedKkAssembly, ['Yes', 'No'], true)) {
+            $errors[] = 'Please indicate whether you have attended a KK Assembly.';
+            $fieldErrors['attended_kk_assembly'][] = end($errors);
+        } elseif ($attendedKkAssembly === 'Yes') {
+            if (empty($kkAssemblyAttendanceCount) || !in_array($kkAssemblyAttendanceCount, ['1-2 Times', '3-4 Times', '5 and above'], true)) {
+                $errors[] = 'Please indicate how many times you attended a KK Assembly.';
+                $fieldErrors['kk_assembly_attendance_count'][] = end($errors);
+            }
+        } elseif ($attendedKkAssembly === 'No') {
+            if (empty($kkAssemblyAbsenceReason) || !in_array($kkAssemblyAbsenceReason, ['There was no KK Assembly Meeting', 'Not Interested to Attend'], true)) {
+                $errors[] = 'Please indicate the reason why you have not attended a KK Assembly.';
+                $fieldErrors['kk_assembly_absence_reason'][] = end($errors);
+            }
         }
 
         // Step 3: Document Upload Validation
@@ -369,19 +458,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'date_of_birth' => $dateOfBirth,
                     'education_level' => $educationLevel,
                     'civil_status' => $civilStatus,
+                    'region' => $region,
                     'province' => $province,
                     'municipality' => $municipality,
                     'barangay' => $barangay,
                     'purok' => $purok,
+                    'youth_age_group' => $youthAgeGroup,
+                    'youth_classification' => $youthClassification,
+                    'specific_needs' => !empty($specificNeeds) ? implode(', ', $specificNeeds) : null,
+                    'work_status' => $workStatus,
+                    'is_sk_voter' => $isSkVoter,
+                    'is_national_voter' => $isNationalVoter,
+                    'attended_kk_assembly' => $attendedKkAssembly,
+                    'kk_assembly_attendance_count' => ($attendedKkAssembly === 'Yes') ? $kkAssemblyAttendanceCount : null,
+                    'kk_assembly_absence_reason' => ($attendedKkAssembly === 'No') ? $kkAssemblyAbsenceReason : null,
+                    'voted_last_sk_election' => $votedLastSkElection,
                     'primary_skill' => $primarySkill,
                     'skills' => $certifications,
                     'interests' => $interests,
                     'reason_for_not_in_school' => $reasonNotInSchool,
-                    'engagement_status' => $engagementStatus,
+                    'engagement_status' => !empty($workStatus) ? $workStatus : $engagementStatus,
                     'occupation' => $occupation !== '' ? $occupation : null,
                     'govt_id_type' => $govtIdType,
                     'govt_id_number' => $govtIdNumber,
-                    'profile_type' => 'OSY',
+                    'profile_type' => ($youthClassification === 'Out of School Youth') ? 'OSY' : 'Regular',
                     'status' => 'Active', // Profile itself is active
                     'registration_status' => 'Submitted',
                     'verification_status' => 'Pending', // Awaits SK Chairman approval
@@ -471,10 +571,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 // Clear form
                 $username = $email = $password = $confirmPassword = $firstName = $middleName = $lastName = $suffix = '';
                 $gender = $dateOfBirth = $purok = $phone = $educationLevel = $civilStatus = $occupation = '';
+                $region = Location::DEFAULT_REGION;
                 $province = Location::DEFAULT_PROVINCE;
                 $municipality = Location::DEFAULT_MUNICIPALITY;
                 $barangay = '';
                 $primarySkill = $certifications = $interests = $reasonNotInSchool = $engagementStatus = $age = '';
+                $youthAgeGroup = $youthClassification = $workStatus = '';
+                $isSkVoter = $isNationalVoter = $attendedKkAssembly = $kkAssemblyAttendanceCount = $kkAssemblyAbsenceReason = $votedLastSkElection = '';
+                $specificNeeds = [];
                 $govtIdType = $govtIdNumber = '';
                 $consentAccepted = $dataPrivacyAccepted = 0;
             } catch (Exception $e) {
@@ -564,14 +668,17 @@ if ($isAjaxRequest && !empty($errors)) {
                 <!-- Card -->
                 <div class="bg-white rounded-3xl shadow-lg border border-slate-200 overflow-hidden">
                     <!-- Card Header -->
-                    <div class="bg-gradient-to-r from-blue-900 to-blue-700 px-8 py-8 text-white">
-                        <h2 class="text-3xl font-bold">Youth Sign Up</h2>
-                        <p class="text-blue-100 mt-2">Create your account and complete your profile to access
-                            opportunities and training programs</p>
+                    <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-blue-800 px-6 sm:px-8 py-8 text-white">
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-blue-200 text-xs font-semibold uppercase tracking-wider mb-2">
+                            <span class="material-symbols-outlined text-sm">assignment</span>
+                            ANNEX 3 • Official KK Profiling
+                        </div>
+                        <h2 class="text-2xl sm:text-3xl font-bold">KK Survey Questionnaire</h2>
+                        <p class="text-blue-100 text-sm mt-1">Official Katipunan ng Kabataan Demographic Information & Youth Profiling (Municipality of Panaon)</p>
                     </div>
 
                     <!-- Card Body -->
-                    <div class="px-8 py-8">
+                    <div class="px-6 sm:px-8 py-8">
                         <!-- Messages -->
                         <?php if ($message): ?>
                             <div
@@ -603,6 +710,17 @@ if ($isAjaxRequest && !empty($errors)) {
                             <input type="hidden" name="signup" value="1">
                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
                             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+
+                            <!-- Notice to the Respondent -->
+                            <div class="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl text-xs sm:text-sm text-slate-700 space-y-2">
+                                <div class="flex items-center gap-2 text-blue-950 font-bold">
+                                    <span class="material-symbols-outlined text-blue-700">info</span>
+                                    <span>TO THE RESPONDENT:</span>
+                                </div>
+                                <p>Good day! We are currently conducting a study that focuses on assessing the demographic information of the Katipunan ng Kabataan. We would like to ask your participation by taking your time to answer this questionnaire. Please read the questions carefully and answer them accurately.</p>
+                                <p class="text-xs font-semibold text-blue-900 tracking-wide uppercase">REST ASSURED THAT ALL INFORMATION GATHERED FROM THIS STUDY WILL BE TREATED WITH UTMOST CONFIDENTIALITY.</p>
+                            </div>
+
                             <p class="text-sm text-slate-600"><span class="font-bold text-red-600" aria-hidden="true">*</span> Required information</p>
                             <div id="signup-validation-summary" class="hidden rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert" aria-live="assertive"></div>
 
@@ -655,66 +773,68 @@ if ($isAjaxRequest && !empty($errors)) {
                                 </div>
                             </div>
 
-                            <!-- STEP 2: Personal Information -->
+                            <!-- I. PROFILE -->
                             <div class="border-t border-slate-200 pt-6">
                                 <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-                                    <span class="material-symbols-outlined text-blue-700">person</span>
-                                    Personal Information
+                                    <span class="material-symbols-outlined text-blue-700">badge</span>
+                                    I. Profile
                                 </h3>
                                 <div class="space-y-4">
-                                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                        <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">First Name
-                                                *</label>
-                                            <input type="text" name="first_name"
-                                                value="<?php echo htmlspecialchars($firstName); ?>" required
-                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                        </div>
-                                        <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Middle
-                                                Name</label>
-                                            <input type="text" name="middle_name"
-                                                value="<?php echo htmlspecialchars($middleName); ?>"
-                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                        </div>
-                                        <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Last Name
-                                                *</label>
-                                            <input type="text" name="last_name"
-                                                value="<?php echo htmlspecialchars($lastName); ?>" required
-                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                        </div>
-                                        <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Suffix</label>
-                                            <select name="suffix"
-                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                <option value="">None</option>
-                                                <?php foreach (Location::suffixes() as $suffixOption): ?>
-                                                    <option value="<?php echo htmlspecialchars($suffixOption); ?>" <?php echo $suffix === $suffixOption ? 'selected' : ''; ?>><?php echo htmlspecialchars($suffixOption); ?></option>
-                                                <?php endforeach; ?>
-                                            </select>
+                                    <!-- Name of Respondent -->
+                                    <div>
+                                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Name of Respondent</label>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                                            <div>
+                                                <label class="block text-sm font-semibold text-slate-700 mb-1">Last Name <span class="text-red-600">*</span></label>
+                                                <input type="text" name="last_name"
+                                                    value="<?php echo htmlspecialchars($lastName); ?>" required
+                                                    class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                    placeholder="Last Name">
+                                            </div>
+                                            <div>
+                                                <label class="block text-sm font-semibold text-slate-700 mb-1">First Name <span class="text-red-600">*</span></label>
+                                                <input type="text" name="first_name"
+                                                    value="<?php echo htmlspecialchars($firstName); ?>" required
+                                                    class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                    placeholder="First Name">
+                                            </div>
+                                            <div>
+                                                <label class="block text-sm font-semibold text-slate-700 mb-1">Middle Name</label>
+                                                <input type="text" name="middle_name"
+                                                    value="<?php echo htmlspecialchars($middleName); ?>"
+                                                    class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                    placeholder="Middle Name">
+                                            </div>
+                                            <div>
+                                                <label class="block text-sm font-semibold text-slate-700 mb-1">Suffix</label>
+                                                <select name="suffix"
+                                                    class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                                    <option value="">None</option>
+                                                    <?php foreach (Location::suffixes() as $suffixOption): ?>
+                                                        <option value="<?php echo htmlspecialchars($suffixOption); ?>" <?php echo $suffix === $suffixOption ? 'selected' : ''; ?>><?php echo htmlspecialchars($suffixOption); ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
                                         </div>
                                     </div>
 
-                                    <div class="grid grid-cols-3 gap-4">
+                                    <!-- Sex Assigned by Birth, Birthday, Age -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Sex
-                                                *</label>
-                                            <select name="gender" required
-                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                <option value="">Select sex</option>
-                                                <option value="Male"
-                                                    <?php echo $gender === 'Male' ? 'selected' : ''; ?>>Male</option>
-                                                <option value="Female"
-                                                    <?php echo $gender === 'Female' ? 'selected' : ''; ?>>Female
-                                                </option>
-                                                <option value="Other"
-                                                    <?php echo $gender === 'Other' ? 'selected' : ''; ?>>Other</option>
-                                            </select>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Sex Assigned by Birth <span class="text-red-600">*</span></label>
+                                            <div class="flex items-center gap-6 py-2.5 px-4 border border-slate-200 rounded-2xl bg-white">
+                                                <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                    <input type="radio" name="gender" value="Male" <?php echo $gender === 'Male' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600">
+                                                    <span>Male</span>
+                                                </label>
+                                                <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                    <input type="radio" name="gender" value="Female" <?php echo $gender === 'Female' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600">
+                                                    <span>Female</span>
+                                                </label>
+                                            </div>
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Date of Birth
-                                                *</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Birthday (dd/mm/yy) <span class="text-red-600">*</span></label>
                                             <input type="date" name="date_of_birth"
                                                 value="<?php echo htmlspecialchars($dateOfBirth); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -725,83 +845,265 @@ if ($isAjaxRequest && !empty($errors)) {
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Age <span class="font-bold text-red-600" aria-hidden="true">*</span></label>
                                             <input type="number" name="age"
                                                 value="<?php echo htmlspecialchars($age); ?>" readonly
-                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                                placeholder="Auto-calculated"
+                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm bg-slate-100 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
                                         </div>
                                     </div>
 
-                                    <div class="grid grid-cols-2 gap-4">
+                                    <!-- Contact # and Phone -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Civil Status
-                                                *</label>
-                                            <select name="civil_status" required
-                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                <option value="">Select status</option>
-                                                <option value="Single"
-                                                    <?php echo $civilStatus === 'Single' ? 'selected' : ''; ?>>Single
-                                                </option>
-                                                <option value="Married"
-                                                    <?php echo $civilStatus === 'Married' ? 'selected' : ''; ?>>Married
-                                                </option>
-                                                <option value="Widowed"
-                                                    <?php echo $civilStatus === 'Widowed' ? 'selected' : ''; ?>>Widowed
-                                                </option>
-                                                <option value="Solo Parent"
-                                                    <?php echo $civilStatus === 'Solo Parent' ? 'selected' : ''; ?>>Solo
-                                                    Parent</option>
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Educational
-                                                Attainment *</label>
-                                            <?php $educationLevels = $ref->getByCategory('education_level'); ?>
-                                            <select name="education_level" required
-                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                <option value="">Select attainment</option>
-                                                <?php foreach ($educationLevels as $educationOption): ?>
-                                                    <option value="<?php echo htmlspecialchars($educationOption); ?>" <?php echo $educationLevel === $educationOption ? 'selected' : ''; ?>>
-                                                        <?php echo htmlspecialchars($educationOption); ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div class="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Phone Number
-                                                *</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-1">Contact # <span class="text-red-600">*</span></label>
                                             <input type="tel" name="phone"
                                                 value="<?php echo htmlspecialchars($phone); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 placeholder="09XXXXXXXXX">
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Occupation</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-1">Occupation (if working/employed)</label>
                                             <input type="text" name="occupation"
                                                 value="<?php echo htmlspecialchars($occupation); ?>"
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 placeholder="e.g., Farmer, Student, Vendor">
                                         </div>
                                     </div>
+
+                                    <!-- Location: Region, Province, City/Municipality, Barangay, Purok/Zone -->
+                                    <div class="pt-4 border-t border-slate-100">
+                                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Location</label>
+                                        <?php
+                                        $barangays = $ref->getByCategory('barangay');
+                                        $selectedRegion = $region;
+                                        $selectedProvince = $province;
+                                        $selectedMunicipality = $municipality;
+                                        $selectedBarangay = $barangay;
+                                        $selectedPurok = $purok;
+                                        $inputClass = 'w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+                                        $labelClass = 'block text-sm font-semibold text-slate-700 mb-1';
+                                        $purokRequired = true;
+                                        require __DIR__ . '/../includes/location-fields.php';
+                                        ?>
+                                    </div>
                                 </div>
                             </div>
 
+                            <!-- II. DEMOGRAPHIC CHARACTERISTICS -->
                             <div class="border-t border-slate-200 pt-6">
-                                <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-                                    <span class="material-symbols-outlined text-blue-700">location_on</span>
-                                    Address
+                                <h3 class="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-blue-700">fact_check</span>
+                                    II. Demographic Characteristics
                                 </h3>
-                                <?php
-                                $barangays = $ref->getByCategory('barangay');
-                                $selectedProvince = $province;
-                                $selectedMunicipality = $municipality;
-                                $selectedBarangay = $barangay;
-                                $selectedPurok = $purok;
-                                $inputClass = 'w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
-                                $labelClass = 'block text-sm font-semibold text-slate-700 mb-2';
-                                $purokRequired = true;
-                                require __DIR__ . '/../includes/location-fields.php';
-                                ?>
+                                <p class="text-xs text-slate-500 mb-6">Please put a check mark next to the word or phrase that matches your response.</p>
+
+                                <div class="space-y-6">
+                                    <!-- 1. Civil Status -->
+                                    <div>
+                                        <label class="block text-sm font-bold text-slate-800 mb-2">1. Civil Status <span class="text-red-600">*</span></label>
+                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                            <?php
+                                            $civilStatusList = ['Single', 'Married', 'Widowed', 'Divorced', 'Separated', 'Annulled', 'Unknown', 'Live-in'];
+                                            foreach ($civilStatusList as $csOption):
+                                            ?>
+                                                <label class="flex items-center gap-2.5 p-3 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm font-medium text-slate-700 transition">
+                                                    <input type="radio" name="civil_status" value="<?php echo htmlspecialchars($csOption); ?>" <?php echo $civilStatus === $csOption ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600">
+                                                    <span><?php echo htmlspecialchars($csOption); ?></span>
+                                                </label>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+
+                                    <!-- 2. Youth Age Group -->
+                                    <div>
+                                        <label class="block text-sm font-bold text-slate-800 mb-1">2. Youth Age Group <span class="text-red-600">*</span></label>
+                                        <p class="text-xs text-slate-500 mb-2">Automatically categorized based on your Birthday and Age.</p>
+                                        <input type="hidden" name="youth_age_group" id="youth_age_group_input" value="<?php echo htmlspecialchars($youthAgeGroup); ?>">
+                                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                            <div class="age-group-badge p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 flex items-center gap-2.5 transition" data-group="Child Youth (15-17 yrs old)">
+                                                <span class="material-symbols-outlined text-base">child_care</span>
+                                                <div>
+                                                    <div class="text-sm font-bold">Child Youth</div>
+                                                    <div class="text-xs text-slate-500">15–17 years old</div>
+                                                </div>
+                                            </div>
+                                            <div class="age-group-badge p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 flex items-center gap-2.5 transition" data-group="Core Youth (18-24 yrs old)">
+                                                <span class="material-symbols-outlined text-base">person</span>
+                                                <div>
+                                                    <div class="text-sm font-bold">Core Youth</div>
+                                                    <div class="text-xs text-slate-500">18–24 years old</div>
+                                                </div>
+                                            </div>
+                                            <div class="age-group-badge p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 flex items-center gap-2.5 transition" data-group="Young Adult (25-30 yrs old)">
+                                                <span class="material-symbols-outlined text-base">supervisor_account</span>
+                                                <div>
+                                                    <div class="text-sm font-bold">Young Adult</div>
+                                                    <div class="text-xs text-slate-500">25–30 years old</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- 3. Educational Background -->
+                                    <div>
+                                        <label class="block text-sm font-bold text-slate-800 mb-2">3. Educational Background <span class="text-red-600">*</span></label>
+                                        <?php $educationLevels = $ref->getByCategory('education_level'); ?>
+                                        <select name="education_level" required class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            <option value="">Select Educational Background</option>
+                                            <?php foreach ($educationLevels as $educationOption): ?>
+                                                <option value="<?php echo htmlspecialchars($educationOption); ?>" <?php echo $educationLevel === $educationOption ? 'selected' : ''; ?>>
+                                                    <?php echo htmlspecialchars($educationOption); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+
+                                    <!-- 4. Youth Classification -->
+                                    <div>
+                                        <label class="block text-sm font-bold text-slate-800 mb-2">4. Youth Classification <span class="text-red-600">*</span></label>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                                            <?php
+                                            $youthClassifications = [
+                                                'In school Youth' => 'In school Youth',
+                                                'Out of School Youth' => 'Out of School Youth',
+                                                'Working Youth' => 'Working Youth',
+                                                'Youth w/ Specific needs' => 'Youth w/ Specific needs'
+                                            ];
+                                            foreach ($youthClassifications as $ycVal => $ycLabel):
+                                            ?>
+                                                <label class="flex items-center gap-2.5 p-3 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm font-medium text-slate-700 transition">
+                                                    <input type="radio" name="youth_classification" value="<?php echo htmlspecialchars($ycVal); ?>" <?php echo $youthClassification === $ycVal ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600 youth-class-radio" onchange="updateClassificationView()">
+                                                    <span><?php echo htmlspecialchars($ycLabel); ?></span>
+                                                </label>
+                                            <?php endforeach; ?>
+                                        </div>
+
+                                        <!-- Specific Needs Sub-options (Multi-select) -->
+                                        <div id="specific-needs-container" class="<?php echo $youthClassification === 'Youth w/ Specific needs' ? '' : 'hidden'; ?> mt-3 p-4 bg-amber-50/70 border border-amber-200 rounded-2xl">
+                                            <span class="block text-xs font-bold uppercase tracking-wider text-amber-900 mb-2">Select Specific Need(s) (Check all that apply): <span class="text-red-600">*</span></span>
+                                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                                <?php
+                                                $snOptions = [
+                                                    'Person w/ Disability' => 'Person w/ Disability',
+                                                    'Children in Conflict w/ Law' => 'Children in Conflict w/ Law',
+                                                    'Indigenous People' => 'Indigenous People'
+                                                ];
+                                                foreach ($snOptions as $snVal => $snLabel):
+                                                    $checked = in_array($snVal, $specificNeeds, true);
+                                                ?>
+                                                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-amber-200 bg-white hover:bg-amber-100/50 cursor-pointer text-sm font-medium text-slate-800 transition">
+                                                        <input type="checkbox" name="specific_needs[]" value="<?php echo htmlspecialchars($snVal); ?>" <?php echo $checked ? 'checked' : ''; ?> class="w-4 h-4 text-blue-600 rounded">
+                                                        <span><?php echo htmlspecialchars($snLabel); ?></span>
+                                                    </label>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- 5. Work Status -->
+                                    <div>
+                                        <label class="block text-sm font-bold text-slate-800 mb-2">5. Work Status <span class="text-red-600">*</span></label>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                                            <?php
+                                            $workStatuses = [
+                                                'Employed',
+                                                'Unemployed',
+                                                'Self-Employed',
+                                                'Currently looking for a Job',
+                                                'Not Interested Looking for a Job'
+                                            ];
+                                            foreach ($workStatuses as $wsOption):
+                                            ?>
+                                                <label class="flex items-center gap-2.5 p-3 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm font-medium text-slate-700 transition">
+                                                    <input type="radio" name="work_status" value="<?php echo htmlspecialchars($wsOption); ?>" <?php echo $workStatus === $wsOption ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600">
+                                                    <span><?php echo htmlspecialchars($wsOption); ?></span>
+                                                </label>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+
+                                    <!-- 6, 7, 8, 9. Voter & KK Participation Section -->
+                                    <div class="pt-4 border-t border-slate-100 space-y-4">
+                                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Voting & Assembly Participation</h4>
+                                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                            <!-- 6. Registered SK Voter? -->
+                                            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
+                                                <label class="block text-sm font-bold text-slate-800 mb-2">6. Registered SK Voter? <span class="text-red-600">*</span></label>
+                                                <div class="flex gap-4">
+                                                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                        <input type="radio" name="is_sk_voter" value="Yes" <?php echo $isSkVoter === 'Yes' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600"> Yes
+                                                    </label>
+                                                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                        <input type="radio" name="is_sk_voter" value="No" <?php echo $isSkVoter === 'No' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600"> No
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <!-- 7. Registered National Voter? -->
+                                            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
+                                                <label class="block text-sm font-bold text-slate-800 mb-2">7. Registered National Voter? <span class="text-red-600">*</span></label>
+                                                <div class="flex gap-4">
+                                                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                        <input type="radio" name="is_national_voter" value="Yes" <?php echo $isNationalVoter === 'Yes' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600"> Yes
+                                                    </label>
+                                                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                        <input type="radio" name="is_national_voter" value="No" <?php echo $isNationalVoter === 'No' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600"> No
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <!-- 9. Did you vote last SK election? -->
+                                            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
+                                                <label class="block text-sm font-bold text-slate-800 mb-2">9. Did you vote last SK election? <span class="text-red-600">*</span></label>
+                                                <div class="flex gap-4">
+                                                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                        <input type="radio" name="voted_last_sk_election" value="Yes" <?php echo $votedLastSkElection === 'Yes' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600"> Yes
+                                                    </label>
+                                                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                        <input type="radio" name="voted_last_sk_election" value="No" <?php echo $votedLastSkElection === 'No' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600"> No
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- 8. Have you already attended a KK Assembly? -->
+                                        <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
+                                            <label class="block text-sm font-bold text-slate-800 mb-2">8. Have you already attended a KK Assembly? <span class="text-red-600">*</span></label>
+                                            <div class="flex gap-6 mb-3">
+                                                <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                    <input type="radio" name="attended_kk_assembly" value="Yes" <?php echo $attendedKkAssembly === 'Yes' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600" onchange="updateAssemblyView()"> Yes
+                                                </label>
+                                                <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                    <input type="radio" name="attended_kk_assembly" value="No" <?php echo $attendedKkAssembly === 'No' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600" onchange="updateAssemblyView()"> No
+                                                </label>
+                                            </div>
+
+                                            <!-- If Yes Container -->
+                                            <div id="kk-assembly-yes-box" class="<?php echo $attendedKkAssembly === 'Yes' ? '' : 'hidden'; ?> p-3 rounded-xl bg-blue-50/80 border border-blue-200 mt-2">
+                                                <span class="block text-xs font-bold text-blue-900 mb-2">If Yes, How many times? <span class="text-red-600">*</span></span>
+                                                <div class="flex flex-wrap gap-3">
+                                                    <?php foreach (['1-2 Times', '3-4 Times', '5 and above'] as $countOpt): ?>
+                                                        <label class="inline-flex items-center gap-2 p-2 bg-white rounded-lg border border-blue-200 cursor-pointer text-sm font-medium text-slate-700">
+                                                            <input type="radio" name="kk_assembly_attendance_count" value="<?php echo htmlspecialchars($countOpt); ?>" <?php echo $kkAssemblyAttendanceCount === $countOpt ? 'checked' : ''; ?> class="w-4 h-4 text-blue-600">
+                                                            <span><?php echo htmlspecialchars($countOpt); ?></span>
+                                                        </label>
+                                                    <?php endforeach; ?>
+                                                </div>
+                                            </div>
+
+                                            <!-- If No Container -->
+                                            <div id="kk-assembly-no-box" class="<?php echo $attendedKkAssembly === 'No' ? '' : 'hidden'; ?> p-3 rounded-xl bg-slate-100 border border-slate-300 mt-2">
+                                                <span class="block text-xs font-bold text-slate-800 mb-2">If No, Why? <span class="text-red-600">*</span></span>
+                                                <div class="flex flex-wrap gap-3">
+                                                    <?php foreach (['There was no KK Assembly Meeting', 'Not Interested to Attend'] as $reasonOpt): ?>
+                                                        <label class="inline-flex items-center gap-2 p-2 bg-white rounded-lg border border-slate-300 cursor-pointer text-sm font-medium text-slate-700">
+                                                            <input type="radio" name="kk_assembly_absence_reason" value="<?php echo htmlspecialchars($reasonOpt); ?>" <?php echo $kkAssemblyAbsenceReason === $reasonOpt ? 'checked' : ''; ?> class="w-4 h-4 text-blue-600">
+                                                            <span><?php echo htmlspecialchars($reasonOpt); ?></span>
+                                                        </label>
+                                                    <?php endforeach; ?>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- STEP 3: Skills & Interests -->
@@ -1138,10 +1440,67 @@ if ($isAjaxRequest && !empty($errors)) {
             }
 
             ageInput.value = age >= 0 ? age : '';
+
+            // Update Youth Age Group
+            let ageGroup = '';
+            if (age >= 15 && age <= 17) {
+                ageGroup = 'Child Youth (15-17 yrs old)';
+            } else if (age >= 18 && age <= 24) {
+                ageGroup = 'Core Youth (18-24 yrs old)';
+            } else if (age >= 25 && age <= 30) {
+                ageGroup = 'Young Adult (25-30 yrs old)';
+            }
+
+            const ageGroupInput = document.getElementById('youth_age_group_input');
+            if (ageGroupInput) {
+                ageGroupInput.value = ageGroup;
+            }
+
+            document.querySelectorAll('.age-group-badge').forEach((badge) => {
+                const group = badge.dataset.group;
+                if (group && group === ageGroup) {
+                    badge.classList.remove('bg-slate-50', 'text-slate-700', 'border-slate-200');
+                    badge.classList.add('bg-blue-100', 'text-blue-900', 'border-blue-500', 'ring-2', 'ring-blue-400');
+                } else {
+                    badge.classList.remove('bg-blue-100', 'text-blue-900', 'border-blue-500', 'ring-2', 'ring-blue-400');
+                    badge.classList.add('bg-slate-50', 'text-slate-700', 'border-slate-200');
+                }
+            });
+        }
+
+        function updateClassificationView() {
+            const selectedRadio = document.querySelector('input[name="youth_classification"]:checked');
+            const container = document.getElementById('specific-needs-container');
+            if (!container) return;
+            if (selectedRadio && selectedRadio.value === 'Youth w/ Specific needs') {
+                container.classList.remove('hidden');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        function updateAssemblyView() {
+            const selectedRadio = document.querySelector('input[name="attended_kk_assembly"]:checked');
+            const yesBox = document.getElementById('kk-assembly-yes-box');
+            const noBox = document.getElementById('kk-assembly-no-box');
+            if (!yesBox || !noBox) return;
+
+            if (selectedRadio && selectedRadio.value === 'Yes') {
+                yesBox.classList.remove('hidden');
+                noBox.classList.add('hidden');
+            } else if (selectedRadio && selectedRadio.value === 'No') {
+                yesBox.classList.add('hidden');
+                noBox.classList.remove('hidden');
+            } else {
+                yesBox.classList.add('hidden');
+                noBox.classList.add('hidden');
+            }
         }
 
         document.addEventListener('DOMContentLoaded', function() {
             updateAge();
+            updateClassificationView();
+            updateAssemblyView();
 
             const signupForm = document.querySelector('form[enctype="multipart/form-data"]');
             if (signupForm) {
@@ -1170,6 +1529,15 @@ if ($isAjaxRequest && !empty($errors)) {
                     indicator.textContent = '*';
                     label.appendChild(indicator);
                 });
+
+                const emailInput = signupForm.elements.email;
+                const emailMirror = document.getElementById('display_email_mirror');
+                if (emailInput && emailMirror) {
+                    emailInput.addEventListener('input', () => {
+                        emailMirror.value = emailInput.value;
+                    });
+                    emailMirror.value = emailInput.value;
+                }
 
                 const summary = document.getElementById('signup-validation-summary');
                 const submitButton = signupForm.querySelector('button[type="submit"]');
@@ -1319,6 +1687,29 @@ if ($isAjaxRequest && !empty($errors)) {
                         addIssue('confirm_password', 'Passwords do not match.');
                     }
 
+                    // Check conditional specific needs
+                    const selectedYouthClass = signupForm.querySelector('input[name="youth_classification"]:checked');
+                    if (selectedYouthClass && selectedYouthClass.value === 'Youth w/ Specific needs') {
+                        const checkedNeeds = signupForm.querySelectorAll('input[name="specific_needs[]"]:checked');
+                        if (!checkedNeeds || checkedNeeds.length === 0) {
+                            addIssue('specific_needs', 'Please select at least one specific need category (Person w/ Disability, Children in Conflict w/ Law, or Indigenous People).');
+                        }
+                    }
+
+                    // Check conditional KK Assembly questions
+                    const selectedAssembly = signupForm.querySelector('input[name="attended_kk_assembly"]:checked');
+                    if (selectedAssembly && selectedAssembly.value === 'Yes') {
+                        const selectedCount = signupForm.querySelector('input[name="kk_assembly_attendance_count"]:checked');
+                        if (!selectedCount) {
+                            addIssue('kk_assembly_attendance_count', 'Please indicate how many times you attended a KK Assembly.');
+                        }
+                    } else if (selectedAssembly && selectedAssembly.value === 'No') {
+                        const selectedReason = signupForm.querySelector('input[name="kk_assembly_absence_reason"]:checked');
+                        if (!selectedReason) {
+                            addIssue('kk_assembly_absence_reason', 'Please indicate the reason why you have not attended a KK Assembly.');
+                        }
+                    }
+
                     const selectedIdChoice = signupForm.querySelector('input[name="id_choice"]:checked');
                     const selectedChoice = selectedIdChoice ? selectedIdChoice.value : '';
                     const govtIdInput = signupForm.elements.namedItem('govt_id_image');
@@ -1356,6 +1747,17 @@ if ($isAjaxRequest && !empty($errors)) {
                         activeErrors.delete('_documents');
                         renderSummary();
                         return;
+                    }
+                    if (field.name === 'youth_classification') {
+                        activeErrors.delete('youth_classification');
+                        activeErrors.delete('specific_needs');
+                        updateClassificationView();
+                    }
+                    if (field.name === 'attended_kk_assembly') {
+                        activeErrors.delete('attended_kk_assembly');
+                        activeErrors.delete('kk_assembly_attendance_count');
+                        activeErrors.delete('kk_assembly_absence_reason');
+                        updateAssemblyView();
                     }
                     if (['govt_id_image', 'certificate_document', 'profile_image', 'certification_file[]'].includes(field.name)) {
                         ['govt_id_image', 'certificate_document', 'profile_image', 'certification_file[]'].forEach((name) => {

@@ -7,6 +7,7 @@ if (!$user->isLoggedIn()) {
     echo json_encode(['error' => 'Not authenticated']);
     exit;
 }
+requireRole(['lydo', 'sk_chairman']);
 
 $profile_id = isset($_GET['id']) ? intval($_GET['id']) : 0;
 $osyProfile = new OSYProfile($database);
@@ -24,6 +25,18 @@ if ($_SESSION['role'] === 'sk_chairman') {
         exit;
     }
 }
+
+// Staff-facing detail views must not expose internal IDs or highly sensitive
+// identity/document fields. ID type and regular profile information remain visible.
+unset(
+    $profile['created_by'],
+    $profile['linked_user_id'],
+    $profile['active_linked_user_id'],
+    $profile['govt_id_number'],
+    $profile['govt_id_image'],
+    $profile['identity_document_path'],
+    $profile['certificate_document_path']
+);
 
 $matching = new Matching($database);
 $matches = $matching->getMatchesForOSY($profile_id);

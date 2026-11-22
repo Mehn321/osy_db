@@ -72,13 +72,11 @@ $helpByRole = [
             ['icon' => 'manage_accounts', 'title' => 'Maintain your profile', 'steps' => ['Open My Profile from the side menu or top-right profile icon.', 'Choose Edit Profile to update your contact details, office information, professional background, or profile photo.', 'Use Settings for system configuration such as notifications, AI, and matching.']],
             ['icon' => 'people', 'title' => 'Manage youth records', 'steps' => ['Open Youth Profiles to use KK Profile Management.', 'In Youth Profiles, search by name or email and use the filters for type, barangay, sex, education, or status.', 'Open a profile from its row actions to review details and use the available profile controls.']],
             ['icon' => 'work', 'title' => 'Monitor opportunities', 'steps' => ['Open Opportunities in the side menu and select All Opportunities, Job Openings, or Training Programs.', 'Use the Search, Type, and Status controls to find a listing.', 'Review its status and applicant activity from the relevant opportunity or applicant page.']],
-            ['icon' => 'business', 'title' => 'Manage official providers', 'steps' => ['Open Official Providers from the side menu.', 'Review the designated PESO and TESDA account details and status.', 'Provider registration and approval are closed; contact the office account administrator for credential or status changes.']],
             ['icon' => 'assessment', 'title' => 'Use reports and settings', 'steps' => ['Open Reports from the side menu to review available summaries and exports.', 'Open My Profile to update your contact and office details. Use Settings for notification services, AI, and matching options.', 'Under Settings > Notifications, set the editable general Contact Support email. LYDO support requests go to the fixed address displayed on Contact Support.']],
         ],
         'faqs' => [
             ['q' => 'How do I send a system announcement?', 'a' => 'Open Notifications, compose the announcement, choose the intended recipients and delivery channels, then send it. Review the result summary for delivery failures.'],
             ['q' => 'Where do I configure the support inbox?', 'a' => 'Open Settings and select Notifications. Update the Contact Support email there; LYDO Contact Support requests themselves always go to the locked address shown on the form.'],
-            ['q' => 'How should I handle a provider approval?', 'a' => 'Review the submitted account details before approving. If information is incomplete, decline with a clear explanation so the provider can follow up.'],
         ],
     ],
 ];

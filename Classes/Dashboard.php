@@ -26,15 +26,24 @@ class Dashboard
             FROM osy_profiles
         ");
 
-        $matchStats = $this->db->fetchOne("
-            SELECT 
-                COUNT(*) as total_matches,
-                SUM(IF(status = 'Accepted', 1, 0)) as accepted_matches,
-                SUM(IF(status = 'Pending', 1, 0)) as pending_matches
-            FROM osy_matches
+        $opportunityStats = $this->db->fetchOne("
+            SELECT
+                SUM(IF(type = 'Job Opening', 1, 0)) AS total_job_opportunities,
+                SUM(IF(type = 'Vocational Training', 1, 0)) AS total_training_opportunities
+            FROM opportunities
         ");
 
-        $totalOpportunities = $this->db->fetchOne("SELECT COUNT(*) as total FROM opportunities WHERE status = 'Open'")['total'] ?? 0;
+        $matchStats = $this->db->fetchOne("
+            SELECT
+                COUNT(*) AS total_applied,
+                SUM(IF(status = 'Accepted', 1, 0)) AS accepted_matches,
+                SUM(IF(status = 'Hired', 1, 0)) AS hired_matches,
+                SUM(IF(status = 'Rejected', 1, 0)) AS rejected_matches,
+                SUM(IF(status = 'Fired', 1, 0)) AS fired_matches
+            FROM osy_matches
+            WHERE is_application = 1
+        ");
+
         $totalNotifications = $this->db->fetchOne("SELECT COUNT(*) as total FROM notifications")['total'] ?? 0;
 
         return [
@@ -42,10 +51,13 @@ class Dashboard
             'total_osy' => $profileStats['total_osy'] ?? 0,
             'active_osy' => $profileStats['active_osy'] ?? 0,
             'employed_osy' => $profileStats['employed_osy'] ?? 0,
-            'total_opportunities' => $totalOpportunities,
-            'total_matches' => $matchStats['total_matches'] ?? 0,
+            'total_job_opportunities' => $opportunityStats['total_job_opportunities'] ?? 0,
+            'total_training_opportunities' => $opportunityStats['total_training_opportunities'] ?? 0,
+            'total_applied' => $matchStats['total_applied'] ?? 0,
             'accepted_matches' => $matchStats['accepted_matches'] ?? 0,
-            'pending_matches' => $matchStats['pending_matches'] ?? 0,
+            'hired_matches' => $matchStats['hired_matches'] ?? 0,
+            'rejected_matches' => $matchStats['rejected_matches'] ?? 0,
+            'fired_matches' => $matchStats['fired_matches'] ?? 0,
             'total_notifications_sent' => $totalNotifications
         ];
     }
@@ -99,9 +111,12 @@ class Dashboard
                 COUNT(DISTINCT o.id)                               AS total_posted,
                 COUNT(DISTINCT CASE WHEN o.status = 'Open' THEN o.id END) AS open_opportunities,
                 COUNT(DISTINCT CASE WHEN o.status = 'Closed' THEN o.id END) AS closed_opportunities,
-                COUNT(m.id)                                        AS total_applications,
-                SUM(IF(m.status = 'Accepted', 1, 0))              AS accepted_applications,
-                SUM(IF(m.status = 'Pending', 1, 0))               AS pending_applications
+                COUNT(DISTINCT CASE WHEN m.is_application = 1 THEN m.id END) AS total_applications,
+                SUM(IF(m.is_application = 1 AND m.status = 'Accepted', 1, 0)) AS accepted_applications,
+                SUM(IF(m.is_application = 1 AND m.status = 'Hired', 1, 0)) AS hired_applications,
+                SUM(IF(m.is_application = 1 AND m.status = 'Rejected', 1, 0)) AS rejected_applications,
+                SUM(IF(m.is_application = 1 AND m.status = 'Fired', 1, 0)) AS fired_applications,
+                SUM(IF(m.is_application = 1 AND m.status = 'Pending', 1, 0)) AS pending_applications
              FROM opportunities o
              LEFT JOIN osy_matches m ON m.opportunity_id = o.id
              WHERE o.provider_id = ?",
@@ -115,6 +130,9 @@ class Dashboard
             'closed_opportunities'  => (int) ($row['closed_opportunities']  ?? 0),
             'total_applications'    => (int) ($row['total_applications']    ?? 0),
             'accepted_applications' => (int) ($row['accepted_applications'] ?? 0),
+            'hired_applications'    => (int) ($row['hired_applications']    ?? 0),
+            'rejected_applications' => (int) ($row['rejected_applications'] ?? 0),
+            'fired_applications'    => (int) ($row['fired_applications']    ?? 0),
             'pending_applications'  => (int) ($row['pending_applications']  ?? 0),
         ];
     }
@@ -221,7 +239,21 @@ class Dashboard
      */
     public function getStatusDistribution()
     {
-        $query = "SELECT status, COUNT(*) as count FROM osy_profiles GROUP BY status";
+        $query = "SELECT
+                    CASE
+                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working student%' OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working and studying%' THEN 'Working Student'
+                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('studying', 'student', 'in school') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%studying%' THEN 'Student'
+                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('working', 'employed', 'full-time work', 'part-time work', 'self-employed') THEN 'Employed'
+                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('unemployed', 'seeking employment', 'currently looking for a job') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%looking for a job%' THEN 'Unemployed'
+                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) = 'in training' THEN 'In Training'
+                        WHEN NULLIF(TRIM(engagement_status), '') IS NOT NULL THEN TRIM(engagement_status)
+                        WHEN status = 'Employed' THEN 'Employed'
+                        WHEN status = 'In Training' THEN 'In Training'
+                        ELSE 'Unspecified'
+                    END AS status,
+                    COUNT(*) AS count
+                  FROM osy_profiles
+                  GROUP BY status";
         return $this->db->fetchAll($query);
     }
 

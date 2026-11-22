@@ -191,6 +191,48 @@ $matches = [];
                 </div>
             </div>
 
+            <!-- KK Survey Demographics (Annex 3) -->
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6 min-w-0">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-blue-700 dark:text-blue-400">fact_check</span>
+                    KK Survey Demographics (Annex 3)
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Youth Age Group</span>
+                        <p id="detail-age-group" class="text-slate-900 dark:text-white font-medium"></p>
+                    </div>
+                    <div>
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Youth Classification</span>
+                        <p id="detail-classification" class="text-slate-900 dark:text-white font-medium"></p>
+                    </div>
+                    <div id="container-specific-needs" style="display: none;" class="sm:col-span-2">
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Specific Needs</span>
+                        <p id="detail-specific-needs" class="text-amber-800 dark:text-amber-300 font-medium"></p>
+                    </div>
+                    <div>
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Work Status</span>
+                        <p id="detail-work-status" class="text-slate-900 dark:text-white font-medium"></p>
+                    </div>
+                    <div>
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Registered SK Voter?</span>
+                        <p id="detail-sk-voter" class="text-slate-900 dark:text-white font-medium"></p>
+                    </div>
+                    <div>
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Registered National Voter?</span>
+                        <p id="detail-national-voter" class="text-slate-900 dark:text-white font-medium"></p>
+                    </div>
+                    <div>
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Voted in Last SK Election?</span>
+                        <p id="detail-voted-sk" class="text-slate-900 dark:text-white font-medium"></p>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Attended KK Assembly?</span>
+                        <p id="detail-attended-assembly" class="text-slate-900 dark:text-white font-medium"></p>
+                    </div>
+                </div>
+            </div>
+
             <!-- Matched Opportunities -->
             <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
                 <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">Matched Opportunities</h3>
@@ -338,6 +380,24 @@ $matches = [];
                 document.getElementById('detail-education').innerText = profile.education_level || 'N/A';
                 document.getElementById('detail-occupation').innerText = profile.occupation || 'N/A';
                 document.getElementById('detail-primary-skill').innerText = profile.primary_skill || 'N/A';
+
+                document.getElementById('detail-age-group').innerText = profile.youth_age_group || 'N/A';
+                document.getElementById('detail-classification').innerText = profile.youth_classification || 'N/A';
+                if (profile.specific_needs) {
+                    document.getElementById('container-specific-needs').style.display = 'block';
+                    document.getElementById('detail-specific-needs').innerText = profile.specific_needs;
+                }
+                document.getElementById('detail-work-status').innerText = profile.work_status || 'N/A';
+                document.getElementById('detail-sk-voter').innerText = profile.is_sk_voter || 'N/A';
+                document.getElementById('detail-national-voter').innerText = profile.is_national_voter || 'N/A';
+                document.getElementById('detail-voted-sk').innerText = profile.voted_last_sk_election || 'N/A';
+                var assemblyText = profile.attended_kk_assembly || 'N/A';
+                if (profile.attended_kk_assembly === 'Yes' && profile.kk_assembly_attendance_count) {
+                    assemblyText += ' (' + profile.kk_assembly_attendance_count + ')';
+                } else if (profile.attended_kk_assembly === 'No' && profile.kk_assembly_absence_reason) {
+                    assemblyText += ' (Reason: ' + profile.kk_assembly_absence_reason + ')';
+                }
+                document.getElementById('detail-attended-assembly').innerText = assemblyText;
 
                 if (profile.skills) {
                     document.getElementById('container-skills').style.display = 'block';

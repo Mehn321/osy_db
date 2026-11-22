@@ -5,8 +5,14 @@
  */
 class Location
 {
+    public const DEFAULT_REGION = 'Region X (Northern Mindanao)';
     public const DEFAULT_PROVINCE = 'Misamis Occidental';
     public const DEFAULT_MUNICIPALITY = 'Panaon';
+
+    public static function regions()
+    {
+        return [self::DEFAULT_REGION];
+    }
 
     public static function suffixes()
     {
