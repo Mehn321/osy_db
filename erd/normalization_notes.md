@@ -1,5 +1,10 @@
-# Normalization Analysis: Municipal KK Profiling System
+# Normalization Analysis: Panaon Youth Portal
 ## From 1NF to 5NF
+
+> **Aiven live-schema status (2026-11-23):** The live Aiven MySQL `defaultdb` database was
+> reduced from 32 inspected tables to 28 active or runtime-managed tables. The logical ERDs use whole-youth names such as
+> `youth_profiles` and `youth_matches`; this is diagram terminology only. Existing live-table
+> implementation names have not been renamed and application code has not been migrated.
 
 ---
 
@@ -11,13 +16,13 @@ The original database schema contained several normalization violations:
 
 | Table | Issue | Normal Form Violated |
 |-------|-------|---------------------|
-| `osy_profiles` | `skills` stored as comma-separated TEXT | 1NF (atomic values) |
-| `osy_profiles` | `interests` stored as comma-separated TEXT | 1NF (atomic values) |
-| `osy_profiles` | `barangay` stored as raw text, not referencing a lookup table | 2NF (partial dependency) |
-| `osy_profiles` | `education_level` stored as raw text | 2NF (partial dependency) |
-| `osy_profiles` | `primary_skill` duplicated inside `skills` | 3NF (transitive dependency) |
-| `osy_profiles` | `age` is derivable from `date_of_birth` | 3NF (transitive/derived dependency) |
-| `osy_profiles` | `govt_id_type`, `govt_id_number`, `govt_id_image` — multi-valued, a person can have multiple IDs | 1NF/4NF |
+| youth profile table | `skills` stored as comma-separated TEXT | 1NF (atomic values) |
+| youth profile table | `interests` stored as comma-separated TEXT | 1NF (atomic values) |
+| youth profile table | `barangay` stored as raw text, not referencing a lookup table | 2NF (partial dependency) |
+| youth profile table | `education_level` stored as raw text | 2NF (partial dependency) |
+| youth profile table | `primary_skill` duplicated inside `skills` | 3NF (transitive dependency) |
+| youth profile table | `age` is derivable from `date_of_birth` | 3NF (transitive/derived dependency) |
+| youth profile table | government ID fields — multi-valued, a person can have multiple IDs | 1NF/4NF |
 | `opportunities` | `benefits` stored as comma-separated TEXT | 1NF (atomic values) |
 | `opportunities` | `type` mixes job/training/scholarship — different attribute sets | 3NF (unused nullable columns per type) |
 | `notifications` | `recipient_type` = 'Specific' with no link to actual recipients | Referential integrity |

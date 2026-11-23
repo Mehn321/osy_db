@@ -131,7 +131,6 @@ $required_tables = [
     'opportunity_required_skills' => 'Opportunity skill requirements',
     'notifications' => 'User notifications',
     'audit_logs' => 'Activity audit trail',
-    'messages' => 'Private messages',
 ];
 
 foreach ($required_tables as $table => $description) {
@@ -217,7 +216,6 @@ $pages = [
     'pages/sk-barangay-youth.php' => 'SK Barangay Youth',
     'pages/manage-sk-chairmen.php' => 'Manage SK Chairmen',
     'pages/audit-logs.php' => 'Audit Logs',
-    'pages/messages.php' => 'Messages',
     'pages/profiles.php' => 'Profiles',
     'pages/profile-detail.php' => 'Profile Detail',
     'pages/reports.php' => 'Reports',
@@ -232,7 +230,7 @@ foreach ($pages as $file => $name) {
     $page_count++;
 }
 
-echo "Pages verified: $page_count/30\n\n";
+echo "Pages verified: $page_count/29\n\n";
 
 // =====================================================================
 // TEST SECTION 5: API ENDPOINTS
@@ -246,7 +244,6 @@ $api_endpoints = [
     'api/get_opportunity_matches.php' => 'Get Matches',
     'api/update_match_status.php' => 'Update Match Status',
     'api/send_notification.php' => 'Send Notification',
-    'api/send_message.php' => 'Send Message',
     'api/ai_analyze_match.php' => 'AI Analysis',
     'api/trigger_global_sync.php' => 'Trigger Sync',
     'api/background_global_sync.php' => 'Background Sync',
@@ -261,7 +258,7 @@ foreach ($api_endpoints as $file => $name) {
     $api_count++;
 }
 
-echo "API endpoints verified: $api_count/11\n\n";
+echo "API endpoints verified: $api_count/10\n\n";
 
 // =====================================================================
 // TEST SECTION 6: MIGRATION FILES
@@ -273,8 +270,6 @@ echo "────────────────────────�
 $migrations = [
     'migrate.php' => 'Initial Schema',
     'migrate_kk_profiling.php' => 'KK Profiling',
-    'migrate_messages.php' => 'Messages',
-    'migrate_message_status.php' => 'Message Status',
     'migrate_add_image.php' => 'Image Upload',
     'migrate_purok_to_barangay.php' => 'Barangay Mapping',
     'migrate_opportunity_skills.php' => 'Skills Management',
@@ -286,7 +281,7 @@ foreach ($migrations as $file => $name) {
     $migration_count++;
 }
 
-echo "Migrations verified: $migration_count/7\n\n";
+echo "Migrations verified: $migration_count/5\n\n";
 
 // =====================================================================
 // TEST SECTION 7: FUNCTIONALITY TESTS

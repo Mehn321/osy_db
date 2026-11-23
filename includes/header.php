@@ -214,7 +214,6 @@ if (!empty($_SESSION['user_id'])) {
         <?php
         // Get dynamic user notification count
         $notifCount = (int) ($_SESSION['header_notif_count'] ?? 0);
-        $messageCount = (int) ($_SESSION['header_message_count'] ?? 0);
         $headerProfileImage = (string) ($_SESSION['image_path'] ?? '');
         try {
             if (isset($_SESSION['user_id'])) {
@@ -244,10 +243,6 @@ if (!empty($_SESSION['user_id'])) {
                     $notification = new Notification($database);
                     $notifCount = (int) $notification->getUnreadCount($uid);
                     $_SESSION['header_notif_count'] = $notifCount;
-
-                    $msgResult = $database->fetchOne("SELECT COUNT(*) as cnt FROM messages WHERE recipient_type = 'admin' AND is_read = 0");
-                    $messageCount = (int) ($msgResult['cnt'] ?? 0);
-                    $_SESSION['header_message_count'] = $messageCount;
 
                     $_SESSION['header_counts_cached_at'] = $now;
                 }

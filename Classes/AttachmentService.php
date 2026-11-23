@@ -19,6 +19,10 @@ class AttachmentService
 
     public function validateAndStore(array $file, string $entityType, int $entityId, int $uploadedBy): array
     {
+        if ($entityType !== 'notification') {
+            return ['success' => false, 'message' => 'Attachments are only supported for notifications.'];
+        }
+
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             return ['success' => false, 'message' => $this->uploadErrorMessage((int) $file['error'])];
         }
@@ -82,6 +86,10 @@ class AttachmentService
 
     public function storeUploadedFiles(array $files, string $entityType, int $entityId, int $uploadedBy): array
     {
+        if ($entityType !== 'notification') {
+            return ['success' => false, 'message' => 'Attachments are only supported for notifications.', 'attachments' => []];
+        }
+
         $normalized = [];
         if (isset($files['name']) && is_string($files['name'])) {
             $normalized[] = [
@@ -105,7 +113,7 @@ class AttachmentService
         }
 
         if (count($normalized) > self::MAX_FILES) {
-            return ['success' => false, 'message' => 'You can attach up to 3 files per notification or message.', 'attachments' => []];
+            return ['success' => false, 'message' => 'You can attach up to 3 files per notification.', 'attachments' => []];
         }
 
         $stored = [];
@@ -133,6 +141,10 @@ class AttachmentService
         int $uploadedBy,
         ?int $recipientUserId = null
     ): array {
+        if ($entityType !== 'notification') {
+            throw new InvalidArgumentException('Attachments are only supported for notifications.');
+        }
+
         $copies = [];
         foreach ($sourceAttachments as $source) {
             $sourcePath = $this->uploadDir . '/' . $source['stored_name'];

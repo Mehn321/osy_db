@@ -1,204 +1,112 @@
-%% ==============================================================================
-%% Mermaid ER Diagram - Part 1: Youth Profiling & User Accounts (Normalized)
-%% ==============================================================================
-%% No fourth column (comments removed for clean 3-column table display).
-%% Entities ordered hierarchically; no self-referencing loop connections.
+%% Part 1: Accounts and Youth Profiles
+%% Logical names correspond to live Aiven MySQL tables and columns.
 erDiagram
     direction TB
-
-    %% -------------------------------------------------------------------------
-    %% 1. GEOGRAPHIC & USER MANAGEMENT CLUSTER
-    %% -------------------------------------------------------------------------
-    barangays {
-        int id PK
-        varchar name UK
-        boolean is_active
-        datetime created_at
-    }
 
     users {
         int id PK
         varchar username UK
         varchar email UK
-        varchar password
+        varchar phone
         varchar fullname
         enum role
         enum status
-        int barangay_id FK
+        varchar barangay
         enum provider_type
-        varchar provider_document_path
-        varchar phone
-        varchar image_path
-        datetime email_verified_at
-        datetime phone_verified_at
-        boolean temp_password_required
-        text approval_remark
-        boolean is_active
+        varchar official_provider_key UK
         int created_by FK
-        datetime last_login
-        datetime created_at
-        datetime updated_at
     }
 
-    %% USER EXTERNAL CONNECTORS
-    user_2fa_codes {
-
+    user_role_profiles {
+        int user_id PK,FK
+        varchar role
+        varchar job_title
+        varchar department
+        varchar organization_name
+        text hiring_focus
     }
 
-    audit_logs {
-
-    }
-
-    notification_templates {
-
-    }
-
-    notifications {
-
-    }
-
-    opportunities {
-
-    }
-
-    %% -------------------------------------------------------------------------
-    %% 2. SHARED MESSAGING CONNECTOR (BETWEEN USERS & YOUTH)
-    %% -------------------------------------------------------------------------
-    messages {
-
-    }
-
-    %% -------------------------------------------------------------------------
-    %% 3. YOUTH PROFILES & LOOKUPS CLUSTER
-    %% -------------------------------------------------------------------------
     youth_profiles {
         int id PK
-        int user_id FK
         enum profile_type
         varchar first_name
         varchar middle_name
         varchar last_name
-        varchar email
-        varchar phone
-        enum gender
         date date_of_birth
-        enum civil_status
-        int barangay_id FK
-        int education_level_id FK
-        text reason_for_not_in_school
-        enum engagement_status
-        enum status
-        varchar image_path
+        varchar gender
+        varchar civil_status
+        varchar education_level
+        varchar course
+        varchar barangay
+        varchar province
+        varchar municipality
+        varchar primary_skill
+        text skills
+        text interests
+        varchar eligibility_status
+        varchar status
         enum registration_status
         enum verification_status
-        text verification_remark
-        boolean consent_accepted
         int approved_by FK
-        datetime approved_at
         int created_by FK
-        datetime created_at
-        datetime updated_at
     }
 
-    education_levels {
-        int id PK
-        varchar name UK
-        int sort_order
-        boolean is_active
-    }
-
-    govt_id_types {
-        int id PK
-        varchar name UK
-        boolean is_active
-    }
-
-    profile_govt_ids {
+    youth_barangay_transfers {
         int id PK
         int profile_id FK
-        int govt_id_type_id FK
-        varchar id_number
-        varchar id_image_path
-        datetime verified_at
-        datetime created_at
+        varchar from_barangay
+        varchar to_barangay
+        enum status
+        int requested_by FK
+        int reviewed_by FK
     }
 
-    interests {
+    user_security_settings {
+        int user_id PK,FK
+        boolean two_factor_enabled
+        boolean alert_email_enabled
+        datetime last_password_changed_at
+    }
+
+    user_trusted_devices {
         int id PK
-        varchar name UK
-        boolean is_active
+        int user_id FK
+        varchar token_hash
+        varchar device_label
+        datetime expires_at
     }
 
-    profile_interests {
-        int profile_id PK,FK
-        int interest_id PK,FK
-        datetime created_at
-    }
-
-    skills {
+    user_2fa_codes {
         int id PK
-        varchar name UK
-        varchar category
-        boolean is_active
+        int user_id FK
+        enum channel
+        enum purpose
+        datetime expires_at
+        int attempts
     }
 
-    profile_skills {
-        int profile_id PK,FK
-        int skill_id PK,FK
-        boolean is_primary
+    user_login_events {
+        int id PK
+        int user_id FK
+        varchar ip_address
+        enum login_result
+        datetime login_at
+    }
+
+    user_password_history {
+        int id PK
+        int user_id FK
+        varchar password_hash
         datetime created_at
     }
 
-    %% -------------------------------------------------------------------------
-    %% 4. YOUTH EXTERNAL CONNECTORS
-    %% -------------------------------------------------------------------------
-    notification_recipients {
-
-    }
-
-    opportunity_skills {
-
-    }
-
-    osy_matches {
-
-    }
-
-    %% -------------------------------------------------------------------------
-    %% RELATIONSHIPS: USER CLUSTER
-    %% -------------------------------------------------------------------------
-    barangays ||--o{ users : "locates"
-    users ||--o{ user_2fa_codes : "authenticates via"
-    users ||--o{ audit_logs : "generates"
-    users ||--o{ notification_templates : "manages"
-    users ||--o{ notifications : "dispatches"
-    users ||--o{ opportunities : "publishes"
-
-    %% -------------------------------------------------------------------------
-    %% RELATIONSHIPS: USER <-> YOUTH INTERACTION
-    %% -------------------------------------------------------------------------
-    users ||--o{ youth_profiles : "manages"
-    users ||--o{ messages : "sends or receives"
-    youth_profiles ||--o{ messages : "sends or receives"
-
-    %% -------------------------------------------------------------------------
-    %% RELATIONSHIPS: YOUTH PROFILING CLUSTER
-    %% -------------------------------------------------------------------------
-    barangays ||--o{ youth_profiles : "locates"
-    education_levels ||--o{ youth_profiles : "attains"
-
-    youth_profiles ||--o{ profile_govt_ids : "presents ID"
-    govt_id_types ||--o{ profile_govt_ids : "categorizes ID"
-
-    youth_profiles ||--o{ profile_interests : "has interest in"
-    interests ||--o{ profile_interests : "is interest of"
-
-    youth_profiles ||--o{ profile_skills : "possesses"
-    skills ||--o{ profile_skills : "is possessed by"
-
-    %% -------------------------------------------------------------------------
-    %% RELATIONSHIPS: YOUTH EXTERNAL CONNECTORS
-    %% -------------------------------------------------------------------------
-    youth_profiles ||--o{ notification_recipients : "receives"
-    skills ||--o{ opportunity_skills : "is required by"
-    youth_profiles ||--o{ osy_matches : "matched with"
+    users ||--o| user_role_profiles : "has"
+    users ||--o{ users : "creates"
+    users ||--o{ youth_profiles : "creates or approves"
+    users ||--o{ youth_barangay_transfers : "requests or reviews"
+    youth_profiles ||--o{ youth_barangay_transfers : "transfers"
+    users ||--o| user_security_settings : "configures"
+    users ||--o{ user_trusted_devices : "trusts"
+    users ||--o{ user_2fa_codes : "authenticates"
+    users ||--o{ user_login_events : "generates"
+    users ||--o{ user_password_history : "uses"

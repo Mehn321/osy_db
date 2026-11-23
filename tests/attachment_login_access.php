@@ -87,6 +87,23 @@ try {
     $serviceDatabase->setAccessible(true);
     $serviceDatabase->setValue($attachmentService, $database);
 
+    $unsupportedUpload = $attachmentService->storeUploadedFiles([], 'message', 12, 4);
+    assertAttachmentLoginAccess(
+        empty($unsupportedUpload['success']) && str_contains($unsupportedUpload['message'], 'only supported for notifications'),
+        'The attachment service must reject unsupported message attachments.'
+    );
+
+    $unsupportedCopyRejected = false;
+    try {
+        $attachmentService->copyForEntity([], 'message', 12, 4);
+    } catch (InvalidArgumentException $exception) {
+        $unsupportedCopyRejected = str_contains($exception->getMessage(), 'only supported for notifications');
+    }
+    assertAttachmentLoginAccess(
+        $unsupportedCopyRejected,
+        'The attachment service must reject copying attachments for unsupported entities.'
+    );
+
     $copies = $attachmentService->copyForEntity(
         [[
             'stored_name' => 'source.txt',

@@ -267,27 +267,6 @@ INSERT INTO `audit_logs` (`id`, `actor_id`, `actor_role`, `action`, `target_type
 -- --------------------------------------------------------
 
 --
--- Table structure for table `messages`
---
-
-CREATE TABLE `messages` (
-  `id` int(11) NOT NULL,
-  `sender_type` enum('admin','osy') NOT NULL,
-  `sender_id` int(11) NOT NULL,
-  `recipient_type` enum('admin','osy') NOT NULL,
-  `recipient_id` int(11) NOT NULL,
-  `message` text NOT NULL,
-  `sms_status` enum('none','pending','success','failed') DEFAULT 'none',
-  `email_status` enum('none','pending','success','failed') DEFAULT 'none',
-  `sms_error` text DEFAULT NULL,
-  `email_error` text DEFAULT NULL,
-  `is_read` tinyint(1) DEFAULT 0,
-  `created_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- --------------------------------------------------------
-
---
 -- Table structure for table `notifications`
 --
 
@@ -312,7 +291,7 @@ CREATE TABLE `notification_role_recipients` (
 
 CREATE TABLE `attachments` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `entity_type` enum('message','notification') NOT NULL,
+  `entity_type` enum('notification') NOT NULL,
   `entity_id` int(11) NOT NULL,
   `original_name` varchar(255) NOT NULL,
   `stored_name` varchar(255) NOT NULL,
@@ -441,19 +420,6 @@ CREATE TABLE `opportunity_required_skills` (
   `id` int(11) NOT NULL,
   `opportunity_id` int(11) NOT NULL,
   `skill` varchar(255) NOT NULL COMMENT 'Skill name or description',
-  `importance_level` enum('Required','Preferred','Nice to have') DEFAULT 'Required',
-  `created_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `opportunity_skills`
---
-
-CREATE TABLE `opportunity_skills` (
-  `opportunity_id` int(11) NOT NULL,
-  `skill_id` int(11) NOT NULL,
   `importance_level` enum('Required','Preferred','Nice to have') DEFAULT 'Required',
   `created_at` datetime DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -838,14 +804,6 @@ ALTER TABLE `audit_logs`
   ADD KEY `idx_audit_target` (`target_type`,`target_id`);
 
 --
--- Indexes for table `messages`
---
-ALTER TABLE `messages`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_messages_recipient` (`recipient_type`,`recipient_id`),
-  ADD KEY `idx_messages_sender` (`sender_type`,`sender_id`);
-
---
 -- Indexes for table `notifications`
 --
 ALTER TABLE `notifications`
@@ -884,12 +842,6 @@ ALTER TABLE `opportunities`
 ALTER TABLE `opportunity_required_skills`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_opportunity_skills` (`opportunity_id`);
-
---
--- Indexes for table `opportunity_skills`
---
-ALTER TABLE `opportunity_skills`
-  ADD PRIMARY KEY (`opportunity_id`,`skill_id`);
 
 --
 -- Indexes for table `osy_matches`
@@ -964,12 +916,6 @@ ALTER TABLE `ai_usage_log`
 --
 ALTER TABLE `audit_logs`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
-
---
--- AUTO_INCREMENT for table `messages`
---
-ALTER TABLE `messages`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `notifications`
@@ -1065,12 +1011,6 @@ ALTER TABLE `opportunities`
 --
 ALTER TABLE `opportunity_required_skills`
   ADD CONSTRAINT `opportunity_required_skills_ibfk_1` FOREIGN KEY (`opportunity_id`) REFERENCES `opportunities` (`id`) ON DELETE CASCADE;
-
---
--- Constraints for table `opportunity_skills`
---
-ALTER TABLE `opportunity_skills`
-  ADD CONSTRAINT `opportunity_skills_ibfk_1` FOREIGN KEY (`opportunity_id`) REFERENCES `opportunities` (`id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `osy_matches`

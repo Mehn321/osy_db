@@ -3,6 +3,23 @@ error_reporting(E_ALL);
 ini_set('display_errors', 0);
 require_once __DIR__ . '/../init.php';
 
+$providerLoginRole = $providerLoginRole ?? null;
+$providerLoginOptions = [
+    'employer' => [
+        'label' => 'PESO / Employer',
+        'headline' => 'Find Top Talent.',
+        'description' => 'Connect with motivated youth and manage employment opportunities through the Panaon Youth Portal.',
+        'icon' => 'work',
+    ],
+    'training_provider' => [
+        'label' => 'TESDA / Training Provider',
+        'headline' => 'Build Skills. Shape Futures.',
+        'description' => 'Share training programs and connect youth with learning opportunities through the Panaon Youth Portal.',
+        'icon' => 'school',
+    ],
+];
+$providerLoginConfig = $providerLoginOptions[$providerLoginRole] ?? null;
+
 // Prevent caching so back-button never shows stale login page
 header('Cache-Control: no-store, no-cache, must-revalidate');
 header('Pragma: no-cache');
@@ -20,21 +37,23 @@ $basePath = $basePath === '/' ? '' : $basePath;
 $login_error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = $_POST['username'] ?? '';
-    $password = $_POST['password'] ?? '';
+    if ($providerLoginConfig !== null) {
+        $username = $_POST['username'] ?? '';
+        $password = $_POST['password'] ?? '';
 
-    $result = $user->login($username, $password, ['employer', 'training_provider']);
+        $result = $user->login($username, $password, [$providerLoginRole]);
 
-    if ($result['success']) {
-        if (!empty($result['requires_otp'])) {
-            header('Location: verify-otp.php');
-            exit;
+        if ($result['success']) {
+            if (!empty($result['requires_otp'])) {
+                header('Location: verify-otp.php');
+                exit;
+            } else {
+                header('Location: dashboard.php');
+                exit;
+            }
         } else {
-            header('Location: dashboard.php');
-            exit;
+            $login_error = $result['message'] ?? 'Login failed.';
         }
-    } else {
-        $login_error = $result['message'] ?? 'Login failed.';
     }
 }
 ?>
@@ -45,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg">
-    <title>Login - Youth Profiling System</title>
+    <title><?php echo htmlspecialchars($providerLoginConfig['label'] ?? 'Provider'); ?> Login - Youth Profiling System</title>
     <script src="<?php echo (isset($basePath) ? $basePath : ""); ?>/assets/js/tailwind.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
@@ -84,24 +103,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="p-2 bg-white/10 rounded-xl backdrop-blur-sm border border-white/20">
                             <span class="material-symbols-outlined text-3xl">storefront</span>
                         </div>
-                        <span class="text-xl font-bold tracking-wider uppercase text-blue-100">Partner Portal</span>
+                        <span class="text-xl font-bold tracking-wider uppercase text-blue-100"><?php echo htmlspecialchars($providerLoginConfig['label'] ?? 'Partner Portal'); ?></span>
                     </div>
                     <h1 class="text-5xl font-extrabold leading-[1.1] tracking-tight mb-6 text-transparent bg-clip-text bg-gradient-to-r from-white to-blue-200">
-                        Find Top Talent.<br />Shape the Future.
+                        <?php echo htmlspecialchars($providerLoginConfig['headline'] ?? 'Partner Access'); ?>
                     </h1>
                     <p class="text-blue-100/90 text-lg max-w-sm font-medium leading-relaxed">
-                        Connect with highly motivated youth, post job opportunities, and manage your training programs directly from our unified portal.
+                        <?php echo htmlspecialchars($providerLoginConfig['description'] ?? 'Choose the provider account type you want to sign in with.'); ?>
                     </p>
                 </div>
                 
                 <div class="relative z-10 mt-12 space-y-4">
                     <div class="flex items-center gap-4 p-4 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-md hover:bg-white/15 transition-all cursor-default">
                         <div class="w-12 h-12 rounded-full bg-blue-400/20 flex items-center justify-center text-blue-300">
-                            <span class="material-symbols-outlined">handshake</span>
+                            <span class="material-symbols-outlined"><?php echo htmlspecialchars($providerLoginConfig['icon'] ?? 'handshake'); ?></span>
                         </div>
                         <div>
-                            <p class="text-white text-sm font-bold">Smart Matching</p>
-                            <p class="text-blue-100/80 text-xs">Our system automatically matches your requirements with the best candidate profiles.</p>
+                            <p class="text-white text-sm font-bold"><?php echo $providerLoginRole === 'training_provider' ? 'Training Opportunities' : 'Youth Opportunities'; ?></p>
+                            <p class="text-blue-100/80 text-xs"><?php echo htmlspecialchars($providerLoginConfig['description'] ?? 'Sign in to manage your provider account.'); ?></p>
                         </div>
                     </div>
                 </div>
@@ -114,10 +133,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     Back
                 </a>
                 <div class="mb-10">
-                    <h2 class="text-3xl font-bold text-slate-900 mb-2">Welcome Back</h2>
-                    <p class="text-slate-600 font-medium">Enter your account credentials to access the portal.</p>
+                    <h2 class="text-3xl font-bold text-slate-900 mb-2"><?php echo $providerLoginConfig ? 'Welcome Back' : 'Provider Sign In'; ?></h2>
+                    <p class="text-slate-600 font-medium"><?php echo $providerLoginConfig ? 'Enter your ' . htmlspecialchars($providerLoginConfig['label']) . ' credentials to access the portal.' : 'Select your provider account type to continue.'; ?></p>
                 </div>
 
+                <?php if ($providerLoginConfig !== null): ?>
                 <?php if ($login_error): ?>
                     <div class="mb-6 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg text-sm font-medium">
                         <span class="material-symbols-outlined text-base align-middle mr-2">error</span>
@@ -147,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="flex justify-between items-center px-1">
                             <label
                                 class="block text-xs font-bold uppercase tracking-widest text-slate-600">Password</label>
-                            <a href="forgot-password.php?return=provider"
+                            <a href="forgot-password.php?return=<?php echo urlencode($providerLoginRole); ?>"
                                 class="text-xs font-bold text-blue-900 hover:underline uppercase tracking-widest">Forgot?</a>
                         </div>
                         <div class="relative">
@@ -173,12 +193,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </button>
                 </form>
 
-                <!-- Official provider access notice -->
                 <div class="mt-8 space-y-3 text-center border-t border-slate-200 pt-8">
                     <div>
-                        <p class="text-sm text-slate-600">Provider access is limited to the designated PESO and TESDA accounts. Contact LYDO if you need assistance.</p>
+                        <p class="text-sm text-slate-600"><?php echo $providerLoginRole === 'employer' ? 'PESO access is limited to designated accounts. Contact LYDO if you need assistance.' : 'TESDA access is limited to designated accounts. Contact LYDO if you need assistance.'; ?></p>
                     </div>
                 </div>
+                <?php else: ?>
+                    <div class="space-y-4">
+                        <?php foreach ($providerLoginOptions as $role => $option): ?>
+                            <?php $loginPage = $role === 'employer' ? 'employer-login.php' : 'training-provider-login.php'; ?>
+                            <a href="<?php echo htmlspecialchars($loginPage); ?>" class="flex items-center gap-4 rounded-xl border border-slate-200 p-5 hover:border-blue-700 hover:bg-blue-50 transition">
+                                <span class="material-symbols-outlined text-3xl text-blue-900"><?php echo htmlspecialchars($option['icon']); ?></span>
+                                <span class="text-left">
+                                    <span class="block font-bold text-slate-900"><?php echo htmlspecialchars($option['label']); ?></span>
+                                    <span class="block text-sm text-slate-600">Continue to <?php echo htmlspecialchars($option['label']); ?> sign in</span>
+                                </span>
+                                <span class="material-symbols-outlined ml-auto text-slate-400">arrow_forward</span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
     </main>

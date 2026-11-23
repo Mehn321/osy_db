@@ -228,7 +228,7 @@ $stats = $dashboard->getStats();
 ### Notifications
 
 - Send notifications to youth
-- Broadcast system messages
+- Broadcast system notifications
 - Track notification status
 - Archive notifications
 
@@ -267,7 +267,7 @@ For issues or questions, please contact the development team.
 
 ## Local Philippine Demo Data
 
-`seed_demo_data.php` provides repeatable, synthetic data using fictional people and organizations, Philippine pesos, and Panaon barangay names. It covers LYDO, SK Chairman, youth (OSY and Regular), employer, and training-provider accounts; pending provider review; job and training listings; matches and applications; notifications, templates, and in-app LYDO/youth messages.
+`seed_demo_data.php` provides repeatable, synthetic data using fictional people and organizations, Philippine pesos, and Panaon barangay names. It covers LYDO, SK Chairman, youth (OSY and Regular), employer, and training-provider accounts; pending provider review; job and training listings; matches and applications; notifications and templates.
 
 Preview the seed plan without inserting demo records:
 

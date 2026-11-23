@@ -10,56 +10,7 @@ require_once __DIR__ . '/init.php';
 $errors = [];
 $success = [];
 
-// ─── 1. messages table ────────────────────────────────────────────────────────
-try {
-    $database->getConnection()->query("
-        CREATE TABLE IF NOT EXISTS `messages` (
-            `id` int(11) NOT NULL AUTO_INCREMENT,
-            `sender_type` ENUM('admin', 'osy') NOT NULL,
-            `sender_id` int(11) NOT NULL,
-            `recipient_type` ENUM('admin', 'osy') NOT NULL,
-            `recipient_id` int(11) NOT NULL,
-            `message` TEXT NOT NULL,
-            `sms_status` ENUM('none','pending','success','failed') DEFAULT 'none',
-            `email_status` ENUM('none','pending','success','failed') DEFAULT 'none',
-            `sms_error` TEXT DEFAULT NULL,
-            `email_error` TEXT DEFAULT NULL,
-            `is_read` TINYINT(1) DEFAULT 0,
-            `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (`id`),
-            KEY `idx_messages_recipient` (`recipient_type`, `recipient_id`),
-            KEY `idx_messages_sender` (`sender_type`, `sender_id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    ");
-    $success[] = "✔ messages table OK";
-} catch (Exception $e) {
-    $errors[] = "✘ messages table: " . $e->getMessage();
-}
-
-// Add missing columns to messages if it already existed without them
-$colChecks = [
-    'sms_status'   => "ALTER TABLE `messages` ADD COLUMN `sms_status` ENUM('none','pending','success','failed') DEFAULT 'none' AFTER `message`",
-    'email_status' => "ALTER TABLE `messages` ADD COLUMN `email_status` ENUM('none','pending','success','failed') DEFAULT 'none' AFTER `sms_status`",
-    'sms_error'    => "ALTER TABLE `messages` ADD COLUMN `sms_error` TEXT DEFAULT NULL AFTER `email_status`",
-    'email_error'  => "ALTER TABLE `messages` ADD COLUMN `email_error` TEXT DEFAULT NULL AFTER `sms_error`",
-];
-
-try {
-    $cols = $database->fetchAll("SHOW COLUMNS FROM `messages`");
-    $existingCols = array_column($cols, 'Field');
-    foreach ($colChecks as $col => $sql) {
-        if (!in_array($col, $existingCols)) {
-            $database->getConnection()->query($sql);
-            $success[] = "✔ Added messages.$col column";
-        } else {
-            $success[] = "✔ messages.$col already exists";
-        }
-    }
-} catch (Exception $e) {
-    $errors[] = "✘ messages column migration: " . $e->getMessage();
-}
-
-// ─── 2. system_settings table ────────────────────────────────────────────────
+// ─── 1. system_settings table ────────────────────────────────────────────────
 try {
     $database->getConnection()->query("
         CREATE TABLE IF NOT EXISTS `system_settings` (
@@ -95,7 +46,7 @@ foreach ($defaultSettings as $key => $value) {
 }
 $success[] = "✔ system_settings default rows seeded";
 
-// ─── 3. Multiple certification/supporting documents ─────────────────────────
+// ─── 2. Multiple certification/supporting documents ─────────────────────────
 try {
     $database->getConnection()->query(
         "ALTER TABLE `osy_profiles` MODIFY COLUMN `identity_document_path` TEXT DEFAULT NULL"

@@ -71,7 +71,7 @@ try {
     $database->execute(
         "CREATE TABLE IF NOT EXISTS `attachments` (
             `id` int(11) NOT NULL AUTO_INCREMENT,
-            `entity_type` enum('message','notification') NOT NULL,
+            `entity_type` enum('notification') NOT NULL,
             `entity_id` int(11) NOT NULL,
             `original_name` varchar(255) NOT NULL,
             `stored_name` varchar(255) NOT NULL,
@@ -128,7 +128,7 @@ try {
     $database->execute(
         "CREATE TABLE IF NOT EXISTS `attachments` (
             `id` int(11) NOT NULL AUTO_INCREMENT,
-            `entity_type` enum('message','notification') NOT NULL,
+            `entity_type` enum('notification') NOT NULL,
             `entity_id` int(11) NOT NULL,
             `original_name` varchar(255) NOT NULL,
             `stored_name` varchar(255) NOT NULL,
@@ -385,7 +385,7 @@ function consumeFormNonce(string $nonce): bool
 // Global CSRF Verification for POST requests
 // Exclude public pages from CSRF validation
 // Uses multiple strategies to detect public pages regardless of URL structure or .php extension visibility
-$publicPageSlugs = ['youth-login', 'lydo-login', 'sk-login', 'provider-login', 'login', 'youth-signup', 'provider-registration', 'password-reset', 'forgot-password', 'verify-otp', 'verify-signup'];
+$publicPageSlugs = ['youth-login', 'lydo-login', 'sk-login', 'provider-login', 'employer-login', 'training-provider-login', 'login', 'youth-signup', 'provider-registration', 'password-reset', 'forgot-password', 'verify-otp', 'verify-signup'];
 
 $serverPhpSelf = $_SERVER['PHP_SELF'] ?? '';
 $serverRequestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';

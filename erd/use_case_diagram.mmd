@@ -1,0 +1,161 @@
+%% Panaon Youth Portal - Updated Use Case Diagram
+%% Source: current PHP pages, API endpoints, domain classes, and SYSTEM_GUIDE.md
+%% Public provider registration and direct user-to-user messaging are not included.
+flowchart LR
+    visitor["Public Visitor"]
+    youth["Youth"]
+    peso["PESO / Employer<br/>Official Account"]
+    tesda["TESDA / Training Provider<br/>Official Account"]
+    sk["SK Chairman"]
+    lydo["LYDO"]
+    gemini["Gemini Service"]
+
+    subgraph portal["PANAON YOUTH PORTAL"]
+        subgraph publicUC["Public and Account Access"]
+            browseInfo(["View About, Help, Contact, Terms and Privacy"])
+            signIn(["Sign in"])
+            youthSignup(["Register Youth Account"])
+            verifyContact(["Verify Email or Phone"])
+            resetPassword(["Reset Password"])
+            accountSettings(["Manage Account and Theme"])
+        end
+
+        subgraph youthUC["Youth Use Cases"]
+            manageProfile(["Create or Maintain Own Youth Profile"])
+            uploadDocs(["Upload Profile Documents"])
+            submitProfile(["Submit Profile for Review"])
+            browseOpp(["Browse Job, Training and Scholarship Opportunities"])
+            previewMatch(["View Rule-based Job Match Preview"])
+            applyOpp(["Apply to an Opportunity"])
+            viewMatches(["View Application and Match Status"])
+            notifications(["View and Read Notifications"])
+            pushSetup(["Manage Browser Push Subscription"])
+        end
+
+        subgraph registryUC["Youth Registry and Barangay Use Cases"]
+            manageYouth(["Search, Create and Maintain Youth Profiles"])
+            reviewProfile(["Review or Verify Youth Profile"])
+            viewBarangay(["View Barangay Youth Registry"])
+            manageTransfer(["Request or Review Barangay Transfer"])
+            manageDocuments(["View Authorized Youth Documents"])
+            eligibility(["Apply Youth Eligibility Status"])
+        end
+
+        subgraph opportunityUC["Opportunity and Application Use Cases"]
+            manageJobs(["Create, Edit and Close Job Openings"])
+            manageTraining(["Create, Edit and Close Training Programs"])
+            manageScholarships(["Create, Edit and Close Scholarships"])
+            viewApplicants(["View Opportunity Applicants"])
+            updateApplication(["Update Applicant or Training Status"])
+            exportApplications(["Export Applicant Information"])
+            providerReports(["View and Export Provider Reports"])
+            providerNotifications(["Notify Eligible Applicants"])
+        end
+
+        subgraph matchingUC["Matching and Analysis Use Cases"]
+            calculateMatch(["Calculate Profile-Opportunity Match Score"])
+            syncMatches(["Synchronize Recommendation Matches"])
+            viewFactors(["View Match Factors"])
+            explainMatch(["Generate Match Explanation"])
+            applyEligibility(["Exclude Youth Eligibility-Ended Profiles"])
+        end
+
+        subgraph communicationUC["Communication, Reports and Administration"]
+            viewNotifications(["Receive In-app Notifications"])
+            composeNotification(["Compose or Broadcast Notifications"])
+            manageTemplates(["Manage Notification Templates"])
+            manageGroups(["Manage Notification Groups"])
+            manageSk(["Manage SK Chairman Accounts"])
+            dashboard(["View Role-based Dashboard"])
+            reports(["Generate Filtered Reports"])
+            exports(["Export CSV or Youth Profiling Data"])
+            settings(["Manage System and Matching Settings"])
+            audit(["View Audit and Login Logs"])
+        end
+    end
+
+    visitor --> browseInfo
+    visitor --> signIn
+    visitor --> youthSignup
+    youth --> signIn
+    youth --> verifyContact
+    youth --> resetPassword
+    youth --> accountSettings
+    youth --> manageProfile
+    youth --> uploadDocs
+    youth --> submitProfile
+    youth --> browseOpp
+    youth --> previewMatch
+    youth --> applyOpp
+    youth --> viewMatches
+    youth --> notifications
+    youth --> pushSetup
+
+    sk --> signIn
+    sk --> viewBarangay
+    sk --> reviewProfile
+    sk --> manageDocuments
+    sk --> dashboard
+    sk --> notifications
+
+    peso --> signIn
+    peso --> manageJobs
+    peso --> viewApplicants
+    peso --> updateApplication
+    peso --> exportApplications
+    peso --> providerReports
+    peso --> providerNotifications
+    peso --> accountSettings
+    peso --> notifications
+
+    tesda --> signIn
+    tesda --> manageTraining
+    tesda --> viewApplicants
+    tesda --> updateApplication
+    tesda --> exportApplications
+    tesda --> providerReports
+    tesda --> providerNotifications
+    tesda --> accountSettings
+    tesda --> notifications
+
+    lydo --> signIn
+    lydo --> manageYouth
+    lydo --> reviewProfile
+    lydo --> manageDocuments
+    lydo --> manageTransfer
+    lydo --> eligibility
+    lydo --> manageJobs
+    lydo --> manageTraining
+    lydo --> manageScholarships
+    lydo --> viewApplicants
+    lydo --> updateApplication
+    lydo --> exportApplications
+    lydo --> dashboard
+    lydo --> reports
+    lydo --> exports
+    lydo --> composeNotification
+    lydo --> manageTemplates
+    lydo --> manageGroups
+    lydo --> manageSk
+    lydo --> settings
+    lydo --> audit
+
+    applyOpp -.->|includes| applyEligibility
+    applyOpp -.->|includes| calculateMatch
+    previewMatch -.->|includes| calculateMatch
+    syncMatches -.->|includes| calculateMatch
+    syncMatches -.->|includes| applyEligibility
+    calculateMatch -.->|includes| viewFactors
+    viewMatches -.->|includes| viewFactors
+    explainMatch -.->|includes| viewFactors
+    lydo --> syncMatches
+    lydo --> explainMatch
+    gemini -.->|semantic comparison| calculateMatch
+    gemini -.->|match explanation| explainMatch
+
+    manageProfile -.->|includes| uploadDocs
+    submitProfile -.->|includes| reviewProfile
+    manageYouth -.->|includes| eligibility
+    viewApplicants -.->|includes| updateApplication
+    viewApplicants -.->|includes| providerNotifications
+    youthSignup -.->|includes| verifyContact

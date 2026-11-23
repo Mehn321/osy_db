@@ -16,8 +16,10 @@ if (isset($role)) {
         $redirectUrl = 'lydo-login.php';
     } elseif ($role === 'sk_chairman') {
         $redirectUrl = 'sk-login.php';
-    } elseif ($role === 'employer' || $role === 'training_provider') {
-        $redirectUrl = 'provider-login.php';
+    } elseif ($role === 'employer') {
+        $redirectUrl = 'employer-login.php';
+    } elseif ($role === 'training_provider') {
+        $redirectUrl = 'training-provider-login.php';
     }
 }
 

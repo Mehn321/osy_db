@@ -384,7 +384,7 @@ if ($user->isLoggedIn()) {
                     <div class="text-center">
                         <p class="text-sm text-slate-600">
                             Already have an account?
-                            <a href="login.php" class="text-blue-900 font-semibold hover:underline">Sign in here</a>
+                            <a href="provider-login.php" class="text-blue-900 font-semibold hover:underline">Sign in here</a>
                         </p>
                     </div>
                 </form>

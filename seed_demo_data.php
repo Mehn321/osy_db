@@ -329,31 +329,6 @@ function demoSeedTemplate(Database $database, array $template, int $lydoId): voi
     );
 }
 
-function demoSeedMessage(Database $database, Messages $messages, array $message): void
-{
-    $existing = $database->fetchOne(
-        'SELECT id FROM messages
-         WHERE sender_type = ? AND sender_id = ? AND recipient_type = ? AND recipient_id = ? AND message = ?
-         LIMIT 1',
-        [
-            $message['sender_type'],
-            $message['sender_id'],
-            $message['recipient_type'],
-            $message['recipient_id'],
-            $message['message'],
-        ],
-        'sisis'
-    );
-    if ($existing) {
-        return;
-    }
-
-    $result = $messages->sendMessage($message);
-    if (empty($result['success'])) {
-        throw new RuntimeException('Could not seed a demo conversation: ' . ($result['message'] ?? 'unknown error'));
-    }
-}
-
 $arguments = array_slice($argv, 1);
 if (in_array('--help', $arguments, true)) {
     echo "Usage: php seed_demo_data.php [--apply]\n";
@@ -372,7 +347,6 @@ $runPlan = [
     'matches and applications' => 15,
     'notifications' => 8,
     'notification templates' => 3,
-    'in-app messages' => 4,
 ];
 
 if (!in_array('--apply', $arguments, true)) {
@@ -385,7 +359,6 @@ if (!in_array('--apply', $arguments, true)) {
 }
 
 require_once __DIR__ . '/init.php';
-require_once __DIR__ . '/Classes/Messages.php';
 
 $accounts = [
     [
@@ -1202,43 +1175,6 @@ try {
     ];
     foreach ($templates as $template) {
         demoSeedTemplate($database, $template, $accountIds['lydo']);
-    }
-
-    $messages = new Messages($database);
-    $conversation = [
-        [
-            'sender_type' => 'admin',
-            'sender_id' => $accountIds['lydo'],
-            'recipient_type' => 'osy',
-            'recipient_id' => $profileIds['beatriz'],
-            'message' => '[DEMO] Your sample profile is ready. You can review the fictional training and employment listings in the portal.',
-        ],
-        [
-            'sender_type' => 'osy',
-            'sender_id' => $profileIds['beatriz'],
-            'recipient_type' => 'admin',
-            'recipient_id' => $accountIds['lydo'],
-            'message' => '[DEMO] I am interested in the sample food-preparation workshop. Where can I see its application status?',
-        ],
-        [
-            'sender_type' => 'admin',
-            'sender_id' => $accountIds['lydo'],
-            'recipient_type' => 'osy',
-            'recipient_id' => $profileIds['carlo'],
-            'message' => '[DEMO] Your sample application is in the provider review queue. This is fictional activity for local testing.',
-        ],
-        [
-            'sender_type' => 'osy',
-            'sender_id' => $profileIds['carlo'],
-            'recipient_type' => 'admin',
-            'recipient_id' => $accountIds['lydo'],
-            'message' => '[DEMO] Thank you. I will check the sample application page for updates.',
-        ],
-    ];
-    foreach ($conversation as $message) {
-        $message['sms_status'] = 'none';
-        $message['email_status'] = 'none';
-        demoSeedMessage($database, $messages, $message);
     }
 
     $database->commit();

@@ -57,45 +57,9 @@ try {
         $conn->query("ALTER TABLE `user_2fa_codes` ADD COLUMN `purpose` enum('login','signup') NOT NULL DEFAULT 'login' AFTER `channel`");
     }
 
-    // ── 2. messages table ─────────────────────────────────────────────────────
-    $conn->query("CREATE TABLE IF NOT EXISTS `messages` (
-        `id` int(11) NOT NULL AUTO_INCREMENT,
-        `sender_type` ENUM('admin','osy') NOT NULL,
-        `sender_id` int(11) NOT NULL,
-        `recipient_type` ENUM('admin','osy') NOT NULL,
-        `recipient_id` int(11) NOT NULL,
-        `message` TEXT NOT NULL,
-        `sms_status` ENUM('none','pending','success','failed') DEFAULT 'none',
-        `email_status` ENUM('none','pending','success','failed') DEFAULT 'none',
-        `sms_error` TEXT DEFAULT NULL,
-        `email_error` TEXT DEFAULT NULL,
-        `is_read` TINYINT(1) DEFAULT 0,
-        `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (`id`),
-        KEY `idx_messages_recipient` (`recipient_type`, `recipient_id`),
-        KEY `idx_messages_sender` (`sender_type`, `sender_id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-
-    // Add any missing columns to messages
-    $existingMsgCols = array_column($database->fetchAll("SHOW COLUMNS FROM `messages`"), 'Field');
-    $msgColMigrations = [
-        'sender_type'   => "ALTER TABLE `messages` ADD COLUMN `sender_type` ENUM('admin','osy') NOT NULL DEFAULT 'admin' AFTER `id`",
-        'recipient_type' => "ALTER TABLE `messages` ADD COLUMN `recipient_type` ENUM('admin','osy') NOT NULL DEFAULT 'osy' AFTER `sender_id`",
-        'recipient_id'  => "ALTER TABLE `messages` ADD COLUMN `recipient_id` int(11) NOT NULL DEFAULT 0 AFTER `recipient_type`",
-        'sms_status'    => "ALTER TABLE `messages` ADD COLUMN `sms_status` ENUM('none','pending','success','failed') DEFAULT 'none' AFTER `message`",
-        'email_status'  => "ALTER TABLE `messages` ADD COLUMN `email_status` ENUM('none','pending','success','failed') DEFAULT 'none' AFTER `sms_status`",
-        'sms_error'     => "ALTER TABLE `messages` ADD COLUMN `sms_error` TEXT DEFAULT NULL AFTER `email_status`",
-        'email_error'   => "ALTER TABLE `messages` ADD COLUMN `email_error` TEXT DEFAULT NULL AFTER `sms_error`",
-        'is_read'       => "ALTER TABLE `messages` ADD COLUMN `is_read` TINYINT(1) DEFAULT 0 AFTER `email_error`",
-    ];
-    foreach ($msgColMigrations as $col => $sql) {
-        if (!in_array($col, $existingMsgCols)) {
-            $conn->query($sql);
-        }
-    }
     $conn->query("CREATE TABLE IF NOT EXISTS `attachments` (
         `id` int(11) NOT NULL AUTO_INCREMENT,
-        `entity_type` enum('message','notification') NOT NULL,
+        `entity_type` enum('notification') NOT NULL,
         `entity_id` int(11) NOT NULL,
         `original_name` varchar(255) NOT NULL,
         `stored_name` varchar(255) NOT NULL,
@@ -399,7 +363,6 @@ try {
         'notification_groups' => ['created_by'],
         'audit_logs' => ['actor_id'],
         'user_login_events' => ['user_id'],
-        'messages' => ['sender_id', 'recipient_id'],
     ];
     foreach ($legacyLydoIds as $legacyLydo) {
         $legacyLydoId = (int) $legacyLydo['id'];
@@ -408,19 +371,7 @@ try {
                 continue;
             }
             foreach ($columns as $column) {
-                if ($table === 'messages' && $column === 'sender_id') {
-                    $database->execute(
-                        "UPDATE messages SET sender_id = ? WHERE sender_id = ? AND sender_type = 'admin'",
-                        [$primaryLydoId, $legacyLydoId],
-                        'ii'
-                    );
-                } elseif ($table === 'messages' && $column === 'recipient_id') {
-                    $database->execute(
-                        "UPDATE messages SET recipient_id = ? WHERE recipient_id = ? AND recipient_type = 'admin'",
-                        [$primaryLydoId, $legacyLydoId],
-                        'ii'
-                    );
-                } elseif ($table === 'opportunities' && $column === 'provider_id') {
+                if ($table === 'opportunities' && $column === 'provider_id') {
                     $database->execute(
                         "UPDATE opportunities SET provider_id = ? WHERE provider_id = ? AND provider_id IS NOT NULL",
                         [$primaryLydoId, $legacyLydoId],
@@ -467,27 +418,10 @@ try {
         $conn->query("ALTER TABLE `users` ADD COLUMN `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER `created_at`");
     }
 
-    // Contact details belong to the user account. Preserve legacy profile
-    // values for rollback/audit, backfill only missing account values, then
-    // remove the duplicate profile columns.
-    $conn->query("CREATE TABLE IF NOT EXISTS `osy_profile_contact_archive` (
-        `profile_id` int(11) NOT NULL,
-        `created_by` int(11) DEFAULT NULL,
-        `email` varchar(100) DEFAULT NULL,
-        `phone` varchar(20) DEFAULT NULL,
-        `archived_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (`profile_id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-
     // ── 3. osy_profiles table – add youth verification workflow fields ─────────
     $existingProfileCols = array_column($database->fetchAll("SHOW COLUMNS FROM `osy_profiles`"), 'Field');
 
     if (in_array('email', $existingProfileCols, true) || in_array('phone', $existingProfileCols, true)) {
-        $profileEmailSelect = in_array('email', $existingProfileCols, true) ? 'email' : 'NULL';
-        $profilePhoneSelect = in_array('phone', $existingProfileCols, true) ? 'phone' : 'NULL';
-        $conn->query("INSERT IGNORE INTO `osy_profile_contact_archive` (`profile_id`, `created_by`, `email`, `phone`)
-                      SELECT `id`, `created_by`, {$profileEmailSelect}, {$profilePhoneSelect} FROM `osy_profiles`");
-
         if (in_array('email', $existingProfileCols, true)) {
             $conn->query("UPDATE `users` u INNER JOIN `osy_profiles` p ON p.created_by = u.id AND u.role = 'youth'
                           SET u.email = p.email

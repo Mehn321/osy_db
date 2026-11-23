@@ -1,58 +1,16 @@
-%% ==============================================================================
-%% Part 3: Communication, Security & System
-%% Print in landscape orientation and scale to fit one A4 page.
-%% Keep fields and connector entities for consistency with the other ERD parts.
-%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '10px'}}}%%
+%% Part 3: Communication and System Operations
+%% Logical names correspond to live Aiven MySQL tables and columns.
 erDiagram
     direction LR
 
-    %% User security and audit
     users {
-
-    }
-
-    user_2fa_codes {
         int id PK
-        int user_id FK
-        enum channel
-        enum purpose
-        varchar otp_hash
-        datetime expires_at
-        int attempts
-        datetime consumed_at
-        datetime created_at
+        enum role
+        enum status
     }
 
-    audit_logs {
+    youth_profiles {
         int id PK
-        int actor_id FK
-        varchar actor_role
-        varchar action
-        varchar target_type
-        int target_id
-        text metadata
-        datetime created_at
-    }
-
-    notification_templates {
-        int id PK
-        varchar name
-        varchar subject
-        text body
-        enum type
-        boolean is_active
-        int created_by FK
-        datetime created_at
-        datetime updated_at
-    }
-
-    %% Opportunity notification sources
-    opportunities {
-
-    }
-
-    osy_matches {
-
     }
 
     notifications {
@@ -64,42 +22,71 @@ erDiagram
         int recipient_id
         enum status
         int created_by FK
-        datetime created_at
     }
 
-    %% Recipients and messaging
-    youth_profiles {
-
-    }
-
-    notification_recipients {
+    notification_role_recipients {
         int notification_id PK,FK
-        int profile_id PK,FK
-        boolean is_read
+        varchar role PK
+    }
+
+    notification_reads {
+        int id PK
+        int notification_id FK
+        int user_id FK
         datetime read_at
     }
 
-    messages {
+    notification_templates {
         int id PK
-        enum sender_type
-        int sender_id FK
-        enum recipient_type
-        int recipient_id FK
-        text message
-        enum sms_status
-        enum email_status
-        text sms_error
-        text email_error
-        boolean is_read
-        datetime created_at
+        varchar name UK
+        varchar subject
+        text body
+        enum type
+        int created_by FK
     }
 
-    %% Standalone system configuration and AI metrics
-    system_settings {
+    notification_groups {
         int id PK
-        varchar setting_key UK
-        text setting_value
-        datetime updated_at
+        varchar name
+        int created_by FK
+    }
+
+    group_members {
+        int group_id PK,FK
+        int youth_profile_id PK
+    }
+
+    notification_group_users {
+        int group_id PK,FK
+        int user_id PK,FK
+    }
+
+    attachments {
+        int id PK
+        enum entity_type
+        int entity_id
+        int uploaded_by FK
+        int recipient_user_id FK
+    }
+
+    push_subscriptions {
+        int id PK
+        int user_id FK
+        text endpoint
+    }
+
+    push_notification_deliveries {
+        int notification_id PK,FK
+        int user_id PK,FK
+        enum status
+    }
+
+    audit_logs {
+        int id PK
+        int actor_id FK
+        varchar action
+        varchar target_type
+        int target_id
     }
 
     ai_usage_log {
@@ -108,24 +95,34 @@ erDiagram
         varchar model
         int prompt_tokens
         int response_tokens
-        int total_tokens
         int http_status
         boolean success
-        datetime created_at
     }
 
-    %% Security and auditing
-    users ||--o{ user_2fa_codes : "authenticates via"
-    users ||--o{ audit_logs : "generates"
-    users ||--o{ notification_templates : "manages"
+    system_settings {
+        int id PK
+        varchar setting_key UK
+        text setting_value
+    }
 
-    %% Notifications
-    users ||--o{ notifications : "dispatches"
-    opportunities ||--o{ notifications : "triggers"
-    osy_matches ||--o{ notifications : "triggers"
-    notifications ||--o{ notification_recipients : "delivers to"
-    youth_profiles ||--o{ notification_recipients : "receives"
+    application_migrations {
+        varchar migration_key PK
+        datetime applied_at
+    }
 
-    %% Direct messaging
-    users ||--o{ messages : "exchanges"
-    youth_profiles ||--o{ messages : "exchanges"
+    users ||--o{ notifications : "creates"
+    users ||--o{ notification_reads : "reads"
+    users ||--o{ notification_templates : "creates"
+    users ||--o{ notification_groups : "creates"
+    users ||--o{ notification_group_users : "belongs to"
+    users ||--o{ push_subscriptions : "uses"
+    users ||--o{ push_notification_deliveries : "receives"
+    users ||--o{ attachments : "uploads"
+    users ||--o{ audit_logs : "performs"
+    notifications ||--o{ notification_role_recipients : "targets"
+    notifications ||--o{ notification_reads : "has"
+    notifications ||--o{ push_notification_deliveries : "has"
+    notifications ||--o{ attachments : "has"
+    notification_groups ||--o{ group_members : "contains"
+    notification_groups ||--o{ notification_group_users : "contains"
+    youth_profiles ||--o{ group_members : "belongs to"

@@ -1,4 +1,4 @@
-# Youth Member Use-Case Diagram
+# Youth Use-Case Diagram
 
 ```mermaid
 usecase-beta
@@ -6,69 +6,71 @@ direction LR
 actor Youth
 systemBoundary "Panaon Youth Portal"
     Signup("Register youth account")
-    VerifySignup("Verify signup")
+    VerifySignup("Verify email or phone")
     Login("Log in")
-    OTP("Verify login OTP")
-    ResendOTP("Resend login OTP")
+    VerifyLoginOTP("Verify login OTP")
+    ResendLoginOTP("Resend login OTP")
     ForgotPassword("Forgot password")
-    VerifyOTP("Verify password")
-    ResendResetOTP("Resend OTP")
+    VerifyResetOTP("Verify password-reset OTP")
+    ResendResetOTP("Resend password-reset OTP")
     ResetPassword("Reset password")
-    Logout("Log out")
-    Dashboard("View personal dashboard")
-    Profile("Manage my profile")
-    View("View profile")
-    Edit("Edit profile")
-    Save("Save changes")
-    Opportunities("Browse opportunities")
-    Search("Search and filter")
-    Details("View opportunity details")
-    Apply("Apply to opportunity")
+    Dashboard("View youth dashboard")
+    Profile("Manage own youth profile")
+    ViewVerification("View verification and eligibility status")
+    ViewProfileInformation("View profile information")
+    EditProfileInformation("Edit profile information")
+    BrowseOpp("Browse jobs, training and scholarships")
+    PreviewMatch("View local job match preview")
+    Apply("Apply to an opportunity")
+    MatchStatus("View application and match status")
+    MatchFactors("View match factors")
+    Eligibility("Check youth eligibility status")
     Notifications("View notifications")
-    MarkRead("Mark as read")
-    Account("Manage account")
-    EditAccount("Edit account details")
-    SaveAccount("Save account changes")
-    Password("Change password")
-    Help("View help and contact support")
-    Send("Submit support request")
+    MarkRead("Mark notification as read")
+    Push("Manage browser push subscription")
+    Help("View help and FAQ")
+    SubmitSupport("Submit support request")
+    Logout("Log out")
 end
 Signup ..> : include VerifySignup
-Login ..> : include OTP
-Login ..> : extend ResendOTP
-Login ..> : extend ForgotPassword
-ForgotPassword ..> : include VerifyOTP
+Login ..> : extend VerifyLoginOTP
+Login ..> : extend ResendLoginOTP
+ForgotPassword ..> : include VerifyResetOTP
 ForgotPassword ..> : extend ResendResetOTP
-VerifyOTP ..> : include ResetPassword
-Profile ..> : include View
-Profile ..> : extend Edit
-Edit ..> : include Save
-Opportunities ..> : include Search
-Opportunities ..> : include Details
-Details ..> : extend Apply
+VerifyResetOTP ..> : include ResetPassword
+Profile ..> : include ViewVerification
+Profile ..> : include ViewProfileInformation
+Profile ..> : include EditProfileInformation
+BrowseOpp ..> : extend PreviewMatch
+BrowseOpp ..> : extend Apply
+Apply ..> : include Eligibility
+Apply ..> : include MatchStatus
+MatchStatus ..> : extend MatchFactors
 Notifications ..> : extend MarkRead
-Account ..> : extend EditAccount
-Account ..> : extend Password
-EditAccount ..> : include SaveAccount
-Help ..> : extend Send
+Help ..> : extend SubmitSupport
 Youth --> Signup
 Youth --> Login
-Youth --> Logout
+Youth --> ForgotPassword
 Youth --> Dashboard
 Youth --> Profile
-Youth --> Opportunities
+Youth --> BrowseOpp
+Youth --> MatchStatus
 Youth --> Notifications
-Youth --> Account
+Youth --> Push
 Youth --> Help
+Youth --> Logout
 ```
 
 ## Button coverage
 
-| Screen             | Controls covered                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Registration       | Registration fields, document upload, Submit, OTP/verification                                               |
-| Login and recovery | Login, Forgot Password, login OTP, Resend Code, password-reset OTP, Verify Code, Resend Code, Reset Password, Log out |
-| Profile            | View, Edit, Save Changes, Cancel                                                                             |
-| Opportunities      | Search, filters, View Details, Apply                                                                         |
-| Notifications      | Open notification, Mark as read                                                                              |
-| Account and help   | Edit account details, Save changes, Change password, Contact Support, Submit                                 |
+| Screen | Controls covered |
+|---|---|
+| Registration | Youth details, documents, Submit, email or phone verification |
+| Login and recovery | Log in, conditional login OTP, resend login OTP, forgot password, password-reset OTP, resend/reset |
+| Help center | View role-specific guidance and submit a support request |
+| Profile | View profile information and edit profile information |
+| Verification | View profile registration, verification, and age eligibility status; submit corrections |
+| Barangay transfer | Request a transfer to another barangay; follow pending transfer status |
+| Opportunities | Browse, search, view details, view match preview, apply |
+| Applications | View status and match factors |
+| Notifications | View, open, mark as read, browser push subscription |

@@ -1,141 +1,65 @@
-%% ==============================================================================
-%% Mermaid ER Diagram - Part 2: Opportunities & Matching Engine (Normalized)
-%% ==============================================================================
-%% No fourth column (comments removed for clean 3-column table display).
-%% Entities ordered hierarchically to prevent crossing lines.
+%% Part 2: Opportunities and Matching
+%% Logical names correspond to live Aiven MySQL tables and columns.
 erDiagram
     direction TB
 
-    %% -------------------------------------------------------------------------
-    %% 1. OPPORTUNITY CREATOR (EXTERNAL CONNECTOR FROM PART 1)
-    %% -------------------------------------------------------------------------
     users {
-
+        int id PK
+        enum role
+        enum status
+        varchar official_provider_key
     }
 
-    %% -------------------------------------------------------------------------
-    %% 2. BASE OPPORTUNITY ENTITY
-    %% -------------------------------------------------------------------------
+    youth_profiles {
+        int id PK
+        enum profile_type
+        varchar eligibility_status
+        enum verification_status
+    }
+
     opportunities {
         int id PK
         varchar title
         varchar type
         varchar location
+        varchar education_level
+        varchar course
+        int experience_years
+        int age_min
+        int age_max
         text description
         int total_slots
         date deadline
         enum status
-        int provider_id FK
         int created_by FK
-        datetime created_at
-        datetime updated_at
+        int provider_id FK
     }
 
-    %% -------------------------------------------------------------------------
-    %% 3. 3NF SUBTYPE TABLES (1:1 ATTRIBUTE SPECIALIZATIONS)
-    %% -------------------------------------------------------------------------
-    opportunity_job_details {
-        int opportunity_id PK,FK
-        varchar compensation
-        varchar employment_type
-        varchar work_schedule
-        varchar experience_req
-    }
-
-    opportunity_training_details {
-        int opportunity_id PK,FK
-        varchar training_provider
-        varchar duration
-        varchar modality
-        varchar certification
-    }
-
-    opportunity_scholarship_details {
-        int opportunity_id PK,FK
-        varchar coverage
-        text eligibility_criteria
-        varchar sponsoring_org
-    }
-
-    %% -------------------------------------------------------------------------
-    %% 4. OPPORTUNITY BENEFITS
-    %% -------------------------------------------------------------------------
-    opportunity_benefits {
+    opportunity_required_skills {
         int id PK
         int opportunity_id FK
-        varchar benefit
+        varchar skill
+        enum importance_level
     }
 
-    %% -------------------------------------------------------------------------
-    %% 5. REQUIRED SKILLS JUNCTION
-    %% -------------------------------------------------------------------------
-    skills {
-
-    }
-
-    opportunity_skills {
-        int opportunity_id PK,FK
-        int skill_id PK,FK
-        enum importance
-    }
-
-    %% -------------------------------------------------------------------------
-    %% 6. MATCHING ENGINE & CANDIDATES
-    %% -------------------------------------------------------------------------
-    youth_profiles {
-
-    }
-
-    osy_matches {
+    youth_matches {
         int id PK
-        int profile_id FK
+        int youth_profile_id FK
         int opportunity_id FK
         int match_score
+        boolean is_application
         enum status
         text notes
         text ai_insight
-        datetime hired_at
-        datetime fired_at
-        text hired_reason
-        text fired_reason
-        datetime created_at
-        datetime updated_at
     }
 
-    %% -------------------------------------------------------------------------
-    %% 7. BROADCAST ALERT TRIGGER (EXTERNAL CONNECTOR TO PART 3)
-    %% -------------------------------------------------------------------------
-    notifications {
-
+    matching_score_sync_queue {
+        varchar work_key PK
+        bigint generation
+        datetime requested_at
     }
 
-    %% -------------------------------------------------------------------------
-    %% RELATIONSHIPS: PUBLISHING
-    %% -------------------------------------------------------------------------
-    users ||--o{ opportunities : "publishes"
-
-    %% -------------------------------------------------------------------------
-    %% RELATIONSHIPS: 3NF SUBTYPES & BENEFITS
-    %% -------------------------------------------------------------------------
-    opportunities ||--o| opportunity_job_details : "has job specs"
-    opportunities ||--o| opportunity_training_details : "has training specs"
-    opportunities ||--o| opportunity_scholarship_details : "has scholarship specs"
-    opportunities ||--o{ opportunity_benefits : "provides"
-
-    %% -------------------------------------------------------------------------
-    %% RELATIONSHIPS: SKILL REQUIREMENTS
-    %% -------------------------------------------------------------------------
-    opportunities ||--o{ opportunity_skills : "requires"
-    skills ||--o{ opportunity_skills : "is required by"
-
-    %% -------------------------------------------------------------------------
-    %% RELATIONSHIPS: MATCHING & OUTCOMES
-    %% -------------------------------------------------------------------------
-    opportunities ||--o{ osy_matches : "matched to"
-    youth_profiles ||--o{ osy_matches : "matched with"
-
-    %% -------------------------------------------------------------------------
-    %% RELATIONSHIPS: NOTIFICATION TRIGGERS
-    %% -------------------------------------------------------------------------
-    opportunities ||--o{ notifications : "triggers"
-    osy_matches ||--o{ notifications : "triggers"
+    users ||--o{ opportunities : "creates or owns"
+    opportunities ||--o{ opportunity_required_skills : "requires"
+    opportunities ||--o{ youth_matches : "has"
+    youth_profiles ||--o{ youth_matches : "has"

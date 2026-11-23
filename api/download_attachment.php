@@ -53,43 +53,7 @@ $recipientUserId = AttachmentService::getRecipientUserId($attachment);
 $hasRecipientScope = $recipientUserId !== null;
 $authorized = AttachmentService::isRecipient($attachment, $sessionUserId);
 
-if (!$hasRecipientScope && $attachment['entity_type'] === 'message') {
-    $message = $database->fetchOne(
-        'SELECT * FROM messages WHERE id = ? LIMIT 1',
-        [(int) $attachment['entity_id']],
-        'i'
-    );
-    if ($message) {
-        $isStaffSender = $message['sender_type'] === 'admin' && (int) $message['sender_id'] === $sessionUserId;
-        $isStaffRecipient = $message['recipient_type'] === 'admin' && (int) $message['recipient_id'] === $sessionUserId;
-        $youthProfile = null;
-        if ($message['sender_type'] === 'osy') {
-            $youthProfile = $database->fetchOne(
-                "SELECT p.created_by
-                 FROM osy_profiles p
-                 JOIN users u ON u.id = p.created_by AND u.role = 'youth'
-                 WHERE p.id = ?
-                 LIMIT 1",
-                [(int) $message['sender_id']],
-                'i'
-            );
-        } elseif ($message['recipient_type'] === 'osy') {
-            $youthProfile = $database->fetchOne(
-                "SELECT p.created_by
-                 FROM osy_profiles p
-                 JOIN users u ON u.id = p.created_by AND u.role = 'youth'
-                 WHERE p.id = ?
-                 LIMIT 1",
-                [(int) $message['recipient_id']],
-                'i'
-            );
-        }
-        $isYouthParty = $youthProfile && (int) $youthProfile['created_by'] === $sessionUserId;
-        $authorized = in_array($sessionRole, ['lydo', 'sk_chairman', 'employer', 'training_provider'], true)
-            ? ($isStaffSender || $isStaffRecipient)
-            : $isYouthParty;
-    }
-} elseif (!$hasRecipientScope && $attachment['entity_type'] === 'notification') {
+if (!$hasRecipientScope && $attachment['entity_type'] === 'notification') {
     $notification = $database->fetchOne(
         'SELECT * FROM notifications WHERE id = ? LIMIT 1',
         [(int) $attachment['entity_id']],

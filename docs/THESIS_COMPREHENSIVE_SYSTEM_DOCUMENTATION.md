@@ -792,7 +792,6 @@ The system features 35 dedicated JSON/AJAX API endpoints residing in `api/`:
 | `api/get_dashboard_data.php` | `GET` | Authenticated | Aggregates live statistical data and chart metrics for dashboards. |
 | `api/get_form_nonce.php` | `GET` | Authenticated | Issues single-use cryptographic form nonces preventing replay attacks. |
 | `api/get_matching_data.php` | `GET` | LYDO, Providers | Returns ranked candidate matches and factor breakdowns for an opportunity. |
-| `api/get_messages_data.php` | `GET` | Authenticated | Fetches chat threads, conversation history, and unread counts. |
 | `api/get_my_profile.php` / `get_my_profile_data.php` | `GET` | Youth | Returns profile data for the authenticated youth user. |
 | `api/get_notifications_data.php` | `GET` | Authenticated | Returns paginated notifications and unread badge count for current user. |
 | `api/get_notification_group_members.php` | `GET` | LYDO | Fetches user list belonging to a specific notification group. |
@@ -812,7 +811,6 @@ The system features 35 dedicated JSON/AJAX API endpoints residing in `api/`:
 | `api/report_stats.php` | `GET` | LYDO, SK | Returns summary counts for fast report preview cards. |
 | `api/save_notification_group.php` | `POST` | LYDO | Saves a new custom notification broadcast group. |
 | `api/save_push_subscription.php` | `POST` | Authenticated | Stores browser Web Push endpoint and crypto keys in database. |
-| `api/send_message.php` | `POST` | Staff, Youth | Dispatches an in-app direct message with optional SMS notification. |
 | `api/send_notification.php` | `POST` | LYDO | Dispatches multi-channel broadcasts to roles, barangays, or groups. |
 | `api/send_provider_notification.php` | `POST` | Providers | Dispatches applicant-targeted notices for an owned opportunity. |
 | `api/test_email.php` | `POST` | LYDO | Sends a diagnostic test email via Brevo SMTP / API. |

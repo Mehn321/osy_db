@@ -28,7 +28,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$result['success']) {
             $error = $result['message'];
         } elseif ($result['complete']) {
-            header('Location: ' . (($account['role'] ?? '') === 'youth' ? 'youth-login.php' : 'provider-login.php') . '?verified=1');
+            $role = $account['role'] ?? '';
+            $loginPage = $role === 'youth'
+                ? 'youth-login.php'
+                : ($role === 'employer' ? 'employer-login.php' : 'training-provider-login.php');
+            header('Location: ' . $loginPage . '?verified=1');
             exit;
         } else {
             $success = 'Code verified. Enter the code from your other channel.';

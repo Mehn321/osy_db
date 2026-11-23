@@ -1,5 +1,7 @@
 # Comprehensive Codebase Analysis
 
+> Historical inventory. Messaging is no longer part of the application; refresh other file/status counts before relying on this document.
+
 ## Municipal KK Profiling System
 
 **Analysis Date**: May 17, 2026  
@@ -70,7 +72,6 @@ The OSY system is **~90% complete** and **highly functional**. Nearly all core f
 | ------------------------------ | -------------------- | ----------- | ---------------------------------- |
 | **help.php**                   | Help & documentation | ✅ Complete | User guides and FAQ                |
 | **settings.php**               | User settings        | ✅ Complete | Preferences, password change       |
-| **messages.php**               | Message system       | ✅ Complete | Direct messaging between users     |
 | **notification-templates.php** | Template management  | ✅ Complete | Create/edit notification templates |
 
 ### ⚠️ CRITICAL GAP
@@ -387,7 +388,6 @@ Total:                 100 points
 | `get_opportunity_matches.php`       | GET    | Fetch & generate matches      | ✅ Complete |
 | `ai_analyze_match.php`              | POST   | Generate AI insight for match | ✅ Complete |
 | `send_notification.php`             | POST   | Broadcast notification        | ✅ Complete |
-| `send_message.php`                  | POST   | Send direct message           | ✅ Complete |
 | `update_match_status.php`           | POST   | Accept/reject application     | ✅ Complete |
 | `background_global_sync.php`        | CLI    | Background job for AI scoring | ✅ Complete |
 | `background_recalculate_scores.php` | CLI    | Recalculate all match scores  | ✅ Complete |
@@ -727,7 +727,6 @@ Classes/
 ├── EmailService.php      ✅ Email delivery
 ├── GeminiService.php     ✅ AI integration
 ├── Matching.php          ✅ Skills matching
-├── Messages.php          ✅ Messaging
 ├── Notification.php      ✅ Notifications
 ├── Opportunity.php       ✅ Job/training CRUD
 ├── OSYProfile.php        ✅ Youth profiles
@@ -762,7 +761,6 @@ pages/
 ├── youth-signup-enhanced.php      ✅ Extended youth signup
 ├── provider-registration.php      ✅ Provider signup
 ├── settings.php                   ✅ User settings
-├── messages.php                   ✅ Direct messaging
 ├── reports.php                    ✅ Analytics & CSV export
 ├── help.php                       ✅ Help & documentation
 ├── login.php                      ✅ Authentication
@@ -779,7 +777,6 @@ api/
 ├── get_opportunity_matches.php       ✅ Fetch & generate matches
 ├── ai_analyze_match.php              ✅ AI insight generation
 ├── send_notification.php             ✅ Broadcast notifications
-├── send_message.php                  ✅ Direct message sending
 ├── update_match_status.php           ✅ Application status update
 ├── background_global_sync.php        ✅ CLI: global AI sync
 ├── background_recalculate_scores.php ✅ CLI: recalculate matches

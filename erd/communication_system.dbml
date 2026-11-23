@@ -5,28 +5,6 @@ Project municipal_kk_profiling_communication_system {
 
 // Communication and System Support
 
-Table messages {
-  id int [pk, increment]
-  message_body text [not null]
-  is_read boolean [not null, default: false]
-  created_at datetime
-}
-
-Table message_participants {
-  id int [pk, increment]
-  message_id int [not null]
-  participant_type varchar(30) [not null]
-  user_id int
-  youth_id int
-  is_sender boolean [not null, default: false]
-
-  Indexes {
-    (message_id, participant_type, user_id, youth_id) [unique]
-    user_id
-    youth_id
-  }
-}
-
 Table notification_types {
   id int [pk, increment]
   name varchar(50) [not null, unique]
@@ -242,7 +220,6 @@ Table youth_profiles {
 
 // Relationships within this section
 
-Ref: messages.id < message_participants.message_id
 Ref: notification_types.id < notifications.notification_type_id
 Ref: notification_statuses.id < notifications.notification_status_id
 Ref: notifications.id < notification_users.notification_id
@@ -254,8 +231,6 @@ Ref: youth_profiles.id < notification_group_members.youth_id
 Ref: users.id - user_security_settings.user_id
 Ref: users.id < user_password_history.user_id
 Ref: users.id < user_2fa_codes.user_id
-Ref: users.id ?< message_participants.user_id
-Ref: youth_profiles.id ?< message_participants.youth_id
 Ref: users.id ?< notifications.created_by
 Ref: users.id ?< notification_templates.created_by
 Ref: users.id ?< user_login_events.user_id

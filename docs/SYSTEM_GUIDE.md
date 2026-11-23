@@ -17,7 +17,7 @@ The system brings together:
 - Skills- and eligibility-based comparisons between youth profiles and opportunities.
 - Opportunity applications and follow-up status tracking.
 - Official PESO job and TESDA training accounts and opportunity management.
-- Notifications, messaging, and administrative communication.
+- Notifications and administrative communication.
 - Dashboards, filtered reports, and data exports.
 - Account administration, verification, audit, and system settings.
 
@@ -44,7 +44,7 @@ The system defines these primary roles. The table describes their general purpos
 
 | Role | Main responsibilities and typical capabilities |
 |---|---|
-| **Youth (`youth`)** | Register, verify contact details when required, maintain a profile, view opportunities, apply, review notifications, use messaging where available, and manage account information. |
+| **Youth (`youth`)** | Register, verify contact details when required, maintain a profile, view opportunities, apply, review notifications, and manage account information. |
 | **Employer (`employer`)** | Register as a provider, submit provider information/documents, manage job-opening listings allowed by the system, review relevant applicants, update application decisions where authorized, and use applicant communication/reporting features provided to the account. |
 | **Training Provider (`training_provider`)** | Register and submit provider information/documents, manage vocational training and scholarship listings where allowed, review relevant applicants, manage training-related statuses, communicate with eligible applicants, and use provider reporting features. |
 | **SK Chairman (`sk_chairman`)** | Support barangay-level youth registry and verification workflows, view youth records in the permitted barangay scope, and perform allowed review or update tasks. |
@@ -183,11 +183,9 @@ Notification types in the schema include opportunity, match, system, and reminde
 
 Provider notifications have additional authorization and policy checks. They can target eligible applicants or other permitted audiences for an owned opportunity, use supported purposes, and choose enabled channels. The service validates provider approval, opportunity ownership, audience eligibility, purpose, and opportunity-type restrictions.
 
-### 4.9 Direct messages and communication
+### 4.9 Notification delivery channels
 
-The portal includes messaging pages and endpoints for sending messages, loading conversations/chat lists, marking messages read, and counting unread messages. Messaging records can include sender/recipient identity and delivery status for optional SMS/email dispatch. The current database uses legacy `admin`/`osy` message participant labels; this is a technical schema limitation and must not be used to conclude that all portal features only serve OSY.
-
-Email and SMS service classes provide outbound communication. There are also email/SMS configuration test paths. Delivery requires external credentials and a valid deployment configuration.
+The portal's in-app communication feature is notification-based; direct user-to-user or staff-to-youth messaging is not part of the current application. Notifications can be delivered in-app and, where configured, through email, SMS, or push services. These outbound channels are notification delivery mechanisms and do not provide a direct-message inbox. Delivery requires external credentials and a valid deployment configuration.
 
 ### 4.10 Dashboards and dashboards by role
 
@@ -245,13 +243,13 @@ The browser application is organized into these functional areas. This catalogue
 | Provider lifecycle | Employer/training-provider registration and login, provider document access, and LYDO provider approval/review. |
 | Opportunity discovery and management | Browse opportunities; manage general listings, job openings, and training programs; view provider-owned listings; create/update/close supported listings. |
 | Applications and matches | Review profile/opportunity matches, view match factors and application records, update eligible statuses, and export application information. |
-| Communications | View/send direct messages, view notifications, mark notifications read, compose/broadcast notifications, manage templates and notification groups, and send provider-to-applicant notifications where authorized. |
+| Communications | View notifications, mark notifications read, compose/broadcast notifications, manage templates and notification groups, and send provider-to-applicant notifications where authorized. |
 | Dashboards | Review role-appropriate summary counts, recent activity, skill distributions, provider summaries, and barangay-level summaries. |
 | Reports and exports | Generate filtered profile, opportunity, matching, and provider reports; export CSV, application, provider, or official youth-profiling spreadsheet data. |
 | Administration | Manage SK Chairman accounts, system settings/reference data, and audit/login information exposed to authorized users. |
 | Browser preferences and delivery setup | Update supported theme preference and manage browser push subscription/configuration where enabled. |
 
-Behind these screens, the application has data/action endpoints for profiles, opportunities, applications, matching and score recalculation, AI match analysis, dashboard/report data, settings/system data, signup verification, messages, notifications, form nonces, push subscriptions, theme updates, and background synchronization. An endpoint existing in the project does not mean it is a public third-party API; most are application-internal browser/background actions.
+Behind these screens, the application has data/action endpoints for profiles, opportunities, applications, matching and score recalculation, AI match analysis, dashboard/report data, settings/system data, signup verification, notifications, form nonces, push subscriptions, theme updates, and background synchronization. An endpoint existing in the project does not mean it is a public third-party API; most are application-internal browser/background actions.
 
 ## 5. Main user journeys
 
@@ -264,7 +262,7 @@ Behind these screens, the application has data/action endpoints for profiles, op
 5. View available job, training, and scholarship listings.
 6. Review match information and apply to an opportunity of interest.
 7. Receive notifications and review application or profile updates.
-8. Use messaging/account functions where enabled.
+8. Review notification and account updates.
 
 ### Employer journey
 
@@ -326,9 +324,9 @@ The runtime schema uses legacy table names including `osy_profiles` and `osy_mat
 The application is a PHP/MySQL web application with server-rendered pages, browser-side JavaScript, and JSON/AJAX endpoints. Its main conceptual layers are:
 
 1. **Pages** — browser experiences for youth, providers, SK, and LYDO.
-2. **Endpoints** — data retrieval and actions used by browser features, including signup verification, profile/opportunity/matching/report data, messages, notifications, settings, push subscriptions, and status updates.
-3. **Domain services/classes** — application logic for users, profiles, opportunities, matching, notifications, messaging, reports, dashboards, email, SMS, push, audit, and Gemini.
-4. **MySQL database** — accounts, profiles, opportunities, matches, messages, notifications, logs, settings, and reference information.
+2. **Endpoints** — data retrieval and actions used by browser features, including signup verification, profile/opportunity/matching/report data, notifications, settings, push subscriptions, and status updates.
+3. **Domain services/classes** — application logic for users, profiles, opportunities, matching, notifications, reports, dashboards, email, SMS, push, audit, and Gemini.
+4. **MySQL database** — accounts, profiles, opportunities, matches, notifications, logs, settings, and reference information.
 5. **External services** — Gemini, email, SMS, and browser push, when configured.
 
 The repository includes both implemented endpoints and an API structure example describing a proposed/future endpoint layout. A URL or payload shown only in a proposed API example is not necessarily a live endpoint.

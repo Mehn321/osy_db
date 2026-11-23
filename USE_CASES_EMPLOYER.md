@@ -1,98 +1,79 @@
-# Employer Use-Case Diagram
+# PESO / Employer Use-Case Diagram
 
 ```mermaid
 usecase-beta
 direction LR
-actor Employer
+actor PESO
 systemBoundary "Panaon Youth Portal"
-    Signup("Register employer account")
-    Login("Log in")
-    Logout("Log out")
-    Dashboard("View employer dashboard")
-    Jobs("My job openings")
-    Matching("Skills matching")
-    Notifications("My notifications")
-    MarkRead("Mark notification as read")
-    Reports("Reports page")
-    Account("Manage account")
-    Help("View help and FAQ")
-    Documents("Upload employer documents")
-    OTP("Verify login OTP")
-    ResendOTP("Resend login OTP")
+    Login("Log in to official PESO account")
+    VerifyLoginOTP("Verify login OTP")
+    ResendLoginOTP("Resend login OTP")
     ForgotPassword("Forgot password")
-    VerifyResetOTP("Verify password")
-    ResendResetOTP("Resend OTP")
+    VerifyResetOTP("Verify password-reset OTP")
+    ResendResetOTP("Resend password-reset OTP")
     ResetPassword("Reset password")
-    Create("Create job opening")
-    Edit("Edit job opening")
-    Delete("Delete job opening")
-    Status("Update opening status")
-    SelectOpportunity("Select job opening")
-    GenerateMatches("Generate matches")
-    FilterMatches("Filter matches")
-    ViewMatch("View matched youth")
-    AcceptMatch("Accept match")
-    RejectMatch("Reject match")
-    BroadcastMatches("Notify matched youth")
-    Applications("Review matched applicants")
-    Search("Search and filter applicants")
-    View("View applicant profile")
-    Decide("Accept or reject applicant")
-    FilterReports("Filter report data")
-    ExportReports("Export report")
-    Details("Update details")
-    Password("Change password")
+    Dashboard("View PESO dashboard")
+    Jobs("Manage job openings")
+    CreateJob("Create job opening")
+    EditJob("Edit job opening")
+    CloseJob("Close job opening")
+    ViewApplicants("Review job applicants")
+    SearchApplicants("Search and filter applicants")
+    ViewApplicant("View applicant profile")
+    UpdateStatus("Update application status")
+    Matching("View matches")
+    ViewFactors("View match factors")
+    NotifyApplicants("Notify eligible applicants")
+    Reports("View provider reports")
+    FilterReports("Filter reports by date and status")
+    DownloadReports("Download report files")
+    Notifications("View notifications")
+    MarkRead("Mark notifications as read")
+    RoleProfile("Manage PESO office account profile")
+    ChangePassword("Change account password")
+    Help("View help and FAQ")
     SubmitSupport("Submit support request")
+    Logout("Log out")
 end
-Signup ..> : include Documents
-Login ..> : extend OTP
-Login ..> : extend ResendOTP
-Login ..> : extend ForgotPassword
+Login ..> : extend VerifyLoginOTP
+Login ..> : extend ResendLoginOTP
 ForgotPassword ..> : include VerifyResetOTP
 ForgotPassword ..> : extend ResendResetOTP
 VerifyResetOTP ..> : include ResetPassword
-Jobs ..> : extend Create
-Jobs ..> : extend Edit
-Jobs ..> : extend Delete
-Jobs ..> : extend Status
-Matching ..> : include SelectOpportunity
-Matching ..> : include GenerateMatches
-Matching ..> : include FilterMatches
-Matching ..> : include ViewMatch
-Matching ..> : include Applications
-Matching ..> : extend AcceptMatch
-Matching ..> : extend RejectMatch
-Matching ..> : extend BroadcastMatches
-Applications ..> : include Search
-Applications ..> : include View
-Applications ..> : extend Decide
+RoleProfile ..> : extend ChangePassword
+Jobs ..> : extend CreateJob
+Jobs ..> : extend EditJob
+Jobs ..> : extend CloseJob
+ViewApplicants ..> : extend SearchApplicants
+ViewApplicants ..> : extend ViewApplicant
+ViewApplicants ..> : extend UpdateStatus
+ViewApplicants ..> : extend NotifyApplicants
+Matching ..> : include ViewFactors
 Notifications ..> : extend MarkRead
-Reports ..> : include FilterReports
-Reports ..> : extend ExportReports
-Account ..> : extend Details
-Account ..> : extend Password
+Reports ..> : extend FilterReports
+Reports ..> : extend DownloadReports
 Help ..> : extend SubmitSupport
-Employer --> Signup
-Employer --> Login
-Employer --> Logout
-Employer --> Dashboard
-Employer --> Jobs
-Employer --> Matching
-Employer --> Notifications
-Employer --> Reports
-Employer --> Account
-Employer --> Help
+PESO --> Login
+PESO --> ForgotPassword
+PESO --> Dashboard
+PESO --> Jobs
+PESO --> ViewApplicants
+PESO --> Matching
+PESO --> Reports
+PESO --> Notifications
+PESO --> RoleProfile
+PESO --> Help
+PESO --> Logout
 ```
 
 ## Button coverage
 
 | Screen | Controls covered |
 |---|---|
-| Registration | Business details, document upload, Submit, verification |
-| Login and recovery | Username, password, Log in, login OTP, Resend, Forgot Password, password-reset OTP, Verify, Reset Password, Log out |
-| Job openings | Create, Edit, Delete, status, Save, Cancel |
-| Skills matching | Select job opening, Generate matches, filter matches, view matched youth, Accept, Reject, Notify matched youth |
-| Matched applicants | Search and filter applicants, View Profile, Accept, Reject |
-| Notifications | View notifications, Mark as read |
-| Reports | Filter report data, View/Generate, Export |
-| Account and help | Save details, Change password, FAQ, Contact Support, Submit support request |
+| Login and account | Official PESO login, conditional login OTP, resend OTP, forgot password, password-reset OTP, temporary-password reset, Log out |
+| Office profile | Update office information and account details; change password |
+| Job openings | Create, Edit, Close, Save, Cancel |
+| Applicants and matching | Search applicants, view profile, view match factors, update status |
+| Notifications | View notifications, mark as read, notify eligible applicants |
+| Reports | Filter report data by date, posting status, and application status, then download the available report files |
+| Help center | View FAQ/guides and submit a support request |

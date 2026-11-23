@@ -1,5 +1,7 @@
 # ✅ FEATURE TEST RESULTS - MUNICIPAL KK PROFILING SYSTEM
 
+> Historical test report. These results predate the removal of direct messaging and do not represent a current test run.
+
 **Date:** June 17, 2026  
 **Test Runner:** FEATURE_TEST_RUNNER.php  
 **System Status:** 🟢 **PRODUCTION-READY**
@@ -40,7 +42,7 @@ PASS RATE: 100%
 - ✅ Can query database with prepared statements
 - ✅ All 8 core tables exist and accessible
 
-### [✅] DATABASE TABLES (8/8)
+### [✅] DATABASE TABLES (7/7)
 
 - ✅ `users` - User accounts table
 - ✅ `osy_profiles` - Youth profiles
@@ -49,7 +51,6 @@ PASS RATE: 100%
 - ✅ `opportunity_required_skills` - Skill requirements
 - ✅ `notifications` - User notifications
 - ✅ `audit_logs` - Activity audit trail
-- ✅ `messages` - Private messages
 
 ### [✅] BACKEND CLASSES (9/9)
 
@@ -63,7 +64,7 @@ PASS RATE: 100%
 - ✅ **Report** - System reporting
 - ✅ **Dashboard** - Dashboard data aggregation
 
-### [✅] PAGE FILES (30/30)
+### [✅] PAGE FILES (29/29)
 
 **Authentication & Registration:**
 
@@ -79,7 +80,6 @@ PASS RATE: 100%
 - ✅ my-profile.php
 - ✅ edit-profile.php
 - ✅ my-notifications.php
-- ✅ messages.php
 - ✅ settings.php
 
 **Opportunities:**
@@ -112,13 +112,12 @@ PASS RATE: 100%
 - ✅ help.php
 - ✅ create-profile.php
 
-### [✅] API ENDPOINTS (11/11)
+### [✅] API ENDPOINTS (10/10)
 
 - ✅ apply_to_opportunity.php - Youth apply to opportunities
 - ✅ get_opportunity_matches.php - Get candidates for provider
 - ✅ update_match_status.php - Accept/reject applications
 - ✅ send_notification.php - Send notifications
-- ✅ send_message.php - Send messages
 - ✅ ai_analyze_match.php - AI match analysis
 - ✅ trigger_global_sync.php - Manual sync trigger
 - ✅ background_global_sync.php - Batch processing
@@ -126,12 +125,10 @@ PASS RATE: 100%
 - ✅ test_email.php - Email configuration test
 - ✅ API_STRUCTURE.php - API documentation
 
-### [✅] MIGRATIONS (7/7)
+### [✅] MIGRATIONS (5/5)
 
 - ✅ migrate.php - Initial schema
 - ✅ migrate_kk_profiling.php - KK profiling tables
-- ✅ migrate_messages.php - Messaging system
-- ✅ migrate_message_status.php - Message status
 - ✅ migrate_add_image.php - Image uploads
 - ✅ migrate_purok_to_barangay.php - Barangay mapping
 - ✅ migrate_opportunity_skills.php - Skills management
