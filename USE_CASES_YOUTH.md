@@ -8,6 +8,7 @@ systemBoundary "Panaon Youth Portal"
     Signup("Register youth account")
     VerifySignup("Verify email or phone")
     Login("Log in")
+    RememberLogin("Stay signed in for up to 90 days")
     VerifyLoginOTP("Verify login OTP")
     ResendLoginOTP("Resend login OTP")
     ForgotPassword("Forgot password")
@@ -35,16 +36,17 @@ end
 Signup ..> : include VerifySignup
 Login ..> : extend VerifyLoginOTP
 Login ..> : extend ResendLoginOTP
+Login ..> : extend RememberLogin
 ForgotPassword ..> : include VerifyResetOTP
 ForgotPassword ..> : extend ResendResetOTP
 VerifyResetOTP ..> : include ResetPassword
-Profile ..> : include ViewVerification
-Profile ..> : include ViewProfileInformation
-Profile ..> : include EditProfileInformation
+Profile ..> : extend ViewVerification
+Profile ..> : extend ViewProfileInformation
+Profile ..> : extend EditProfileInformation
 BrowseOpp ..> : extend PreviewMatch
 BrowseOpp ..> : extend Apply
 Apply ..> : include Eligibility
-Apply ..> : include MatchStatus
+Apply ..> : extend MatchStatus
 MatchStatus ..> : extend MatchFactors
 Notifications ..> : extend MarkRead
 Help ..> : extend SubmitSupport

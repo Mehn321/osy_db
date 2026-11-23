@@ -1024,6 +1024,22 @@ ALTER TABLE `osy_matches`
 --
 ALTER TABLE `osy_profiles`
   ADD CONSTRAINT `osy_profiles_ibfk_1` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
+
+CREATE TABLE `user_remember_tokens` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `selector` char(32) NOT NULL,
+  `validator_hash` varchar(255) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `last_used_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_user_remember_selector` (`selector`),
+  KEY `idx_user_remember_user` (`user_id`),
+  KEY `idx_user_remember_expiry` (`expires_at`),
+  CONSTRAINT `fk_user_remember_tokens_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

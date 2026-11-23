@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
      * To restore LYDO login OTP, remove the fourth argument from this call:
      * $result = $user->login($username, $password, ['lydo']);
      */
-    $result = $user->login($username, $password, ['lydo'], true);
+    $result = $user->login($username, $password, ['lydo'], true, !empty($_POST['remember_login']));
 
     if ($result['success']) {
         if (!empty($result['requires_otp'])) {
@@ -163,6 +163,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <span class="material-symbols-outlined">visibility</span>
                             </button>
                         </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="remember_login" name="remember_login" value="1"
+                            class="h-4 w-4 rounded border-slate-300 text-blue-900 focus:ring-blue-500" />
+                        <label for="remember_login" class="text-sm text-slate-600">Remember me for up to 90 days</label>
                     </div>
 
                     <!-- Submit Button -->

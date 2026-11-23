@@ -281,6 +281,29 @@ try {
     error_log('Unable to verify notification schema: ' . $notificationSchemaError);
 }
 
+try {
+    $database->execute(
+        "CREATE TABLE IF NOT EXISTS `user_remember_tokens` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `user_id` int(11) NOT NULL,
+            `selector` char(32) NOT NULL,
+            `validator_hash` varchar(255) NOT NULL,
+            `expires_at` datetime NOT NULL,
+            `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            `last_used_at` datetime DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uniq_user_remember_selector` (`selector`),
+            KEY `idx_user_remember_user` (`user_id`),
+            KEY `idx_user_remember_expiry` (`expires_at`),
+            CONSTRAINT `fk_user_remember_tokens_user`
+                FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+} catch (Throwable $rememberTokenSchemaError) {
+    error_log('Unable to create remembered-login token schema: ' . $rememberTokenSchemaError);
+    die('Database Initialization Error: ' . $rememberTokenSchemaError->getMessage());
+}
+
 // Run migrations silently
 // if (file_exists(__DIR__ . '/migrate.php')) {
 //     require_once __DIR__ . '/migrate.php';
@@ -288,6 +311,7 @@ try {
 
 // Initialize core classes
 $user = new User($database);
+$user->restoreRememberedLogin();
 $auditLog = new AuditLog($database);
 
 // Load RBAC helpers

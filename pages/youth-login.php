@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = $_POST['username'] ?? '';
     $password = $_POST['password'] ?? '';
 
-    $result = $user->login($username, $password, ['youth']);
+    $result = $user->login($username, $password, ['youth'], false, !empty($_POST['remember_login']));
 
     if ($result['success']) {
         if (!empty($result['requires_otp'])) {
@@ -181,6 +181,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     <span class="material-symbols-outlined">visibility</span>
                                 </button>
                             </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="remember_login" name="remember_login" value="1"
+                                class="h-4 w-4 rounded border-slate-300 text-blue-900 focus:ring-blue-500" />
+                            <label for="remember_login" class="text-sm text-slate-600">Remember me for up to 90 days</label>
                         </div>
 
                         <!-- Submit Button -->

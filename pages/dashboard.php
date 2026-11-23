@@ -289,10 +289,20 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
     }
 
     // ── Fetch ────────────────────────────────────────────────────────────────
-    fetch('../api/get_dashboard_data.php')
-        .then(r => r.json())
-        .then(res => {
-            if (!res.success) return;
+    const dashboardController = new AbortController();
+    const dashboardTimeout = window.setTimeout(() => dashboardController.abort(), 15000);
+
+    fetch('../api/get_dashboard_data.php', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: dashboardController.signal
+    })
+        .then(r => r.json().then(res => ({ ok: r.ok, res })))
+        .then(({ ok, res }) => {
+            window.clearTimeout(dashboardTimeout);
+            if (!ok || !res.success) {
+                throw new Error(res.message || 'Unable to load dashboard data.');
+            }
             const data = res.data;
 
             if (role === 'lydo') {
@@ -508,9 +518,15 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 
             hiddenLoading();
         })
-        .catch(() => {
+        .catch((error) => {
+            window.clearTimeout(dashboardTimeout);
             const el = document.getElementById('dashboardLoading');
-            if (el) el.innerHTML = '<span class="text-red-500">Failed to load dashboard data. Please refresh.</span>';
+            if (el) {
+                el.innerHTML = error.name === 'AbortError'
+                    ? '<span class="text-red-500">Dashboard data timed out. Please refresh.</span>'
+                    : '<span class="text-red-500">Failed to load dashboard data. Please refresh.</span>';
+            }
+            console.error('Dashboard data error:', error);
         });
 })();
 </script>

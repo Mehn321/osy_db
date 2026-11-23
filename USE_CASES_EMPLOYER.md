@@ -6,6 +6,7 @@ direction LR
 actor PESO
 systemBoundary "Panaon Youth Portal"
     Login("Log in to official PESO account")
+    RememberLogin("Stay signed in for up to 90 days")
     VerifyLoginOTP("Verify login OTP")
     ResendLoginOTP("Resend login OTP")
     ForgotPassword("Forgot password")
@@ -37,6 +38,7 @@ systemBoundary "Panaon Youth Portal"
 end
 Login ..> : extend VerifyLoginOTP
 Login ..> : extend ResendLoginOTP
+Login ..> : extend RememberLogin
 ForgotPassword ..> : include VerifyResetOTP
 ForgotPassword ..> : extend ResendResetOTP
 VerifyResetOTP ..> : include ResetPassword
@@ -48,7 +50,7 @@ ViewApplicants ..> : extend SearchApplicants
 ViewApplicants ..> : extend ViewApplicant
 ViewApplicants ..> : extend UpdateStatus
 ViewApplicants ..> : extend NotifyApplicants
-Matching ..> : include ViewFactors
+Matching ..> : extend ViewFactors
 Notifications ..> : extend MarkRead
 Reports ..> : extend FilterReports
 Reports ..> : extend DownloadReports

@@ -65,6 +65,7 @@ try {
 
     echo json_encode(['success' => true, 'role' => $role, 'data' => $data]);
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    error_log('LYDO dashboard data error: ' . $e->getMessage());
     echo json_encode(['success' => false, 'message' => 'Error fetching dashboard data']);
 }

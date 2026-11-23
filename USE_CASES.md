@@ -29,6 +29,7 @@ direction LR
 actor LYDO
 systemBoundary "Panaon Youth Portal"
     Login("Log in")
+    RememberLogin("Stay signed in for up to 90 days")
     LoginOTP("Verify login OTP")
     ResendLoginOTP("Resend login OTP")
     ForgotPassword("Forgot password")
@@ -62,6 +63,7 @@ LYDO --> BroadcastNotifications
 
 Login ..> : extend LoginOTP
 Login ..> : extend ResendLoginOTP
+Login ..> : extend RememberLogin
 ForgotPassword ..> : include VerifyResetOTP
 ForgotPassword ..> : extend ResendResetOTP
 VerifyResetOTP ..> : include ResetPassword
@@ -136,16 +138,17 @@ CreateSK ..> : include AssignBarangay
 SKManagement ..> : extend EditSK
 SKManagement ..> : extend DeleteSK
 RoleProfile ..> : extend UpdateDetails
-SettingsPage ..> : include ProfileSettings
-SettingsPage ..> : include SecuritySettings
-SettingsPage ..> : include NotificationSettings
-SettingsPage ..> : include AIServices
-SettingsPage ..> : include AboutSystem
-ProfileSettings ..> : include EditProfile
+SettingsPage ..> : extend ProfileSettings
+SettingsPage ..> : extend SecuritySettings
+SettingsPage ..> : extend NotificationSettings
+SettingsPage ..> : extend AIServices
+SettingsPage ..> : extend MatchYouth
+SettingsPage ..> : extend AboutSystem
 ProfileSettings ..> : include ViewProfileInformation
-SecuritySettings ..> : include ChangePassword
-NotificationSettings ..> : include SmsApiKey
-NotificationSettings ..> : include EmailApiKey
+ProfileSettings ..> : extend EditProfile
+SecuritySettings ..> : extend ChangePassword
+NotificationSettings ..> : extend SmsApiKey
+NotificationSettings ..> : extend EmailApiKey
 NotificationSettings ..> : extend TestNotification
 AIServices ..> : include MatchYouth
 Help ..> : extend SubmitSupport
@@ -159,8 +162,8 @@ These are required parts of the parent use case:
 
 - `<<include>>` means a behavior is required whenever the base use case occurs.
 - `<<extend>>` means a behavior is optional or occurs only under a condition.
-- **Forgot password** includes verifying the OTP. Resending the OTP and resetting
-  the password are conditional steps in the recovery flow.
+- **Forgot password** includes verifying the reset OTP. Resending the OTP and
+  resetting the password are conditional steps in the recovery flow.
 - **Manage youth profiles** includes searching/filtering and viewing profiles.
 - **Broadcast notifications** includes searching and viewing broadcasts. Creating
   a broadcast includes selecting recipients and sending the notification.
@@ -168,10 +171,11 @@ These are required parts of the parent use case:
   a notification as read is an optional extend.
 - **Reports page** can extend to filtering and downloading report files.
 - **Create SK Chairman account** includes assigning a barangay.
-- **Settings page** includes profile, security, notification, AI services,
-  appearance, Match Youth, and About System sections.
-- **Profile settings** includes viewing and editing LYDO profile information.
-- **Security settings** includes changing the LYDO account password.
+- **Settings page** is the base system-settings use case. Profile, Security,
+  Notifications, AI Services, Match Youth, and About System are selected tabs,
+  so they extend from Settings Page.
+- **Profile settings** includes viewing profile information and extends to editing it.
+- **Security settings** extends to changing the LYDO account password.
 
 ### `<<extend>>` relationships
 

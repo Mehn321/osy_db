@@ -54,6 +54,8 @@ class User
     private const OTP_MAX_ATTEMPTS = 5;
     private const TRUSTED_DEVICE_COOKIE = 'td_token';
     private const TRUSTED_DEVICE_DAYS   = 90;
+    private const REMEMBER_LOGIN_COOKIE = 'remember_login';
+    private const REMEMBER_LOGIN_DAYS   = 90;
     private $user_id;
     private $username;
     private $email;
@@ -456,7 +458,7 @@ class User
      *
      * @param bool $skipOtp Temporarily bypasses new-device OTP when explicitly enabled by a login surface.
      */
-    public function login(string $username, string $password, ?array $allowedRoles = null, bool $skipOtp = false)
+    public function login(string $username, string $password, ?array $allowedRoles = null, bool $skipOtp = false, bool $rememberLogin = false)
     {
         try {
             $normalizedUsername = strtolower(trim($username));
@@ -561,6 +563,8 @@ class User
             $isNewDevice = !$this->isKnownLoginContext((int) $user['id'], $ipAddress, $userAgent);
 
             if (!$isNewDevice || $skipOtp) {
+                $this->replaceRememberLoginCookie((int) $user['id'], $rememberLogin);
+
                 if (session_status() === PHP_SESSION_ACTIVE) {
                     session_regenerate_id(true);
                 }
@@ -607,7 +611,7 @@ class User
                 'is_new_device' => $isNewDevice,
             ];
 
-            $otpResult = $this->startEmailOtpLogin($pendingUser);
+            $otpResult = $this->startEmailOtpLogin($pendingUser, $rememberLogin);
             if (!$otpResult['success']) {
                 throw new Exception($otpResult['message']);
             }
@@ -670,11 +674,235 @@ class User
      */
     public function logout()
     {
-        session_destroy();
+        try {
+            $this->revokeCurrentRememberLogin();
+        } finally {
+            session_destroy();
+        }
         return [
             'success' => true,
             'message' => 'Logged out successfully'
         ];
+    }
+
+    /**
+     * Restore an authenticated session from the opt-in persistent-login cookie.
+     */
+    public function restoreRememberedLogin(): void
+    {
+        if (isset($_SESSION['user_id']) || isset($_SESSION['pending_auth'])) {
+            return;
+        }
+
+        $cookie = $_COOKIE[self::REMEMBER_LOGIN_COOKIE] ?? '';
+        if (!is_string($cookie) || !preg_match('/^([a-f0-9]{32}):([a-f0-9]{64})$/', $cookie, $matches)) {
+            if ($cookie !== '') {
+                $this->expireRememberLoginCookie();
+            }
+            return;
+        }
+
+        $selector = $matches[1];
+        $validator = $matches[2];
+        $remembered = $this->db->fetchOne(
+            "SELECT r.id, r.user_id, r.validator_hash, r.expires_at,
+                    u.username, u.fullname, u.email, u.role, u.status, u.is_active,
+                    u.barangay, u.official_provider_key, u.temp_password_required
+             FROM user_remember_tokens r
+             JOIN users u ON u.id = r.user_id
+             WHERE r.selector = ?
+             LIMIT 1",
+            [$selector],
+            's'
+        );
+
+        if (
+            !$remembered
+            || strtotime((string) ($remembered['expires_at'] ?? '')) <= time()
+            || !password_verify($validator, (string) ($remembered['validator_hash'] ?? ''))
+            || !$this->isAccountAllowedToRestore($remembered)
+        ) {
+            if ($remembered) {
+                $this->db->execute("DELETE FROM user_remember_tokens WHERE id = ?", [(int) $remembered['id']], 'i');
+            }
+            $this->expireRememberLoginCookie();
+            return;
+        }
+
+        $this->rotateRememberLoginToken((int) $remembered['id'], $selector);
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
+
+        $_SESSION['user_id'] = (int) $remembered['user_id'];
+        $_SESSION['username'] = $remembered['username'];
+        $_SESSION['fullname'] = $remembered['fullname'];
+        $_SESSION['role'] = $remembered['role'];
+        $_SESSION['email'] = $remembered['email'];
+        $_SESSION['status'] = $remembered['status'];
+        $_SESSION['barangay'] = $remembered['barangay'] ?? null;
+        $_SESSION['temp_password_required'] = ($remembered['role'] ?? '') !== self::ROLE_YOUTH
+            ? (int) ($remembered['temp_password_required'] ?? 0)
+            : 0;
+
+        $this->user_id = (int) $remembered['user_id'];
+        $this->username = $remembered['username'];
+        $this->fullname = $remembered['fullname'];
+        $this->email = $remembered['email'];
+        $this->role = $remembered['role'];
+
+        $this->recordLoginEvent((int) $remembered['user_id'], 'success', 'remembered_login');
+    }
+
+    private function isAccountAllowedToRestore(array $user): bool
+    {
+        if ((int) ($user['is_active'] ?? 0) !== 1) {
+            return false;
+        }
+
+        $role = (string) ($user['role'] ?? '');
+        $status = (string) ($user['status'] ?? '');
+        if (!in_array($role, [
+            self::ROLE_LYDO,
+            self::ROLE_SK_CHAIRMAN,
+            self::ROLE_YOUTH,
+            self::ROLE_EMPLOYER,
+            self::ROLE_TRAINING_PROVIDER,
+        ], true)) {
+            return false;
+        }
+
+        if ($status !== 'Active' && !($role === self::ROLE_YOUTH && $status === 'Action Required')) {
+            return false;
+        }
+
+        return !in_array($role, self::PROVIDER_ROLES, true) || $this->isOfficialProvider($user);
+    }
+
+    private function replaceRememberLoginCookie(int $userId, bool $remember): void
+    {
+        $hasCookie = array_key_exists(self::REMEMBER_LOGIN_COOKIE, $_COOKIE);
+        $cookie = $_COOKIE[self::REMEMBER_LOGIN_COOKIE] ?? '';
+        if (is_string($cookie) && preg_match('/^([a-f0-9]{32}):[a-f0-9]{64}$/', $cookie, $matches)) {
+            $this->db->execute(
+                "DELETE FROM user_remember_tokens WHERE selector = ?",
+                [$matches[1]],
+                's'
+            );
+        }
+
+        if (!$remember) {
+            if ($hasCookie) {
+                $this->expireRememberLoginCookie();
+            }
+            return;
+        }
+
+        $this->issueRememberLoginCookie($userId);
+    }
+
+    private function issueRememberLoginCookie(int $userId): void
+    {
+        $selector = bin2hex(random_bytes(16));
+        $validator = bin2hex(random_bytes(32));
+        $validatorHash = password_hash($validator, PASSWORD_DEFAULT);
+        $expiresAt = time() + (self::REMEMBER_LOGIN_DAYS * 86400);
+
+        $this->db->execute(
+            "DELETE FROM user_remember_tokens WHERE user_id = ? AND expires_at <= NOW()",
+            [$userId],
+            'i'
+        );
+        $this->db->execute(
+            "INSERT INTO user_remember_tokens (user_id, selector, validator_hash, expires_at)
+             VALUES (?, ?, ?, FROM_UNIXTIME(?))",
+            [$userId, $selector, $validatorHash, $expiresAt],
+            'issi'
+        );
+
+        if (!$this->setRememberLoginCookie($selector . ':' . $validator, $expiresAt)) {
+            $this->db->execute("DELETE FROM user_remember_tokens WHERE selector = ?", [$selector], 's');
+            throw new RuntimeException('Unable to set the remembered-login cookie. Sign in again without selecting Remember me.');
+        }
+    }
+
+    private function rotateRememberLoginToken(int $tokenId, string $oldSelector): void
+    {
+        $selector = bin2hex(random_bytes(16));
+        $validator = bin2hex(random_bytes(32));
+        $validatorHash = password_hash($validator, PASSWORD_DEFAULT);
+        $expiresAt = time() + (self::REMEMBER_LOGIN_DAYS * 86400);
+
+        $updated = $this->db->execute(
+            "UPDATE user_remember_tokens
+             SET selector = ?, validator_hash = ?, expires_at = FROM_UNIXTIME(?), last_used_at = NOW()
+             WHERE id = ? AND selector = ?",
+            [$selector, $validatorHash, $expiresAt, $tokenId, $oldSelector],
+            'ssiis'
+        );
+        if ($updated !== 1) {
+            throw new RuntimeException('Remembered login could not be renewed. Please sign in again.');
+        }
+
+        if (!$this->setRememberLoginCookie($selector . ':' . $validator, $expiresAt)) {
+            $this->db->execute("DELETE FROM user_remember_tokens WHERE selector = ?", [$selector], 's');
+            throw new RuntimeException('Unable to renew the remembered-login cookie. Please sign in again.');
+        }
+    }
+
+    private function setRememberLoginCookie(string $value, int $expiresAt): bool
+    {
+        return setcookie(self::REMEMBER_LOGIN_COOKIE, $value, [
+            'expires' => $expiresAt,
+            'path' => '/',
+            'secure' => $this->isSecureCookieRequest(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    private function expireRememberLoginCookie(): void
+    {
+        if (!setcookie(self::REMEMBER_LOGIN_COOKIE, '', [
+            'expires' => time() - 3600,
+            'path' => '/',
+            'secure' => $this->isSecureCookieRequest(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ])) {
+            throw new RuntimeException('Unable to clear the remembered-login cookie.');
+        }
+
+        unset($_COOKIE[self::REMEMBER_LOGIN_COOKIE]);
+    }
+
+    private function isSecureCookieRequest(): bool
+    {
+        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_SSL']) && $_SERVER['HTTP_X_FORWARDED_SSL'] === 'on')
+            || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443);
+    }
+
+    private function revokeCurrentRememberLogin(): void
+    {
+        $cookie = $_COOKIE[self::REMEMBER_LOGIN_COOKIE] ?? '';
+        if (is_string($cookie) && preg_match('/^([a-f0-9]{32}):[a-f0-9]{64}$/', $cookie, $matches)) {
+            $this->db->execute(
+                "DELETE FROM user_remember_tokens WHERE selector = ?",
+                [$matches[1]],
+                's'
+            );
+        }
+
+        $this->expireRememberLoginCookie();
+    }
+
+    private function revokeAllRememberedLogins(int $userId): void
+    {
+        $this->db->execute("DELETE FROM user_remember_tokens WHERE user_id = ?", [$userId], 'i');
+        $this->expireRememberLoginCookie();
     }
 
     /**
@@ -1021,6 +1249,7 @@ class User
 
             // Revoke all trusted devices when password changes — forces re-verification on all browsers
             $this->revokeAllTrustedDevices((int) $user_id);
+            $this->revokeAllRememberedLogins((int) $user_id);
 
             return [
                 'success' => true,
@@ -1438,7 +1667,7 @@ class User
         }
     }
 
-    private function startEmailOtpLogin(array $pendingUser)
+    private function startEmailOtpLogin(array $pendingUser, bool $rememberLogin = false)
     {
         if (empty($pendingUser['email']) || !filter_var($pendingUser['email'], FILTER_VALIDATE_EMAIL)) {
             return [
@@ -1454,6 +1683,7 @@ class User
 
         $_SESSION['pending_auth'] = [
             'user' => $pendingUser,
+            'remember_login' => $rememberLogin,
             'resend_available_at' => time() + self::OTP_RESEND_COOLDOWN_SECONDS,
             'created_at' => time(),
         ];
@@ -1516,6 +1746,11 @@ class User
         if (!$pendingUser || empty($pendingUser['id'])) {
             throw new Exception('Verification session is invalid.');
         }
+
+        $this->replaceRememberLoginCookie(
+            (int) $pendingUser['id'],
+            !empty($_SESSION['pending_auth']['remember_login'])
+        );
 
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
@@ -2041,6 +2276,7 @@ class User
             $hashed = password_hash($newPassword, PASSWORD_BCRYPT);
             $this->db->execute("UPDATE users SET password = ?, temp_password_required = 0 WHERE id = ?", [$hashed, $userId], "si");
             $this->rememberPassword($userId, $hashed);
+            $this->revokeAllRememberedLogins($userId);
 
             unset($_SESSION['pwd_reset']);
 
