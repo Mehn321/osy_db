@@ -6,13 +6,13 @@ require_once __DIR__ . '/../init.php';
 $providerLoginRole = $providerLoginRole ?? null;
 $providerLoginOptions = [
     'employer' => [
-        'label' => 'PESO / Employer',
+        'label' => 'PESO',
         'headline' => 'Find Top Talent.',
         'description' => 'Connect with motivated youth and manage employment opportunities through the Panaon Youth Portal.',
         'icon' => 'work',
     ],
     'training_provider' => [
-        'label' => 'TESDA / Training Provider',
+        'label' => 'TESDA',
         'headline' => 'Build Skills. Shape Futures.',
         'description' => 'Share training programs and connect youth with learning opportunities through the Panaon Youth Portal.',
         'icon' => 'school',
@@ -133,8 +133,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     Back
                 </a>
                 <div class="mb-10">
-                    <h2 class="text-3xl font-bold text-slate-900 mb-2"><?php echo $providerLoginConfig ? 'Welcome Back' : 'Provider Sign In'; ?></h2>
-                    <p class="text-slate-600 font-medium"><?php echo $providerLoginConfig ? 'Enter your ' . htmlspecialchars($providerLoginConfig['label']) . ' credentials to access the portal.' : 'Select your provider account type to continue.'; ?></p>
+                    <h2 class="text-3xl font-bold text-slate-900 mb-2"><?php echo $providerLoginConfig ? 'Welcome Back' : 'PESO or TESDA Sign In'; ?></h2>
+                    <p class="text-slate-600 font-medium"><?php echo $providerLoginConfig ? 'Enter your ' . htmlspecialchars($providerLoginConfig['label']) . ' credentials to access the portal.' : 'Select your account type to continue.'; ?></p>
                 </div>
 
                 <?php if ($providerLoginConfig !== null): ?>
@@ -167,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="flex justify-between items-center px-1">
                             <label
                                 class="block text-xs font-bold uppercase tracking-widest text-slate-600">Password</label>
-                            <a href="forgot-password.php?return=<?php echo urlencode($providerLoginRole); ?>"
+                            <a href="forgot-password.php?return=<?php echo $providerLoginRole === 'employer' ? 'peso' : 'tesda'; ?>"
                                 class="text-xs font-bold text-blue-900 hover:underline uppercase tracking-widest">Forgot?</a>
                         </div>
                         <div class="relative">
@@ -207,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php else: ?>
                     <div class="space-y-4">
                         <?php foreach ($providerLoginOptions as $role => $option): ?>
-                            <?php $loginPage = $role === 'employer' ? 'employer-login.php' : 'training-provider-login.php'; ?>
+                            <?php $loginPage = $role === 'employer' ? 'peso-login.php' : 'tesda-login.php'; ?>
                             <a href="<?php echo htmlspecialchars($loginPage); ?>" class="flex items-center gap-4 rounded-xl border border-slate-200 p-5 hover:border-blue-700 hover:bg-blue-50 transition">
                                 <span class="material-symbols-outlined text-3xl text-blue-900"><?php echo htmlspecialchars($option['icon']); ?></span>
                                 <span class="text-left">

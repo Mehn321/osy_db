@@ -277,12 +277,12 @@ Total Pages Documented: 49 pages in pages/ + 3 root handlers = 52 pages
 - **UI Features**: Branded with SK and Bagong Pilipinas / Panaon insignia, barangay notice badge.
 - **Technical Processes**: Validates user role `sk_chairman`, loads assigned barangay into `$_SESSION['barangay']`, records IP and user agent in `audit_logs`, and redirects to `sk-barangay-youth.php` or `dashboard.php`.
 
-#### 11. `pages/provider-login.php` (Official Institutional Provider Sign-In)
-- **File**: `c:\xampp\htdocs\osy_db\pages\provider-login.php`
+#### 11. PESO and TESDA Sign-In
+- **Files**: `pages/peso-login.php`, `pages/tesda-login.php`, and the `pages/provider-login.php` chooser.
 - **Access Control**: Unauthenticated PESO / TESDA officers.
-- **Purpose**: Sign-in portal for designated institutional providers (PESO for jobs, TESDA for vocational training).
-- **UI Features**: Institutional login card with badges for Public Employment Service Office and Technical Education and Skills Development Authority.
-- **Technical Processes**: Validates roles `employer` or `training_provider`, ensures account is `Active`, checks official provider credentials, and routes to `my-job-openings.php` or `my-training-programs.php`.
+- **Purpose**: Dedicated sign-in pages for PESO (jobs) and TESDA (vocational training).
+- **UI Features**: Separate institutional login cards for each account type.
+- **Technical Processes**: The PESO page accepts only the `employer` role and the TESDA page only `training_provider`; both require an active official account. The previous role-named login URLs redirect to the corresponding dedicated page.
 
 #### 12. `pages/lydo-login.php` (LYDO Municipal Administrator Sign-In)
 - **File**: `c:\xampp\htdocs\osy_db\pages\lydo-login.php`

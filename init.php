@@ -409,7 +409,7 @@ function consumeFormNonce(string $nonce): bool
 // Global CSRF Verification for POST requests
 // Exclude public pages from CSRF validation
 // Uses multiple strategies to detect public pages regardless of URL structure or .php extension visibility
-$publicPageSlugs = ['youth-login', 'lydo-login', 'sk-login', 'provider-login', 'employer-login', 'training-provider-login', 'login', 'youth-signup', 'provider-registration', 'password-reset', 'forgot-password', 'verify-otp', 'verify-signup'];
+$publicPageSlugs = ['youth-login', 'lydo-login', 'sk-login', 'provider-login', 'peso-login', 'tesda-login', 'employer-login', 'training-provider-login', 'login', 'youth-signup', 'provider-registration', 'password-reset', 'forgot-password', 'verify-otp', 'verify-signup'];
 
 $serverPhpSelf = $_SERVER['PHP_SELF'] ?? '';
 $serverRequestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';

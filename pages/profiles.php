@@ -8,7 +8,6 @@ if (!$user->isLoggedIn()) {
 }
 requireRole('lydo');
 
-$osyProfile = new OSYProfile($database);
 $message = '';
 
 // Handle form submissions first so redirect headers work
@@ -18,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
         $message = 'This form has already been submitted or the session expired. Please refresh and try again.';
     } else {
+        $osyProfile = new OSYProfile($database);
 
         if (isset($_POST['create_profile'])) {
             $result = $osyProfile->create([
@@ -89,19 +89,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Active filter state (used for filter dropdowns initial state only)
-$filters = [
-    'profile_type' => $_GET['profile_type'] ?? 'All Types',
-    'barangay'     => $_GET['barangay']      ?? 'All Barangays',
-    'gender'       => $_GET['gender']        ?? 'All Genders',
-    'education'    => $_GET['education']     ?? 'Any Level',
-    'status'       => $_GET['status']        ?? 'All Status',
-    'profile_visibility' => $_GET['profile_visibility'] ?? 'active',
-    'search'       => $_GET['search']        ?? '',
+// Keep the LYDO directory filters for visits that do not include a query string.
+$filterDefaults = [
+    'profile_type' => 'All Types',
+    'barangay' => 'All Barangays',
+    'gender' => 'All Genders',
+    'education' => 'Any Level',
+    'status' => 'All Status',
+    'profile_visibility' => 'active',
+    'search' => '',
 ];
+$filters = $filterDefaults;
+if (is_array($_SESSION['lydo_profiles_filters'] ?? null)) {
+    foreach ($filterDefaults as $key => $value) {
+        if (isset($_SESSION['lydo_profiles_filters'][$key]) && is_string($_SESSION['lydo_profiles_filters'][$key])) {
+            $filters[$key] = $_SESSION['lydo_profiles_filters'][$key];
+        }
+    }
+}
+foreach ($filterDefaults as $key => $value) {
+    if (isset($_GET[$key]) && is_string($_GET[$key])) {
+        $filters[$key] = $_GET[$key];
+    }
+}
 if (!in_array($filters['profile_visibility'], ['active', 'deactivated', 'both'], true)) {
     $filters['profile_visibility'] = 'active';
 }
+$_SESSION['lydo_profiles_filters'] = $filters;
 
 // Reference data for filter dropdowns (fast, cached separately)
 require_once __DIR__ . '/../Classes/Reference.php';
@@ -142,12 +156,12 @@ require_once __DIR__ . '/../includes/header.php';
 <form method="GET" id="filterForm" class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4 mb-8">
     <div class="relative mb-2">
         <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">search</span>
-        <input type="text" name="search" id="filter_search" value="<?php echo htmlspecialchars($filters['search']); ?>" placeholder="Search profiles by name or email (Press Enter)..." class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-blue-900 transition-all text-slate-900 dark:text-white" onkeypress="if(event.key === 'Enter') { event.preventDefault(); this.form.submit(); }" />
+        <input type="text" name="search" id="filter_search" value="<?php echo htmlspecialchars($filters['search']); ?>" placeholder="Search profiles by name or email..." class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-blue-900 transition-all text-slate-900 dark:text-white" />
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Profile Type</label>
-            <select name="profile_type" id="filter_type" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+            <select name="profile_type" id="filter_type" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
                 <option value="All Types" <?php echo $filters['profile_type'] === 'All Types' ? 'selected' : ''; ?>>All Types</option>
                 <option value="OSY" <?php echo $filters['profile_type'] === 'OSY' ? 'selected' : ''; ?>>OSY</option>
                 <option value="Regular" <?php echo $filters['profile_type'] === 'Regular' ? 'selected' : ''; ?>>Regular</option>
@@ -155,7 +169,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Barangay</label>
-            <select name="barangay" id="filter_barangay" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+            <select name="barangay" id="filter_barangay" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
                 <option value="All Barangays" <?php echo $filters['barangay'] === 'All Barangays' ? 'selected' : ''; ?>>All Barangays</option>
                 <?php foreach ($barangays as $b): ?>
                     <option value="<?php echo htmlspecialchars($b); ?>" <?php echo $filters['barangay'] === $b ? 'selected' : ''; ?>><?php echo htmlspecialchars($b); ?></option>
@@ -164,7 +178,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Sex</label>
-            <select name="gender" id="filter_gender" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+            <select name="gender" id="filter_gender" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
                 <option value="All Genders" <?php echo $filters['gender'] === 'All Genders' ? 'selected' : ''; ?>>All Sex</option>
                 <option value="Male" <?php echo $filters['gender'] === 'Male' ? 'selected' : ''; ?>>Male</option>
                 <option value="Female" <?php echo $filters['gender'] === 'Female' ? 'selected' : ''; ?>>Female</option>
@@ -172,7 +186,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Educational Attainment</label>
-            <select name="education" id="filter_education" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+            <select name="education" id="filter_education" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
                 <option value="Any Level" <?php echo $filters['education'] === 'Any Level' ? 'selected' : ''; ?>>Any Level</option>
                 <?php foreach ($eduLevels as $e): ?>
                     <option value="<?php echo htmlspecialchars($e); ?>" <?php echo $filters['education'] === $e ? 'selected' : ''; ?>><?php echo htmlspecialchars($e); ?></option>
@@ -181,7 +195,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Youth Status</label>
-            <select name="status" id="filter_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+            <select name="status" id="filter_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
                 <option value="All Status" <?php echo $filters['status'] === 'All Status' ? 'selected' : ''; ?>>All Status</option>
                 <option value="Active" <?php echo $filters['status'] === 'Active' ? 'selected' : ''; ?>>Active</option>
                 <option value="Employed" <?php echo $filters['status'] === 'Employed' ? 'selected' : ''; ?>>Employed</option>
@@ -190,7 +204,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Profile Visibility</label>
-            <select name="profile_visibility" id="filter_visibility" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+            <select name="profile_visibility" id="filter_visibility" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
                 <option value="active" <?php echo $filters['profile_visibility'] === 'active' ? 'selected' : ''; ?>>Active</option>
                 <option value="deactivated" <?php echo $filters['profile_visibility'] === 'deactivated' ? 'selected' : ''; ?>>Deactivated</option>
                 <option value="both" <?php echo $filters['profile_visibility'] === 'both' ? 'selected' : ''; ?>>Both</option>
@@ -680,7 +694,6 @@ require_once __DIR__ . '/../includes/header.php';
     // Store profiles data for JS access
     var profilesData = {};
 
-    // Real-time filtering handled by form submission now
 </script>
 
 <style>
@@ -714,6 +727,13 @@ require_once __DIR__ . '/../includes/header.php';
             profile_visibility: document.getElementById('filter_visibility')?.value || 'active',
             search:       document.getElementById('filter_search')?.value      || '',
         };
+    }
+
+    function updateFilterUrl(mode) {
+        if (mode === 'none') return;
+        const params = new URLSearchParams(getFilters());
+        const url = `${window.location.pathname}?${params.toString()}`;
+        window.history[mode === 'push' ? 'pushState' : 'replaceState']({}, '', url);
     }
 
     // ── Render helpers ────────────────────────────────────────────────────────
@@ -778,10 +798,11 @@ require_once __DIR__ . '/../includes/header.php';
     // ── Fetch & Render ────────────────────────────────────────────────────────
     let profilesRequestController = null;
 
-    function loadProfiles(page) {
+    function loadProfiles(page, historyMode = 'none') {
         currentPage = page || 1;
         const filters = getFilters();
         const params  = new URLSearchParams({...filters, page: currentPage, limit});
+        updateFilterUrl(historyMode);
 
         const tbody = document.getElementById('profilesTableBody');
         const loader = document.getElementById('profilesLoading');
@@ -840,31 +861,67 @@ require_once __DIR__ . '/../includes/header.php';
     }
 
     // Initial load
-    loadProfiles(1);
+    loadProfiles(1, 'replace');
 
     // Filter changes → AJAX instead of page reload
     ['filter_type','filter_barangay','filter_gender','filter_education','filter_status'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.addEventListener('change', () => loadProfiles(1));
+        if (el) el.addEventListener('change', () => loadProfiles(1, 'push'));
     });
     const visibilityFilter = document.getElementById('filter_visibility');
-    if (visibilityFilter) visibilityFilter.addEventListener('change', () => loadProfiles(1));
+    if (visibilityFilter) visibilityFilter.addEventListener('change', () => loadProfiles(1, 'push'));
 
-    // Search: debounce on keypress
+    // Search: debounce input to avoid a request for every keystroke.
     const searchEl = document.getElementById('filter_search');
     if (searchEl) {
         let debounce;
         searchEl.addEventListener('input', () => {
             clearTimeout(debounce);
-            debounce = setTimeout(() => loadProfiles(1), 400);
+            debounce = setTimeout(() => loadProfiles(1, 'replace'), 400);
         });
         // Prevent form submit reload
-        searchEl.addEventListener('keypress', e => { if (e.key === 'Enter') { e.preventDefault(); loadProfiles(1); } });
+        searchEl.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                clearTimeout(debounce);
+                loadProfiles(1, 'push');
+            }
+        });
     }
 
     // Prevent filter form from doing a page reload
     const filterForm = document.getElementById('filterForm');
-    if (filterForm) filterForm.addEventListener('submit', e => e.preventDefault());
+    if (filterForm) filterForm.addEventListener('submit', e => {
+        e.preventDefault();
+        loadProfiles(1, 'push');
+    });
+
+    window.addEventListener('popstate', () => {
+        const params = new URLSearchParams(window.location.search);
+        const defaults = {
+            profile_type: 'All Types',
+            barangay: 'All Barangays',
+            gender: 'All Genders',
+            education: 'Any Level',
+            status: 'All Status',
+            profile_visibility: 'active',
+            search: '',
+        };
+        const fields = {
+            profile_type: 'filter_type',
+            barangay: 'filter_barangay',
+            gender: 'filter_gender',
+            education: 'filter_education',
+            status: 'filter_status',
+            profile_visibility: 'filter_visibility',
+            search: 'filter_search',
+        };
+        Object.entries(fields).forEach(([name, id]) => {
+            const field = document.getElementById(id);
+            if (field) field.value = params.get(name) ?? defaults[name];
+        });
+        loadProfiles(1);
+    });
 
     // Expose loadProfiles globally for pagination buttons
     window.loadProfiles = loadProfiles;

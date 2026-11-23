@@ -19,7 +19,6 @@ if (!$user->isLoggedIn()) {
 $role     = $_SESSION['role'] ?? '';
 $barangay = $_SESSION['barangay'] ?? '';
 $cache    = new Cache(60);
-$osyProfile = new OSYProfile($database);
 
 if (!in_array($role, ['lydo', 'sk_chairman'], true)) {
     echo json_encode(['success' => false, 'message' => 'Forbidden']);
@@ -29,6 +28,7 @@ if (!in_array($role, ['lydo', 'sk_chairman'], true)) {
 try {
     // ── Single profile detail ──────────────────────────────────────────────
     if (isset($_GET['profile_id'])) {
+        $osyProfile = new OSYProfile($database);
         $id = (int)$_GET['profile_id'];
         $profile = $osyProfile->getById($id);
         if (!$profile) {
@@ -67,6 +67,16 @@ try {
     // SK chairman is always scoped to their barangay
     if ($role === 'sk_chairman') {
         $filters['barangay'] = $barangay;
+    } else {
+        $_SESSION['lydo_profiles_filters'] = array_intersect_key($filters, [
+            'profile_type' => true,
+            'barangay' => true,
+            'gender' => true,
+            'education' => true,
+            'status' => true,
+            'profile_visibility' => true,
+            'search' => true,
+        ]);
     }
 
     $page   = max(1, (int)($_GET['page'] ?? 1));
@@ -76,7 +86,8 @@ try {
     // Build a deterministic cache key from filters + pagination
     $cacheKey = 'profiles_' . md5($role . $barangay . serialize($filters) . $page . $limit);
 
-    $result = $cache->remember($cacheKey, function () use ($osyProfile, $filters, $limit, $offset, $role) {
+    $result = $cache->remember($cacheKey, function () use ($database, $filters, $limit, $offset, $role) {
+        $osyProfile = new OSYProfile($database);
         $total    = $osyProfile->getFilteredCount($filters);
         $profiles = $osyProfile->getAll($filters, $limit, $offset);
         if ($role === 'sk_chairman') {

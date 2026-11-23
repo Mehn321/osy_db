@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $role = $account['role'] ?? '';
             $loginPage = $role === 'youth'
                 ? 'youth-login.php'
-                : ($role === 'employer' ? 'employer-login.php' : 'training-provider-login.php');
+                : ($role === 'employer' ? 'peso-login.php' : 'tesda-login.php');
             header('Location: ' . $loginPage . '?verified=1');
             exit;
         } else {

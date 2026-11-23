@@ -17,9 +17,9 @@ if (isset($role)) {
     } elseif ($role === 'sk_chairman') {
         $redirectUrl = 'sk-login.php';
     } elseif ($role === 'employer') {
-        $redirectUrl = 'employer-login.php';
+        $redirectUrl = 'peso-login.php';
     } elseif ($role === 'training_provider') {
-        $redirectUrl = 'training-provider-login.php';
+        $redirectUrl = 'tesda-login.php';
     }
 }
 

@@ -1,3 +1,3 @@
 <?php
-$providerLoginRole = 'employer';
-require __DIR__ . '/provider-login.php';
+header('Location: peso-login.php', true, 301);
+exit;

@@ -15,8 +15,8 @@ function getLoginPageForRole($role = null)
     switch ($role) {
         case 'lydo':       return 'lydo-login.php';
         case 'sk_chairman': return 'sk-login.php';
-        case 'employer': return 'employer-login.php';
-        case 'training_provider': return 'training-provider-login.php';
+        case 'employer': return 'peso-login.php';
+        case 'training_provider': return 'tesda-login.php';
         case 'youth':
         default:           return 'youth-login.php';
     }

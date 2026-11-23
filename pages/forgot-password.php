@@ -13,8 +13,10 @@ if (isset($_GET['return'])) {
         'sk' => 'sk-login.php',
         'youth' => 'youth-login.php',
         'provider' => 'provider-login.php',
-        'employer' => 'employer-login.php',
-        'training_provider' => 'training-provider-login.php',
+        'peso' => 'peso-login.php',
+        'tesda' => 'tesda-login.php',
+        'employer' => 'peso-login.php',
+        'training_provider' => 'tesda-login.php',
         'admin' => 'login.php'
     ];
     $_SESSION['pwd_reset_return'] = $allowedReturns[$_GET['return']] ?? 'youth-login.php';
