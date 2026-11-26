@@ -214,6 +214,189 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
 
+        // ── OSYProfile schema migrations (moved here from OSYProfile::__construct) ─────
+        // These were previously running on EVERY request; now they run only once at deploy.
+
+        // Ensure osy_profiles exists (created by database_dump.sql, but guard just in case)
+        $database->execute(
+            "CREATE TABLE IF NOT EXISTS `osy_profiles` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `created_by` int(11) DEFAULT NULL,
+                `first_name` varchar(100) DEFAULT NULL,
+                `last_name` varchar(100) DEFAULT NULL,
+                `middle_name` varchar(100) DEFAULT NULL,
+                `suffix` varchar(20) DEFAULT NULL,
+                `age` int(11) DEFAULT NULL,
+                `gender` varchar(20) DEFAULT NULL,
+                `civil_status` VARCHAR(50) DEFAULT 'Single',
+                `date_of_birth` date DEFAULT NULL,
+                `barangay` varchar(100) DEFAULT NULL,
+                `municipality` varchar(100) DEFAULT NULL,
+                `province` varchar(100) DEFAULT NULL,
+                `region` VARCHAR(100) DEFAULT 'Region X (Northern Mindanao)',
+                `purok` varchar(100) DEFAULT NULL,
+                `address` text DEFAULT NULL,
+                `education_level` varchar(100) DEFAULT NULL,
+                `occupation` varchar(100) DEFAULT NULL,
+                `primary_skill` varchar(100) DEFAULT NULL,
+                `skills` text DEFAULT NULL,
+                `interests` text DEFAULT NULL,
+                `status` VARCHAR(50) DEFAULT 'Active',
+                `deactivation_reason` TEXT DEFAULT NULL,
+                `verification_status` varchar(50) DEFAULT 'Drafting',
+                `verification_remark` text DEFAULT NULL,
+                `registration_status` varchar(50) DEFAULT 'Not Submitted',
+                `engagement_status` varchar(50) DEFAULT NULL,
+                `eligibility_status` varchar(50) DEFAULT NULL,
+                `profile_type` varchar(50) DEFAULT 'OSY',
+                `identity_document_path` TEXT DEFAULT NULL,
+                `certificate_document_path` TEXT DEFAULT NULL,
+                `govt_id_type` varchar(100) DEFAULT NULL,
+                `govt_id_number` varchar(100) DEFAULT NULL,
+                `govt_id_image` TEXT DEFAULT NULL,
+                `image_path` TEXT DEFAULT NULL,
+                `email` varchar(255) DEFAULT NULL,
+                `phone` varchar(50) DEFAULT NULL,
+                `approved_by` int(11) DEFAULT NULL,
+                `approved_at` datetime DEFAULT NULL,
+                `youth_age_group` VARCHAR(50) DEFAULT NULL,
+                `youth_classification` VARCHAR(50) DEFAULT NULL,
+                `specific_needs` TEXT DEFAULT NULL,
+                `work_status` VARCHAR(60) DEFAULT NULL,
+                `is_sk_voter` VARCHAR(10) DEFAULT NULL,
+                `is_national_voter` VARCHAR(10) DEFAULT NULL,
+                `attended_kk_assembly` VARCHAR(10) DEFAULT NULL,
+                `kk_assembly_attendance_count` VARCHAR(50) DEFAULT NULL,
+                `kk_assembly_absence_reason` VARCHAR(150) DEFAULT NULL,
+                `voted_last_sk_election` VARCHAR(10) DEFAULT NULL,
+                `updated_at` datetime DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                KEY `idx_osy_created_by` (`created_by`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        // youth_barangay_transfers table
+        $database->execute(
+            "CREATE TABLE IF NOT EXISTS `youth_barangay_transfers` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `profile_id` int(11) NOT NULL,
+                `from_barangay` varchar(100) NOT NULL,
+                `to_barangay` varchar(100) NOT NULL,
+                `status` enum('Pending','Approved','Rejected','Cancelled') NOT NULL DEFAULT 'Pending',
+                `request_remark` text DEFAULT NULL,
+                `review_remark` text DEFAULT NULL,
+                `requested_by` int(11) NOT NULL,
+                `reviewed_by` int(11) DEFAULT NULL,
+                `requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `reviewed_at` datetime DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                KEY `idx_transfer_to_status` (`to_barangay`, `status`),
+                KEY `idx_transfer_profile` (`profile_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        // Ensure identity_document_path is TEXT (not VARCHAR)
+        $documentColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'identity_document_path'");
+        if (!$documentColumn) {
+            $database->execute("ALTER TABLE `osy_profiles` ADD COLUMN `identity_document_path` TEXT DEFAULT NULL");
+        } elseif (stripos((string) ($documentColumn['Type'] ?? ''), 'text') === false) {
+            $database->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `identity_document_path` TEXT DEFAULT NULL");
+        }
+
+        // Ensure certificate_document_path is TEXT
+        $certColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'certificate_document_path'");
+        if (!$certColumn) {
+            $database->execute("ALTER TABLE `osy_profiles` ADD COLUMN `certificate_document_path` TEXT DEFAULT NULL");
+        } elseif (stripos((string) ($certColumn['Type'] ?? ''), 'text') === false) {
+            $database->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `certificate_document_path` TEXT DEFAULT NULL");
+        }
+
+        // Deactivation schema: ensure status is VARCHAR (not ENUM) and deactivation_reason exists
+        $statusColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'status'");
+        if ($statusColumn && stripos((string) ($statusColumn['Type'] ?? ''), 'enum(') === 0
+            && stripos((string) $statusColumn['Type'], "'Deactivated'") === false) {
+            $database->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `status` VARCHAR(50) DEFAULT 'Active'");
+        }
+        $reasonColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'deactivation_reason'");
+        if (!$reasonColumn) {
+            $database->execute("ALTER TABLE `osy_profiles` ADD COLUMN `deactivation_reason` TEXT DEFAULT NULL");
+        }
+
+        // KK Survey schema: civil_status VARCHAR and new columns
+        $civilStatusCol = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'civil_status'");
+        if ($civilStatusCol && stripos((string) ($civilStatusCol['Type'] ?? ''), 'varchar') === false) {
+            $database->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `civil_status` VARCHAR(50) DEFAULT 'Single'");
+        }
+        $kkNewCols = [
+            'region'                      => "VARCHAR(100) DEFAULT 'Region X (Northern Mindanao)'",
+            'youth_age_group'             => "VARCHAR(50) DEFAULT NULL",
+            'youth_classification'        => "VARCHAR(50) DEFAULT NULL",
+            'specific_needs'              => "TEXT DEFAULT NULL",
+            'work_status'                 => "VARCHAR(60) DEFAULT NULL",
+            'is_sk_voter'                 => "VARCHAR(10) DEFAULT NULL",
+            'is_national_voter'           => "VARCHAR(10) DEFAULT NULL",
+            'attended_kk_assembly'        => "VARCHAR(10) DEFAULT NULL",
+            'kk_assembly_attendance_count'=> "VARCHAR(50) DEFAULT NULL",
+            'kk_assembly_absence_reason'  => "VARCHAR(150) DEFAULT NULL",
+            'voted_last_sk_election'      => "VARCHAR(10) DEFAULT NULL",
+        ];
+        foreach ($kkNewCols as $col => $def) {
+            $colExists = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE '{$col}'");
+            if (!$colExists) {
+                $database->execute("ALTER TABLE `osy_profiles` ADD COLUMN `{$col}` {$def}");
+            }
+        }
+        // ── End OSYProfile schema migrations ────────────────────────────────────────
+
+        // ── User / Provider / AccountProfile schema migrations ─────────────
+        $userColumns = array_column($database->fetchAll("SHOW COLUMNS FROM `users`"), 'Field');
+        if (!in_array('phone', $userColumns, true)) {
+            $database->execute("ALTER TABLE `users` ADD COLUMN `phone` varchar(20) DEFAULT NULL AFTER `email`");
+        }
+        if (!in_array('image_path', $userColumns, true)) {
+            $database->execute("ALTER TABLE `users` ADD COLUMN `image_path` varchar(255) DEFAULT NULL");
+        }
+
+        $database->execute("CREATE TABLE IF NOT EXISTS `user_role_profiles` (
+            `user_id` int(11) NOT NULL,
+            `role` varchar(32) NOT NULL,
+            `job_title` varchar(150) DEFAULT NULL,
+            `department` varchar(150) DEFAULT NULL,
+            `office_location` varchar(255) DEFAULT NULL,
+            `bio` text DEFAULT NULL,
+            `official_position` varchar(150) DEFAULT NULL,
+            `term_start` date DEFAULT NULL,
+            `term_end` date DEFAULT NULL,
+            `office_contact` varchar(50) DEFAULT NULL,
+            `organization_name` varchar(180) DEFAULT NULL,
+            `industry` varchar(120) DEFAULT NULL,
+            `organization_address` varchar(255) DEFAULT NULL,
+            `website` varchar(255) DEFAULT NULL,
+            `hiring_focus` text DEFAULT NULL,
+            `accreditation` varchar(180) DEFAULT NULL,
+            `training_specializations` text DEFAULT NULL,
+            `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (`user_id`),
+            KEY `idx_user_role_profiles_role` (`role`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        $statusColumn = $database->fetchOne("SHOW COLUMNS FROM `users` LIKE 'status'");
+        if ($statusColumn && stripos((string) ($statusColumn['Type'] ?? ''), 'action required') === false) {
+            $database->execute(
+                "ALTER TABLE `users`
+                 MODIFY COLUMN `status` ENUM('Active','Pending','Declined','Suspended','Action Required')
+                 DEFAULT 'Active'"
+            );
+        }
+
+        $provDocCol = $database->fetchOne("SHOW COLUMNS FROM `users` LIKE 'provider_document_path'");
+        if (!$provDocCol) {
+            $database->execute("ALTER TABLE `users` ADD COLUMN `provider_document_path` TEXT DEFAULT NULL AFTER `provider_type`");
+        } elseif (stripos((string) ($provDocCol['Type'] ?? ''), 'text') === false) {
+            $database->execute("ALTER TABLE `users` MODIFY COLUMN `provider_document_path` TEXT DEFAULT NULL");
+        }
+        // ── End User / Provider / AccountProfile schema migrations ─────────
+
         @file_put_contents($schemaLockFile, '1');
     } catch (Throwable $e) {
         error_log('ensureApplicationSchemaUpdated error: ' . $e->getMessage());

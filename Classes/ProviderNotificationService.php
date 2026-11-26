@@ -76,9 +76,16 @@ class ProviderNotificationService
             ? 'm.is_application = 1'
             : 'm.is_application = 0 AND m.match_score >= 70 AND p.verification_status = \'Verified\'';
 
-        $profileCols = array_column($this->db->fetchAll("SHOW COLUMNS FROM osy_profiles"), 'Field');
-        $profileEmail = in_array('email', $profileCols, true) ? 'p.email' : 'NULL';
-        $profilePhone = in_array('phone', $profileCols, true) ? 'p.phone' : 'NULL';
+        static $cachedCols = null;
+        if ($cachedCols === null) {
+            if (file_exists(dirname(__DIR__) . '/.schema_upgraded')) {
+                $cachedCols = ['email', 'phone'];
+            } else {
+                $cachedCols = array_column($this->db->fetchAll("SHOW COLUMNS FROM osy_profiles"), 'Field');
+            }
+        }
+        $profileEmail = in_array('email', $cachedCols, true) ? 'p.email' : 'NULL';
+        $profilePhone = in_array('phone', $cachedCols, true) ? 'p.phone' : 'NULL';
 
         $recipients = $this->db->fetchAll(
             "SELECT m.id AS match_id, m.osy_id, p.first_name, p.last_name, {$profileEmail} AS profile_email, {$profilePhone} AS profile_phone,

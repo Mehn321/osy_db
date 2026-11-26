@@ -718,6 +718,7 @@ if (!empty($_SESSION['user_id'])) {
 
                 // --- Single Page Application (SPA) Logic ---
                 var currentSpaController = currentSpaController || null;
+                window.__pageHtmlCache = window.__pageHtmlCache || new Map();
 
                 async function navigateTo(url, pushState = true) {
                     // Cancel any ongoing navigation
@@ -730,20 +731,41 @@ if (!empty($_SESSION['user_id'])) {
                     const progressBar = document.getElementById('spa-progress');
                     const mainContent = document.querySelector('main');
 
-                    if (progressBar) {
-                        progressBar.style.display = 'block';
-                        progressBar.style.width = '30%';
+                    // Check in-memory page cache (populated by background prefetcher)
+                    const normalizedUrl = new URL(url, window.location.origin).href;
+                    const cachedEntry = window.__pageHtmlCache.get(normalizedUrl);
+                    let html = null;
+
+                    if (cachedEntry && (Date.now() - cachedEntry.time < 60000)) {
+                        try {
+                            html = await cachedEntry.promise;
+                        } catch (e) {
+                            html = null;
+                        }
                     }
 
+                    if (!html) {
+                        if (progressBar) {
+                            progressBar.style.display = 'block';
+                            progressBar.style.width = '30%';
+                        }
+
+                        try {
+                            const fetchPromise = fetch(url, { signal }).then(r => {
+                                if (!r.ok) throw new Error('Navigation failed: ' + r.status);
+                                return r.text();
+                            });
+                            window.__pageHtmlCache.set(normalizedUrl, { time: Date.now(), promise: fetchPromise });
+                            html = await fetchPromise;
+                        } catch (err) {
+                            window.__pageHtmlCache.delete(normalizedUrl);
+                            throw err;
+                        }
+                    }
+
+                    if (progressBar) progressBar.style.width = '70%';
+
                     try {
-                        const response = await fetch(url, {
-                            signal
-                        });
-                        if (!response.ok) throw new Error('Navigation failed');
-
-                        if (progressBar) progressBar.style.width = '70%';
-
-                        const html = await response.text();
                         const parser = new DOMParser();
                         const doc = parser.parseFromString(html, 'text/html');
 
@@ -1012,6 +1034,10 @@ if (!empty($_SESSION['user_id'])) {
 
                     if (url.origin === window.location.origin && url.pathname.includes('.php') && !url.pathname.includes('logout.php')) {
                         e.preventDefault();
+
+                        if (window.__pageHtmlCache) {
+                            window.__pageHtmlCache.clear();
+                        }
 
                         const progressBar = document.getElementById('spa-progress');
                         if (progressBar) {

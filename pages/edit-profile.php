@@ -131,7 +131,7 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Update personal and professional information for <?php echo htmlspecialchars($profile['first_name']); ?>.</p>
         </div>
 
-        <div id="skeleton-loader" class="p-8 space-y-6 animate-pulse">
+        <div id="skeleton-loader" class="p-8 space-y-6 animate-pulse" style="display: none;">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div class="h-12 bg-slate-200 dark:bg-slate-700 rounded-xl"></div>
                 <div class="h-12 bg-slate-200 dark:bg-slate-700 rounded-xl"></div>
@@ -161,7 +161,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <form method="POST" id="edit-form" class="p-8 space-y-6" style="display: none;">
+        <form method="POST" id="edit-form" class="p-8 space-y-6">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
             <input type="hidden" name="update_profile" value="1">
 

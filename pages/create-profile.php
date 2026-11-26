@@ -92,7 +92,7 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Fill out the form below to add a new youth record to the system.</p>
         </div>
 
-        <div id="form-skeleton" class="p-8 space-y-6 animate-pulse">
+        <div id="form-skeleton" class="p-8 space-y-6 animate-pulse" style="display: none;">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div class="h-12 bg-slate-200 dark:bg-slate-700 rounded-xl"></div>
                 <div class="h-12 bg-slate-200 dark:bg-slate-700 rounded-xl"></div>
@@ -119,7 +119,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="h-12 bg-slate-200 dark:bg-slate-700 rounded-xl mb-6"></div>
         </div>
 
-        <form method="POST" id="profile-form" class="p-8 space-y-6" style="display: none;">
+        <form method="POST" id="profile-form" class="p-8 space-y-6">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
             <input type="hidden" name="create_profile" value="1">
             <input type="hidden" name="profile_type" value="<?php echo htmlspecialchars($profileType); ?>">

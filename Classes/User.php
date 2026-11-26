@@ -1016,6 +1016,12 @@ class User
      */
     public function ensureAccountProfileSchema(): void
     {
+        static $checked = null;
+        if ($checked || file_exists(dirname(__DIR__) . '/.schema_upgraded')) {
+            $checked = true;
+            return;
+        }
+
         $userColumns = array_column($this->db->fetchAll("SHOW COLUMNS FROM `users`"), 'Field');
         if (!in_array('phone', $userColumns, true)) {
             $this->db->execute("ALTER TABLE `users` ADD COLUMN `phone` varchar(20) DEFAULT NULL AFTER `email`");
@@ -1084,6 +1090,12 @@ class User
      */
     public function ensureYouthVerificationSchema(): void
     {
+        static $checked = null;
+        if ($checked || file_exists(dirname(__DIR__) . '/.schema_upgraded')) {
+            $checked = true;
+            return;
+        }
+
         $statusColumn = $this->db->fetchOne("SHOW COLUMNS FROM `users` LIKE 'status'");
         if ($statusColumn && stripos((string) ($statusColumn['Type'] ?? ''), 'action required') === false) {
             $this->db->execute(
@@ -1096,6 +1108,12 @@ class User
 
     public function ensureProviderDocumentSchema(): void
     {
+        static $checked = null;
+        if ($checked || file_exists(dirname(__DIR__) . '/.schema_upgraded')) {
+            $checked = true;
+            return;
+        }
+
         $column = $this->db->fetchOne("SHOW COLUMNS FROM `users` LIKE 'provider_document_path'");
         if (!$column) {
             $this->db->execute("ALTER TABLE `users` ADD COLUMN `provider_document_path` TEXT DEFAULT NULL AFTER `provider_type`");

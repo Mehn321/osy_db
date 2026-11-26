@@ -58,14 +58,7 @@ $message = '';
 $messageType = '';
 $isEditing = isset($_GET['edit']) && $_GET['edit'] === '1';
 
-// Sync session status with live database status
-$userRow = $database->fetchOne("SELECT status, barangay FROM users WHERE id = ?", [$_SESSION['user_id']], 'i');
-if ($userRow) {
-    $_SESSION['status'] = $userRow['status'];
-    if (!empty($userRow['barangay'])) {
-        $_SESSION['barangay'] = $userRow['barangay'];
-    }
-}
+// Session status and barangay are already cached and synced by header.php (30s TTL)
 
 $profile = $osyProfile->getByUserId($_SESSION['user_id']);
 if (!$profile) {
@@ -324,20 +317,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
 }
 ?>
 
-<div id="skeleton-loader" class="max-w-6xl mx-auto pb-12">
-    <div class="animate-pulse space-y-8">
-        <div class="h-10 bg-slate-200 dark:bg-slate-700 rounded w-1/3"></div>
-        <div class="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/2"></div>
-        <div class="h-32 bg-slate-200 dark:bg-slate-700 rounded-2xl"></div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="h-32 bg-slate-200 dark:bg-slate-700 rounded-2xl"></div>
-            <div class="h-32 bg-slate-200 dark:bg-slate-700 rounded-2xl"></div>
-            <div class="h-32 bg-slate-200 dark:bg-slate-700 rounded-2xl"></div>
-        </div>
-        <div class="h-64 bg-slate-200 dark:bg-slate-700 rounded-2xl"></div>
-    </div>
-</div>
-<div id="real-content" class="max-w-6xl mx-auto pb-12 hidden break-words">
+<div id="real-content" class="max-w-6xl mx-auto pb-12 break-words">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
         <div>
             <nav class="flex items-center gap-2 text-xs font-semibold text-slate-500 tracking-wider uppercase mb-2">
@@ -953,154 +933,4 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
         });
     </script>
 <?php endif; ?>
-<?php if ($_SERVER['REQUEST_METHOD'] !== 'POST'): ?>
-    <script>
-        (function() {
-            var loader = document.getElementById('skeleton-loader');
-            var content = document.getElementById('real-content');
-
-            fetch('../api/get_my_profile.php')
-                .then(function(res) {
-                    return res.json();
-                })
-                .then(function(data) {
-                    if (data.error) {
-                        if (data.error === 'No profile found') {
-                            window.location.href = 'youth-signup.php';
-                        }
-                        return;
-                    }
-
-                    if (loader) loader.style.display = 'none';
-                    if (content) content.classList.remove('hidden');
-
-                    var isEditing = <?php echo $isEditing ? 'true' : 'false'; ?>;
-                    var profile = data.profile;
-
-                    if (isEditing) {
-                        var updateInput = function(name, val) {
-                            var el = document.querySelector('input[name="' + name + '"], select[name="' + name + '"], textarea[name="' + name + '"]');
-                            if (el) el.value = val || '';
-                        };
-                        updateInput('first_name', profile.first_name);
-                        updateInput('middle_name', profile.middle_name);
-                        updateInput('last_name', profile.last_name);
-                        updateInput('suffix', profile.suffix);
-                        updateInput('email', profile.email);
-                        updateInput('phone', profile.phone);
-                        updateInput('date_of_birth', profile.date_of_birth);
-                        updateInput('age', profile.age);
-                        updateInput('gender', profile.gender);
-                        updateInput('civil_status', profile.civil_status);
-                        updateInput('purok', profile.purok || profile.address);
-                        updateInput('province', profile.province);
-                        updateInput('municipality', profile.municipality);
-                        updateInput('barangay', profile.barangay);
-                        updateInput('education_level', profile.education_level);
-                        updateInput('occupation', profile.occupation);
-                        updateInput('engagement_status', profile.engagement_status);
-                        updateInput('reason_for_not_in_school', profile.reason_for_not_in_school);
-                        updateInput('primary_skill', profile.primary_skill);
-                        updateInput('skills', profile.skills);
-                        updateInput('interests', profile.interests);
-                        updateInput('govt_id_type', profile.govt_id_type);
-                        updateInput('govt_id_number', profile.govt_id_number);
-
-                        var photoSrc = data.photoSrc;
-                        var preview = document.getElementById('profilePhotoPreview');
-                        var placeholder = document.getElementById('profilePhotoPlaceholder');
-                        if (preview) {
-                            if (photoSrc) {
-                                preview.src = photoSrc;
-                                preview.classList.remove('hidden');
-                                if (placeholder) placeholder.classList.add('hidden');
-                            } else {
-                                preview.removeAttribute('src');
-                                preview.classList.add('hidden');
-                                if (placeholder) placeholder.classList.remove('hidden');
-                            }
-                        }
-                    } else {
-                        var photoContainer = document.getElementById('profilePhotoContainer');
-                        var photoSrc = data.photoSrc;
-                        if (photoContainer && photoSrc) {
-                            var profilePhoto = photoContainer.querySelector('img');
-                            if (!profilePhoto) {
-                                profilePhoto = document.createElement('img');
-                                profilePhoto.alt = 'Profile photo';
-                                profilePhoto.className = 'w-full h-full object-cover';
-                                photoContainer.replaceChildren(profilePhoto);
-                            }
-                            profilePhoto.onerror = function() {
-                                var placeholder = document.createElement('span');
-                                placeholder.className = 'material-symbols-outlined text-5xl text-white/70';
-                                placeholder.textContent = 'person';
-                                photoContainer.replaceChildren(placeholder);
-                            };
-                            profilePhoto.src = photoSrc;
-                        }
-
-                        var dts = document.querySelectorAll('#real-content dt');
-                        for (var i = 0; i < dts.length; i++) {
-                            var dt = dts[i];
-                            var dd = dt.nextElementSibling;
-                            if (!dd || dd.tagName !== 'DD') continue;
-
-                            var label = dt.textContent.trim().toLowerCase();
-                            var val = '';
-                            if (label === 'full name') val = profile.first_name + ' ' + (profile.middle_name ? profile.middle_name + ' ' : '') + profile.last_name + ' ' + (profile.suffix || '');
-                            else if (label === 'suffix') val = profile.suffix;
-                            else if (label === 'date of birth') {
-                                if (profile.date_of_birth) {
-                                    var d = new Date(profile.date_of_birth);
-                                    val = d.toLocaleDateString('en-US', {
-                                        month: 'long',
-                                        day: 'numeric',
-                                        year: 'numeric'
-                                    });
-                                }
-                            } else if (label === 'age') val = profile.age;
-                            else if (label === 'gender') val = profile.gender;
-                            else if (label === 'civil status') val = profile.civil_status;
-                            else if (label === 'phone') val = profile.phone;
-                            else if (label === 'email') val = profile.email;
-                            else if (label === 'purok') val = profile.purok || profile.address;
-                            else if (label === 'barangay') val = profile.barangay;
-                            else if (label === 'municipality') val = profile.municipality;
-                            else if (label === 'province') val = profile.province;
-                            else if (label === 'educational attainment') val = profile.education_level;
-                            else if (label === 'occupation') val = profile.occupation;
-                            else if (label === 'engagement') val = profile.engagement_status;
-                            else if (label === 'reason not in school') val = profile.reason_for_not_in_school;
-                            else if (label === 'primary skill') val = profile.primary_skill;
-                            else if (label === 'skills / certifications') val = profile.skills;
-                            else if (label === 'interests / career goals') val = profile.interests;
-
-                            if (val) dd.textContent = val;
-                        }
-
-                        var h2 = document.querySelector('#real-content h2.truncate');
-                        if (h2) h2.textContent = profile.first_name + ' ' + profile.last_name;
-                        var pEmailPhone = document.querySelector('#real-content .text-blue-100');
-                        if (pEmailPhone) pEmailPhone.textContent = (profile.email || 'Not provided') + ' · ' + (profile.phone || 'Not provided');
-                    }
-                })
-                .catch(function(err) {
-                    console.error(err);
-                    if (loader) loader.style.display = 'none';
-                    if (content) content.classList.remove('hidden');
-                });
-        })();
-    </script>
-<?php else: ?>
-    <script>
-        (function() {
-            var loader = document.getElementById('skeleton-loader');
-            var content = document.getElementById('real-content');
-            if (loader) loader.style.display = 'none';
-            if (content) content.classList.remove('hidden');
-        })();
-    </script>
-<?php endif; ?>
-
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

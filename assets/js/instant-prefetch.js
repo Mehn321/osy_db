@@ -55,11 +55,39 @@
         }
     }
 
-    function prefetchUrl(url) {
-        if (!url || prefetchedUrls.has(url)) return;
-        prefetchedUrls.add(url);
+    window.__pageHtmlCache = window.__pageHtmlCache || new Map();
 
-        // 1. Chrome / Edge Speculation Rules (Instant 0ms Prerender)
+    function prefetchUrl(url) {
+        if (!url) return;
+        let normalizedUrl = url;
+        try {
+            normalizedUrl = new URL(url, currentOrigin).href;
+        } catch (e) {}
+
+        if (prefetchedUrls.has(normalizedUrl)) return;
+        prefetchedUrls.add(normalizedUrl);
+
+        // 1. Put into in-memory page cache for instant 0ms SPA page switching
+        try {
+            const fetchPromise = fetch(normalizedUrl, {
+                priority: 'low',
+                credentials: 'include',
+                headers: { 'Purpose': 'prefetch', 'Sec-Purpose': 'prefetch' }
+            }).then(r => {
+                if (!r.ok) throw new Error('Prefetch error');
+                return r.text();
+            }).catch(() => {
+                window.__pageHtmlCache.delete(normalizedUrl);
+                return null;
+            });
+
+            window.__pageHtmlCache.set(normalizedUrl, {
+                time: Date.now(),
+                promise: fetchPromise
+            });
+        } catch (e) {}
+
+        // 2. Chrome / Edge Speculation Rules (Instant 0ms Prerender for full-page navs)
         if (supportsSpeculationRules) {
             try {
                 const specScript = document.createElement('script');
@@ -67,33 +95,22 @@
                 specScript.textContent = JSON.stringify({
                     prerender: [{
                         source: 'list',
-                        urls: [url],
+                        urls: [normalizedUrl],
                         eagerness: 'immediate'
                     }]
                 });
                 document.head.appendChild(specScript);
-                return;
             } catch (e) {}
         }
 
-        // 2. Browser <link rel="prefetch">
+        // 3. Browser <link rel="prefetch">
         if (document.createElement('link').relList && document.createElement('link').relList.supports('prefetch')) {
             const link = document.createElement('link');
             link.rel = 'prefetch';
-            link.href = url;
+            link.href = normalizedUrl;
             link.as = 'document';
             document.head.appendChild(link);
-            return;
         }
-
-        // 3. Low-priority fetch into browser HTTP cache
-        try {
-            fetch(url, {
-                priority: 'low',
-                credentials: 'include',
-                headers: { 'Purpose': 'prefetch', 'Sec-Purpose': 'prefetch' }
-            }).catch(() => {});
-        } catch (e) {}
     }
 
     // 1. Hover / Touch Prefetch (debounced 60ms to ignore rapid cursor sweeps)

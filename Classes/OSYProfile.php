@@ -28,36 +28,67 @@ class OSYProfile
     private array $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
     private int $maxFileSize = 5242880; // 5MB
 
+    private static ?array $cachedUserColumns = null;
+    private static ?array $cachedProfileColumns = null;
+
     public function __construct(Database $database)
     {
         $this->db = $database;
-        $userColumns = $this->db->fetchAll("SHOW COLUMNS FROM `users`");
-        $profileColumns = $this->db->fetchAll("SHOW COLUMNS FROM `{$this->table}`");
-        $this->profileColumns = array_column($profileColumns, 'Field');
-        $this->usersHaveEmailColumn = in_array('email', array_column($userColumns, 'Field'), true);
-        $this->usersHavePhoneColumn = in_array('phone', array_column($userColumns, 'Field'), true);
-        $this->usersHaveImagePathColumn = in_array('image_path', array_column($userColumns, 'Field'), true);
+        $schemaUpgraded = file_exists(dirname(__DIR__) . '/.schema_upgraded');
 
-        $documentColumn = $this->db->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'identity_document_path'");
-        if (!$documentColumn) {
-            $this->db->execute("ALTER TABLE `osy_profiles` ADD COLUMN `identity_document_path` TEXT DEFAULT NULL");
-        } elseif (stripos((string) ($documentColumn['Type'] ?? ''), 'text') === false) {
-            $this->db->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `identity_document_path` TEXT DEFAULT NULL");
-        }
-        $certificateColumn = $this->db->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'certificate_document_path'");
-        if (!$certificateColumn) {
-            $this->db->execute("ALTER TABLE `osy_profiles` ADD COLUMN `certificate_document_path` TEXT DEFAULT NULL");
-        } elseif (stripos((string) ($certificateColumn['Type'] ?? ''), 'text') === false) {
-            $this->db->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `certificate_document_path` TEXT DEFAULT NULL");
+        if (self::$cachedUserColumns !== null) {
+            $userColumns = self::$cachedUserColumns;
+        } elseif (isset($_SESSION['_db_user_cols']) && is_array($_SESSION['_db_user_cols'])) {
+            $userColumns = self::$cachedUserColumns = $_SESSION['_db_user_cols'];
+        } else {
+            $userColsRaw = $this->db->fetchAll("SHOW COLUMNS FROM `users`");
+            $userColumns = self::$cachedUserColumns = array_column($userColsRaw, 'Field');
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                $_SESSION['_db_user_cols'] = $userColumns;
+            }
         }
 
-        $this->ensureDeactivationSchema();
-        $this->ensureTransferSchema();
-        $this->ensureKkSurveySchema();
-        $this->profileColumns = array_column(
-            $this->db->fetchAll("SHOW COLUMNS FROM `{$this->table}`"),
-            'Field'
-        );
+        if (self::$cachedProfileColumns !== null) {
+            $this->profileColumns = self::$cachedProfileColumns;
+        } elseif (isset($_SESSION['_db_osy_profile_cols']) && is_array($_SESSION['_db_osy_profile_cols'])) {
+            $this->profileColumns = self::$cachedProfileColumns = $_SESSION['_db_osy_profile_cols'];
+        } else {
+            $profileColsRaw = $this->db->fetchAll("SHOW COLUMNS FROM `{$this->table}`");
+            $this->profileColumns = self::$cachedProfileColumns = array_column($profileColsRaw, 'Field');
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                $_SESSION['_db_osy_profile_cols'] = $this->profileColumns;
+            }
+        }
+
+        $this->usersHaveEmailColumn = in_array('email', $userColumns, true);
+        $this->usersHavePhoneColumn = in_array('phone', $userColumns, true);
+        $this->usersHaveImagePathColumn = in_array('image_path', $userColumns, true);
+
+        if (!$schemaUpgraded) {
+            $documentColumn = $this->db->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'identity_document_path'");
+            if (!$documentColumn) {
+                $this->db->execute("ALTER TABLE `osy_profiles` ADD COLUMN `identity_document_path` TEXT DEFAULT NULL");
+            } elseif (stripos((string) ($documentColumn['Type'] ?? ''), 'text') === false) {
+                $this->db->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `identity_document_path` TEXT DEFAULT NULL");
+            }
+            $certificateColumn = $this->db->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'certificate_document_path'");
+            if (!$certificateColumn) {
+                $this->db->execute("ALTER TABLE `osy_profiles` ADD COLUMN `certificate_document_path` TEXT DEFAULT NULL");
+            } elseif (stripos((string) ($certificateColumn['Type'] ?? ''), 'text') === false) {
+                $this->db->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `certificate_document_path` TEXT DEFAULT NULL");
+            }
+
+            $this->ensureDeactivationSchema();
+            $this->ensureTransferSchema();
+            $this->ensureKkSurveySchema();
+            $this->profileColumns = self::$cachedProfileColumns = array_column(
+                $this->db->fetchAll("SHOW COLUMNS FROM `{$this->table}`"),
+                'Field'
+            );
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                $_SESSION['_db_osy_profile_cols'] = $this->profileColumns;
+            }
+        }
 
         // Create upload directory if it doesn't exist
         if (!is_dir($this->uploadDir)) {
@@ -67,6 +98,10 @@ class OSYProfile
 
     private function ensureDeactivationSchema(): void
     {
+        if (file_exists(dirname(__DIR__) . '/.schema_upgraded')) {
+            return;
+        }
+
         $statusColumn = $this->db->fetchOne("SHOW COLUMNS FROM `{$this->table}` LIKE 'status'");
         if ($statusColumn && stripos((string) ($statusColumn['Type'] ?? ''), 'enum(') === 0
             && stripos((string) $statusColumn['Type'], "'Deactivated'") === false) {
@@ -946,6 +981,10 @@ class OSYProfile
 
     public function ensureTransferSchema(): void
     {
+        if (file_exists(dirname(__DIR__) . '/.schema_upgraded')) {
+            return;
+        }
+
         $this->db->execute(
             "CREATE TABLE IF NOT EXISTS `youth_barangay_transfers` (
                 `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -968,6 +1007,10 @@ class OSYProfile
 
     public function ensureKkSurveySchema(): void
     {
+        if (file_exists(dirname(__DIR__) . '/.schema_upgraded')) {
+            return;
+        }
+
         $statusColumn = $this->db->fetchOne("SHOW COLUMNS FROM `{$this->table}` LIKE 'civil_status'");
         if ($statusColumn && stripos((string) ($statusColumn['Type'] ?? ''), 'varchar') === false) {
             $this->db->execute("ALTER TABLE `{$this->table}` MODIFY COLUMN `civil_status` VARCHAR(50) DEFAULT 'Single'");
