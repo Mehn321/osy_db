@@ -83,6 +83,7 @@ if (!empty($_SESSION['user_id'])) {
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script src="<?php echo $basePath; ?>/assets/js/auto-filter.js"></script>
     <script src="<?php echo $basePath; ?>/assets/js/profile-modal.js"></script>
+    <script src="<?php echo $basePath; ?>/assets/js/swr-engine.js"></script>
     <?php if ($user->isLoggedIn()): ?>
         <script>
             window.PANAON_PUSH_BASE = <?php echo json_encode($basePath); ?>;

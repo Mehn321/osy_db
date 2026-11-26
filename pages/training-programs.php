@@ -490,6 +490,25 @@ require_once __DIR__ . '/../includes/header.php';
         return html;
     }
 
+    function renderProgResults(res) {
+        const loader = document.getElementById('progsLoading');
+        const container = document.getElementById('progCardsGrid');
+        if (loader) loader.classList.add('hidden');
+        if (!container) return;
+
+        opportunitiesData = {};
+        if (res.success && res.opportunities) {
+            res.opportunities.forEach(opp => { opportunitiesData[opp.id] = opp; });
+        }
+        
+        if (!res.success || !res.opportunities || !res.opportunities.length) {
+            container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><span class="material-symbols-outlined text-5xl text-slate-300 mb-3">school</span><p class="text-slate-500 font-semibold text-lg">No training programs found</p></div>`;
+            return;
+        }
+        
+        container.innerHTML = res.opportunities.map(renderProgCard).join('');
+    }
+
     function loadProgs() {
         const searchVal = document.getElementById('train_search')?.value || '';
         const typeVal = document.getElementById('train_type')?.value || 'All';
@@ -498,39 +517,54 @@ require_once __DIR__ . '/../includes/header.php';
         const loader = document.getElementById('progsLoading');
         const container = document.getElementById('progCardsGrid');
         
-        loader.classList.remove('hidden');
-        container.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">` + 
+        const skeletonHtml = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">` + 
             Array(4).fill(0).map(() => `
             <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
                 <div class="p-6 border-b border-slate-200 dark:border-slate-700"><div class="skeleton-pulse h-4 w-24 rounded mb-2"></div><div class="skeleton-pulse h-6 w-48 rounded"></div></div>
                 <div class="p-6 space-y-4"><div class="skeleton-pulse h-4 w-full rounded"></div><div class="skeleton-pulse h-4 w-3/4 rounded"></div><div class="skeleton-pulse h-16 w-full rounded mt-4"></div></div>
             </div>`).join('') + `</div>`;
 
-        fetch(`../api/get_opportunities_data.php?type=${encodeURIComponent(typeVal)}&search=${encodeURIComponent(searchVal)}&status=${encodeURIComponent(statusVal)}`)
-            .then(r => r.json())
-            .then(res => {
-                loader.classList.add('hidden');
-                opportunitiesData = {};
-                if (res.success && res.opportunities) {
-                    res.opportunities.forEach(opp => { opportunitiesData[opp.id] = opp; });
+        const url = `../api/get_opportunities_data.php?type=${encodeURIComponent(typeVal)}&search=${encodeURIComponent(searchVal)}&status=${encodeURIComponent(statusVal)}`;
+
+        if (window.swr) {
+            window.swr.fetch(url, {
+                onSkeleton: () => {
+                    if (loader) loader.classList.remove('hidden');
+                    if (container) container.innerHTML = skeletonHtml;
+                },
+                onData: (res) => {
+                    renderProgResults(res);
+                },
+                onError: (err) => {
+                    console.error('Failed to load training programs:', err);
+                    if (loader) loader.classList.add('hidden');
+                    if (container) {
+                        container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <span class="material-symbols-outlined text-5xl text-rose-400 mb-3">error</span>
+                            <p class="text-slate-600 font-semibold text-lg">Unable to load training programs</p>
+                            <button onclick="loadProgs()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition">Try Again</button>
+                        </div>`;
+                    }
                 }
-                
-                if (!res.success || !res.opportunities.length) {
-                    container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><span class="material-symbols-outlined text-5xl text-slate-300 mb-3">school</span><p class="text-slate-500 font-semibold text-lg">No training programs found</p></div>`;
-                    return;
-                }
-                
-                container.innerHTML = res.opportunities.map(renderProgCard).join('');
-            })
-            .catch(err => {
-                console.error('Failed to load training programs:', err);
-                loader.classList.add('hidden');
-                container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-                    <span class="material-symbols-outlined text-5xl text-rose-400 mb-3">error</span>
-                    <p class="text-slate-600 font-semibold text-lg">Unable to load training programs</p>
-                    <button onclick="loadProgs()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition">Try Again</button>
-                </div>`;
             });
+        } else {
+            if (loader) loader.classList.remove('hidden');
+            if (container) container.innerHTML = skeletonHtml;
+            fetch(url)
+                .then(r => r.json())
+                .then(res => renderProgResults(res))
+                .catch(err => {
+                    console.error('Failed to load training programs:', err);
+                    if (loader) loader.classList.add('hidden');
+                    if (container) {
+                        container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <span class="material-symbols-outlined text-5xl text-rose-400 mb-3">error</span>
+                            <p class="text-slate-600 font-semibold text-lg">Unable to load training programs</p>
+                            <button onclick="loadProgs()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition">Try Again</button>
+                        </div>`;
+                    }
+                });
+        }
     }
 
     (function() {

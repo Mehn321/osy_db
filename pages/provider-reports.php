@@ -726,32 +726,47 @@ require_once __DIR__ . '/../includes/header.php';
             </tr>`).join('');
         }
 
-        // ── Fetch ─────────────────────────────────────────────────────────────────
-        fetch('../api/get_provider_reports_data.php' + (filterQuery ? '?' + filterQuery : ''))
-            .then(r => r.json())
-            .then(res => {
-                document.getElementById('reportsLoading').classList.add('hidden');
+        // ── Fetch with SWR Cache-First ─────────────────────────────────────────────
+        const reportsUrl = '../api/get_provider_reports_data.php' + (filterQuery ? '?' + filterQuery : '');
+        const reportsCacheKey = 'provider_reports' + (filterQuery ? '_' + filterQuery : '');
 
-                if (!res.success || !res.data) {
-                    document.getElementById('reportsError').classList.remove('hidden');
-                    return;
-                }
-
-                const d = res.data;
-                document.getElementById('reportsContent').classList.remove('hidden');
-
-                renderSummaryCards(d.summary);
-                renderStatusDonut(d.status_dist);
-                renderMonthlyChart(d.monthly);
-                renderSkillsChart(d.top_skills);
-                renderPerPosting(d.per_posting);
-                renderRecentApps(d.recent_apps);
-            })
-            .catch(error => {
-                console.error('Unable to load provider reports.', error);
-                document.getElementById('reportsLoading').classList.add('hidden');
+        function handleReportsData(res) {
+            document.getElementById('reportsLoading').classList.add('hidden');
+            if (!res.success || !res.data) {
                 document.getElementById('reportsError').classList.remove('hidden');
+                return;
+            }
+            const d = res.data;
+            document.getElementById('reportsContent').classList.remove('hidden');
+            renderSummaryCards(d.summary);
+            renderStatusDonut(d.status_dist);
+            renderMonthlyChart(d.monthly);
+            renderSkillsChart(d.top_skills);
+            renderPerPosting(d.per_posting);
+            renderRecentApps(d.recent_apps);
+        }
+
+        if (window.swr) {
+            window.swr.fetch(reportsUrl, {
+                cacheKey: reportsCacheKey,
+                onCacheHit: handleReportsData,
+                onFreshData: handleReportsData,
+                onError: (error) => {
+                    console.error('Unable to load provider reports.', error);
+                    document.getElementById('reportsLoading').classList.add('hidden');
+                    document.getElementById('reportsError').classList.remove('hidden');
+                }
             });
+        } else {
+            fetch(reportsUrl)
+                .then(r => r.json())
+                .then(handleReportsData)
+                .catch(error => {
+                    console.error('Unable to load provider reports.', error);
+                    document.getElementById('reportsLoading').classList.add('hidden');
+                    document.getElementById('reportsError').classList.remove('hidden');
+                });
+        }
     })();
 </script>
 

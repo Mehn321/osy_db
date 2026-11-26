@@ -804,6 +804,63 @@ $filters = [
         </div>`;
     }
 
+    function renderOpportunityResults(res, type) {
+        const container = document.getElementById('opportunitiesContainer');
+        const loader = document.getElementById('opportunitiesLoading');
+        if (loader) loader.classList.add('hidden');
+
+        opportunitiesData = {};
+        if (res.success && res.opportunities) {
+            res.opportunities.forEach(opp => {
+                opportunitiesData[opp.id] = opp;
+            });
+        }
+
+        if (!res.success || !res.opportunities || !res.opportunities.length) {
+            if (container) {
+                container.innerHTML =
+                    `<div class="text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><span class="material-symbols-outlined text-5xl text-slate-300 mb-3">work_off</span><p class="text-slate-500 font-semibold text-lg">No opportunities found</p></div>`;
+            }
+            return;
+        }
+
+        if (type === 'All' && res.opportunities.length > 0) {
+            // Split view
+            const trainingOpps = res.opportunities.filter(o => o.type === 'Vocational Training');
+            const jobOpps = res.opportunities.filter(o => o.type === 'Job Opening');
+
+            let html = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start min-w-0">`;
+            // Left: Training
+            html +=
+                `<div><h2 class="text-base font-bold text-purple-700 dark:text-purple-400 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">school</span> Training Opportunities</h2>`;
+            if (trainingOpps.length) {
+                html += `<div class="space-y-6">${trainingOpps.map(renderOppCard).join('')}</div>`;
+            } else {
+                html +=
+                    `<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-xl border border-slate-200"><span class="material-symbols-outlined text-4xl text-slate-300">school</span><p class="text-slate-400 text-sm mt-2">None available.</p></div>`;
+            }
+            html += `</div>`;
+
+            // Right: Jobs
+            html +=
+                `<div class="min-w-0"><h2 class="text-base font-bold text-blue-900 dark:text-blue-400 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">work</span> Job Openings</h2>`;
+            if (jobOpps.length) {
+                html += `<div class="space-y-6">${jobOpps.map(renderOppCard).join('')}</div>`;
+            } else {
+                html +=
+                    `<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-xl border border-slate-200"><span class="material-symbols-outlined text-4xl text-slate-300">work_off</span><p class="text-slate-400 text-sm mt-2">None available.</p></div>`;
+            }
+            html += `</div></div>`;
+            if (container) container.innerHTML = html;
+        } else {
+            // Single grid
+            if (container) {
+                container.innerHTML =
+                    `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">${res.opportunities.map(renderOppCard).join('')}</div>`;
+            }
+        }
+    }
+
     function loadOpportunities() {
         const type = document.getElementById('filter_type')?.value || 'All';
         const search = document.getElementById('filter_search')?.value || '';
@@ -813,78 +870,44 @@ $filters = [
             type,
             search,
             status
-        });
+        }).toString();
         const container = document.getElementById('opportunitiesContainer');
         const loader = document.getElementById('opportunitiesLoading');
 
-        loader.classList.remove('hidden');
-
-        // Skeletons
-        container.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">` +
+        const skeletonHtml = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">` +
             Array(4).fill(0).map(() => `
             <div class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700">
                 <div class="p-6 border-b border-slate-200 dark:border-slate-700"><div class="skeleton-pulse h-4 w-24 rounded mb-2"></div><div class="skeleton-pulse h-6 w-48 rounded"></div></div>
                 <div class="p-6 space-y-4"><div class="skeleton-pulse h-4 w-full rounded"></div><div class="skeleton-pulse h-4 w-3/4 rounded"></div><div class="skeleton-pulse h-16 w-full rounded mt-4"></div></div>
             </div>`).join('') + `</div>`;
 
-        fetch(`../api/get_opportunities_data.php?${params}`)
-            .then(r => r.json())
-            .then(res => {
-                loader.classList.add('hidden');
+        const url = `../api/get_opportunities_data.php?${params}`;
 
-                opportunitiesData = {};
-                if (res.success && res.opportunities) {
-                    res.opportunities.forEach(opp => {
-                        opportunitiesData[opp.id] = opp;
-                    });
+        if (window.swr) {
+            window.swr.fetch(url, {
+                onSkeleton: () => {
+                    if (loader) loader.classList.remove('hidden');
+                    if (container) container.innerHTML = skeletonHtml;
+                },
+                onData: (res) => {
+                    renderOpportunityResults(res, type);
+                },
+                onError: () => {
+                    if (loader) loader.classList.add('hidden');
+                    if (container) container.innerHTML = `<p class="text-red-500">Failed to load opportunities.</p>`;
                 }
-
-                if (!res.success || !res.opportunities.length) {
-                    container.innerHTML =
-                        `<div class="text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><span class="material-symbols-outlined text-5xl text-slate-300 mb-3">work_off</span><p class="text-slate-500 font-semibold text-lg">No opportunities found</p></div>`;
-                    return;
-                }
-
-                if (type === 'All' && res.opportunities.length > 0) {
-                    // Split view
-                    const trainingOpps = res.opportunities.filter(o => o.type === 'Vocational Training');
-                    const jobOpps = res.opportunities.filter(o => o.type === 'Job Opening');
-                    const otherOpps = res.opportunities.filter(o => o.type !== 'Vocational Training' && o.type !==
-                        'Job Opening');
-
-                    let html = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start min-w-0">`;
-                    // Left: Training + Other
-                    html +=
-                        `<div><h2 class="text-base font-bold text-purple-700 dark:text-purple-400 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">school</span> Training Opportunities</h2>`;
-                    if (trainingOpps.length) {
-                        html += `<div class="space-y-6">${trainingOpps.map(renderOppCard).join('')}</div>`;
-                    } else {
-                        html +=
-                            `<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-xl border border-slate-200"><span class="material-symbols-outlined text-4xl text-slate-300">school</span><p class="text-slate-400 text-sm mt-2">None available.</p></div>`;
-                    }
-                    html += `</div>`;
-
-                    // Right: Jobs
-                    html +=
-                        `<div class="min-w-0"><h2 class="text-base font-bold text-blue-900 dark:text-blue-400 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">work</span> Job Openings</h2>`;
-                    if (jobOpps.length) {
-                        html += `<div class="space-y-6">${jobOpps.map(renderOppCard).join('')}</div>`;
-                    } else {
-                        html +=
-                            `<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-xl border border-slate-200"><span class="material-symbols-outlined text-4xl text-slate-300">work_off</span><p class="text-slate-400 text-sm mt-2">None available.</p></div>`;
-                    }
-                    html += `</div></div>`;
-                    container.innerHTML = html;
-                } else {
-                    // Single grid
-                    container.innerHTML =
-                        `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">${res.opportunities.map(renderOppCard).join('')}</div>`;
-                }
-            })
-            .catch(() => {
-                loader.classList.add('hidden');
-                container.innerHTML = `<p class="text-red-500">Failed to load opportunities.</p>`;
             });
+        } else {
+            if (loader) loader.classList.remove('hidden');
+            if (container) container.innerHTML = skeletonHtml;
+            fetch(url)
+                .then(r => r.json())
+                .then(res => renderOpportunityResults(res, type))
+                .catch(() => {
+                    if (loader) loader.classList.add('hidden');
+                    if (container) container.innerHTML = `<p class="text-red-500">Failed to load opportunities.</p>`;
+                });
+        }
     }
 
     // Initialize

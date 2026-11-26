@@ -551,22 +551,39 @@ require_once __DIR__ . '/../includes/header.php';
             updateRecipientCount();
         }
 
-        // Fetch data
-        fetch(`../api/get_matching_data.php?opportunity_id=${oppId}`)
-            .then(r => r.json())
-            .then(res => {
-                if (res.success && (res.matches || res.data)) {
-                    allApps = res.matches || res.data;
-                    renderApps();
-                } else {
-                    const message = res.message || 'Failed to load data.';
-                    document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-red-500">${escapeHtml(message)}</td></tr>`;
+        // Fetch data with SWR
+        function handleAppsData(res) {
+            if (res.success && (res.matches || res.data)) {
+                allApps = res.matches || res.data;
+                renderApps();
+            } else {
+                const message = res.message || 'Failed to load data.';
+                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-red-500">${escapeHtml(message)}</td></tr>`;
+            }
+        }
+
+        const oppDataUrl = `../api/get_matching_data.php?opportunity_id=${oppId}`;
+        if (window.swr) {
+            window.swr.fetch(oppDataUrl, {
+                cacheKey: `opp_apps_${oppId}`,
+                onCacheHit: handleAppsData,
+                onFreshData: handleAppsData,
+                onError: (err) => {
+                    console.error('Fetch matching data error:', err);
+                    if (!allApps.length) {
+                        document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-red-500">Failed to load applicants. Please refresh or try again.</td></tr>`;
+                    }
                 }
-            })
-            .catch((err) => {
-                console.error('Fetch matching data error:', err);
-                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-red-500">Failed to load applicants. Please refresh or try again.</td></tr>`;
             });
+        } else {
+            fetch(oppDataUrl)
+                .then(r => r.json())
+                .then(handleAppsData)
+                .catch((err) => {
+                    console.error('Fetch matching data error:', err);
+                    document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-red-500">Failed to load applicants. Please refresh or try again.</td></tr>`;
+                });
+        }
 
             document.getElementById('applicationsTableBody')?.addEventListener('change', async event => {
                 const select = event.target.closest('.application-status-select');
@@ -637,6 +654,7 @@ require_once __DIR__ . '/../includes/header.php';
                     if (app) {
                         app.status = newStatus;
                         select.parentElement.outerHTML = renderStatusControl(app);
+                        if (window.swr) window.swr.delete(`opp_apps_${oppId}`);
                     }
                 } catch (error) {
                     select.disabled = false;

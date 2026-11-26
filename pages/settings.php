@@ -1011,17 +1011,14 @@ $scoringPct = $syncStats['total_possible'] > 0
 
 <script>
     (function() {
-        function loadSettingsData() {
-            fetch(`../api/get_settings_data.php`)
-                .then(r => r.json())
-                .then(res => {
-                    if (res.success && res.data.sync_stats) {
-                        const stats = res.data.sync_stats;
-                        const pct = stats.total_possible > 0 ? Math.round((stats.existing_matches / stats.total_possible) * 100 * 10) / 10 : 0;
+        function handleSettingsData(res) {
+            if (res.success && res.data.sync_stats) {
+                const stats = res.data.sync_stats;
+                const pct = stats.total_possible > 0 ? Math.round((stats.existing_matches / stats.total_possible) * 100 * 10) / 10 : 0;
 
-                        const pctColorClass = pct >= 100 ? 'text-emerald-600' : (pct >= 50 ? 'text-amber-600' : 'text-red-600');
+                const pctColorClass = pct >= 100 ? 'text-emerald-600' : (pct >= 50 ? 'text-amber-600' : 'text-red-600');
 
-                        document.getElementById('scoringCoverageContainer').innerHTML = `
+                document.getElementById('scoringCoverageContainer').innerHTML = `
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center gap-2">
                             <span class="material-symbols-outlined text-indigo-600">verified</span>
@@ -1052,8 +1049,23 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">AI Scores Generated</p>
                         </div>
                     </div>`;
-                    }
+            }
+        }
+
+        function loadSettingsData() {
+            if (window.swr) {
+                window.swr.fetch(`../api/get_settings_data.php`, {
+                    cacheKey: 'settings_data',
+                    ttl: 30000,
+                    onCacheHit: handleSettingsData,
+                    onFreshData: handleSettingsData,
+                    onError: (e) => console.error('Settings data error:', e)
                 });
+            } else {
+                fetch(`../api/get_settings_data.php`)
+                    .then(r => r.json())
+                    .then(handleSettingsData);
+            }
         }
 
         loadSettingsData();

@@ -557,33 +557,51 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
         }).join('');
     }
 
-    function loadChairmen() {
-        fetch(`../api/get_system_data.php?view=sk_chairmen`)
-            .then(r => r.json())
-            .then(res => {
-                const tbody = document.getElementById('chairmenTableBody');
-                if (!res.success || !res.sk_chairmen || res.sk_chairmen.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500">No SK Chairman accounts have been created yet.</td></tr>`;
-                    document.getElementById('chairmenCount').textContent = '0';
-                    document.getElementById('activeChairmenCount').textContent = '0';
-                    document.getElementById('assignedBarangaysCount').textContent = '0';
-                    document.getElementById('chairmenListStatus').textContent = '0 accounts';
-                    return;
-                }
+    function handleChairmenData(res) {
+        const tbody = document.getElementById('chairmenTableBody');
+        if (!res.success || !res.sk_chairmen || res.sk_chairmen.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500">No SK Chairman accounts have been created yet.</td></tr>`;
+            document.getElementById('chairmenCount').textContent = '0';
+            document.getElementById('activeChairmenCount').textContent = '0';
+            document.getElementById('assignedBarangaysCount').textContent = '0';
+            document.getElementById('chairmenListStatus').textContent = '0 accounts';
+            return;
+        }
 
-                chairmen = res.sk_chairmen;
-                document.getElementById('chairmenCount').textContent = chairmen.length;
-                document.getElementById('activeChairmenCount').textContent =
-                    chairmen.filter(chairman => chairman.status === 'Active').length;
-                document.getElementById('assignedBarangaysCount').textContent =
-                    new Set(chairmen.map(chairman => chairman.barangay).filter(Boolean)).size;
-                renderChairmen();
-            })
-            .catch(() => {
-                document.getElementById('chairmenTableBody').innerHTML =
-                    `<tr><td colspan="5" class="px-6 py-12 text-center text-red-600">Unable to load chairman accounts.</td></tr>`;
-                document.getElementById('chairmenListStatus').textContent = 'Could not load accounts';
+        chairmen = res.sk_chairmen;
+        document.getElementById('chairmenCount').textContent = chairmen.length;
+        document.getElementById('activeChairmenCount').textContent =
+            chairmen.filter(chairman => chairman.status === 'Active').length;
+        document.getElementById('assignedBarangaysCount').textContent =
+            new Set(chairmen.map(chairman => chairman.barangay).filter(Boolean)).size;
+        renderChairmen();
+    }
+
+    function loadChairmen() {
+        const url = `../api/get_system_data.php?view=sk_chairmen`;
+        if (window.swr) {
+            window.swr.fetch(url, {
+                cacheKey: 'sk_chairmen_list',
+                onCacheHit: handleChairmenData,
+                onFreshData: handleChairmenData,
+                onError: () => {
+                    if (!chairmen.length) {
+                        document.getElementById('chairmenTableBody').innerHTML =
+                            `<tr><td colspan="5" class="px-6 py-12 text-center text-red-600">Unable to load chairman accounts.</td></tr>`;
+                        document.getElementById('chairmenListStatus').textContent = 'Could not load accounts';
+                    }
+                }
             });
+        } else {
+            fetch(url)
+                .then(r => r.json())
+                .then(handleChairmenData)
+                .catch(() => {
+                    document.getElementById('chairmenTableBody').innerHTML =
+                        `<tr><td colspan="5" class="px-6 py-12 text-center text-red-600">Unable to load chairman accounts.</td></tr>`;
+                    document.getElementById('chairmenListStatus').textContent = 'Could not load accounts';
+                });
+        }
     }
     
     window.openEditChairman = function(id) {

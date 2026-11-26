@@ -175,78 +175,96 @@ require_once __DIR__ . '/../includes/header.php';
 
 <script>
 (function() {
+    function renderTemplates(res) {
+        const grid = document.getElementById('templatesGrid');
+        if (!grid) return;
+        if (!res.success) {
+            throw new Error(res.message || 'Templates could not be loaded.');
+        }
+        if (!Array.isArray(res.templates)) {
+            throw new Error('The server returned an invalid template list.');
+        }
+        if (res.templates.length === 0) {
+            grid.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><span class="material-symbols-outlined text-5xl text-slate-300 mb-3">description</span><p class="text-slate-500 font-semibold text-lg">No templates yet</p><p class="text-sm text-slate-400 mt-1">Create your first notification template to get started.</p></div>`;
+            return;
+        }
+        
+        window.templatesData = {};
+        const nonce = document.querySelector('input[name="form_nonce"]')?.value || '<?php echo htmlspecialchars(getFormNonce()); ?>';
+        
+        grid.innerHTML = res.templates.map(template => {
+            window.templatesData[template.id] = template;
+            
+            const subjectHtml = template.subject ? `<div><p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Title</p><p class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(template.subject)}</p></div>` : '';
+            
+            const varsHtml = ['name', 'opportunity', 'company', 'course', 'percentage', 'barangay'].map(v => `<span class="px-2 py-1 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-300 rounded-md">{{${v}}}</span>`).join('');
+            
+            return `
+            <div class="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all flex flex-col">
+                <div class="p-6 border-b border-slate-200 dark:border-slate-700">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <h3 class="text-xl font-bold text-slate-900 dark:text-white">${escapeHtml(template.name)}</h3>
+                        </div>
+                        <div class="flex gap-1">
+                            <button type="button" onclick="openEditModal(${template.id})" class="p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900" aria-label="Edit ${escapeHtml(template.name)}">
+                                <span class="material-symbols-outlined text-xl">edit</span>
+                            </button>
+                            <form method="POST" class="inline" data-confirm="Are you sure you want to delete this template?">
+                                <input type="hidden" name="template_id" value="${template.id}">
+                                <input type="hidden" name="form_nonce" value="${nonce}">
+                                <button type="submit" name="delete_template" class="p-2 hover:bg-red-50 rounded-lg text-red-600 hover:text-red-700" aria-label="Delete ${escapeHtml(template.name)}">
+                                    <span class="material-symbols-outlined text-xl">delete</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-6 space-y-4 flex-1">
+                    ${subjectHtml}
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-2">Message Body</p>
+                        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed italic">"${escapeHtml(template.body)}"</p>
+                        <div class="mt-4 flex flex-wrap gap-2">${varsHtml}</div>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
     function loadTemplates() {
         const grid = document.getElementById('templatesGrid');
-        grid.setAttribute('aria-busy', 'true');
+        if (grid) grid.setAttribute('aria-busy', 'true');
+        const url = '../api/get_notifications_data.php?view=templates';
 
-        fetch('../api/get_notifications_data.php?view=templates', {
-            headers: { 'Accept': 'application/json' }
-        })
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error(`Request failed (${response.status}).`);
+        if (window.swr) {
+            window.swr.fetch(url, {
+                onData: (res) => {
+                    renderTemplates(res);
+                },
+                onError: (error) => {
+                    window.templatesData = {};
+                    if (grid) {
+                        grid.innerHTML = `<div class="lg:col-span-2 text-center py-12 bg-white dark:bg-slate-800 rounded-xl border border-red-200 dark:border-red-800"><p class="text-red-700 dark:text-red-300 font-semibold">Could not load templates.</p><p class="text-sm text-slate-500 mt-2">${escapeHtml(error.message)}</p><button type="button" onclick="loadNotificationTemplates()" class="mt-4 px-4 py-2 rounded-lg bg-blue-900 text-white text-sm font-bold">Retry</button></div>`;
+                    }
                 }
-                return response.json();
-            })
-            .then(res => {
-                if (!res.success) {
-                    throw new Error(res.message || 'Templates could not be loaded.');
-                }
-                if (!Array.isArray(res.templates)) {
-                    throw new Error('The server returned an invalid template list.');
-                }
-                if (res.templates.length === 0) {
-                    grid.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><span class="material-symbols-outlined text-5xl text-slate-300 mb-3">description</span><p class="text-slate-500 font-semibold text-lg">No templates yet</p><p class="text-sm text-slate-400 mt-1">Create your first notification template to get started.</p></div>`;
-                    return;
-                }
-                
-                window.templatesData = {};
-                const nonce = document.querySelector('input[name="form_nonce"]')?.value || '<?php echo htmlspecialchars(getFormNonce()); ?>';
-                
-                grid.innerHTML = res.templates.map(template => {
-                    window.templatesData[template.id] = template;
-                    
-                    const subjectHtml = template.subject ? `<div><p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Title</p><p class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(template.subject)}</p></div>` : '';
-                    
-                    const varsHtml = ['name', 'opportunity', 'company', 'course', 'percentage', 'barangay'].map(v => `<span class="px-2 py-1 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-300 rounded-md">{{${v}}}</span>`).join('');
-                    
-                    return `
-                    <div class="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all flex flex-col">
-                        <div class="p-6 border-b border-slate-200 dark:border-slate-700">
-                            <div class="flex items-start justify-between mb-3">
-                                <div>
-                                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">${escapeHtml(template.name)}</h3>
-                                </div>
-                                <div class="flex gap-1">
-                                    <button type="button" onclick="openEditModal(${template.id})" class="p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900" aria-label="Edit ${escapeHtml(template.name)}">
-                                        <span class="material-symbols-outlined text-xl">edit</span>
-                                    </button>
-                                    <form method="POST" class="inline" data-confirm="Are you sure you want to delete this template?">
-                                        <input type="hidden" name="template_id" value="${template.id}">
-                                        <input type="hidden" name="form_nonce" value="${nonce}">
-                                        <button type="submit" name="delete_template" class="p-2 hover:bg-red-50 rounded-lg text-red-600 hover:text-red-700" aria-label="Delete ${escapeHtml(template.name)}">
-                                            <span class="material-symbols-outlined text-xl">delete</span>
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="p-6 space-y-4 flex-1">
-                            ${subjectHtml}
-                            <div>
-                                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-2">Message Body</p>
-                                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed italic">"${escapeHtml(template.body)}"</p>
-                                <div class="mt-4 flex flex-wrap gap-2">${varsHtml}</div>
-                            </div>
-                        </div>
-                    </div>`;
-                }).join('');
-            })
-            .catch(error => {
-                window.templatesData = {};
-                grid.innerHTML = `<div class="lg:col-span-2 text-center py-12 bg-white dark:bg-slate-800 rounded-xl border border-red-200 dark:border-red-800"><p class="text-red-700 dark:text-red-300 font-semibold">Could not load templates.</p><p class="text-sm text-slate-500 mt-2">${escapeHtml(error.message)}</p><button type="button" onclick="loadNotificationTemplates()" class="mt-4 px-4 py-2 rounded-lg bg-blue-900 text-white text-sm font-bold">Retry</button></div>`;
-            })
-            .finally(() => grid.removeAttribute('aria-busy'));
+            }).finally(() => {
+                if (grid) grid.removeAttribute('aria-busy');
+            });
+        } else {
+            fetch(url, { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(res => renderTemplates(res))
+                .catch(error => {
+                    window.templatesData = {};
+                    if (grid) {
+                        grid.innerHTML = `<div class="lg:col-span-2 text-center py-12 bg-white dark:bg-slate-800 rounded-xl border border-red-200 dark:border-red-800"><p class="text-red-700 dark:text-red-300 font-semibold">Could not load templates.</p><p class="text-sm text-slate-500 mt-2">${escapeHtml(error.message)}</p><button type="button" onclick="loadNotificationTemplates()" class="mt-4 px-4 py-2 rounded-lg bg-blue-900 text-white text-sm font-bold">Retry</button></div>`;
+                    }
+                })
+                .finally(() => {
+                    if (grid) grid.removeAttribute('aria-busy');
+                });
+        }
     }
 
     window.loadNotificationTemplates = loadTemplates;

@@ -542,119 +542,144 @@ require_once __DIR__ . '/../includes/header.php';
         return `&search=${search}&profile_type=${pType}&gender=${gender}&education=${edu}&profile_visibility=${visibility}`;
     }
     
+    function handleRegistryData(res, page, tbody) {
+        if (!res.success) throw new Error(res.message || 'The server could not load youth records.');
+        const countEl = document.getElementById('registryMemberCount');
+        if (countEl && typeof res.total !== 'undefined') {
+            countEl.textContent = `(${res.total} member${res.total === 1 ? '' : 's'})`;
+        }
+
+        if (!res.success || !res.profiles || res.profiles.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-slate-400"><span class="material-symbols-outlined text-4xl opacity-20 block mb-3">groups_3</span><p class="font-medium">No youth found matching criteria.</p></td></tr>`;
+            document.getElementById('paginationContainer').classList.add('hidden');
+            return;
+        }
+
+        tbody.innerHTML = res.profiles.map(person => {
+            const vStatus = person.verification_status || 'Drafting';
+            let badgeClass = 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
+            if (vStatus === 'Verified') badgeClass = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400';
+            else if (vStatus === 'Action Required') badgeClass = 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400';
+
+            const typeClass = person.profile_type === 'OSY' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700';
+            const profilePhoto = person.image_path
+                ? `<img src="../${escapeHtml(String(person.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+                : '';
+
+            return `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
+                <td data-label="Full Name" class="px-6 py-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
+                            ${profilePhoto}
+                            <span class="material-symbols-outlined text-slate-400 text-sm ${profilePhoto ? 'hidden' : ''}">person</span>
+                        </div>
+                        <div>
+                            <p class="font-bold text-slate-900 dark:text-white">${escapeHtml(person.last_name || '')}, ${escapeHtml(person.first_name || '')}</p>
+                            <p class="text-xs text-slate-400">${escapeHtml(person.age || '-')} yrs · ${escapeHtml(person.gender || '-')}</p>
+                        </div>
+                    </div>
+                </td>
+                <td data-label="Type" class="px-6 py-4">
+                    <span class="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-widest ${typeClass}">${person.profile_type || 'OSY'}</span>
+                </td>
+                <td data-label="Contact" class="px-6 py-4 text-sm">
+                    <p class="text-slate-700 dark:text-slate-300 break-all">${person.email || '—'}</p>
+                    <p class="text-xs text-slate-400">${person.phone || '—'}</p>
+                </td>
+                <td data-label="Skill" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">${person.primary_skill || '—'}</td>
+                <td data-label="Verification" class="px-6 py-4">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">
+                        <span class="material-symbols-outlined text-[11px]">${vStatus === 'Verified' ? 'verified' : 'info'}</span>
+                        ${vStatus}
+                    </span>
+                </td>
+                <td data-label="Status & Actions" class="table-actions px-6 py-4 text-right">
+                    <div class="flex flex-col sm:items-end gap-2 w-full">
+                        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full">
+                            <span id="status-badge-${person.id}">${statusBadgeHtml(person.status)}</span>
+                            <span id="status-btn-wrap-${person.id}">${statusButtonHtml(person.id, person.status)}</span>
+                        </div>
+                        <div class="flex items-center justify-end gap-2 w-full">
+                            <button type="button" onclick="openYouthModal(${person.id}, 'view')" class="text-blue-700 dark:text-blue-400 text-xs font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">visibility</span> View</button>
+                            <button type="button" onclick="openYouthModal(${person.id}, 'edit')" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-[13px]">edit</span> Edit</button>
+                        </div>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
+
+        // Pagination
+        const pag = document.getElementById('paginationContainer');
+        if (res.totalPages > 1) {
+            pag.classList.remove('hidden');
+            let pagHtml = `<nav class="flex gap-2">`;
+            for (let i = 1; i <= res.totalPages; i++) {
+                pagHtml += `<button onclick="window.loadRegistryPage(${i})" class="w-10 h-10 flex items-center justify-center rounded-lg font-bold transition-all ${i === page ? 'bg-blue-900 text-white shadow-md' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-200'}">${i}</button>`;
+            }
+            pagHtml += `</nav>`;
+            pag.innerHTML = pagHtml;
+        } else {
+            pag.classList.add('hidden');
+        }
+    }
+
     function loadRegistry(page = 1) {
         currentPage = page;
         const tbody = document.getElementById('registryTableBody');
         if (registryRequestController) registryRequestController.abort();
         registryRequestController = new AbortController();
-        const requestController = registryRequestController;
-        
-        tbody.innerHTML = Array(5).fill(0).map(() => `
-            <tr class="bg-white dark:bg-slate-800">
-                <td class="px-6 py-4"><div class="flex gap-3"><div class="skeleton-pulse w-9 h-9 rounded-full"></div><div><div class="skeleton-pulse h-4 w-32 rounded mb-1"></div><div class="skeleton-pulse h-3 w-20 rounded"></div></div></div></td>
-                <td class="px-6 py-4"><div class="skeleton-pulse h-5 w-16 rounded"></div></td>
-                <td class="px-6 py-4"><div class="skeleton-pulse h-4 w-24 rounded mb-1"></div><div class="skeleton-pulse h-3 w-20 rounded"></div></td>
-                <td class="px-6 py-4"><div class="skeleton-pulse h-4 w-24 rounded"></div></td>
-                <td class="px-6 py-4"><div class="skeleton-pulse h-6 w-20 rounded-full"></div></td>
-                <td class="px-6 py-4"><div class="skeleton-pulse h-8 w-24 rounded float-right"></div></td>
-            </tr>
-        `).join('');
-        
-        const filterParams = getFilterParams();
-        fetch(`../api/get_profiles_data.php?limit=10&page=${page}&verification_status=verified${filterParams}`, {
-            signal: requestController.signal
-        })
-            .then(response => {
-                if (!response.ok) throw new Error('The server could not load youth records.');
-                return response.json();
-            })
-            .then(res => {
-                if (!res.success) throw new Error(res.message || 'The server could not load youth records.');
-                const countEl = document.getElementById('registryMemberCount');
-                if (countEl && typeof res.total !== 'undefined') {
-                    countEl.textContent = `(${res.total} member${res.total === 1 ? '' : 's'})`;
-                }
 
-                if (!res.success || !res.profiles || res.profiles.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-slate-400"><span class="material-symbols-outlined text-4xl opacity-20 block mb-3">groups_3</span><p class="font-medium">No youth found matching criteria.</p></td></tr>`;
-                    document.getElementById('paginationContainer').classList.add('hidden');
-                    return;
+        const filterParams = getFilterParams();
+        const url = `../api/get_profiles_data.php?limit=10&page=${page}&verification_status=verified${filterParams}`;
+        const cacheKey = `sk_registry_p${page}${filterParams}`;
+
+        if (window.swr) {
+            if (!window.swr.get(cacheKey)) {
+                tbody.innerHTML = Array(5).fill(0).map(() => `
+                    <tr class="bg-white dark:bg-slate-800">
+                        <td class="px-6 py-4"><div class="flex gap-3"><div class="skeleton-pulse w-9 h-9 rounded-full"></div><div><div class="skeleton-pulse h-4 w-32 rounded mb-1"></div><div class="skeleton-pulse h-3 w-20 rounded"></div></div></div></td>
+                        <td class="px-6 py-4"><div class="skeleton-pulse h-5 w-16 rounded"></div></td>
+                        <td class="px-6 py-4"><div class="skeleton-pulse h-4 w-24 rounded mb-1"></div><div class="skeleton-pulse h-3 w-20 rounded"></div></td>
+                        <td class="px-6 py-4"><div class="skeleton-pulse h-4 w-24 rounded"></div></td>
+                        <td class="px-6 py-4"><div class="skeleton-pulse h-6 w-20 rounded-full"></div></td>
+                        <td class="px-6 py-4"><div class="skeleton-pulse h-8 w-24 rounded float-right"></div></td>
+                    </tr>
+                `).join('');
+            }
+            window.swr.fetch(url, {
+                cacheKey,
+                onCacheHit: (res) => { try { handleRegistryData(res, page, tbody); } catch(e) {} },
+                onFreshData: (res) => { try { handleRegistryData(res, page, tbody); } catch(e) {} },
+                onError: (err) => {
+                    if (err && err.name === 'AbortError') return;
+                    tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-rose-500"><p class="font-medium">${escapeHtml(err ? err.message : 'Unable to load youth registry. Please refresh.')}</p></td></tr>`;
+                    document.getElementById('paginationContainer')?.classList.add('hidden');
                 }
-                
-                tbody.innerHTML = res.profiles.map(person => {
-                    const vStatus = person.verification_status || 'Drafting';
-                    let badgeClass = 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
-                    if (vStatus === 'Verified') badgeClass = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400';
-                    else if (vStatus === 'Action Required') badgeClass = 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400';
-                    
-                    const typeClass = person.profile_type === 'OSY' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700';
-                    const profilePhoto = person.image_path
-                        ? `<img src="../${escapeHtml(String(person.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
-                        : '';
-                    
-                    return `
-                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
-                        <td data-label="Full Name" class="px-6 py-4">
-                            <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
-                                    ${profilePhoto}
-                                    <span class="material-symbols-outlined text-slate-400 text-sm ${profilePhoto ? 'hidden' : ''}">person</span>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-slate-900 dark:text-white">${escapeHtml(person.last_name || '')}, ${escapeHtml(person.first_name || '')}</p>
-                                    <p class="text-xs text-slate-400">${escapeHtml(person.age || '-')} yrs · ${escapeHtml(person.gender || '-')}</p>
-                                </div>
-                            </div>
-                        </td>
-                        <td data-label="Type" class="px-6 py-4">
-                            <span class="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-widest ${typeClass}">${person.profile_type || 'OSY'}</span>
-                        </td>
-                        <td data-label="Contact" class="px-6 py-4 text-sm">
-                            <p class="text-slate-700 dark:text-slate-300 break-all">${person.email || '—'}</p>
-                            <p class="text-xs text-slate-400">${person.phone || '—'}</p>
-                        </td>
-                        <td data-label="Skill" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">${person.primary_skill || '—'}</td>
-                        <td data-label="Verification" class="px-6 py-4">
-                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">
-                                <span class="material-symbols-outlined text-[11px]">${vStatus === 'Verified' ? 'verified' : 'info'}</span>
-                                ${vStatus}
-                            </span>
-                        </td>
-                        <td data-label="Status & Actions" class="table-actions px-6 py-4 text-right">
-                            <div class="flex flex-col sm:items-end gap-2 w-full">
-                                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full">
-                                    <span id="status-badge-${person.id}">${statusBadgeHtml(person.status)}</span>
-                                    <span id="status-btn-wrap-${person.id}">${statusButtonHtml(person.id, person.status)}</span>
-                                </div>
-                                <div class="flex items-center justify-end gap-2 w-full">
-                                    <button type="button" onclick="openYouthModal(${person.id}, 'view')" class="text-blue-700 dark:text-blue-400 text-xs font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">visibility</span> View</button>
-                                    <button type="button" onclick="openYouthModal(${person.id}, 'edit')" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-[13px]">edit</span> Edit</button>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>`;
-                }).join('');
-                
-                // Pagination
-                const pag = document.getElementById('paginationContainer');
-                if (res.totalPages > 1) {
-                    pag.classList.remove('hidden');
-                    let pagHtml = `<nav class="flex gap-2">`;
-                    for (let i = 1; i <= res.totalPages; i++) {
-                        pagHtml += `<button onclick="window.loadRegistryPage(${i})" class="w-10 h-10 flex items-center justify-center rounded-lg font-bold transition-all ${i === page ? 'bg-blue-900 text-white shadow-md' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-200'}">${i}</button>`;
-                    }
-                    pagHtml += `</nav>`;
-                    pag.innerHTML = pagHtml;
-                } else {
-                    pag.classList.add('hidden');
-                }
-            })
-            .catch(err => {
-                if (err.name === 'AbortError') return;
-                console.error('Failed to load registry:', err);
-                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-rose-500"><p class="font-medium">${escapeHtml(err.message || 'Unable to load youth registry. Please refresh.')}</p></td></tr>`;
-                document.getElementById('paginationContainer')?.classList.add('hidden');
             });
+        } else {
+            tbody.innerHTML = Array(5).fill(0).map(() => `
+                <tr class="bg-white dark:bg-slate-800">
+                    <td class="px-6 py-4"><div class="flex gap-3"><div class="skeleton-pulse w-9 h-9 rounded-full"></div><div><div class="skeleton-pulse h-4 w-32 rounded mb-1"></div><div class="skeleton-pulse h-3 w-20 rounded"></div></div></div></td>
+                    <td class="px-6 py-4"><div class="skeleton-pulse h-5 w-16 rounded"></div></td>
+                    <td class="px-6 py-4"><div class="skeleton-pulse h-4 w-24 rounded mb-1"></div><div class="skeleton-pulse h-3 w-20 rounded"></div></td>
+                    <td class="px-6 py-4"><div class="skeleton-pulse h-4 w-24 rounded"></div></td>
+                    <td class="px-6 py-4"><div class="skeleton-pulse h-6 w-20 rounded-full"></div></td>
+                    <td class="px-6 py-4"><div class="skeleton-pulse h-8 w-24 rounded float-right"></div></td>
+                </tr>
+            `).join('');
+            fetch(url, { signal: registryRequestController.signal })
+                .then(response => {
+                    if (!response.ok) throw new Error('The server could not load youth records.');
+                    return response.json();
+                })
+                .then(res => handleRegistryData(res, page, tbody))
+                .catch(err => {
+                    if (err.name === 'AbortError') return;
+                    tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-rose-500"><p class="font-medium">${escapeHtml(err.message || 'Unable to load youth registry. Please refresh.')}</p></td></tr>`;
+                    document.getElementById('paginationContainer')?.classList.add('hidden');
+                });
+        }
     }
 
     // Bind realtime search and filters

@@ -798,6 +798,30 @@ require_once __DIR__ . '/../includes/header.php';
     // ── Fetch & Render ────────────────────────────────────────────────────────
     let profilesRequestController = null;
 
+    function handleProfilesData(res, loader, tbody) {
+        if (!res.success) throw new Error(res.message || 'The server could not load profiles.');
+
+        window.profilesData = {};
+        res.profiles.forEach(p => { window.profilesData[p.id] = p; });
+
+        tbody.innerHTML = res.profiles.length
+            ? res.profiles.map(renderRow).join('')
+            : `<tr><td colspan="8" class="px-6 py-12 text-center"><div class="flex flex-col items-center text-slate-500"><span class="material-symbols-outlined text-4xl mb-2 opacity-30">person_search</span><p class="font-medium">No profiles found</p></div></td></tr>`;
+
+        const countEl = document.getElementById('profilesCount');
+        if (countEl) countEl.textContent = `Showing ${res.profiles.length} of ${res.total} entries (Page ${currentPage} of ${Math.max(1, res.totalPages)})`;
+
+        const pagEl = document.getElementById('profilesPagination');
+        if (pagEl) {
+            let html = '';
+            if (currentPage > 1) html += `<button onclick="loadProfiles(${currentPage-1})" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm">Previous</button>`;
+            if (currentPage < res.totalPages) html += `<button onclick="loadProfiles(${currentPage+1})" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm">Next</button>`;
+            pagEl.innerHTML = html;
+        }
+
+        if (loader) loader.style.display = 'none';
+    }
+
     function loadProfiles(page, historyMode = 'none') {
         currentPage = page || 1;
         const filters = getFilters();
@@ -809,55 +833,51 @@ require_once __DIR__ . '/../includes/header.php';
         if (profilesRequestController) profilesRequestController.abort();
         profilesRequestController = new AbortController();
         const requestController = profilesRequestController;
-        if (loader) loader.style.display = 'flex';
 
-        fetch(`../api/get_profiles_data.php?${params}`, {signal: requestController.signal})
-            .then(response => {
-                if (!response.ok) throw new Error('The server could not load profiles.');
-                return response.json();
-            })
-            .then(res => {
-                if (!res.success) throw new Error(res.message || 'The server could not load profiles.');
+        const url = `../api/get_profiles_data.php?${params}`;
+        const cacheKey = `profiles_list_${params.toString()}`;
 
-                // Store for edit modal
-                window.profilesData = {};
-                res.profiles.forEach(p => { window.profilesData[p.id] = p; });
-
-                // Render rows
-                tbody.innerHTML = res.profiles.length
-                    ? res.profiles.map(renderRow).join('')
-                    : `<tr><td colspan="8" class="px-6 py-12 text-center"><div class="flex flex-col items-center text-slate-500"><span class="material-symbols-outlined text-4xl mb-2 opacity-30">person_search</span><p class="font-medium">No profiles found</p></div></td></tr>`;
-
-                // Count label
-                const countEl = document.getElementById('profilesCount');
-                if (countEl) countEl.textContent = `Showing ${res.profiles.length} of ${res.total} entries (Page ${currentPage} of ${Math.max(1, res.totalPages)})`;
-
-                // Pagination
-                const pagEl = document.getElementById('profilesPagination');
-                if (pagEl) {
-                    let html = '';
-                    if (currentPage > 1) html += `<button onclick="loadProfiles(${currentPage-1})" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm">Previous</button>`;
-                    if (currentPage < res.totalPages) html += `<button onclick="loadProfiles(${currentPage+1})" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm">Next</button>`;
-                    pagEl.innerHTML = html;
-                }
-
-                if (loader) loader.style.display = 'none';
-            })
-            .catch(error => {
-                if (error.name === 'AbortError') return;
-                if (tbody) {
-                    tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-12 text-center text-red-600">${escapeHtml(error.message || 'Failed to load profiles. Refresh to retry.')}</td></tr>`;
-                }
-                const countEl = document.getElementById('profilesCount');
-                if (countEl) countEl.textContent = 'Profiles could not be loaded.';
-                const pagEl = document.getElementById('profilesPagination');
-                if (pagEl) pagEl.innerHTML = '';
-            })
-            .finally(() => {
-                if (profilesRequestController === requestController && loader) {
-                    loader.style.display = 'none';
+        if (window.swr) {
+            if (loader && !window.swr.get(cacheKey)) loader.style.display = 'flex';
+            window.swr.fetch(url, {
+                cacheKey,
+                onCacheHit: (res) => {
+                    if (loader) loader.style.display = 'none';
+                    try { handleProfilesData(res, loader, tbody); } catch(e) {}
+                },
+                onFreshData: (res) => {
+                    try { handleProfilesData(res, loader, tbody); } catch(e) {}
+                },
+                onError: (error) => {
+                    if (error && error.name === 'AbortError') return;
+                    if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-12 text-center text-red-600">${escapeHtml(error.message || 'Failed to load profiles. Refresh to retry.')}</td></tr>`;
+                    const countEl = document.getElementById('profilesCount');
+                    if (countEl) countEl.textContent = 'Profiles could not be loaded.';
+                    const pagEl = document.getElementById('profilesPagination');
+                    if (pagEl) pagEl.innerHTML = '';
+                    if (loader) loader.style.display = 'none';
                 }
             });
+        } else {
+            if (loader) loader.style.display = 'flex';
+            fetch(url, {signal: requestController.signal})
+                .then(response => {
+                    if (!response.ok) throw new Error('The server could not load profiles.');
+                    return response.json();
+                })
+                .then(res => handleProfilesData(res, loader, tbody))
+                .catch(error => {
+                    if (error.name === 'AbortError') return;
+                    if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-12 text-center text-red-600">${escapeHtml(error.message || 'Failed to load profiles. Refresh to retry.')}</td></tr>`;
+                    const countEl = document.getElementById('profilesCount');
+                    if (countEl) countEl.textContent = 'Profiles could not be loaded.';
+                    const pagEl = document.getElementById('profilesPagination');
+                    if (pagEl) pagEl.innerHTML = '';
+                })
+                .finally(() => {
+                    if (profilesRequestController === requestController && loader) loader.style.display = 'none';
+                });
+        }
     }
 
     // Initial load

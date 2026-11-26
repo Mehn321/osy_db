@@ -246,19 +246,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
     (function() {
         function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[c]); }
         window.loadPendingYouth = loadPendingYouth;
-        function loadPendingYouth() {
-            fetch(`../api/get_system_data.php?view=verify_youth`)
-                .then(r => r.json())
-                .then(res => {
-                    const container = document.getElementById('verifyContainer');
-                    if (!res.success) {
-                        container.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-rose-200 dark:border-rose-900/50 p-8 text-center text-rose-500"><span class="material-symbols-outlined text-4xl mb-2">error</span><p class="font-medium">${escapeHtml(res.message || 'Unable to load pending youth profiles. Please try again.')}</p><button onclick="window.loadPendingYouth()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-xl text-sm font-semibold hover:bg-blue-800 transition">Try Again</button></div>`;
-                        return;
-                    }
-                    if (!res.profiles || res.profiles.length === 0) {
-                        container.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8"><h2 class="text-xl font-bold text-slate-900 dark:text-white">No pending youth profiles</h2><p class="text-sm text-slate-500 mt-3">There are no youth profiles awaiting verification for your barangay at the moment.</p></div>`;
-                        return;
-                    }
+
+        function renderPendingYouth(res) {
+            const container = document.getElementById('verifyContainer');
+            if (!res.success) {
+                container.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-rose-200 dark:border-rose-900/50 p-8 text-center text-rose-500"><span class="material-symbols-outlined text-4xl mb-2">error</span><p class="font-medium">${escapeHtml(res.message || 'Unable to load pending youth profiles. Please try again.')}</p><button onclick="window.loadPendingYouth()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-xl text-sm font-semibold hover:bg-blue-800 transition">Try Again</button></div>`;
+                return;
+            }
+            if (!res.profiles || res.profiles.length === 0) {
+                container.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8"><h2 class="text-xl font-bold text-slate-900 dark:text-white">No pending youth profiles</h2><p class="text-sm text-slate-500 mt-3">There are no youth profiles awaiting verification for your barangay at the moment.</p></div>`;
+                return;
+            }
 
                     const csrfToken = '<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>';
                     const reviewProfiles = [...res.profiles].sort((a, b) => {
@@ -453,18 +451,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                         </div>
                     </div>`;
                     }).join('');
-                    if (window.location.hash === '#returned-for-correction') {
-                        document.getElementById('returned-for-correction')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (window.location.hash === '#returned-for-correction') {
+                document.getElementById('returned-for-correction')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function loadPendingYouth() {
+            const url = `../api/get_system_data.php?view=verify_youth`;
+            if (window.swr) {
+                window.swr.fetch(url, {
+                    cacheKey: 'verify_youth_list',
+                    onCacheHit: renderPendingYouth,
+                    onFreshData: renderPendingYouth,
+                    onError: (err) => {
+                        console.error('Failed to load pending youth profiles:', err);
                     }
-                })
-                .catch(err => {
-                    console.error('Failed to load pending youth profiles:', err);
-                    document.getElementById('verifyContainer').innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 text-center text-rose-500">
-                        <span class="material-symbols-outlined text-4xl mb-2">error</span>
-                        <p class="font-medium">Unable to load pending youth profiles. Please refresh or try again.</p>
-                        <button onclick="loadPendingYouth()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-xl text-sm font-semibold hover:bg-blue-800 transition">Try Again</button>
-                    </div>`;
                 });
+            } else {
+                fetch(url)
+                    .then(r => r.json())
+                    .then(renderPendingYouth)
+                    .catch(err => {
+                        console.error('Failed to load pending youth profiles:', err);
+                        document.getElementById('verifyContainer').innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 text-center text-rose-500">
+                            <span class="material-symbols-outlined text-4xl mb-2">error</span>
+                            <p class="font-medium">Unable to load pending youth profiles. Please refresh or try again.</p>
+                            <button onclick="loadPendingYouth()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-xl text-sm font-semibold hover:bg-blue-800 transition">Try Again</button>
+                        </div>`;
+                    });
+            }
         }
 
         document.getElementById('verifyContainer').addEventListener('submit', function(event) {

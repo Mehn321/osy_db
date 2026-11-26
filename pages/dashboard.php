@@ -288,24 +288,11 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
         if (el) el.style.display = 'none';
     }
 
-    // ── Fetch ────────────────────────────────────────────────────────────────
-    const dashboardController = new AbortController();
-    const dashboardTimeout = window.setTimeout(() => dashboardController.abort(), 15000);
+    // ── Render Dashboard Data ────────────────────────────────────────────────
+    function renderDashboardData(data) {
+        if (!data) return;
 
-    fetch('../api/get_dashboard_data.php', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: dashboardController.signal
-    })
-        .then(r => r.json().then(res => ({ ok: r.ok, res })))
-        .then(({ ok, res }) => {
-            window.clearTimeout(dashboardTimeout);
-            if (!ok || !res.success) {
-                throw new Error(res.message || 'Unable to load dashboard data.');
-            }
-            const data = res.data;
-
-            if (role === 'lydo') {
+        if (role === 'lydo') {
                 const s = data.stats;
 
                 // Stat cards
@@ -517,17 +504,43 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
             }
 
             hiddenLoading();
-        })
-        .catch((error) => {
-            window.clearTimeout(dashboardTimeout);
-            const el = document.getElementById('dashboardLoading');
-            if (el) {
-                el.innerHTML = error.name === 'AbortError'
-                    ? '<span class="text-red-500">Dashboard data timed out. Please refresh.</span>'
-                    : '<span class="text-red-500">Failed to load dashboard data. Please refresh.</span>';
+        }
+
+        hiddenLoading();
+    }
+
+    // ── Fetch with SWR Cache-First Strategy ─────────────────────────────────
+    if (window.swr) {
+        window.swr.fetch('../api/get_dashboard_data.php', {
+            cacheKey: 'dashboard_' + role,
+            ttl: 60000,
+            onCacheHit: function(cached) {
+                if (cached && cached.success && cached.data) {
+                    renderDashboardData(cached.data);
+                }
+            },
+            onFreshData: function(fresh) {
+                if (fresh && fresh.success && fresh.data) {
+                    renderDashboardData(fresh.data);
+                }
+            },
+            onError: function(error) {
+                const el = document.getElementById('dashboardLoading');
+                if (el && el.style.display !== 'none') {
+                    el.innerHTML = '<span class="text-red-500">Failed to load dashboard data. Please refresh.</span>';
+                }
+                console.error('Dashboard data error:', error);
             }
-            console.error('Dashboard data error:', error);
         });
+    } else {
+        fetch('../api/get_dashboard_data.php', { credentials: 'same-origin', cache: 'no-store' })
+            .then(r => r.json())
+            .then(res => {
+                if (res.success && res.data) renderDashboardData(res.data);
+                hiddenLoading();
+            })
+            .catch(() => hiddenLoading());
+    }
 })();
 </script>
 
