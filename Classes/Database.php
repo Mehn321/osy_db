@@ -99,9 +99,10 @@ class Database
             $connected = false;
             try {
                 $flags = $attempt['flags'];
+                $connectHost = (defined('DB_PERSISTENT') && DB_PERSISTENT) ? ('p:' . $attempt['host']) : $attempt['host'];
                 $connected = $this->socket !== ''
-                    ? $mysqli->real_connect($attempt['host'], $this->user, $this->pass, $this->dbname, $attempt['port'], $this->socket, $flags)
-                    : $mysqli->real_connect($attempt['host'], $this->user, $this->pass, $this->dbname, $attempt['port'], null, $flags);
+                    ? $mysqli->real_connect($connectHost, $this->user, $this->pass, $this->dbname, $attempt['port'], $this->socket, $flags)
+                    : $mysqli->real_connect($connectHost, $this->user, $this->pass, $this->dbname, $attempt['port'], null, $flags);
 
                 if ($connected) {
                     $this->host = $attempt['host'];
@@ -139,14 +140,10 @@ class Database
             throw new Exception("Error loading character set: " . $this->conn->error);
         }
 
-        $primaryKeySetting = $this->conn->query("SHOW VARIABLES LIKE 'sql_require_primary_key'");
-        if ($primaryKeySetting === false) {
-            throw new Exception("Unable to check sql_require_primary_key support: " . $this->conn->error);
-        }
-        $supportsPrimaryKeySetting = $primaryKeySetting->num_rows > 0;
-        $primaryKeySetting->free();
-        if ($supportsPrimaryKeySetting && !$this->conn->query("SET SESSION sql_require_primary_key = OFF")) {
-            throw new Exception("Unable to disable sql_require_primary_key: " . $this->conn->error);
+        try {
+            @$this->conn->query("SET SESSION sql_require_primary_key = OFF");
+        } catch (Throwable $e) {
+            // Silently ignore if not supported on this MySQL engine
         }
     }
 

@@ -9,9 +9,12 @@ mkdir -p /var/www/html/uploads/profiles
 mkdir -p /var/www/html/uploads/providers
 chown -R www-data:www-data /var/www/html/uploads
 
+# Run database migrations once at container startup
+php /var/www/html/run_migrations.php || true
+
 # Run the database-backed matching scheduler independently of web sessions.
 (
-    su -s /bin/sh www-data -c 'while true; do php /var/www/html/api/background_global_sync.php --automatic; sleep 60; done'
+    su -s /bin/sh www-data -c 'while true; do php /var/www/html/api/background_global_sync.php --automatic; sleep 300; done'
 ) >/proc/1/fd/1 2>&1 &
 
 # Execute the CMD from the Dockerfile

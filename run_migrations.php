@@ -6,9 +6,18 @@
  * It is safe to run multiple times (uses IF NOT EXISTS / column checks).
  */
 require_once __DIR__ . '/init.php';
+require_once __DIR__ . '/includes/schema_updates.php';
 
 $errors = [];
 $success = [];
+
+// ─── 0. Base application schema & tables ─────────────────────────────────────
+try {
+    ensureApplicationSchemaUpdated($database, true);
+    $success[] = "✔ core application schema verified";
+} catch (Throwable $e) {
+    $errors[] = "✘ core application schema: " . $e->getMessage();
+}
 
 // ─── 1. system_settings table ────────────────────────────────────────────────
 try {

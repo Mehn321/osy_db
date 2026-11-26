@@ -2,42 +2,46 @@
 /*  index.php – Official Youth Landing Page for the Panaon Youth Profiling System */
 require_once __DIR__ . '/init.php';
 
-// Fetch active open opportunities
+// Fetch active open opportunities (cached for 3 minutes to avoid hitting remote DB on every page load)
 $openOpportunities = [];
 try {
-    $oppModel = new Opportunity($database);
-    $oppModel->autoCloseExpired();
+    $landingCache = new Cache(180);
+    $openOpportunities = $landingCache->remember('landing_open_opportunities', function() use ($database) {
+        $oppModel = new Opportunity($database);
+        $oppModel->autoCloseExpired();
 
-    $openOpportunities = $database->fetchAll(
-        "SELECT o.*, 
-                COALESCE(u.fullname, o.training_provider, 'Public Employment Service Office') AS provider_name, 
-                u.provider_type 
-         FROM opportunities o 
-         LEFT JOIN users u ON o.created_by = u.id 
-         WHERE o.status = 'Open' AND (o.deadline IS NULL OR o.deadline >= CURDATE())
-         ORDER BY o.created_at DESC"
-    );
-
-    if (!empty($openOpportunities)) {
-        $oppIds = array_column($openOpportunities, 'id');
-        $placeholders = implode(',', array_fill(0, count($oppIds), '?'));
-        $skillsData = $database->fetchAll(
-            "SELECT opportunity_id, skill, importance_level 
-             FROM opportunity_required_skills 
-             WHERE opportunity_id IN ($placeholders)
-             ORDER BY importance_level, created_at",
-            $oppIds,
-            str_repeat('i', count($oppIds))
+        $opps = $database->fetchAll(
+            "SELECT o.*, 
+                    COALESCE(u.fullname, o.training_provider, 'Public Employment Service Office') AS provider_name, 
+                    u.provider_type 
+             FROM opportunities o 
+             LEFT JOIN users u ON o.created_by = u.id 
+             WHERE o.status = 'Open' AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+             ORDER BY o.created_at DESC"
         );
-        $skillsMap = [];
-        foreach ($skillsData as $row) {
-            $skillsMap[$row['opportunity_id']][] = $row['skill'];
+
+        if (!empty($opps)) {
+            $oppIds = array_column($opps, 'id');
+            $placeholders = implode(',', array_fill(0, count($oppIds), '?'));
+            $skillsData = $database->fetchAll(
+                "SELECT opportunity_id, skill, importance_level 
+                 FROM opportunity_required_skills 
+                 WHERE opportunity_id IN ($placeholders)
+                 ORDER BY importance_level, created_at",
+                $oppIds,
+                str_repeat('i', count($oppIds))
+            );
+            $skillsMap = [];
+            foreach ($skillsData as $row) {
+                $skillsMap[$row['opportunity_id']][] = $row['skill'];
+            }
+            foreach ($opps as &$opp) {
+                $opp['required_skills'] = $skillsMap[$opp['id']] ?? [];
+            }
+            unset($opp);
         }
-        foreach ($openOpportunities as &$opp) {
-            $opp['required_skills'] = $skillsMap[$opp['id']] ?? [];
-        }
-        unset($opp);
-    }
+        return $opps;
+    }, 180) ?? [];
 } catch (Exception $e) {
     error_log("Failed to load opportunities on index.php: " . $e->getMessage());
     $openOpportunities = [];

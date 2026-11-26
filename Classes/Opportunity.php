@@ -66,6 +66,10 @@ class Opportunity
                 $_SESSION['user_id']
             ]);
             $opportunityId = $this->db->lastInsertId();
+            require_once __DIR__ . '/Cache.php';
+            (new Cache())->forgetPrefix('opportunities_');
+            (new Cache())->forget('landing_open_opportunities');
+            (new Cache())->forget('landing_open_opportunities');
             $syncQueue = new MatchingSyncQueue($this->db);
             $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Opportunity created successfully', 'id' => $opportunityId];
@@ -182,6 +186,7 @@ class Opportunity
             $this->db->execute($query, $params, $types);
             require_once __DIR__ . '/Cache.php';
             (new Cache())->forgetPrefix('opportunities_');
+            (new Cache())->forget('landing_open_opportunities');
             $syncQueue = new MatchingSyncQueue($this->db);
             $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Opportunity updated successfully'];
@@ -211,6 +216,9 @@ class Opportunity
             }
             $query = "DELETE FROM {$this->table} WHERE id = ?";
             $this->db->execute($query, [$id], "i");
+            require_once __DIR__ . '/Cache.php';
+            (new Cache())->forgetPrefix('opportunities_');
+            (new Cache())->forget('landing_open_opportunities');
             return ['success' => true, 'message' => 'Opportunity deleted successfully'];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -427,6 +435,9 @@ class Opportunity
                 }
             }
             $conn->commit();
+            require_once __DIR__ . '/Cache.php';
+            (new Cache())->forgetPrefix('opportunities_');
+            (new Cache())->forget('landing_open_opportunities');
             $syncQueue = new MatchingSyncQueue($this->db);
             $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Skills updated successfully'];
