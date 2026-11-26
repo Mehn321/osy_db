@@ -691,6 +691,14 @@ require_once __DIR__ . '/../includes/header.php';
 
         
 
+        document.getElementById('opportunityForm')?.addEventListener('submit', function() {
+            const submitBtn = document.getElementById('submitBtn');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Saving...';
+            }
+        });
+
         function deleteOpportunity(id) {
             const modal = document.getElementById('deleteModal');
             if (!modal.classList.contains('hidden')) {

@@ -324,7 +324,7 @@ if (!empty($_SESSION['user_id'])) {
                     $navItems = [
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'Job Openings',        'icon' => 'work',               'path' => 'job-openings.php'],
-                        ['name' => 'Skills Matching',    'icon' => 'psychology',         'path' => 'matching.php'],
+                        ['name' => 'Employment',          'icon' => 'badge',              'path' => 'employment.php'],
                         ['name' => 'Employment Reports', 'icon' => 'assessment',         'path' => 'provider-reports.php'],
                         ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],

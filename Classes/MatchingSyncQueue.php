@@ -40,6 +40,8 @@ class MatchingSyncQueue
         }
     }
 
+    private static bool $workerStartedInThisRequest = false;
+
     public function requestAllSync(): bool
     {
         try {
@@ -48,7 +50,14 @@ class MatchingSyncQueue
             }
 
             $this->enqueueAll();
-            return $this->startWorker();
+            if (self::$workerStartedInThisRequest) {
+                return true;
+            }
+            $started = $this->startWorker();
+            if ($started) {
+                self::$workerStartedInThisRequest = true;
+            }
+            return $started;
         } catch (Throwable $e) {
             error_log('Matching sync queue: unable to queue all profiles: ' . $e);
             return false;
@@ -57,8 +66,8 @@ class MatchingSyncQueue
 
     public function startWorker(): bool
     {
-        if (!function_exists('exec')) {
-            error_log('Matching sync queue: unable to start worker because exec is disabled.');
+        if (!function_exists('proc_open') && !function_exists('popen') && !function_exists('exec')) {
+            error_log('Matching sync queue: unable to start worker because execution functions are disabled.');
             return false;
         }
 
@@ -68,20 +77,42 @@ class MatchingSyncQueue
             return false;
         }
 
-        $phpBinary = escapeshellarg(PHP_BINARY);
-        $escapedScript = escapeshellarg($scriptPath);
-        $command = PHP_OS_FAMILY === 'Windows'
-            ? 'start /B "" ' . $phpBinary . ' ' . $escapedScript . ' >NUL 2>&1'
-            : 'nohup ' . $phpBinary . ' ' . $escapedScript . ' >/dev/null 2>&1 </dev/null &';
-
-        $output = [];
-        $exitCode = 0;
-        exec($command, $output, $exitCode);
-        if ($exitCode !== 0) {
-            error_log('Matching sync queue: unable to start worker: ' . implode("\n", $output));
-            return false;
+        $phpBinaryPath = PHP_BINARY;
+        if (preg_match('/(apache|httpd)/i', $phpBinaryPath) || !preg_match('/php(\.exe)?$/i', $phpBinaryPath)) {
+            if (defined('PHP_BINDIR') && file_exists(PHP_BINDIR . '/php')) {
+                $phpBinaryPath = PHP_BINDIR . '/php';
+            } elseif (defined('PHP_BINDIR') && file_exists(PHP_BINDIR . '/php.exe')) {
+                $phpBinaryPath = PHP_BINDIR . '/php.exe';
+            } elseif (file_exists('/usr/bin/php')) {
+                $phpBinaryPath = '/usr/bin/php';
+            } elseif (file_exists('/usr/local/bin/php')) {
+                $phpBinaryPath = '/usr/local/bin/php';
+            } else {
+                $phpBinaryPath = 'php';
+            }
         }
 
+        $phpBinary = escapeshellarg($phpBinaryPath);
+        $escapedScript = escapeshellarg($scriptPath);
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            pclose(popen('start /B "" ' . $phpBinary . ' ' . $escapedScript . ' >NUL 2>&1', 'r'));
+            return true;
+        }
+
+        $descriptorspec = [
+            0 => ['file', '/dev/null', 'r'],
+            1 => ['file', '/dev/null', 'w'],
+            2 => ['file', '/dev/null', 'w']
+        ];
+        $pipes = [];
+        $process = proc_open($phpBinary . ' ' . $escapedScript . ' > /dev/null 2>&1 &', $descriptorspec, $pipes);
+        if (is_resource($process)) {
+            proc_close($process);
+            return true;
+        }
+
+        pclose(popen('nohup ' . $phpBinary . ' ' . $escapedScript . ' >/dev/null 2>&1 &', 'r'));
         return true;
     }
 

@@ -618,6 +618,12 @@ require_once __DIR__ . '/../includes/header.php';
             event.preventDefault();
             statusSelect.value = 'Closed';
             document.getElementById('expiredDeadlineModal').classList.remove('hidden');
+            return;
+        }
+        const submitBtn = document.getElementById('submitBtn');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Saving...';
         }
     });
 
