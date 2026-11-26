@@ -261,3 +261,18 @@ if (
         exit;
     }
 }
+
+// Automatically ensure instant background prefetch script is present on all HTML pages for all users
+if (PHP_SAPI !== 'cli') {
+    ob_start(function ($buffer) {
+        if ($buffer === '' || stripos($buffer, '</body>') === false || stripos($buffer, 'instant-prefetch.js') !== false) {
+            return $buffer;
+        }
+
+        $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+        $base = ($scriptDir === '/' || $scriptDir === '.') ? '' : preg_replace('#/(pages|api)$#', '', $scriptDir);
+        $scriptTag = "\n<script src=\"" . htmlspecialchars($base, ENT_QUOTES, 'UTF-8') . "/assets/js/instant-prefetch.js\" defer></script>\n</body>";
+
+        return str_ireplace('</body>', $scriptTag, $buffer);
+    });
+}

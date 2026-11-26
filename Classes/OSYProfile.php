@@ -825,6 +825,12 @@ class OSYProfile
                 );
             }
 
+            try {
+                if (class_exists('Cache')) {
+                    (new Cache())->forgetPrefix('dashboard_');
+                }
+            } catch (Throwable $e) {}
+
             return [
                 'success' => true,
                 'status' => $status,
@@ -876,6 +882,12 @@ class OSYProfile
                 $syncQueue = new MatchingSyncQueue($this->db);
                 $syncQueue->requestProfileSync($profile_id);
             }
+
+            try {
+                if (class_exists('Cache')) {
+                    (new Cache())->forgetPrefix('dashboard_');
+                }
+            } catch (Throwable $e) {}
 
             return [
                 'success' => true,

@@ -387,7 +387,8 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
         <section id="hero" class="relative w-full min-h-[640px] lg:min-h-[720px] flex items-center justify-center overflow-hidden bg-slate-900">
             <!-- Background Image -->
             <img src="assets/images/hero_background.jpg" alt="Panaon youth training and collaborating"
-                class="absolute inset-0 w-full h-full object-cover object-center opacity-40 z-0" />
+                class="absolute inset-0 w-full h-full object-cover object-center opacity-40 z-0"
+                decoding="async" fetchpriority="high" />
             <!-- Deep Civic Blue Gradient Overlay -->
             <div class="absolute inset-0 z-10 bg-gradient-to-b from-slate-950/75 via-blue-950/85 to-slate-950/95"></div>
 
@@ -1801,6 +1802,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
             </div>
         </div>
     </div>
+    <script src="<?php echo htmlspecialchars($basePath ?? '', ENT_QUOTES, 'UTF-8'); ?>/assets/js/instant-prefetch.js" defer></script>
 </body>
 
 </html>

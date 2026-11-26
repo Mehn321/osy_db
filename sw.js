@@ -1,9 +1,47 @@
+const CACHE_NAME = 'panaon-static-v2';
+const STATIC_ASSET_REGEX = /\.(?:css|js|woff2?|ttf|eot|svg|png|jpg|jpeg|webp|gif|ico)(?:\?.*)?$/i;
+
 self.addEventListener('install', event => {
     self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
-    event.waitUntil(self.clients.claim());
+    event.waitUntil(
+        caches.keys().then(keys => Promise.all(
+            keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+        )).then(() => self.clients.claim())
+    );
+});
+
+// Cache static assets with Stale-While-Revalidate strategy
+self.addEventListener('fetch', event => {
+    const { request } = event;
+    if (request.method !== 'GET') return;
+
+    const url = new URL(request.url);
+
+    // Bypass API calls, authentication, and dynamic PHP pages
+    if (url.pathname.includes('/api/') || url.pathname.endsWith('.php')) {
+        return;
+    }
+
+    // Only cache static assets (CSS, JS, fonts, images)
+    if (STATIC_ASSET_REGEX.test(url.pathname)) {
+        event.respondWith(
+            caches.open(CACHE_NAME).then(cache => {
+                return cache.match(request).then(cachedResponse => {
+                    const fetchPromise = fetch(request).then(networkResponse => {
+                        if (networkResponse && networkResponse.status === 200) {
+                            cache.put(request, networkResponse.clone());
+                        }
+                        return networkResponse;
+                    }).catch(() => cachedResponse);
+
+                    return cachedResponse || fetchPromise;
+                });
+            })
+        );
+    }
 });
 
 self.addEventListener('push', event => {

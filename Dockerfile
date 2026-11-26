@@ -14,8 +14,8 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Enable Apache mod_rewrite
-RUN a2enmod rewrite
+# Enable Apache modules for rewriting, compression, and caching headers
+RUN a2enmod rewrite deflate headers expires
 
 # Set working directory
 WORKDIR /var/www/html

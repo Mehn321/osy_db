@@ -17,49 +17,52 @@ class Dashboard
 
     public function getStats()
     {
-        $profileStats = $this->db->fetchOne("
-            SELECT 
-                COUNT(*) as total_kk,
-                SUM(IF(profile_type = 'OSY', 1, 0)) as total_osy,
-                SUM(IF(status = 'Active', 1, 0)) as active_osy,
-                SUM(IF(status = 'Employed', 1, 0)) as employed_osy
-            FROM osy_profiles
-        ");
+        $cache = new Cache(60);
+        return $cache->remember('dashboard_overall_stats', function () {
+            $profileStats = $this->db->fetchOne("
+                SELECT 
+                    COUNT(*) as total_kk,
+                    SUM(IF(profile_type = 'OSY', 1, 0)) as total_osy,
+                    SUM(IF(status = 'Active', 1, 0)) as active_osy,
+                    SUM(IF(status = 'Employed', 1, 0)) as employed_osy
+                FROM osy_profiles
+            ");
 
-        $opportunityStats = $this->db->fetchOne("
-            SELECT
-                SUM(IF(type = 'Job Opening', 1, 0)) AS total_job_opportunities,
-                SUM(IF(type = 'Vocational Training', 1, 0)) AS total_training_opportunities
-            FROM opportunities
-        ");
+            $opportunityStats = $this->db->fetchOne("
+                SELECT
+                    SUM(IF(type = 'Job Opening', 1, 0)) AS total_job_opportunities,
+                    SUM(IF(type = 'Vocational Training', 1, 0)) AS total_training_opportunities
+                FROM opportunities
+            ");
 
-        $matchStats = $this->db->fetchOne("
-            SELECT
-                COUNT(*) AS total_applied,
-                SUM(IF(status = 'Accepted', 1, 0)) AS accepted_matches,
-                SUM(IF(status = 'Hired', 1, 0)) AS hired_matches,
-                SUM(IF(status = 'Rejected', 1, 0)) AS rejected_matches,
-                SUM(IF(status = 'Fired', 1, 0)) AS fired_matches
-            FROM osy_matches
-            WHERE is_application = 1
-        ");
+            $matchStats = $this->db->fetchOne("
+                SELECT
+                    COUNT(*) AS total_applied,
+                    SUM(IF(status = 'Accepted', 1, 0)) AS accepted_matches,
+                    SUM(IF(status = 'Hired', 1, 0)) AS hired_matches,
+                    SUM(IF(status = 'Rejected', 1, 0)) AS rejected_matches,
+                    SUM(IF(status = 'Fired', 1, 0)) AS fired_matches
+                FROM osy_matches
+                WHERE is_application = 1
+            ");
 
-        $totalNotifications = $this->db->fetchOne("SELECT COUNT(*) as total FROM notifications")['total'] ?? 0;
+            $totalNotifications = $this->db->fetchOne("SELECT COUNT(*) as total FROM notifications")['total'] ?? 0;
 
-        return [
-            'total_kk' => $profileStats['total_kk'] ?? 0,
-            'total_osy' => $profileStats['total_osy'] ?? 0,
-            'active_osy' => $profileStats['active_osy'] ?? 0,
-            'employed_osy' => $profileStats['employed_osy'] ?? 0,
-            'total_job_opportunities' => $opportunityStats['total_job_opportunities'] ?? 0,
-            'total_training_opportunities' => $opportunityStats['total_training_opportunities'] ?? 0,
-            'total_applied' => $matchStats['total_applied'] ?? 0,
-            'accepted_matches' => $matchStats['accepted_matches'] ?? 0,
-            'hired_matches' => $matchStats['hired_matches'] ?? 0,
-            'rejected_matches' => $matchStats['rejected_matches'] ?? 0,
-            'fired_matches' => $matchStats['fired_matches'] ?? 0,
-            'total_notifications_sent' => $totalNotifications
-        ];
+            return [
+                'total_kk' => $profileStats['total_kk'] ?? 0,
+                'total_osy' => $profileStats['total_osy'] ?? 0,
+                'active_osy' => $profileStats['active_osy'] ?? 0,
+                'employed_osy' => $profileStats['employed_osy'] ?? 0,
+                'total_job_opportunities' => $opportunityStats['total_job_opportunities'] ?? 0,
+                'total_training_opportunities' => $opportunityStats['total_training_opportunities'] ?? 0,
+                'total_applied' => $matchStats['total_applied'] ?? 0,
+                'accepted_matches' => $matchStats['accepted_matches'] ?? 0,
+                'hired_matches' => $matchStats['hired_matches'] ?? 0,
+                'rejected_matches' => $matchStats['rejected_matches'] ?? 0,
+                'fired_matches' => $matchStats['fired_matches'] ?? 0,
+                'total_notifications_sent' => $totalNotifications
+            ];
+        }, 60);
     }
 
     /**
@@ -67,23 +70,27 @@ class Dashboard
      */
     public function getSKStats($barangay)
     {
-        $pendingStatuses = "'Drafting', 'Pending'";
-        $stats = $this->db->fetchOne("
-            SELECT 
-                COUNT(*) as total_kk,
-                SUM(IF(verification_status IN ({$pendingStatuses}), 1, 0)) as pending_verification,
-                SUM(IF(verification_status = 'Action Required', 1, 0)) as action_required,
-                SUM(IF(verification_status = 'Verified', 1, 0)) as verified_youth
-            FROM osy_profiles 
-            WHERE barangay = ?
-        ", [$barangay], 's');
+        $cache = new Cache(60);
+        $cacheKey = 'dashboard_sk_stats_' . md5((string)$barangay);
+        return $cache->remember($cacheKey, function () use ($barangay) {
+            $pendingStatuses = "'Drafting', 'Pending'";
+            $stats = $this->db->fetchOne("
+                SELECT 
+                    COUNT(*) as total_kk,
+                    SUM(IF(verification_status IN ({$pendingStatuses}), 1, 0)) as pending_verification,
+                    SUM(IF(verification_status = 'Action Required', 1, 0)) as action_required,
+                    SUM(IF(verification_status = 'Verified', 1, 0)) as verified_youth
+                FROM osy_profiles 
+                WHERE barangay = ?
+            ", [$barangay], 's');
 
-        return [
-            'total_kk' => $stats['total_kk'] ?? 0,
-            'pending_verification' => ((int) ($stats['pending_verification'] ?? 0)) + $this->getPendingTransfersCount($barangay),
-            'action_required' => (int) ($stats['action_required'] ?? 0),
-            'verified_youth' => $stats['verified_youth'] ?? 0
-        ];
+            return [
+                'total_kk' => $stats['total_kk'] ?? 0,
+                'pending_verification' => ((int) ($stats['pending_verification'] ?? 0)) + $this->getPendingTransfersCount($barangay),
+                'action_required' => (int) ($stats['action_required'] ?? 0),
+                'verified_youth' => $stats['verified_youth'] ?? 0
+            ];
+        }, 60);
     }
 
     /**
@@ -106,35 +113,39 @@ class Dashboard
 
     public function getProviderStats($userId)
     {
-        $row = $this->db->fetchOne(
-            "SELECT
-                COUNT(DISTINCT o.id)                               AS total_posted,
-                COUNT(DISTINCT CASE WHEN o.status = 'Open' THEN o.id END) AS open_opportunities,
-                COUNT(DISTINCT CASE WHEN o.status = 'Closed' THEN o.id END) AS closed_opportunities,
-                COUNT(DISTINCT CASE WHEN m.is_application = 1 THEN m.id END) AS total_applications,
-                SUM(IF(m.is_application = 1 AND m.status = 'Accepted', 1, 0)) AS accepted_applications,
-                SUM(IF(m.is_application = 1 AND m.status = 'Hired', 1, 0)) AS hired_applications,
-                SUM(IF(m.is_application = 1 AND m.status = 'Rejected', 1, 0)) AS rejected_applications,
-                SUM(IF(m.is_application = 1 AND m.status = 'Fired', 1, 0)) AS fired_applications,
-                SUM(IF(m.is_application = 1 AND m.status = 'Pending', 1, 0)) AS pending_applications
-             FROM opportunities o
-             LEFT JOIN osy_matches m ON m.opportunity_id = o.id
-             WHERE o.provider_id = ?",
-            [$userId],
-            'i'
-        );
+        $cache = new Cache(60);
+        $cacheKey = 'dashboard_provider_stats_' . (int)$userId;
+        return $cache->remember($cacheKey, function () use ($userId) {
+            $row = $this->db->fetchOne(
+                "SELECT
+                    COUNT(DISTINCT o.id)                               AS total_posted,
+                    COUNT(DISTINCT CASE WHEN o.status = 'Open' THEN o.id END) AS open_opportunities,
+                    COUNT(DISTINCT CASE WHEN o.status = 'Closed' THEN o.id END) AS closed_opportunities,
+                    COUNT(DISTINCT CASE WHEN m.is_application = 1 THEN m.id END) AS total_applications,
+                    SUM(IF(m.is_application = 1 AND m.status = 'Accepted', 1, 0)) AS accepted_applications,
+                    SUM(IF(m.is_application = 1 AND m.status = 'Hired', 1, 0)) AS hired_applications,
+                    SUM(IF(m.is_application = 1 AND m.status = 'Rejected', 1, 0)) AS rejected_applications,
+                    SUM(IF(m.is_application = 1 AND m.status = 'Fired', 1, 0)) AS fired_applications,
+                    SUM(IF(m.is_application = 1 AND m.status = 'Pending', 1, 0)) AS pending_applications
+                 FROM opportunities o
+                 LEFT JOIN osy_matches m ON m.opportunity_id = o.id
+                 WHERE o.provider_id = ?",
+                [$userId],
+                'i'
+            );
 
-        return [
-            'total_posted'          => (int) ($row['total_posted']          ?? 0),
-            'open_opportunities'    => (int) ($row['open_opportunities']    ?? 0),
-            'closed_opportunities'  => (int) ($row['closed_opportunities']  ?? 0),
-            'total_applications'    => (int) ($row['total_applications']    ?? 0),
-            'accepted_applications' => (int) ($row['accepted_applications'] ?? 0),
-            'hired_applications'    => (int) ($row['hired_applications']    ?? 0),
-            'rejected_applications' => (int) ($row['rejected_applications'] ?? 0),
-            'fired_applications'    => (int) ($row['fired_applications']    ?? 0),
-            'pending_applications'  => (int) ($row['pending_applications']  ?? 0),
-        ];
+            return [
+                'total_posted'          => (int) ($row['total_posted']          ?? 0),
+                'open_opportunities'    => (int) ($row['open_opportunities']    ?? 0),
+                'closed_opportunities'  => (int) ($row['closed_opportunities']  ?? 0),
+                'total_applications'    => (int) ($row['total_applications']    ?? 0),
+                'accepted_applications' => (int) ($row['accepted_applications'] ?? 0),
+                'hired_applications'    => (int) ($row['hired_applications']    ?? 0),
+                'rejected_applications' => (int) ($row['rejected_applications'] ?? 0),
+                'fired_applications'    => (int) ($row['fired_applications']    ?? 0),
+                'pending_applications'  => (int) ($row['pending_applications']  ?? 0),
+            ];
+        }, 60);
     }
 
 
@@ -338,5 +349,19 @@ class Dashboard
                  ORDER BY slots_needed DESC
                  LIMIT ?";
         return $this->db->fetchAll($query, [$limit], "i");
+    }
+
+    /**
+     * Clear all cached dashboard statistics
+     */
+    public static function clearCache(): void
+    {
+        try {
+            if (class_exists('Cache')) {
+                (new Cache())->forgetPrefix('dashboard_');
+            }
+        } catch (Throwable $e) {
+            // Non-critical cache clear failure
+        }
     }
 }
