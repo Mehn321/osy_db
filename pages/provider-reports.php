@@ -731,19 +731,26 @@ require_once __DIR__ . '/../includes/header.php';
         const reportsCacheKey = 'provider_reports' + (filterQuery ? '_' + filterQuery : '');
 
         function handleReportsData(res) {
-            document.getElementById('reportsLoading').classList.add('hidden');
-            if (!res.success || !res.data) {
-                document.getElementById('reportsError').classList.remove('hidden');
+            document.getElementById('reportsLoading')?.classList.add('hidden');
+            if (!res || !res.success || !res.data) {
+                document.getElementById('reportsError')?.classList.remove('hidden');
                 return;
             }
-            const d = res.data;
-            document.getElementById('reportsContent').classList.remove('hidden');
-            renderSummaryCards(d.summary);
-            renderStatusDonut(d.status_dist);
-            renderMonthlyChart(d.monthly);
-            renderSkillsChart(d.top_skills);
-            renderPerPosting(d.per_posting);
-            renderRecentApps(d.recent_apps);
+            try {
+                const d = res.data;
+                document.getElementById('reportsContent')?.classList.remove('hidden');
+                if (d.summary) renderSummaryCards(d.summary);
+                if (d.status_dist) renderStatusDonut(d.status_dist);
+                if (d.monthly) renderMonthlyChart(d.monthly);
+                if (d.top_skills) renderSkillsChart(d.top_skills);
+                if (d.per_posting) renderPerPosting(d.per_posting);
+                if (d.recent_apps) renderRecentApps(d.recent_apps);
+            } catch (err) {
+                console.error('Error rendering provider reports:', err);
+                document.getElementById('reportsError')?.classList.remove('hidden');
+            } finally {
+                document.getElementById('reportsLoading')?.classList.add('hidden');
+            }
         }
 
         if (window.swr) {

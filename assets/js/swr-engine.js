@@ -102,15 +102,17 @@
 
         /**
          * Fetch with Stale-While-Revalidate:
-         * 1. If cached data exists: calls onData(cached, true) IMMEDIATELY (0ms).
+         * 1. If cached data exists: calls onCacheHit(cached) and onData(cached, true) IMMEDIATELY (0ms).
          * 2. If NO cached data: calls onSkeleton() once.
          * 3. Fetches fresh data from network in background ("in secret").
-         * 4. If network data differs from cache: calls onData(fresh, false) and updates cache.
+         * 4. If network data is received: calls onFreshData(fresh) and onData(fresh, false) and updates cache.
          */
         fetch: async function(url, options = {}) {
             const cacheKey = options.cacheKey || url;
             const ttl = options.ttl || DEFAULT_TTL;
             const onData = typeof options.onData === 'function' ? options.onData : null;
+            const onCacheHit = typeof options.onCacheHit === 'function' ? options.onCacheHit : null;
+            const onFreshData = typeof options.onFreshData === 'function' ? options.onFreshData : null;
             const onSkeleton = typeof options.onSkeleton === 'function' ? options.onSkeleton : null;
             const onError = typeof options.onError === 'function' ? options.onError : null;
             const compare = typeof options.compare === 'function'
@@ -120,6 +122,13 @@
             const cachedData = swr.get(cacheKey);
 
             if (cachedData !== null) {
+                if (onCacheHit) {
+                    try {
+                        onCacheHit(cachedData);
+                    } catch (e) {
+                        console.warn('SWR onCacheHit error:', e);
+                    }
+                }
                 if (onData) {
                     try {
                         onData(cachedData, true);
@@ -156,17 +165,41 @@
 
                 if (isDifferent) {
                     swr.set(cacheKey, freshData, ttl);
+                    if (onFreshData) {
+                        try {
+                            onFreshData(freshData);
+                        } catch (e) {
+                            console.warn('SWR onFreshData error:', e);
+                        }
+                    }
                     if (onData) {
-                        onData(freshData, false);
+                        try {
+                            onData(freshData, false);
+                        } catch (e) {
+                            console.warn('SWR fresh onData error:', e);
+                        }
+                    }
+                } else if (cachedData === null) {
+                    swr.set(cacheKey, freshData, ttl);
+                    if (onFreshData) {
+                        try { onFreshData(freshData); } catch (e) { console.warn('SWR onFreshData error:', e); }
+                    }
+                    if (onData) {
+                        try { onData(freshData, false); } catch (e) { console.warn('SWR fresh onData error:', e); }
                     }
                 }
 
                 return freshData;
             } catch (err) {
-                if (cachedData === null && onError) {
-                    onError(err);
+                console.warn('SWR background fetch failed for', url, err);
+                if (onError) {
+                    try {
+                        onError(err);
+                    } catch (e) {
+                        console.warn('SWR onError error:', e);
+                    }
                 }
-                throw err;
+                return null;
             }
         }
     };

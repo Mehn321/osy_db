@@ -290,9 +290,13 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 
     // ── Render Dashboard Data ────────────────────────────────────────────────
     function renderDashboardData(data) {
-        if (!data) return;
+        if (!data) {
+            hiddenLoading();
+            return;
+        }
 
-        if (role === 'lydo') {
+        try {
+            if (role === 'lydo') {
                 const s = data.stats;
 
                 // Stat cards
@@ -340,7 +344,10 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                         },
                         dataLabels: { enabled: false },
                         xaxis: {
-                            categories: skills.map(s => s.primary_skill.length > 15 ? s.primary_skill.slice(0,12)+'...' : s.primary_skill),
+                            categories: skills.map(s => {
+                                const sk = s.primary_skill || 'Not Specified';
+                                return sk.length > 15 ? sk.slice(0,12) + '...' : sk;
+                            }),
                             labels: { style: { colors: '#64748b', fontSize: '11px', fontWeight: 600 } }
                         },
                         yaxis: {
@@ -502,11 +509,11 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                         : `<tr><td colspan="4" class="px-6 py-12 text-center text-slate-500">You haven't posted any opportunities yet.</td></tr>`;
                 }
             }
-
+        } catch (err) {
+            console.error('Error in renderDashboardData:', err);
+        } finally {
             hiddenLoading();
         }
-
-        hiddenLoading();
     }
 
     // ── Fetch with SWR Cache-First Strategy ─────────────────────────────────
@@ -517,16 +524,22 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
             onCacheHit: function(cached) {
                 if (cached && cached.success && cached.data) {
                     renderDashboardData(cached.data);
+                } else {
+                    hiddenLoading();
                 }
             },
             onFreshData: function(fresh) {
                 if (fresh && fresh.success && fresh.data) {
                     renderDashboardData(fresh.data);
+                } else {
+                    hiddenLoading();
                 }
             },
             onError: function(error) {
+                hiddenLoading();
                 const el = document.getElementById('dashboardLoading');
-                if (el && el.style.display !== 'none') {
+                if (el) {
+                    el.style.display = 'block';
                     el.innerHTML = '<span class="text-red-500">Failed to load dashboard data. Please refresh.</span>';
                 }
                 console.error('Dashboard data error:', error);

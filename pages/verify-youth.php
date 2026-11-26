@@ -465,6 +465,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                     onFreshData: renderPendingYouth,
                     onError: (err) => {
                         console.error('Failed to load pending youth profiles:', err);
+                        const c = document.getElementById('verifyContainer');
+                        if (c && c.querySelector('.skeleton-pulse')) {
+                            c.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 text-center text-rose-500">
+                                <span class="material-symbols-outlined text-4xl mb-2">error</span>
+                                <p class="font-medium">Unable to load pending youth profiles. Please refresh or try again.</p>
+                                <button onclick="loadPendingYouth()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-xl text-sm font-semibold hover:bg-blue-800 transition">Try Again</button>
+                            </div>`;
+                        }
                     }
                 });
             } else {

@@ -532,8 +532,15 @@ $minScore = $filters['min_score'];
                 </div>
             </div>
             <div id="colPending" class="flex-1 overflow-y-auto space-y-4 pr-2 pb-4">
-                <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
-                <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
+                <?php if ($selectedOpportunityId): ?>
+                    <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
+                    <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
+                <?php else: ?>
+                    <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-sm">
+                        <span class="material-symbols-outlined text-4xl mb-2 opacity-30 block">touch_app</span>
+                        Please select an opportunity above to view candidates.
+                    </div>
+                <?php endif; ?>
             </div>
             <div id="colRejected" class="flex-1 overflow-y-auto space-y-4 pr-2 pb-4 hidden"></div>
         </div>
@@ -582,8 +589,15 @@ $minScore = $filters['min_score'];
                     class="rounded-md bg-green-600 px-3 py-1.5 text-xs font-bold text-white">Rehire selected</button>
             </div>
             <div id="colAccepted" class="flex-1 overflow-y-auto space-y-4 pr-2 pb-4">
-                <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
-                <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
+                <?php if ($selectedOpportunityId): ?>
+                    <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
+                    <div class="skeleton-pulse h-32 w-full rounded-xl"></div>
+                <?php else: ?>
+                    <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-sm">
+                        <span class="material-symbols-outlined text-4xl mb-2 opacity-30 block">touch_app</span>
+                        Please select an opportunity above to view candidates.
+                    </div>
+                <?php endif; ?>
             </div>
             <div id="colHired" class="hidden flex-1 overflow-y-auto space-y-4 pr-2 pb-4"></div>
             <div id="colFired" class="hidden flex-1 overflow-y-auto space-y-4 pr-2 pb-4"></div>
@@ -818,10 +832,36 @@ $minScore = $filters['min_score'];
             return true;
         }
 
+        function renderNoOpportunitySelected() {
+            const noOppHtml = `<div class="p-8 text-center text-slate-400 dark:text-slate-500 text-sm">
+                <span class="material-symbols-outlined text-4xl mb-2 opacity-30 block">touch_app</span>
+                Please select an opportunity above to view candidates.
+            </div>`;
+            const colPending = document.getElementById('colPending');
+            const colAccepted = document.getElementById('colAccepted');
+            const colRejected = document.getElementById('colRejected');
+            const colHired = document.getElementById('colHired');
+            const colFired = document.getElementById('colFired');
+            if (colPending) colPending.innerHTML = noOppHtml;
+            if (colAccepted) colAccepted.innerHTML = noOppHtml;
+            if (colRejected) colRejected.innerHTML = noOppHtml;
+            if (colHired) colHired.innerHTML = noOppHtml;
+            if (colFired) colFired.innerHTML = noOppHtml;
+        }
+
         window.handleOpportunityChange = function(id) {
-            if (!id) return;
+            if (!id) {
+                window.currentOpportunityId = null;
+                renderNoOpportunitySelected();
+                return;
+            }
             window.currentOpportunityId = id;
             window.autoSelectShortlistAfterLoad = true;
+
+            const colPending = document.getElementById('colPending');
+            const colAccepted = document.getElementById('colAccepted');
+            if (colPending) colPending.innerHTML = '<div class="skeleton-pulse h-32 w-full rounded-xl mb-4"></div><div class="skeleton-pulse h-32 w-full rounded-xl"></div>';
+            if (colAccepted) colAccepted.innerHTML = '<div class="skeleton-pulse h-32 w-full rounded-xl mb-4"></div><div class="skeleton-pulse h-32 w-full rounded-xl"></div>';
 
             // Update URL without reload for state persistence
             const url = new URL(window.location);
@@ -1041,7 +1081,7 @@ $minScore = $filters['min_score'];
                         </div>
                     </div>
                     <div class="text-right">
-                        <div class="text-sm font-black ${scoreClass} tracking-tighter">${window.renderMatchFactorTooltip(match.match_score, match.match_factors, match.semantic_matching)}</div>
+                        <div class="text-sm font-black ${scoreClass} tracking-tighter">${typeof window.renderMatchFactorTooltip === 'function' ? window.renderMatchFactorTooltip(match.match_score, match.match_factors, match.semantic_matching) : (match.match_score + '%')}</div>
                     </div>
                 </div>
                 ${actionHtml}
@@ -1229,6 +1269,8 @@ $minScore = $filters['min_score'];
 
         if (window.currentOpportunityId) {
             window.loadMatchesAJAX(window.currentOpportunityId);
+        } else {
+            renderNoOpportunitySelected();
         }
     })();
 </script>
