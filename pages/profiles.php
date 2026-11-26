@@ -799,27 +799,36 @@ require_once __DIR__ . '/../includes/header.php';
     let profilesRequestController = null;
 
     function handleProfilesData(res, loader, tbody) {
-        if (!res.success) throw new Error(res.message || 'The server could not load profiles.');
+        try {
+            if (!res || !res.success) {
+                const message = (res && res.message) ? res.message : 'The server could not load profiles.';
+                if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-12 text-center text-red-600">${escapeHtml(message)}</td></tr>`;
+                return;
+            }
 
-        window.profilesData = {};
-        res.profiles.forEach(p => { window.profilesData[p.id] = p; });
+            window.profilesData = {};
+            (res.profiles || []).forEach(p => { window.profilesData[p.id] = p; });
 
-        tbody.innerHTML = res.profiles.length
-            ? res.profiles.map(renderRow).join('')
-            : `<tr><td colspan="8" class="px-6 py-12 text-center"><div class="flex flex-col items-center text-slate-500"><span class="material-symbols-outlined text-4xl mb-2 opacity-30">person_search</span><p class="font-medium">No profiles found</p></div></td></tr>`;
+            tbody.innerHTML = (res.profiles && res.profiles.length)
+                ? res.profiles.map(renderRow).join('')
+                : `<tr><td colspan="8" class="px-6 py-12 text-center"><div class="flex flex-col items-center text-slate-500"><span class="material-symbols-outlined text-4xl mb-2 opacity-30">person_search</span><p class="font-medium">No profiles found</p></div></td></tr>`;
 
-        const countEl = document.getElementById('profilesCount');
-        if (countEl) countEl.textContent = `Showing ${res.profiles.length} of ${res.total} entries (Page ${currentPage} of ${Math.max(1, res.totalPages)})`;
+            const countEl = document.getElementById('profilesCount');
+            if (countEl) countEl.textContent = `Showing ${res.profiles ? res.profiles.length : 0} of ${res.total || 0} entries (Page ${currentPage} of ${Math.max(1, res.totalPages || 1)})`;
 
-        const pagEl = document.getElementById('profilesPagination');
-        if (pagEl) {
-            let html = '';
-            if (currentPage > 1) html += `<button onclick="loadProfiles(${currentPage-1})" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm">Previous</button>`;
-            if (currentPage < res.totalPages) html += `<button onclick="loadProfiles(${currentPage+1})" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm">Next</button>`;
-            pagEl.innerHTML = html;
+            const pagEl = document.getElementById('profilesPagination');
+            if (pagEl) {
+                let html = '';
+                if (currentPage > 1) html += `<button onclick="loadProfiles(${currentPage-1})" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm">Previous</button>`;
+                if (currentPage < (res.totalPages || 1)) html += `<button onclick="loadProfiles(${currentPage+1})" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm">Next</button>`;
+                pagEl.innerHTML = html;
+            }
+        } catch (err) {
+            console.error('Error rendering profiles:', err);
+            if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-12 text-center text-red-600">Failed to render profiles. Please refresh.</td></tr>`;
+        } finally {
+            if (loader) loader.style.display = 'none';
         }
-
-        if (loader) loader.style.display = 'none';
     }
 
     function loadProfiles(page, historyMode = 'none') {

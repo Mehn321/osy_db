@@ -531,7 +531,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="mt-0.5">
                         ${isApplication
                             ? '<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 rounded">Applicant</span>'
-                            : `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 rounded">Recommended · ${window.renderMatchFactorTooltip ? window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching) : score + '%'}</span>`}
+                            : `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 rounded">Recommended · ${typeof window.renderMatchFactorTooltip === 'function' ? window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching) : score + '%'}</span>`}
                     </div>
                     <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 break-all">${escapeHtml(app.email || '')}${app.email && app.phone ? ' | ' : ''}${escapeHtml(app.phone || '')}</div>
                         </div>
@@ -553,12 +553,17 @@ require_once __DIR__ . '/../includes/header.php';
 
         // Fetch data with SWR
         function handleAppsData(res) {
-            if (res.success && (res.matches || res.data)) {
-                allApps = res.matches || res.data;
-                renderApps();
-            } else {
-                const message = res.message || 'Failed to load data.';
-                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-red-500">${escapeHtml(message)}</td></tr>`;
+            try {
+                if (res && res.success && (res.matches || res.data)) {
+                    allApps = res.matches || res.data;
+                    renderApps();
+                } else {
+                    const message = (res && res.message) ? res.message : 'No applications found.';
+                    document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-slate-500">${escapeHtml(message)}</td></tr>`;
+                }
+            } catch (err) {
+                console.error('Error rendering applications:', err);
+                document.getElementById('applicationsTableBody').innerHTML = `<tr><td colspan="${tableColumnCount}" class="px-4 py-8 text-center text-red-500">Failed to render applicants. Please refresh.</td></tr>`;
             }
         }
 

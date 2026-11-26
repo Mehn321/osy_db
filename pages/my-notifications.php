@@ -255,91 +255,96 @@ $unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
             const list = document.getElementById('notificationsList');
             if (!list) return;
 
-            // Update unread count
-            const count = res.unread_count || 0;
-            const badgePage = document.getElementById('unread-badge-container');
-            const badgeTop = document.querySelector('#notificationBell [data-notification-count]');
+            try {
+                // Update unread count
+                const count = (res && res.unread_count) || 0;
+                const badgePage = document.getElementById('unread-badge-container');
+                const badgeTop = document.querySelector('#notificationBell [data-notification-count]');
 
-            if (count > 0) {
-                if (badgePage) {
-                    badgePage.innerHTML = `<span class="inline-flex items-center gap-2 rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-sm font-semibold"><span class="material-symbols-outlined text-base">notifications_active</span>${count} unread</span>`;
+                if (count > 0) {
+                    if (badgePage) {
+                        badgePage.innerHTML = `<span class="inline-flex items-center gap-2 rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-sm font-semibold"><span class="material-symbols-outlined text-base">notifications_active</span>${count} unread</span>`;
+                    }
+                    if (badgeTop) {
+                        badgeTop.textContent = count > 99 ? '99+' : count;
+                    }
+                } else {
+                    if (badgePage) badgePage.innerHTML = '';
+                    if (badgeTop) badgeTop.remove();
                 }
-                if (badgeTop) {
-                    badgeTop.textContent = count > 99 ? '99+' : count;
+
+                if (!res || !res.success || !res.notifications || res.notifications.length === 0) {
+                    list.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-12 text-center"><span class="material-symbols-outlined text-6xl text-slate-300 mb-4">notifications_off</span><h2 class="text-xl font-bold text-slate-900 dark:text-white mb-2">No notifications yet</h2><p class="text-slate-500">${escapeHtml(noNotificationsMessage)}</p></div>`;
+                    return;
                 }
-            } else {
-                if (badgePage) badgePage.innerHTML = '';
-                if (badgeTop) badgeTop.remove();
-            }
 
-            if (!res.success || !res.notifications || res.notifications.length === 0) {
-                list.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-12 text-center"><span class="material-symbols-outlined text-6xl text-slate-300 mb-4">notifications_off</span><h2 class="text-xl font-bold text-slate-900 dark:text-white mb-2">No notifications yet</h2><p class="text-slate-500">${escapeHtml(noNotificationsMessage)}</p></div>`;
-                return;
-            }
+                list.innerHTML = res.notifications.map(notif => {
+                    const isNew = notif.status === 'Sent';
+                    const unreadClass = isNew ? 'notification-unread' : '';
+                    const badgeHtml = isNew ? `<span class="new-badge inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2 py-1 text-xs font-semibold">New</span>` : '';
 
-            list.innerHTML = res.notifications.map(notif => {
-                const isNew = notif.status === 'Sent';
-                const unreadClass = isNew ? 'notification-unread' : '';
-                const badgeHtml = isNew ? `<span class="new-badge inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2 py-1 text-xs font-semibold">New</span>` : '';
+                    const dt = new Date(notif.created_at);
+                    const formattedDate = dt.toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                    }) + ' ' + dt.toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false
+                    });
 
-                const dt = new Date(notif.created_at);
-                const formattedDate = dt.toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric'
-                }) + ' ' + dt.toLocaleTimeString('en-US', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false
-                });
+                    const senderHtml = notif.sender_name ? `<span class="flex items-center gap-1"><span class="material-symbols-outlined text-base">person</span>${escapeHtml(notif.sender_name)}</span>` : '';
+                    const attachmentHtml = (notif.attachments || []).length ? `
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            ${notif.attachments.map(file => `
+                                <a href="../api/download_attachment.php?id=${file.id}"
+                                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700">
+                                    <span class="material-symbols-outlined text-[15px]">description</span>
+                                    ${escapeHtml(file.original_name)}
+                                </a>
+                            `).join('')}
+                        </div>
+                    ` : '';
 
-                const senderHtml = notif.sender_name ? `<span class="flex items-center gap-1"><span class="material-symbols-outlined text-base">person</span>${escapeHtml(notif.sender_name)}</span>` : '';
-                const attachmentHtml = (notif.attachments || []).length ? `
-                    <div class="flex flex-wrap gap-2 mb-3">
-                        ${notif.attachments.map(file => `
-                            <a href="../api/download_attachment.php?id=${file.id}"
-                                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700">
-                                <span class="material-symbols-outlined text-[15px]">description</span>
-                                ${escapeHtml(file.original_name)}
-                            </a>
-                        `).join('')}
-                    </div>
+                    const btnHtml = isNew ? `
+                    <form method="POST" class="mark-read-form flex-shrink-0">
+                        <input type="hidden" name="notification_id" value="${notif.id}">
+                        <button type="submit" name="mark_read" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors">
+                            Mark as Read
+                        </button>
+                    </form>
                 ` : '';
 
-                const btnHtml = isNew ? `
-                <form method="POST" class="mark-read-form flex-shrink-0">
-                    <input type="hidden" name="notification_id" value="${notif.id}">
-                    <button type="submit" name="mark_read" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors">
-                        Mark as Read
-                    </button>
-                </form>
-            ` : '';
-
-                return `
-            <div class="notification-card bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 ${unreadClass}">
-                <div class="flex items-start justify-between gap-4">
-                    <div class="flex-1">
-                        <div class="flex items-center gap-2 mb-2">
-                            <h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(notif.title)}</h3>
-                            ${badgeHtml}
+                    return `
+                <div class="notification-card bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 ${unreadClass}">
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 mb-2">
+                                <h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(notif.title)}</h3>
+                                ${badgeHtml}
+                            </div>
+                            <p class="text-slate-600 dark:text-slate-300 mb-3">${escapeHtml(notif.message)}</p>
+                            ${attachmentHtml}
+                            <div class="flex items-center gap-4 text-sm text-slate-500">
+                                <span class="flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-base">schedule</span>
+                                    ${formattedDate}
+                                </span>
+                                ${senderHtml}
+                                <span class="px-2 py-1 bg-slate-100 dark:bg-slate-700 rounded text-xs font-semibold">
+                                    ${escapeHtml(notif.type)}
+                                </span>
+                            </div>
                         </div>
-                        <p class="text-slate-600 dark:text-slate-300 mb-3">${escapeHtml(notif.message)}</p>
-                        ${attachmentHtml}
-                        <div class="flex items-center gap-4 text-sm text-slate-500">
-                            <span class="flex items-center gap-1">
-                                <span class="material-symbols-outlined text-base">schedule</span>
-                                ${formattedDate}
-                            </span>
-                            ${senderHtml}
-                            <span class="px-2 py-1 bg-slate-100 dark:bg-slate-700 rounded text-xs font-semibold">
-                                ${escapeHtml(notif.type)}
-                            </span>
-                        </div>
+                        ${btnHtml}
                     </div>
-                    ${btnHtml}
-                </div>
-            </div>`;
-            }).join('');
+                </div>`;
+                }).join('');
+            } catch (err) {
+                console.error('Error rendering notifications:', err);
+                list.innerHTML = `<div class="bg-red-50 border border-red-200 rounded-xl p-6 text-red-800">Unable to display notifications. Please refresh.</div>`;
+            }
         }
 
         function loadMyNotifications() {

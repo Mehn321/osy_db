@@ -559,22 +559,27 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
 
     function handleChairmenData(res) {
         const tbody = document.getElementById('chairmenTableBody');
-        if (!res.success || !res.sk_chairmen || res.sk_chairmen.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500">No SK Chairman accounts have been created yet.</td></tr>`;
-            document.getElementById('chairmenCount').textContent = '0';
-            document.getElementById('activeChairmenCount').textContent = '0';
-            document.getElementById('assignedBarangaysCount').textContent = '0';
-            document.getElementById('chairmenListStatus').textContent = '0 accounts';
-            return;
-        }
+        try {
+            if (!res || !res.success || !res.sk_chairmen || res.sk_chairmen.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500">No SK Chairman accounts have been created yet.</td></tr>`;
+                document.getElementById('chairmenCount').textContent = '0';
+                document.getElementById('activeChairmenCount').textContent = '0';
+                document.getElementById('assignedBarangaysCount').textContent = '0';
+                document.getElementById('chairmenListStatus').textContent = '0 accounts';
+                return;
+            }
 
-        chairmen = res.sk_chairmen;
-        document.getElementById('chairmenCount').textContent = chairmen.length;
-        document.getElementById('activeChairmenCount').textContent =
-            chairmen.filter(chairman => chairman.status === 'Active').length;
-        document.getElementById('assignedBarangaysCount').textContent =
-            new Set(chairmen.map(chairman => chairman.barangay).filter(Boolean)).size;
-        renderChairmen();
+            chairmen = res.sk_chairmen;
+            document.getElementById('chairmenCount').textContent = chairmen.length;
+            document.getElementById('activeChairmenCount').textContent =
+                chairmen.filter(chairman => chairman.status === 'Active').length;
+            document.getElementById('assignedBarangaysCount').textContent =
+                new Set(chairmen.map(chairman => chairman.barangay).filter(Boolean)).size;
+            renderChairmen();
+        } catch (err) {
+            console.error('Error rendering SK chairmen:', err);
+            tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-red-600">Failed to render chairmen accounts. Please refresh.</td></tr>`;
+        }
     }
 
     function loadChairmen() {

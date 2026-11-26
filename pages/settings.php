@@ -1012,43 +1012,50 @@ $scoringPct = $syncStats['total_possible'] > 0
 <script>
     (function() {
         function handleSettingsData(res) {
-            if (res.success && res.data.sync_stats) {
-                const stats = res.data.sync_stats;
-                const pct = stats.total_possible > 0 ? Math.round((stats.existing_matches / stats.total_possible) * 100 * 10) / 10 : 0;
+            const container = document.getElementById('scoringCoverageContainer');
+            if (!container) return;
+            try {
+                if (res && res.success && res.data && res.data.sync_stats) {
+                    const stats = res.data.sync_stats;
+                    const pct = stats.total_possible > 0 ? Math.round((stats.existing_matches / stats.total_possible) * 100 * 10) / 10 : 0;
 
-                const pctColorClass = pct >= 100 ? 'text-emerald-600' : (pct >= 50 ? 'text-amber-600' : 'text-red-600');
+                    const pctColorClass = pct >= 100 ? 'text-emerald-600' : (pct >= 50 ? 'text-amber-600' : 'text-red-600');
 
-                document.getElementById('scoringCoverageContainer').innerHTML = `
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="flex items-center gap-2">
-                            <span class="material-symbols-outlined text-indigo-600">verified</span>
-                            <h4 class="font-bold text-slate-900 dark:text-white text-sm">AI Scoring Coverage</h4>
+                    container.innerHTML = `
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-indigo-600">verified</span>
+                                <h4 class="font-bold text-slate-900 dark:text-white text-sm">AI Scoring Coverage</h4>
+                            </div>
+                            <span class="text-2xl font-black ${pctColorClass}">
+                                ${pct}%
+                            </span>
                         </div>
-                        <span class="text-2xl font-black ${pctColorClass}">
-                            ${pct}%
-                        </span>
-                    </div>
-                    <div class="w-full h-3 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden mb-3">
-                        <div class="h-full bg-indigo-500 rounded-full transition-all duration-700" style="width: ${Math.min(100, pct)}%"></div>
-                    </div>
-                    <div class="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
-                        <span><strong>${stats.existing_matches.toLocaleString()}</strong> scored out of <strong>${stats.total_possible.toLocaleString()}</strong> possible matches</span>
-                        <span>${stats.missing_matches.toLocaleString()} remaining</span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-200 dark:border-slate-600">
-                        <div class="text-center">
-                            <p class="text-lg font-black text-slate-900 dark:text-white">${stats.profiles_count.toLocaleString()}</p>
-                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Youth Profiles</p>
+                        <div class="w-full h-3 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden mb-3">
+                            <div class="h-full bg-indigo-500 rounded-full transition-all duration-700" style="width: ${Math.min(100, pct)}%"></div>
                         </div>
-                        <div class="text-center">
-                            <p class="text-lg font-black text-slate-900 dark:text-white">${stats.opportunities_count.toLocaleString()}</p>
-                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Open Jobs</p>
+                        <div class="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                            <span><strong>${stats.existing_matches.toLocaleString()}</strong> scored out of <strong>${stats.total_possible.toLocaleString()}</strong> possible matches</span>
+                            <span>${stats.missing_matches.toLocaleString()} remaining</span>
                         </div>
-                        <div class="text-center">
-                            <p class="text-lg font-black text-slate-900 dark:text-white">${stats.existing_matches.toLocaleString()}</p>
-                            <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">AI Scores Generated</p>
-                        </div>
-                    </div>`;
+                        <div class="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-200 dark:border-slate-600">
+                            <div class="text-center">
+                                <p class="text-lg font-black text-slate-900 dark:text-white">${stats.profiles_count.toLocaleString()}</p>
+                                <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Youth Profiles</p>
+                            </div>
+                            <div class="text-center">
+                                <p class="text-lg font-black text-slate-900 dark:text-white">${stats.opportunities_count.toLocaleString()}</p>
+                                <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">Open Jobs</p>
+                            </div>
+                            <div class="text-center">
+                                <p class="text-lg font-black text-slate-900 dark:text-white">${stats.existing_matches.toLocaleString()}</p>
+                                <p class="text-[9px] text-slate-500 font-medium uppercase tracking-wider">AI Scores Generated</p>
+                            </div>
+                        </div>`;
+                }
+            } catch (err) {
+                console.error('Error rendering settings coverage data:', err);
+                container.innerHTML = `<div class="p-4 text-center text-slate-500 text-sm">AI scoring stats currently unavailable.</div>`;
             }
         }
 

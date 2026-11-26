@@ -543,19 +543,25 @@ require_once __DIR__ . '/../includes/header.php';
     }
     
     function handleRegistryData(res, page, tbody) {
-        if (!res.success) throw new Error(res.message || 'The server could not load youth records.');
-        const countEl = document.getElementById('registryMemberCount');
-        if (countEl && typeof res.total !== 'undefined') {
-            countEl.textContent = `(${res.total} member${res.total === 1 ? '' : 's'})`;
-        }
+        try {
+            if (!res || !res.success) {
+                const message = (res && res.message) ? res.message : 'Unable to load youth registry.';
+                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-rose-500"><p class="font-medium">${escapeHtml(message)}</p></td></tr>`;
+                document.getElementById('paginationContainer')?.classList.add('hidden');
+                return;
+            }
+            const countEl = document.getElementById('registryMemberCount');
+            if (countEl && typeof res.total !== 'undefined') {
+                countEl.textContent = `(${res.total} member${res.total === 1 ? '' : 's'})`;
+            }
 
-        if (!res.success || !res.profiles || res.profiles.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-slate-400"><span class="material-symbols-outlined text-4xl opacity-20 block mb-3">groups_3</span><p class="font-medium">No youth found matching criteria.</p></td></tr>`;
-            document.getElementById('paginationContainer').classList.add('hidden');
-            return;
-        }
+            if (!res.profiles || res.profiles.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-slate-400"><span class="material-symbols-outlined text-4xl opacity-20 block mb-3">groups_3</span><p class="font-medium">No youth found matching criteria.</p></td></tr>`;
+                document.getElementById('paginationContainer')?.classList.add('hidden');
+                return;
+            }
 
-        tbody.innerHTML = res.profiles.map(person => {
+            tbody.innerHTML = res.profiles.map(person => {
             const vStatus = person.verification_status || 'Drafting';
             let badgeClass = 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
             if (vStatus === 'Verified') badgeClass = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400';
@@ -621,6 +627,11 @@ require_once __DIR__ . '/../includes/header.php';
             pag.innerHTML = pagHtml;
         } else {
             pag.classList.add('hidden');
+        }
+        } catch (err) {
+            console.error('Error rendering youth registry:', err);
+            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-16 text-center text-rose-500"><p class="font-medium">Failed to display youth registry. Please refresh.</p></td></tr>`;
+            document.getElementById('paginationContainer')?.classList.add('hidden');
         }
     }
 
