@@ -43,12 +43,21 @@ if (!$opportunity || ($role !== 'lydo' && (int)$opportunity['provider_id'] !== (
 
 // Get matches and opportunity details
 $matches = $matching->getMatchesForOpportunity($opportunity_id, 0, null, null, true);
+$requiredSkills = $database->fetchAll(
+    "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
+    [$opportunity_id],
+    'i'
+);
+$opportunity['required_skills'] = !empty($requiredSkills) ? array_values(array_column($requiredSkills, 'skill')) : [];
+
+if (!empty($opportunity['created_by'])) {
+    $creator = $database->fetchOne("SELECT fullname, company_name FROM users WHERE id = ?", [(int) $opportunity['created_by']], 'i');
+    if ($creator) {
+        $opportunity['provider_name'] = $creator['company_name'] ?: $creator['fullname'];
+    }
+}
+
 if ($opportunity['type'] === 'Job Opening') {
-    $requiredSkills = $database->fetchAll(
-        "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
-        [$opportunity_id],
-        'i'
-    );
     foreach ($matches as &$match) {
         $breakdownCacheKey = 'match_breakdown_' . hash(
             'sha256',

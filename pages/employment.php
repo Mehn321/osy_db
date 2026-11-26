@@ -192,6 +192,15 @@ if (!canManageMatchingOpportunity($selectedOpportunity)) {
     $selectedOpportunity = null;
     $selectedOpportunityId = null;
 }
+$selectedOpportunitySkills = [];
+if ($selectedOpportunityId) {
+    $skillsRaw = $database->fetchAll(
+        "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
+        [$selectedOpportunityId],
+        'i'
+    );
+    $selectedOpportunitySkills = array_values(array_column($skillsRaw, 'skill'));
+}
 $minScore = $filters['min_score'];
 ?>
 
@@ -233,86 +242,246 @@ $minScore = $filters['min_score'];
 
 <!-- Hero Section -->
 <section class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch mb-10 min-w-0">
-    <div
-        class="lg:col-span-2 min-w-0 rounded-xl bg-white dark:bg-slate-800 p-5 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-sm relative overflow-hidden">
-        <div class="absolute top-0 right-0 p-4 opacity-10">
-            <span class="material-symbols-outlined text-8xl">verified</span>
-        </div>
-        <div class="relative z-10 max-w-3xl mx-auto text-center">
-            <span
-                class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-900 dark:text-blue-400 font-bold text-[10px] tracking-widest uppercase rounded-full mb-4">
-                Active Opportunity
-            </span>
-            <h1 id="heroTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-blue-900 dark:text-white mb-2 break-words">
-                <?php echo htmlspecialchars($selectedOpportunity['title'] ?? 'No active opportunity selected'); ?></h1>
-            <p id="heroDesc" class="text-slate-600 dark:text-slate-300 max-w-xl mx-auto mb-6 break-words">
-                <?php echo htmlspecialchars($selectedOpportunity['description'] ?? 'Select a live opportunity from the panel to see matched OSY candidates and score breakdowns.'); ?>
+    <!-- Active Opportunity Details Card -->
+    <div class="lg:col-span-2 min-w-0 rounded-2xl bg-white dark:bg-slate-800 p-6 sm:p-7 border border-slate-200 dark:border-slate-700 shadow-sm relative overflow-hidden flex flex-col justify-between">
+        <div>
+            <!-- Top Badges / Status row -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span id="heroStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold text-xs rounded-full">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="heroStatusText"><?php echo htmlspecialchars($selectedOpportunity['status'] ?? 'Open'); ?></span>
+                    </span>
+                    <span id="heroTypeBadge" class="px-2.5 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 font-bold text-xs rounded-lg">
+                        <?php echo htmlspecialchars($selectedOpportunity['type'] ?? 'Job Opening'); ?>
+                    </span>
+                    <span id="heroEmploymentTypeBadge" class="px-2.5 py-1 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300 font-semibold text-xs rounded-lg <?php echo empty($selectedOpportunity['employment_type']) ? 'hidden' : ''; ?>">
+                        <?php echo htmlspecialchars($selectedOpportunity['employment_type'] ?? ''); ?>
+                    </span>
+                    <span id="heroModalityBadge" class="px-2.5 py-1 bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 font-semibold text-xs rounded-lg <?php echo empty($selectedOpportunity['modality']) ? 'hidden' : ''; ?>">
+                        <?php echo htmlspecialchars($selectedOpportunity['modality'] ?? ''); ?>
+                    </span>
+                </div>
+                <div id="heroSlotsBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                    <span class="material-symbols-outlined text-sm">groups</span>
+                    <span id="heroTotalSlots"><?php echo !empty($selectedOpportunity['total_slots']) ? htmlspecialchars($selectedOpportunity['total_slots']) . ' Slots Available' : 'Open Slots'; ?></span>
+                </div>
+            </div>
+
+            <!-- Title & Description -->
+            <h1 id="heroTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2 break-words">
+                <?php echo htmlspecialchars($selectedOpportunity['title'] ?? 'No active opportunity selected'); ?>
+            </h1>
+            <p id="heroDesc" class="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed mb-6 break-words">
+                <?php echo htmlspecialchars($selectedOpportunity['description'] ?? 'Select a live opportunity from the panel to see matched candidates and score breakdowns.'); ?>
             </p>
-            <div class="flex flex-wrap justify-center gap-3">
-                <div
-                    class="flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600">
-                    <span class="material-symbols-outlined text-blue-900 dark:text-blue-400 text-xl">location_on</span>
-                    <span id="heroLocation"
-                        class="font-semibold text-sm text-slate-900 dark:text-white"><?php echo htmlspecialchars($selectedOpportunity['location'] ?? 'No location'); ?></span>
+
+            <!-- Specifications Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+                <!-- Compensation -->
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-700">
+                    <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
+                        <span class="material-symbols-outlined text-emerald-600 text-sm">payments</span>
+                        <span class="font-medium uppercase tracking-wider text-[10px]">Compensation</span>
+                    </div>
+                    <p id="heroCompensation" class="font-bold text-sm text-slate-900 dark:text-white truncate">
+                        <?php echo htmlspecialchars($selectedOpportunity['compensation'] ?? 'Not specified'); ?>
+                    </p>
                 </div>
-                <div
-                    class="flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600">
-                    <span class="material-symbols-outlined text-blue-900 dark:text-blue-400 text-xl">schedule</span>
-                    <span id="heroDeadline"
-                        class="font-semibold text-sm text-slate-900 dark:text-white"><?php echo !empty($selectedOpportunity['deadline']) ? date('M d, Y', strtotime($selectedOpportunity['deadline'])) : 'No deadline'; ?></span>
+
+                <!-- Schedule -->
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-700">
+                    <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
+                        <span class="material-symbols-outlined text-blue-600 text-sm">work_history</span>
+                        <span class="font-medium uppercase tracking-wider text-[10px]">Schedule</span>
+                    </div>
+                    <p id="heroSchedule" class="font-bold text-sm text-slate-900 dark:text-white truncate">
+                        <?php echo htmlspecialchars($selectedOpportunity['work_schedule'] ?? ($selectedOpportunity['employment_type'] ?? 'Flexible')); ?>
+                    </p>
                 </div>
-                <div
-                    class="flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600">
-                    <span class="material-symbols-outlined text-blue-900 dark:text-blue-400 text-xl">people</span>
-                    <span id="heroMatchCount" class="font-semibold text-sm text-slate-900 dark:text-white"><span
-                            id="totalMatchesCount">0</span> candidates found</span>
+
+                <!-- Location -->
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-700">
+                    <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
+                        <span class="material-symbols-outlined text-rose-500 text-sm">location_on</span>
+                        <span class="font-medium uppercase tracking-wider text-[10px]">Location</span>
+                    </div>
+                    <p id="heroLocation" class="font-bold text-sm text-slate-900 dark:text-white truncate">
+                        <?php echo htmlspecialchars($selectedOpportunity['location'] ?? 'Panaon'); ?>
+                    </p>
                 </div>
+
+                <!-- Deadline -->
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-700">
+                    <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
+                        <span class="material-symbols-outlined text-amber-500 text-sm">event</span>
+                        <span class="font-medium uppercase tracking-wider text-[10px]">Deadline</span>
+                    </div>
+                    <p id="heroDeadline" class="font-bold text-sm text-slate-900 dark:text-white truncate">
+                        <?php echo !empty($selectedOpportunity['deadline']) ? date('M d, Y', strtotime($selectedOpportunity['deadline'])) : 'No deadline'; ?>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Target Required Skills Tags -->
+            <div class="mb-6">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="material-symbols-outlined text-blue-600 text-sm">psychology</span>
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Required Skills for Matching</span>
+                </div>
+                <div id="heroSkillsContainer" class="flex flex-wrap gap-1.5">
+                    <?php if (!empty($selectedOpportunitySkills)): ?>
+                        <?php foreach ($selectedOpportunitySkills as $skill): ?>
+                            <span class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 border border-blue-100 dark:border-blue-800 text-xs font-semibold">
+                                <?php echo htmlspecialchars($skill); ?>
+                            </span>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <span class="text-xs text-slate-400 italic">No specific skills listed</span>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Pipeline Summary Strip -->
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex items-center gap-2 text-slate-600 dark:text-slate-400 font-medium">
+                <span class="material-symbols-outlined text-blue-900 dark:text-blue-400 text-base">people</span>
+                <span id="heroMatchCount"><strong id="totalMatchesCount">0</strong> candidates found</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 font-bold">
+                <span class="px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    Shortlisted: <span id="heroPendingCount">0</span>
+                </span>
+                <span class="px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    Accepted: <span id="heroAcceptedCount">0</span>
+                </span>
+                <span class="px-2.5 py-1 rounded-md bg-purple-50 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                    Hired: <span id="heroHiredCount">0</span>
+                </span>
             </div>
         </div>
     </div>
 
-    <!-- Matching Parameters -->
-    <div class="min-w-0 rounded-xl bg-blue-900 text-white p-5 sm:p-8 shadow-xl flex flex-col justify-between">
+    <!-- Matching Parameters Filter Panel -->
+    <div class="min-w-0 rounded-2xl bg-gradient-to-br from-blue-900 via-blue-900 to-indigo-950 text-white p-6 shadow-xl flex flex-col justify-between">
         <div>
-            <h3 class="font-bold text-xl mb-6">Matching Parameters</h3>
-            <div>
-                <label class="block text-sm font-medium opacity-90 mb-3">Target Opportunity</label>
-                <select id="oppSelect" onchange="handleOpportunityChange(this.value)"
-                    class="w-full bg-blue-800/20 border border-blue-700 rounded-xl py-3 px-4 text-sm text-white focus:ring-2 focus:ring-blue-300 transition-all cursor-pointer">
-                    <option value="">-- Choose Opportunity --</option>
-                    <?php foreach ($openOpportunities as $opportunityList): ?>
-                        <option value="<?php echo $opportunityList['id']; ?>"
-                            <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
-                            <?php echo htmlspecialchars($opportunityList['title']); ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="space-y-3">
-                <div class="flex justify-between items-end">
-                    <label class="text-sm font-medium opacity-90">Minimum Match Score</label>
-                    <span id="scoreDisplay" class="text-2xl font-black"><?php echo $minScore; ?>%</span>
+            <div class="flex items-center justify-between border-b border-blue-800/80 pb-3 mb-5">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-blue-300 text-xl">tune</span>
+                    <h3 class="font-extrabold text-lg text-white">Matching Parameters</h3>
                 </div>
-                <input type="range" name="min_score" min="0" max="100" value="<?php echo $minScore; ?>"
-                    class="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white"
-                    oninput="updateScoreFilter(this.value)" />
+                <span class="text-[11px] font-semibold text-blue-200 bg-blue-800/60 px-2.5 py-0.5 rounded-full border border-blue-700/60">
+                    Filter &amp; Shortlist
+                </span>
             </div>
-            <div class="space-y-2">
-                <label for="shortlistTarget" class="block text-sm font-medium opacity-90">Applicants to shortlist</label>
-                <input type="number" id="shortlistTarget" min="1" max="500" value="5"
-                    oninput="selectTopShortlist()"
-                    class="w-full rounded-lg border border-blue-700 bg-blue-800/20 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-blue-300">
-                <p id="shortlistSelectionStatus" class="text-xs text-blue-100" aria-live="polite"></p>
+
+            <!-- 1. Target Opportunity -->
+            <div class="mb-5">
+                <label for="oppSelect" class="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-blue-200 mb-2">
+                    <span>Target Opportunity</span>
+                    <span class="text-[10px] text-blue-300 font-medium"><?php echo count($openOpportunities); ?> Open</span>
+                </label>
+                <div class="relative">
+                    <select id="oppSelect" onchange="handleOpportunityChange(this.value)"
+                        class="w-full bg-blue-950/60 border border-blue-600/70 rounded-xl py-3 pl-4 pr-10 text-sm text-white focus:ring-2 focus:ring-blue-400 focus:border-blue-400 transition-all cursor-pointer font-medium appearance-none">
+                        <option value="">-- Choose Opportunity --</option>
+                        <?php foreach ($openOpportunities as $opportunityList): ?>
+                            <option value="<?php echo $opportunityList['id']; ?>"
+                                <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
+                                <?php echo htmlspecialchars($opportunityList['title']); ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-blue-300 pointer-events-none text-xl">expand_more</span>
+                </div>
+            </div>
+
+            <!-- 2. Minimum Match Score with Presets -->
+            <div class="mb-5 bg-blue-950/40 p-4 rounded-xl border border-blue-800/60">
+                <div class="flex justify-between items-center mb-2">
+                    <label for="scoreRangeInput" class="text-xs font-bold uppercase tracking-wide text-blue-200">Minimum Match Score</label>
+                    <span id="scoreBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-black bg-blue-500 text-white">
+                        <span id="scoreDisplay"><?php echo $minScore; ?>%</span>
+                    </span>
+                </div>
+                <input type="range" id="scoreRangeInput" name="min_score" min="0" max="100" value="<?php echo $minScore; ?>"
+                    class="w-full h-2 bg-blue-800/80 rounded-lg appearance-none cursor-pointer accent-blue-400 mb-3"
+                    oninput="updateScoreFilter(this.value)" />
+                
+                <!-- Quick Preset Buttons -->
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button type="button" onclick="setScorePreset(0)"
+                        class="score-preset-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-center transition-all bg-blue-800/60 text-blue-200 hover:bg-blue-700" data-preset="0">
+                        All (0%)
+                    </button>
+                    <button type="button" onclick="setScorePreset(50)"
+                        class="score-preset-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-center transition-all bg-blue-800/60 text-blue-200 hover:bg-blue-700" data-preset="50">
+                        50%+
+                    </button>
+                    <button type="button" onclick="setScorePreset(70)"
+                        class="score-preset-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-center transition-all bg-blue-800/60 text-blue-200 hover:bg-blue-700" data-preset="70">
+                        70%+
+                    </button>
+                    <button type="button" onclick="setScorePreset(85)"
+                        class="score-preset-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-center transition-all bg-blue-800/60 text-blue-200 hover:bg-blue-700" data-preset="85">
+                        85%+
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Smart Shortlist Selector -->
+            <div class="mb-2 bg-blue-950/40 p-4 rounded-xl border border-blue-800/60">
+                <div class="flex items-center justify-between mb-2">
+                    <label for="shortlistTarget" class="text-xs font-bold uppercase tracking-wide text-blue-200">Shortlist Target</label>
+                    <div class="flex items-center gap-1.5">
+                        <input type="number" id="shortlistTarget" min="1" max="500" value="5"
+                            oninput="selectTopShortlist()"
+                            class="w-16 rounded-lg border border-blue-700 bg-blue-900/80 px-2 py-1 text-xs font-bold text-center text-white focus:ring-2 focus:ring-blue-400">
+                        <span class="text-xs text-blue-300 font-medium">candidates</span>
+                    </div>
+                </div>
+
+                <!-- Quick Selection Preset Buttons -->
+                <div class="flex flex-wrap gap-1.5 mb-3">
+                    <button type="button" onclick="setShortlistTarget(3)" class="flex-1 py-1 px-2 rounded-lg text-[11px] font-semibold bg-blue-800/50 hover:bg-blue-700 text-blue-100 transition">
+                        Top 3
+                    </button>
+                    <button type="button" onclick="setShortlistTarget(5)" class="flex-1 py-1 px-2 rounded-lg text-[11px] font-semibold bg-blue-800/50 hover:bg-blue-700 text-blue-100 transition">
+                        Top 5
+                    </button>
+                    <button type="button" onclick="setShortlistTarget(10)" class="flex-1 py-1 px-2 rounded-lg text-[11px] font-semibold bg-blue-800/50 hover:bg-blue-700 text-blue-100 transition">
+                        Top 10
+                    </button>
+                    <button type="button" onclick="setShortlistTarget(999)" class="flex-1 py-1 px-2 rounded-lg text-[11px] font-semibold bg-blue-800/50 hover:bg-blue-700 text-blue-100 transition">
+                        All
+                    </button>
+                    <button type="button" onclick="clearAllSelections()" class="py-1 px-2 rounded-lg text-[11px] font-semibold bg-rose-900/40 hover:bg-rose-800 text-rose-200 border border-rose-800/50 transition">
+                        Clear
+                    </button>
+                </div>
+
+                <!-- Selection Status Badge -->
+                <div class="bg-blue-900/60 rounded-lg p-2.5 flex items-center justify-between text-xs border border-blue-800/50">
+                    <span class="text-blue-200 flex items-center gap-1">
+                        <span class="material-symbols-outlined text-sm text-blue-300">checklist</span> Selected:
+                    </span>
+                    <span id="shortlistSelectionStatus" class="font-extrabold text-emerald-300">0 of 0 visible selected</span>
+                </div>
             </div>
         </div>
-        <div class="flex flex-col gap-3 mt-6">
-            <?php if ($selectedOpportunityId): ?>
-                <button type="button" id="broadcastBtn"
-                    onclick="document.getElementById('broadcastModal').classList.remove('hidden')"
-                    class="w-full py-3 bg-white text-blue-900 font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-slate-100 active:scale-[0.98] transition-all focus:outline-none">
-                    <span class="material-symbols-outlined">send</span>
-                    Broadcast Message
-                </button>
-            <?php endif; ?>
+
+        <!-- Broadcast Action Button -->
+        <div class="mt-6 pt-4 border-t border-blue-800/80">
+            <button type="button" id="broadcastBtn"
+                onclick="document.getElementById('broadcastModal').classList.remove('hidden')"
+                class="w-full py-3.5 px-4 bg-white text-blue-900 font-extrabold rounded-xl flex items-center justify-center gap-2 hover:bg-blue-50 active:scale-[0.98] transition-all shadow-lg focus:outline-none disabled:opacity-50 disabled:pointer-events-none">
+                <span class="material-symbols-outlined text-lg">campaign</span>
+                <span id="broadcastBtnText">Broadcast Message (0 Selected)</span>
+            </button>
+            <p class="text-[11px] text-blue-300/80 text-center mt-2">
+                Send SMS, Email, or In-app alert to selected candidates
+            </p>
         </div>
     </div>
 </section>
@@ -708,6 +877,46 @@ $minScore = $filters['min_score'];
             syncSelectAllCheckboxes();
         }
 
+        window.setShortlistTarget = function(count) {
+            const targetInput = document.getElementById('shortlistTarget');
+            if (targetInput) {
+                targetInput.value = count;
+                selectTopShortlist();
+            }
+        };
+
+        window.clearAllSelections = function() {
+            document.querySelectorAll('.match-select').forEach((cb) => { cb.checked = false; });
+            syncSelectAllCheckboxes();
+        };
+
+        function updateShortlistSelectionUI() {
+            const allVisiblePending = Array.from(document.querySelectorAll('#colPending .match-card'))
+                .filter((card) => getComputedStyle(card).display !== 'none');
+            const checkedPending = allVisiblePending.filter((card) => {
+                const cb = card.querySelector('.match-select');
+                return cb && cb.checked;
+            });
+            const totalCheckedAllStages = document.querySelectorAll('.match-select:checked').length;
+
+            const status = document.getElementById('shortlistSelectionStatus');
+            if (status) {
+                status.textContent = `${checkedPending.length} of ${allVisiblePending.length} visible selected`;
+            }
+
+            const broadcastBtn = document.getElementById('broadcastBtn');
+            const broadcastBtnText = document.getElementById('broadcastBtnText');
+            if (broadcastBtn && broadcastBtnText) {
+                if (totalCheckedAllStages > 0) {
+                    broadcastBtn.disabled = false;
+                    broadcastBtnText.textContent = `Broadcast Message (${totalCheckedAllStages} Selected)`;
+                } else {
+                    broadcastBtn.disabled = true;
+                    broadcastBtnText.textContent = 'Broadcast Message (0 Selected)';
+                }
+            }
+        }
+
         window.selectTopShortlist = function() {
             const targetInput = document.getElementById('shortlistTarget');
             const target = Math.min(500, Math.max(1, parseInt(targetInput.value, 10) || 1));
@@ -725,15 +934,11 @@ $minScore = $filters['min_score'];
                 if (checkbox) checkbox.checked = true;
             });
             syncSelectAllCheckboxes();
-            const status = document.getElementById('shortlistSelectionStatus');
-            if (status) {
-                status.textContent = `${Math.min(target, pending.length)} of ${pending.length} visible applicants selected`;
-            }
         }
 
         window.filterMatchesBySearch = function() {
             const query = document.getElementById('applicantSearch').value.trim().toLocaleLowerCase();
-            const threshold = parseInt(document.querySelector('input[name="min_score"]').value, 10) || 0;
+            const threshold = parseInt(document.querySelector('input[name="min_score"]')?.value, 10) || 0;
             const matchingCards = [];
 
             document.querySelectorAll('.match-card').forEach((card) => {
@@ -798,11 +1003,41 @@ $minScore = $filters['min_score'];
                     master.indeterminate = visible.length > 0 && checkedCount > 0 && checkedCount < visible.length;
                 }
             });
+            updateShortlistSelectionUI();
         }
 
         document.addEventListener('change', (event) => {
             if (event.target.matches('.match-select')) syncSelectAllCheckboxes();
         });
+
+        window.setScorePreset = function(score) {
+            const range = document.getElementById('scoreRangeInput');
+            if (range) range.value = score;
+            updateScoreFilter(score);
+        };
+
+        window.updateScoreFilter = function(val) {
+            const num = parseInt(val, 10) || 0;
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            const scoreBadge = document.getElementById('scoreBadge');
+            if (scoreDisplay) scoreDisplay.textContent = num + '%';
+            if (scoreBadge) {
+                scoreBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-black ' +
+                    (num >= 85 ? 'bg-emerald-500 text-white' :
+                     num >= 70 ? 'bg-sky-500 text-white' :
+                     num >= 50 ? 'bg-amber-500 text-white' :
+                     'bg-slate-600 text-white');
+            }
+            document.querySelectorAll('.score-preset-btn').forEach(btn => {
+                const presetVal = Number(btn.dataset.preset);
+                const active = presetVal === num;
+                btn.classList.toggle('bg-blue-500', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('bg-blue-800/60', !active);
+                btn.classList.toggle('text-blue-200', !active);
+            });
+            filterMatchesBySearch();
+        };
 
         window.bulkUpdateStage = async function(fromStatus, toStatus) {
             const selected = Array.from(document.querySelectorAll(`.match-select[data-status="${fromStatus}"]:checked`));
@@ -850,6 +1085,43 @@ $minScore = $filters['min_score'];
             if (colRejected) colRejected.innerHTML = noOppHtml;
             if (colHired) colHired.innerHTML = noOppHtml;
             if (colFired) colFired.innerHTML = noOppHtml;
+
+            const heroTitle = document.getElementById('heroTitle');
+            if (heroTitle) heroTitle.textContent = 'No active opportunity selected';
+            const heroDesc = document.getElementById('heroDesc');
+            if (heroDesc) heroDesc.textContent = 'Select a live opportunity from the panel to view matched candidates and manage the placement pipeline.';
+            const heroCompensation = document.getElementById('heroCompensation');
+            if (heroCompensation) heroCompensation.textContent = '—';
+            const heroSchedule = document.getElementById('heroSchedule');
+            if (heroSchedule) heroSchedule.textContent = '—';
+            const heroLocation = document.getElementById('heroLocation');
+            if (heroLocation) heroLocation.textContent = '—';
+            const heroDeadline = document.getElementById('heroDeadline');
+            if (heroDeadline) heroDeadline.textContent = '—';
+            const heroTotalSlots = document.getElementById('heroTotalSlots');
+            if (heroTotalSlots) heroTotalSlots.textContent = 'Open Slots';
+            const heroSkillsContainer = document.getElementById('heroSkillsContainer');
+            if (heroSkillsContainer) heroSkillsContainer.innerHTML = '<span class="text-xs text-slate-400 italic">Select an opportunity to view requirements</span>';
+            const heroStatusText = document.getElementById('heroStatusText');
+            if (heroStatusText) heroStatusText.textContent = 'Select Opportunity';
+
+            document.getElementById('totalMatchesCount').textContent = '0';
+            document.getElementById('heroPendingCount').textContent = '0';
+            document.getElementById('heroAcceptedCount').textContent = '0';
+            document.getElementById('heroHiredCount').textContent = '0';
+            document.getElementById('pendingCount').textContent = '0';
+            const rejEl = document.getElementById('rejectedCount');
+            if (rejEl) rejEl.textContent = '0';
+            document.getElementById('acceptedCount').textContent = '0';
+            document.getElementById('hiredCount').textContent = '0';
+            document.getElementById('firedCount').textContent = '0';
+
+            const status = document.getElementById('shortlistSelectionStatus');
+            if (status) status.textContent = '0 of 0 visible selected';
+            const bBtn = document.getElementById('broadcastBtn');
+            const bBtnText = document.getElementById('broadcastBtnText');
+            if (bBtn) bBtn.disabled = true;
+            if (bBtnText) bBtnText.textContent = 'Broadcast Message (0 Selected)';
         }
 
         window.handleOpportunityChange = function(id) {
@@ -917,27 +1189,71 @@ $minScore = $filters['min_score'];
 
                 // Update Hero information if present
                 if (result.opportunity) {
-                    document.getElementById('heroTitle').textContent = result.opportunity.title;
-                    document.getElementById('heroDesc').textContent = result.opportunity.description;
-                    document.getElementById('heroLocation').textContent = result.opportunity.location;
-                    document.getElementById('heroDeadline').textContent = result.opportunity.deadline ?
-                        new Date(result.opportunity.deadline).toLocaleDateString('en-US', {
+                    const opp = result.opportunity;
+                    document.getElementById('heroTitle').textContent = opp.title || 'Untitled Opportunity';
+                    document.getElementById('heroDesc').textContent = opp.description || 'No description provided.';
+                    document.getElementById('heroLocation').textContent = opp.location || 'Panaon';
+                    document.getElementById('heroDeadline').textContent = opp.deadline ?
+                        new Date(opp.deadline).toLocaleDateString('en-US', {
                             month: 'short',
                             day: 'numeric',
                             year: 'numeric'
                         }) : 'No deadline';
-                    document.getElementById('heroMatchCount').textContent = result.data.length +
-                        ' candidates found';
+                    document.getElementById('heroCompensation').textContent = opp.compensation || 'Not specified';
+                    document.getElementById('heroSchedule').textContent = opp.work_schedule || (opp.employment_type || 'Flexible');
+                    
+                    const heroStatusText = document.getElementById('heroStatusText');
+                    if (heroStatusText) heroStatusText.textContent = opp.status || 'Open';
+                    
+                    const heroTotalSlots = document.getElementById('heroTotalSlots');
+                    if (heroTotalSlots) heroTotalSlots.textContent = opp.total_slots ? (opp.total_slots + ' Slots Available') : 'Open Slots';
+                    
+                    const empTypeBadge = document.getElementById('heroEmploymentTypeBadge');
+                    if (empTypeBadge) {
+                        empTypeBadge.textContent = opp.employment_type || '';
+                        empTypeBadge.classList.toggle('hidden', !opp.employment_type);
+                    }
+                    const modalityBadge = document.getElementById('heroModalityBadge');
+                    if (modalityBadge) {
+                        modalityBadge.textContent = opp.modality || '';
+                        modalityBadge.classList.toggle('hidden', !opp.modality);
+                    }
+                    const typeBadge = document.getElementById('heroTypeBadge');
+                    if (typeBadge) {
+                        typeBadge.textContent = opp.type || 'Job Opening';
+                    }
 
-                    document.getElementById('totalMatchesCount').textContent = result.data.length;
-                    document.getElementById('pendingCount').textContent = result.data.filter(m => m.status ===
-                        'Pending').length;
+                    const skillsContainer = document.getElementById('heroSkillsContainer');
+                    if (skillsContainer) {
+                        const skills = Array.isArray(opp.required_skills) ? opp.required_skills : [];
+                        if (skills.length > 0) {
+                            skillsContainer.innerHTML = skills.map(s => 
+                                `<span class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 border border-blue-100 dark:border-blue-800 text-xs font-semibold">${escapeMatchHtml(s)}</span>`
+                            ).join('');
+                        } else {
+                            skillsContainer.innerHTML = `<span class="text-xs text-slate-400 italic">No specific skills listed</span>`;
+                        }
+                    }
+
+                    const pendingCount = result.data.filter(m => m.status === 'Pending').length;
+                    const rejectedCount = result.data.filter(m => m.status === 'Rejected').length;
+                    const acceptedCount = result.data.filter(m => m.status === 'Accepted').length;
+                    const hiredCount = result.data.filter(m => m.status === 'Hired').length;
+                    const firedCount = result.data.filter(m => m.status === 'Fired').length;
+                    const totalMatches = result.data.length;
+
+                    document.getElementById('heroMatchCount').innerHTML = `<strong id="totalMatchesCount">${totalMatches}</strong> candidates found`;
+                    document.getElementById('totalMatchesCount').textContent = totalMatches;
+                    document.getElementById('heroPendingCount').textContent = pendingCount;
+                    document.getElementById('heroAcceptedCount').textContent = acceptedCount;
+                    document.getElementById('heroHiredCount').textContent = hiredCount;
+
+                    document.getElementById('pendingCount').textContent = pendingCount;
                     const rejEl = document.getElementById('rejectedCount');
-                    if (rejEl) rejEl.textContent = result.data.filter(m => m.status === 'Rejected').length;
-                    document.getElementById('acceptedCount').textContent = result.data.filter(m => m.status ===
-                        'Accepted').length;
-                    document.getElementById('hiredCount').textContent = result.data.filter(m => m.status === 'Hired').length;
-                    document.getElementById('firedCount').textContent = result.data.filter(m => m.status === 'Fired').length;
+                    if (rejEl) rejEl.textContent = rejectedCount;
+                    document.getElementById('acceptedCount').textContent = acceptedCount;
+                    document.getElementById('hiredCount').textContent = hiredCount;
+                    document.getElementById('firedCount').textContent = firedCount;
 
                     // Check if initial load
                     if (!window.initialMatchLoaded && currentOpportunityId) {
@@ -947,12 +1263,12 @@ $minScore = $filters['min_score'];
                     // Broadcast info
                     const bOppName = document.getElementById('broadcastOppName');
                     const bOppId = document.getElementById('broadcastOppId');
-                    if (bOppName) bOppName.textContent = result.opportunity.title;
-                    if (bOppId) bOppId.value = result.opportunity.id;
-                    window.oppName = result.opportunity.title;
+                    if (bOppName) bOppName.textContent = opp.title;
+                    if (bOppId) bOppId.value = opp.id;
+                    window.oppName = opp.title;
                     const titleInput = document.getElementById('notificationTitle');
                     if (titleInput && !document.getElementById('templateSelect')?.value) {
-                        titleInput.value = 'Match Alert: ' + result.opportunity.title;
+                        titleInput.value = 'Match Alert: ' + opp.title;
                     }
                 }
 
@@ -1108,11 +1424,6 @@ $minScore = $filters['min_score'];
                 '"': '&quot;',
                 "'": '&#039;'
             })[char]);
-        }
-
-        window.updateScoreFilter = function(val) {
-            document.getElementById('scoreDisplay').textContent = val + '%';
-            filterMatchesBySearch();
         }
 
         function updateCounts() {
