@@ -4,11 +4,21 @@ $basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
 $basePath = $basePath === '/' ? '' : $basePath;
 
 if (!empty($_SESSION['user_id'])) {
-    $currentStatusRow = $database->fetchOne("SELECT status, barangay FROM users WHERE id = ?", [$_SESSION['user_id']], 'i');
-    if ($currentStatusRow && isset($currentStatusRow['status'])) {
-        $_SESSION['status'] = $currentStatusRow['status'];
-        if (!empty($currentStatusRow['barangay'])) {
-            $_SESSION['barangay'] = $currentStatusRow['barangay'];
+    // Cache status/barangay in session — refresh at most every 30 s to avoid a DB
+    // round-trip (Singapore → Bangalore) on every single page switch.
+    $__lastStatusCheck = (int) ($_SESSION['_status_checked_at'] ?? 0);
+    if (time() - $__lastStatusCheck >= 30) {
+        $currentStatusRow = $database->fetchOne(
+            "SELECT status, barangay FROM users WHERE id = ?",
+            [$_SESSION['user_id']],
+            'i'
+        );
+        if ($currentStatusRow && isset($currentStatusRow['status'])) {
+            $_SESSION['status']  = $currentStatusRow['status'];
+            if (!empty($currentStatusRow['barangay'])) {
+                $_SESSION['barangay'] = $currentStatusRow['barangay'];
+            }
+            $_SESSION['_status_checked_at'] = time();
         }
     }
 }
@@ -212,30 +222,38 @@ if (!empty($_SESSION['user_id'])) {
         <div id="spa-progress" class="fixed top-0 left-0 h-1 bg-blue-600 z-[100] transition-all duration-300 shadow-[0_0_10px_rgba(37,99,235,0.5)]" style="width: 0; display: none;"></div>
 
         <?php
-        // Get dynamic user notification count
+        // Get dynamic user notification count and profile image.
+        // Profile image: cached in $_SESSION['image_path'] — only re-fetched when
+        // the session flag '_image_cached' is absent (e.g. fresh login or after upload).
         $notifCount = (int) ($_SESSION['header_notif_count'] ?? 0);
         $headerProfileImage = (string) ($_SESSION['image_path'] ?? '');
         try {
             if (isset($_SESSION['user_id'])) {
                 $uid = (int) $_SESSION['user_id'];
-                $profileImage = $database->fetchOne(
-                    "SELECT image_path FROM users WHERE id = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
-                    [$uid],
-                    'i'
-                );
-                if (!$profileImage && ($_SESSION['role'] ?? '') === 'youth') {
+
+                // Only hit the DB for the image when the cache is cold (login,
+                // after profile-image upload, or after the session key is cleared).
+                if (empty($_SESSION['_image_cached'])) {
                     $profileImage = $database->fetchOne(
-                        "SELECT p.image_path
-                         FROM osy_profiles p
-                         JOIN users u ON u.id = p.created_by AND u.role = 'youth'
-                         WHERE p.created_by = ? AND p.image_path IS NOT NULL AND p.image_path <> ''
-                         LIMIT 1",
+                        "SELECT image_path FROM users WHERE id = ? AND image_path IS NOT NULL AND image_path <> '' LIMIT 1",
                         [$uid],
                         'i'
                     );
+                    if (!$profileImage && ($_SESSION['role'] ?? '') === 'youth') {
+                        $profileImage = $database->fetchOne(
+                            "SELECT p.image_path
+                             FROM osy_profiles p
+                             JOIN users u ON u.id = p.created_by AND u.role = 'youth'
+                             WHERE p.created_by = ? AND p.image_path IS NOT NULL AND p.image_path <> ''
+                             LIMIT 1",
+                            [$uid],
+                            'i'
+                        );
+                    }
+                    $headerProfileImage = (string) ($profileImage['image_path'] ?? '');
+                    $_SESSION['image_path']    = $headerProfileImage;
+                    $_SESSION['_image_cached'] = 1; // mark cache warm
                 }
-                $headerProfileImage = (string) ($profileImage['image_path'] ?? '');
-                $_SESSION['image_path'] = $headerProfileImage;
 
                 $now = time();
                 $lastCountCheck = (int) ($_SESSION['header_counts_cached_at'] ?? 0);

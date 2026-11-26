@@ -577,6 +577,10 @@ class User
                 $_SESSION['status'] = $status;
                 $_SESSION['barangay'] = $user['barangay'] ?? null;
                 $_SESSION['temp_password_required'] = $tempPasswordRequired ? 1 : 0;
+                // Mark header caches as fresh so the first post-login page load
+                // doesn't waste a round-trip re-fetching what we already know.
+                $_SESSION['_status_checked_at'] = time();
+                unset($_SESSION['_image_cached']); // force profile-image refresh on first load
 
                 $this->user_id = (int) $user['id'];
                 $this->username = $user['username'];
@@ -745,6 +749,9 @@ class User
         $_SESSION['temp_password_required'] = ($remembered['role'] ?? '') !== self::ROLE_YOUTH
             ? (int) ($remembered['temp_password_required'] ?? 0)
             : 0;
+        // Mark status cache as fresh — data was just loaded from DB
+        $_SESSION['_status_checked_at'] = time();
+        unset($_SESSION['_image_cached']); // force profile-image refresh on first load
 
         $this->user_id = (int) $remembered['user_id'];
         $this->username = $remembered['username'];
@@ -1143,7 +1150,8 @@ class User
 
             $relativePath = 'uploads/profiles/' . $filename;
             $this->db->execute("UPDATE users SET image_path = ? WHERE id = ?", [$relativePath, $user_id], 'si');
-            $_SESSION['image_path'] = $relativePath;
+            $_SESSION['image_path']    = $relativePath;
+            $_SESSION['_image_cached'] = 1; // mark header image cache as warm
 
             // If user has an osy_profiles record, also update that
             try {
