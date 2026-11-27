@@ -28,11 +28,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$result['success']) {
             $error = $result['message'];
         } elseif ($result['complete']) {
-            $role = $account['role'] ?? '';
-            $loginPage = $role === 'youth'
-                ? 'youth-login.php'
-                : ($role === 'employer' ? 'peso-login.php' : 'tesda-login.php');
-            header('Location: ' . $loginPage . '?verified=1');
+            // Fetch the full user record to perform auto-login
+            $newUser = $database->fetchOne(
+                "SELECT id, username, email, fullname, role, status, barangay, temp_password_required FROM users WHERE id = ? LIMIT 1",
+                [(int) $pending['user_id']],
+                'i'
+            );
+            if ($newUser && in_array($newUser['status'] ?? '', ['Active', 'Pending'], true)) {
+                // Auto-login: set session and redirect to dashboard
+                $user->forceLoginUser($newUser);
+                session_write_close();
+                header('Location: dashboard.php');
+            } else {
+                // Fallback: user needs manual login (pending approval, inactive, etc.)
+                $role = $account['role'] ?? '';
+                $loginPage = $role === 'youth'
+                    ? 'youth-login.php'
+                    : ($role === 'employer' ? 'peso-login.php' : 'tesda-login.php');
+                session_write_close();
+                header('Location: ' . $loginPage . '?verified=1');
+            }
             exit;
         } else {
             $success = 'Code verified. Enter the code from your other channel.';

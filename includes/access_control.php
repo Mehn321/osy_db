@@ -10,15 +10,19 @@
 function getLoginPageForRole($role = null)
 {
     if ($role === null) {
-        $role = $_SESSION['role'] ?? $_SESSION['pending_auth']['user']['role'] ?? null;
+        // Try session role, then pending_auth role, then cookie fallback
+        $role = $_SESSION['role']
+            ?? $_SESSION['pending_auth']['user']['role']
+            ?? $_COOKIE['last_login_role']
+            ?? null;
     }
     switch ($role) {
-        case 'lydo':       return 'lydo-login.php';
-        case 'sk_chairman': return 'sk-login.php';
-        case 'employer': return 'peso-login.php';
+        case 'lydo':              return 'lydo-login.php';
+        case 'sk_chairman':      return 'sk-login.php';
+        case 'employer':         return 'peso-login.php';
         case 'training_provider': return 'tesda-login.php';
         case 'youth':
-        default:           return 'youth-login.php';
+        default:                 return 'youth-login.php';
     }
 }
 

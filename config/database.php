@@ -119,18 +119,16 @@ $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
 
 // Session configuration - must be set BEFORE session_start()
-ini_set('session.cookie_httponly', 1);
+// Use session_set_cookie_params for a consistent, well-supported configuration.
+// SameSite=Lax works in all browsers, avoids SameSite=None pitfalls with reverse proxies.
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'secure'   => $isHttps,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
 ini_set('session.use_only_cookies', 1);
-
-if ($isHttps) {
-    // On HTTPS (including behind reverse proxy): secure cookie, SameSite=None required for cross-site
-    ini_set('session.cookie_secure', 1);
-    ini_set('session.cookie_samesite', 'None');
-} else {
-    // Local HTTP dev: SameSite=Lax is fine
-    ini_set('session.cookie_secure', 0);
-    ini_set('session.cookie_samesite', 'Lax');
-}
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();

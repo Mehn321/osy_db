@@ -1,12 +1,19 @@
 <?php
 
 /**
- * This generic login page has been retired.
- * Each user type has its own dedicated login page.
- * Redirect visitors to the default (youth) login page.
+ * This generic login page is now a smart router.
+ * - If the user is already logged in, go to dashboard.
+ * - Otherwise, redirect to the correct portal login page based on role or cookie.
  */
-header('HTTP/1.1 301 Moved Permanently');
-header('Location: youth-login.php');
+require_once __DIR__ . '/../init.php';
+
+if ($user->isLoggedIn()) {
+    header('Location: dashboard.php');
+    exit;
+}
+
+$loginPage = function_exists('getLoginPageForRole') ? getLoginPageForRole() : 'youth-login.php';
+header('Location: ' . $loginPage);
 exit;
 ?>
 <!DOCTYPE html>

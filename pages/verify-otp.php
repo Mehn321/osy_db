@@ -53,12 +53,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($result['success']) {
             $attachmentReturnUrl = getPendingAttachmentDownloadUrl();
             if ($attachmentReturnUrl !== null) {
-                header('Location: ' . $attachmentReturnUrl);
+                $targetUrl = $attachmentReturnUrl;
             } elseif (($_SESSION['role'] ?? '') !== 'youth' && !empty($_SESSION['temp_password_required'])) {
-                header('Location: password-reset.php');
+                $targetUrl = 'password-reset.php';
             } else {
-                header('Location: dashboard.php');
+                $targetUrl = 'dashboard.php';
             }
+            session_write_close();
+            header('Location: ' . $targetUrl);
             exit;
         }
 

@@ -1801,6 +1801,18 @@ class User
 
         $this->recordLoginEvent((int) $pendingUser['id'], 'success', 'otp_verified');
 
+        // Set a fallback cookie so getLoginPageForRole() can redirect back to
+        // the correct portal if the session cookie is ever lost mid-redirect.
+        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+        setcookie('last_login_role', $pendingUser['role'], [
+            'expires'  => time() + (90 * 86400),
+            'path'     => '/',
+            'secure'   => $secure,
+            'httponly' => false,   // readable by JS for portal detection
+            'samesite' => 'Lax',
+        ]);
+
         // Issue trusted device cookie if the user checked "Remember this device"
         if (!empty($_SESSION['pending_auth']['trust_device'])) {
             $ip    = $_SERVER['REMOTE_ADDR'] ?? '';
@@ -1819,6 +1831,48 @@ class User
         }
 
         unset($_SESSION['pending_auth']);
+    }
+
+    /**
+     * Directly log in a user from a known user record (e.g. after signup verification).
+     * Does NOT require pending_auth — the caller must have already verified identity.
+     *
+     * @param array $userRecord  Row from `users` table (must include id, username, email, role, fullname, status)
+     */
+    public function forceLoginUser(array $userRecord): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
+
+        $_SESSION['user_id']  = (int) $userRecord['id'];
+        $_SESSION['username'] = $userRecord['username'];
+        $_SESSION['fullname'] = $userRecord['fullname'] ?? '';
+        $_SESSION['role']     = $userRecord['role'];
+        $_SESSION['email']    = $userRecord['email'];
+        $_SESSION['status']   = $userRecord['status'] ?? 'Active';
+        $_SESSION['barangay'] = $userRecord['barangay'] ?? null;
+        $_SESSION['temp_password_required'] = ($userRecord['role'] !== self::ROLE_YOUTH)
+            ? (int) ($userRecord['temp_password_required'] ?? 0)
+            : 0;
+
+        $this->user_id  = (int) $userRecord['id'];
+        $this->username = $userRecord['username'];
+        $this->email    = $userRecord['email'];
+        $this->fullname = $userRecord['fullname'] ?? '';
+        $this->role     = $userRecord['role'];
+
+        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+        setcookie('last_login_role', $userRecord['role'], [
+            'expires'  => time() + (90 * 86400),
+            'path'     => '/',
+            'secure'   => $secure,
+            'httponly' => false,
+            'samesite' => 'Lax',
+        ]);
+
+        $this->recordLoginEvent((int) $userRecord['id'], 'success', 'signup_verified');
     }
 
     private function validateStrongPassword(string $password, array $context = [])
