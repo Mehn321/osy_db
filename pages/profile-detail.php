@@ -323,17 +323,17 @@ $matches = [];
                 profileTypeEl.className = 'text-xs font-semibold px-2 py-1 rounded-md ' + (profile.profile_type === 'OSY' ? 'bg-orange-100 text-orange-900' : 'bg-green-100 text-green-900');
 
                 var statusEl = document.getElementById('profile-status');
-                statusEl.innerText = profile.status;
+                statusEl.innerText = profile.display_status || profile.status;
                 var statusClass = 'inline-flex px-4 py-2 rounded-lg font-semibold text-sm ';
-                if (profile.status == 'Active' || profile.status == 'Verified') statusClass += 'bg-green-100 text-green-900';
+                if ((profile.display_status || profile.status) == 'Active' || profile.status == 'Verified') statusClass += 'bg-green-100 text-green-900';
                 else if (profile.status == 'Employed' || profile.status == 'Full-Time Work' || profile.status == 'Working') statusClass += 'bg-blue-100 text-blue-900';
                 else if (profile.status == 'In Training' || profile.status == 'Part-Time Work') statusClass += 'bg-orange-100 text-orange-900';
                 else if (profile.status == 'Action Required') statusClass += 'bg-rose-100 text-rose-900';
-                else if (profile.status == 'Pending') statusClass += 'bg-amber-100 text-amber-900';
+                else if ((profile.display_status || profile.status) == 'Pending') statusClass += 'bg-amber-100 text-amber-900';
                 else if (profile.status == 'Deactivated' || profile.status == 'Inactive') statusClass += 'bg-slate-100 text-slate-500';
                 else statusClass += 'bg-slate-100 text-slate-900';
                 statusEl.className = statusClass;
-                updateStatusAction(profile.status);
+                updateStatusAction(profile.display_status || profile.status);
                 if (profile.deactivation_reason) {
                     var deactivationReason = document.getElementById('profile-deactivation-reason');
                     deactivationReason.textContent = 'Deactivation reason: ' + profile.deactivation_reason;
@@ -419,7 +419,7 @@ $matches = [];
 
                 document.getElementById('stat-age').innerText = profile.age;
                 document.getElementById('stat-matches').innerText = matches.length;
-                document.getElementById('stat-status').innerText = profile.status;
+                document.getElementById('stat-status').innerText = profile.display_status || profile.status;
                 document.getElementById('stat-registered').innerText = new Date(profile.created_at).toLocaleDateString('en-US', {
                     month: 'short',
                     day: 'numeric',

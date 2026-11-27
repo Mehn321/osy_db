@@ -236,6 +236,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Status</label>
                 <select name="status" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
                     <option value="All Status" <?php echo $filterStatus === 'All Status' ? 'selected' : ''; ?>>All Status</option>
+                    <option value="Pending" <?php echo $filterStatus === 'Pending' ? 'selected' : ''; ?>>Pending</option>
                     <option value="Active" <?php echo $filterStatus === 'Active' ? 'selected' : ''; ?>>Active</option>
                     <option value="Employed" <?php echo $filterStatus === 'Employed' ? 'selected' : ''; ?>>Employed</option>
                     <option value="In Training" <?php echo $filterStatus === 'In Training' ? 'selected' : ''; ?>>In Training</option>

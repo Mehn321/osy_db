@@ -121,6 +121,9 @@ class OSYProfile
     private function profileSelect(string $where = ''): string
     {
         return "SELECT p.*,
+                       CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
+                            AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                            ELSE p.status END AS display_status,
                        u.id AS linked_user_id,
                        CASE WHEN u.status = 'Active' AND COALESCE(u.is_active, 1) = 1 THEN u.id ELSE NULL END AS active_linked_user_id,
                        " . $this->profileEmailExpression() . " AS email,
@@ -166,6 +169,9 @@ class OSYProfile
             static fn(string $field): string => 'p.`' . $field . '`',
             array_values(array_intersect($listFields, $this->profileColumns))
         );
+        $selectedFields[] = "CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
+                                   AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                                   ELSE p.status END AS display_status";
         $selectedFields[] = $this->profileEmailExpression() . ' AS email';
         $selectedFields[] = $this->profilePhoneExpression() . ' AS phone';
         $selectedFields[] = $this->profileImageExpression() . ' AS image_path';
@@ -523,7 +529,14 @@ class OSYProfile
         }
 
         if (isset($filters['status']) && $filters['status'] != 'All Status') {
-            $query .= " AND TRIM(p.status) = '" . $this->db->escape(trim($filters['status'])) . "'";
+            $requestedStatus = $this->db->escape(trim($filters['status']));
+            if (strtolower(trim($filters['status'])) === 'pending') {
+                $query .= " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending' AND p.status IN ('Active', 'Employed', 'In Training')";
+            } elseif (strtolower(trim($filters['status'])) === 'active') {
+                $query .= " AND TRIM(p.status) = '{$requestedStatus}' AND LOWER(TRIM(COALESCE(p.verification_status, ''))) <> 'pending'";
+            } else {
+                $query .= " AND TRIM(p.status) = '{$requestedStatus}'";
+            }
         }
 
         if (!empty($filters['verification_status'])) {

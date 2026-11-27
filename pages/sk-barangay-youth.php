@@ -502,6 +502,11 @@ require_once __DIR__ . '/../includes/header.php';
     function statusBadgeHtml(status) {
         const isActive = ['Active', 'Employed', 'In Training'].includes(status);
         const isDeactivated = ['Deactivated', 'Inactive'].includes(status);
+        if (status === 'Pending') {
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Pending
+            </span>`;
+        }
         if (isActive) {
             return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
@@ -603,8 +608,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <td data-label="Status & Actions" class="table-actions px-6 py-4 text-right">
                     <div class="flex flex-col sm:items-end gap-2 w-full">
                         <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full">
-                            <span id="status-badge-${person.id}">${statusBadgeHtml(person.status)}</span>
-                            <span id="status-btn-wrap-${person.id}">${statusButtonHtml(person.id, person.status)}</span>
+                            <span id="status-badge-${person.id}">${statusBadgeHtml(person.display_status || person.status)}</span>
+                            <span id="status-btn-wrap-${person.id}">${statusButtonHtml(person.id, person.display_status || person.status)}</span>
                         </div>
                         <div class="flex items-center justify-end gap-2 w-full">
                             <button type="button" onclick="openYouthModal(${person.id}, 'view')" class="text-blue-700 dark:text-blue-400 text-xs font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">visibility</span> View</button>
@@ -1069,7 +1074,7 @@ require_once __DIR__ . '/../includes/header.php';
         document.getElementById('modalViewOccupation').textContent = fmt(p.occupation);
         document.getElementById('modalViewEngagement').textContent = fmt(p.engagement_status);
         document.getElementById('modalViewSkill').textContent = fmt(p.primary_skill);
-        document.getElementById('modalViewStatus').textContent = fmt(p.status);
+        document.getElementById('modalViewStatus').textContent = fmt(p.display_status || p.status);
         const deactivationReasonWrap = document.getElementById('modalViewDeactivationReasonWrap');
         if (p.deactivation_reason) {
             document.getElementById('modalViewDeactivationReason').textContent = p.deactivation_reason;

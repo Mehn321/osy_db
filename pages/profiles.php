@@ -198,6 +198,7 @@ require_once __DIR__ . '/../includes/header.php';
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Youth Status</label>
             <select name="status" id="filter_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
                 <option value="All Status" <?php echo $filters['status'] === 'All Status' ? 'selected' : ''; ?>>All Status</option>
+                <option value="Pending" <?php echo $filters['status'] === 'Pending' ? 'selected' : ''; ?>>Pending</option>
                 <option value="Active" <?php echo $filters['status'] === 'Active' ? 'selected' : ''; ?>>Active</option>
                 <option value="Employed" <?php echo $filters['status'] === 'Employed' ? 'selected' : ''; ?>>Employed</option>
                 <option value="In Training" <?php echo $filters['status'] === 'In Training' ? 'selected' : ''; ?>>In Training</option>
@@ -585,7 +586,7 @@ require_once __DIR__ . '/../includes/header.php';
                 document.getElementById('lydoProfileOccupation').textContent = value(p.occupation);
                 document.getElementById('lydoProfileEngagement').textContent = value(p.engagement_status);
                 document.getElementById('lydoProfileSkill').textContent = value(p.primary_skill);
-                document.getElementById('lydoProfileStatus').textContent = value(p.status);
+                document.getElementById('lydoProfileStatus').textContent = value(p.display_status || p.status);
                 document.getElementById('lydoProfileRegistration').textContent = value(p.registration_status);
                 document.getElementById('lydoProfileVerif').textContent = value(p.verification_status);
                 document.getElementById('lydoProfileGovtId').textContent = value(p.govt_id_type);
@@ -754,8 +755,9 @@ require_once __DIR__ . '/../includes/header.php';
         return `<span class="inline-flex px-3 py-1 rounded-full text-xs font-bold ${cls}">${escapeHtml(status || 'Unknown')}</span>`;
     }
     function statusAction(profile) {
-        const isDeactivated = ['Deactivated', 'Inactive'].includes(profile.status);
-        const isActive = ['Active', 'Employed', 'In Training'].includes(profile.status);
+        const effectiveStatus = profile.display_status || profile.status;
+        const isDeactivated = ['Deactivated', 'Inactive'].includes(effectiveStatus);
+        const isActive = ['Active', 'Employed', 'In Training'].includes(effectiveStatus);
         if (!isDeactivated && !isActive) return '';
         const nextStatus = isDeactivated ? 'Active' : 'Deactivated';
         const buttonClass = isDeactivated
@@ -785,7 +787,7 @@ require_once __DIR__ . '/../includes/header.php';
             <td data-label="Age" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${p.age}</td>
             <td data-label="Barangay" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300 break-words">${p.barangay||''}</td>
             <td data-label="Skill" class="px-6 py-4"><span class="text-xs font-semibold px-2 py-1 bg-blue-100 text-blue-900 rounded-md break-words">${p.primary_skill||''}</span></td>
-            <td data-label="Status" class="px-6 py-4">${statusBadge(p.status)}</td>
+            <td data-label="Status" class="px-6 py-4">${statusBadge(p.display_status || p.status)}</td>
             <td data-label="Actions" class="table-actions px-6 py-4">
                 <div class="flex flex-wrap gap-1 justify-end">
                     <button type="button" onclick="openLydoProfileModal(${p.id})" class="p-2 text-blue-900 hover:bg-blue-100 rounded-lg transition-all inline-block" title="View"><span class="material-symbols-outlined text-[20px]">visibility</span></button>

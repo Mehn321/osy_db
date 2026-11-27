@@ -78,9 +78,17 @@ class Report
             $types .= 's';
         }
         if (!empty($filters['status']) && !in_array($filters['status'], ['All Status', 'All'], true)) {
-            $query .= " AND status = ?";
-            $params[] = $filters['status'];
-            $types .= 's';
+            if (strtolower(trim((string) $filters['status'])) === 'pending') {
+                $query .= " AND LOWER(TRIM(COALESCE(verification_status, ''))) = 'pending' AND status IN ('Active', 'Employed', 'In Training')";
+            } elseif (strtolower(trim((string) $filters['status'])) === 'active') {
+                $query .= " AND status = ? AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending'";
+                $params[] = $filters['status'];
+                $types .= 's';
+            } else {
+                $query .= " AND status = ?";
+                $params[] = $filters['status'];
+                $types .= 's';
+            }
         }
         if (!empty($filters['verification_status']) && !in_array($filters['verification_status'], ['All Verification', 'All'], true)) {
             $query .= " AND verification_status = ?";

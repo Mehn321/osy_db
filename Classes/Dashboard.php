@@ -23,8 +23,8 @@ class Dashboard
                 SELECT 
                     COUNT(*) as total_kk,
                     SUM(IF(profile_type = 'OSY', 1, 0)) as total_osy,
-                    SUM(IF(status = 'Active', 1, 0)) as active_osy,
-                    SUM(IF(status = 'Employed', 1, 0)) as employed_osy
+                    SUM(IF(status = 'Active' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending', 1, 0)) as active_osy,
+                    SUM(IF(status = 'Employed' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending', 1, 0)) as employed_osy
                 FROM osy_profiles
             ");
 
@@ -172,7 +172,7 @@ class Dashboard
      */
     public function getActiveOSY()
     {
-        $result = $this->db->fetchOne("SELECT COUNT(*) as total FROM osy_profiles WHERE status = 'Active'");
+        $result = $this->db->fetchOne("SELECT COUNT(*) as total FROM osy_profiles WHERE status = 'Active' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending'");
         return $result['total'] ?? 0;
     }
 
