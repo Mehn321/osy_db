@@ -12,7 +12,11 @@ if ($user->isLoggedIn()) {
     exit;
 }
 
-$loginPage = function_exists('getLoginPageForRole') ? getLoginPageForRole() : 'youth-login.php';
+$loginPage = function_exists('getLoginPageForRole') ? getLoginPageForRole() : 'portal-select.php';
+// First-time visitors (no role cookie, no session role) go to portal selection
+if ($loginPage === 'youth-login.php' && empty($_COOKIE['last_login_role']) && empty($_SESSION['role'])) {
+    $loginPage = 'portal-select.php';
+}
 header('Location: ' . $loginPage);
 exit;
 ?>

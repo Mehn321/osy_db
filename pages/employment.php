@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'Employment';
+$breadcrumbs = [['label' => 'Home', 'url' => 'dashboard.php'], ['label' => 'Employment & Placement']];
 require_once __DIR__ . '/../init.php';
 
 if (!$user->isLoggedIn()) {
@@ -701,7 +702,7 @@ $minScore = $filters['min_score'];
     </div>
 
     <!-- Kanban Grid -->
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-8">
+    <div class="kanban-board grid grid-cols-1 xl:grid-cols-2 gap-8">
 
         <!-- LEFT COLUMN: SHORTLISTED / REJECTED TABS -->
         <div
@@ -1208,14 +1209,25 @@ $minScore = $filters['min_score'];
             colFired.style.opacity = '0.5';
 
             const showLoadError = (message) => {
-                [colPending, colRejected, colAccepted, colHired, colFired].forEach((column) => {
-                    if (!column) return;
-                    column.innerHTML = '';
-                    const error = document.createElement('p');
-                    error.className = 'text-sm text-center text-red-600 dark:text-red-400 mt-10';
-                    error.textContent = message;
-                    column.appendChild(error);
+                // Clear all columns
+                [colPending, colRejected, colAccepted, colHired, colFired].forEach(col => {
+                    if (col) col.innerHTML = '';
                 });
+                // Show a friendly, actionable error card only in the first (Pending) column
+                if (colPending) {
+                    colPending.innerHTML = `
+                        <div class="flex flex-col items-center justify-center py-12 px-4 text-center gap-3">
+                            <span class="material-symbols-outlined text-5xl text-red-400">cloud_off</span>
+                            <p class="font-semibold text-slate-700 dark:text-slate-200">Could not load applicants</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 max-w-xs">${message.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</p>
+                            <button
+                                onclick="if(window.currentOpportunityId){loadMatchesAJAX(window.currentOpportunityId);}"
+                                class="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition">
+                                <span class="material-symbols-outlined text-sm" style="font-size:16px">refresh</span>
+                                Retry
+                            </button>
+                        </div>`;
+                }
             };
 
             const controller = new AbortController();
@@ -1374,9 +1386,9 @@ $minScore = $filters['min_score'];
                 }
             } catch (e) {
                 console.error('Failed to load matches:', e);
-                showLoadError(e.name === 'AbortError' ?
-                    'Loading applicants timed out. Please try again.' :
-                    `Unable to load applicants: ${e.message || 'Please try again.'}`);
+                showLoadError(e.name === 'AbortError'
+                    ? 'The request took too long. Please check your connection and retry.'
+                    : 'The applicant list could not be loaded. Please retry or refresh the page.');
             } finally {
                 clearTimeout(timeoutId);
                 colPending.style.opacity = '1';

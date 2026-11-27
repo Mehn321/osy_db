@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/../init.php';
+// Read-only endpoint: release session lock so concurrent requests don't block.
+session_write_close();
 
 header('Content-Type: application/json');
 

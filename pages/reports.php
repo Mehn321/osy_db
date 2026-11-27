@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'Reports';
+$breadcrumbs = [['label' => 'Home', 'url' => 'dashboard.php'], ['label' => 'Reports']];
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/Reference.php';
 

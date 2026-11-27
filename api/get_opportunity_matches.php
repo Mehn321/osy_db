@@ -23,6 +23,9 @@ if ($role !== 'lydo') {
         exit;
     }
 }
+// Release session lock — this is a read-only endpoint; unlocking early
+// allows concurrent requests from the same user without blocking.
+session_write_close();
 
 $opportunity_id = isset($_GET['opportunity_id']) ? intval($_GET['opportunity_id']) : 0;
 

@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'My Notifications';
+$breadcrumbs = [['label' => 'Home', 'url' => 'dashboard.php'], ['label' => 'My Notifications']];
 require_once __DIR__ . '/../init.php';
 
 if (!$user->isLoggedIn()) {

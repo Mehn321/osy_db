@@ -398,3 +398,58 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     .app-content { padding-bottom: 1.5rem; }
     main .overflow-x-auto table:not(.responsive-table):not(.table-stack-mobile) { min-width: 40rem; }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   Mobile responsiveness & portability fixes (ISO 25010 Q4/Q5)
+   ══════════════════════════════════════════════════════════════ */
+
+/* Prevent the whole page from scrolling horizontally on small screens */
+body, html { max-width: 100%; overflow-x: hidden; }
+
+/* Ensure main content area never causes horizontal overflow */
+.app-content {
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+/* Responsive table wrapper — applied by JS to overflowing tables */
+.table-responsive-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    border-radius: 0.5rem;
+}
+.table-responsive-wrapper table {
+    min-width: 100%;
+}
+
+/* Stack filter/button rows on very small screens */
+@media (max-width: 480px) {
+    .filter-row {
+        flex-direction: column !important;
+    }
+    .filter-row > * {
+        width: 100% !important;
+    }
+    /* Kanban board: allow horizontal scrolling on mobile */
+    .kanban-board {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 0.5rem;
+    }
+    /* Cards in kanban — keep readable width */
+    .kanban-column {
+        min-width: 260px;
+    }
+}
+
+/* Screen orientation: ensure no content is clipped when rotated */
+@media screen and (orientation: landscape) and (max-height: 500px) {
+    .app-sidebar {
+        width: 56px;
+        overflow: hidden;
+    }
+    .app-sidebar .sidebar-label { display: none; }
+    .app-topbar { left: 56px; }
+    .app-content { margin-left: 56px; }
+}

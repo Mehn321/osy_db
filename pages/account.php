@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'Account Information';
+$breadcrumbs = [['label' => 'Home', 'url' => 'dashboard.php'], ['label' => 'Account Settings']];
 require_once __DIR__ . '/../init.php';
 
 if (!$user->isLoggedIn()) {

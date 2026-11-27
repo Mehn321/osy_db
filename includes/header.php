@@ -22,6 +22,9 @@ if (!empty($_SESSION['user_id'])) {
         }
     }
 }
+// Release the session file lock after all session reads/writes are done.
+// This allows concurrent page requests from the same user without blocking.
+session_write_close();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -305,6 +308,7 @@ if (!empty($_SESSION['user_id'])) {
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
                         ['name' => 'Youth Profiles',     'icon' => 'people',             'path' => 'profiles.php'],
                         ['name' => 'Notifications',      'icon' => 'campaign',           'path' => 'notifications.php'],
+                        ['name' => 'Notif. Templates',   'icon' => 'edit_notifications',  'path' => 'notification-templates.php'],
                         ['name' => 'Reports',            'icon' => 'assessment',         'path' => 'reports.php'],
                         ['name' => 'Activity Logs',      'icon' => 'history',            'path' => 'logs.php'],
                         ['name' => 'SK Chairmen',        'icon' => 'supervisor_account', 'path' => 'manage-sk-chairmen.php'],
@@ -429,12 +433,30 @@ if (!empty($_SESSION['user_id'])) {
 
         <!-- Top Bar -->
         <div class="app-topbar fixed top-0 left-0 md:left-64 right-0 bg-white dark:bg-slate-900 border-b border-slate-200/50 dark:border-slate-700/50 h-16 flex items-center justify-between px-4 md:px-8 z-40 shadow-sm">
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
                 <!-- Mobile Menu Button (Now inside Top Bar) -->
                 <button id="mobileMenuBtn" aria-label="Toggle menu" aria-expanded="false" class="md:hidden p-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition">
                     <span class="material-symbols-outlined">menu</span>
                 </button>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white truncate max-w-[200px] sm:max-w-none"><?php echo isset($pageTitle) ? $pageTitle : 'Dashboard'; ?></h2>
+                <div class="flex flex-col justify-center min-w-0">
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white truncate leading-tight"><?php echo isset($pageTitle) ? htmlspecialchars($pageTitle) : 'Dashboard'; ?></h2>
+                    <?php if (!empty($breadcrumbs) && is_array($breadcrumbs)): ?>
+                    <nav aria-label="Breadcrumb" class="hidden sm:flex items-center gap-0.5 text-xs text-slate-400 dark:text-slate-500 leading-tight">
+                        <?php foreach ($breadcrumbs as $i => $crumb):
+                            $isLast = ($i === count($breadcrumbs) - 1);
+                        ?>
+                            <?php if ($i > 0): ?>
+                            <span class="material-symbols-outlined" style="font-size:12px">chevron_right</span>
+                            <?php endif; ?>
+                            <?php if (!$isLast && !empty($crumb['url'])): ?>
+                            <a href="<?php echo htmlspecialchars($crumb['url']); ?>" class="hover:text-blue-700 dark:hover:text-blue-400 transition truncate"><?php echo htmlspecialchars($crumb['label']); ?></a>
+                            <?php else: ?>
+                            <span class="text-slate-600 dark:text-slate-300 font-medium truncate"><?php echo htmlspecialchars($crumb['label']); ?></span>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </nav>
+                    <?php endif; ?>
+                </div>
             </div>
             <div class="flex items-center gap-4">
 
@@ -930,6 +952,15 @@ if (!empty($_SESSION['user_id'])) {
 
                 function initializeResponsiveTables() {
                     document.querySelectorAll('main table:not(.table-no-stack)').forEach(table => {
+                        // Wrap table in overflow container for horizontal scroll on mobile
+                        // (skip if already wrapped)
+                        if (!table.closest('.table-responsive-wrapper')) {
+                            const wrapper = document.createElement('div');
+                            wrapper.className = 'table-responsive-wrapper';
+                            table.parentNode.insertBefore(wrapper, table);
+                            wrapper.appendChild(table);
+                        }
+
                         const ths = Array.from(table.querySelectorAll('thead th'));
                         const labels = ths.map(th => {
                             if (th.querySelector('input[type="checkbox"]')) return 'Select';

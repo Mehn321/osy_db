@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'KK Profiles';
+$breadcrumbs = [['label' => 'Home', 'url' => 'dashboard.php'], ['label' => 'Youth Profiles']];
 require_once __DIR__ . '/../init.php';
 
 if (!$user->isLoggedIn()) {

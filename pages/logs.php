@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'Activity Logs';
+$breadcrumbs = [['label' => 'Home', 'url' => 'dashboard.php'], ['label' => 'Activity Logs']];
 require_once __DIR__ . '/../init.php';
 
 if (!$user->isLoggedIn()) {

@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'Notifications';
+$breadcrumbs = [['label' => 'Home', 'url' => 'dashboard.php'], ['label' => 'Notifications']];
 require_once __DIR__ . '/../init.php';
 
 requireLogin();

@@ -7,6 +7,8 @@
  *   - profile-detail.php (single profile by ID)
  */
 require_once __DIR__ . '/../init.php';
+// Read-only endpoint: release session lock so concurrent requests don't block.
+session_write_close();
 require_once __DIR__ . '/../Classes/Cache.php';
 
 header('Content-Type: application/json');
