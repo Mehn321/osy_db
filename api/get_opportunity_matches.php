@@ -43,7 +43,7 @@ try {
     }
 
     // Get matches and opportunity details
-    $matches = $matching->getMatchesForOpportunity($opportunity_id, 0, null, null, true);
+    $matches = $matching->getMatchesForOpportunity($opportunity_id, 0);
     $requiredSkills = $database->fetchAll(
         "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
         [$opportunity_id],

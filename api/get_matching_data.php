@@ -55,8 +55,8 @@ try {
         $cacheKey = 'matches_opp_' . $userId . '_' . $oppId . '_' . $limit . '_' . $offset;
         $data = $cache->remember($cacheKey, function () use ($matching, $oppId, $limit, $offset) {
             return [
-                'matches' => $matching->getMatchesForOpportunity($oppId, 0, $limit, $offset, true),
-                'total'   => $matching->countMatchesForOpportunity($oppId, 0, true),
+                'matches' => $matching->getMatchesForOpportunity($oppId, 0, $limit, $offset),
+                'total'   => $matching->countMatchesForOpportunity($oppId, 0),
             ];
         }, 30);
 
@@ -109,7 +109,7 @@ try {
         $cacheKey = 'matches_global_' . md5(serialize($filters));
 
         $data = $cache->remember($cacheKey, function () use ($database, $filters) {
-            $where  = " WHERE (m.is_application = 1 OR o.status = 'Open')";
+            $where  = !empty($filters['opportunity_id']) ? " WHERE 1=1" : " WHERE (m.is_application = 1 OR o.status = 'Open')";
             $params = [];
             $types  = '';
 

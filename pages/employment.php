@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     fn($id) => $id > 0
                 )));
 
-                $matched = $matching->getMatchesForOpportunity($opp_id, 0, null, null, true);
+                $matched = $matching->getMatchesForOpportunity($opp_id, 0);
 
                 require_once __DIR__ . '/../Classes/SmsService.php';
                 require_once __DIR__ . '/../Classes/EmailService.php';
@@ -183,10 +183,15 @@ $filters = [
     'opportunity_id' => isset($_GET['opportunity_id']) ? intval($_GET['opportunity_id']) : null,
     'min_score' => isset($_GET['min_score']) ? intval($_GET['min_score']) : 75,
 ];
-$openOpportunities = $_SESSION['role'] === 'lydo'
-    ? $opportunityObj->getAll(['status' => 'Open'])
-    : array_values(array_filter($opportunityObj->getByProvider($_SESSION['user_id']), fn($opp) => $opp['status'] === 'Open'));
-$selectedOpportunityId = $filters['opportunity_id'] ?? ($openOpportunities[0]['id'] ?? null);
+$allOpportunities = $_SESSION['role'] === 'lydo'
+    ? $opportunityObj->getAll()
+    : $opportunityObj->getByProvider((int) $_SESSION['user_id']);
+
+$openOpportunities = array_values(array_filter($allOpportunities, fn($opp) => ($opp['status'] ?? '') === 'Open'));
+$closedOpportunities = array_values(array_filter($allOpportunities, fn($opp) => ($opp['status'] ?? '') === 'Closed'));
+$otherOpportunities = array_values(array_filter($allOpportunities, fn($opp) => !in_array($opp['status'] ?? '', ['Open', 'Closed'], true)));
+
+$selectedOpportunityId = $filters['opportunity_id'] ?? ($openOpportunities[0]['id'] ?? ($allOpportunities[0]['id'] ?? null));
 $selectedOpportunity = $selectedOpportunityId ? $opportunityObj->getById($selectedOpportunityId) : null;
 if (!canManageMatchingOpportunity($selectedOpportunity)) {
     $selectedOpportunity = null;
@@ -248,9 +253,19 @@ $minScore = $filters['min_score'];
             <!-- Top Badges / Status row -->
             <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span id="heroStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold text-xs rounded-full">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span id="heroStatusText"><?php echo htmlspecialchars($selectedOpportunity['status'] ?? 'Open'); ?></span>
+                    <?php
+                    $initOppStatus = $selectedOpportunity['status'] ?? 'Open';
+                    $initIsClosed = $initOppStatus === 'Closed';
+                    $initBadgeClass = $initIsClosed
+                        ? 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-300'
+                        : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
+                    $initDotClass = $initIsClosed
+                        ? 'bg-slate-500'
+                        : 'bg-emerald-500 animate-pulse';
+                    ?>
+                    <span id="heroStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 <?php echo $initBadgeClass; ?> font-bold text-xs rounded-full">
+                        <span id="heroStatusDot" class="w-2 h-2 rounded-full <?php echo $initDotClass; ?>"></span>
+                        <span id="heroStatusText"><?php echo htmlspecialchars($initOppStatus); ?></span>
                     </span>
                     <span id="heroTypeBadge" class="px-2.5 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 font-bold text-xs rounded-lg">
                         <?php echo htmlspecialchars($selectedOpportunity['type'] ?? 'Job Opening'); ?>
@@ -380,18 +395,42 @@ $minScore = $filters['min_score'];
             <div class="mb-5">
                 <label for="oppSelect" class="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-blue-200 mb-2">
                     <span>Target Opportunity</span>
-                    <span class="text-[10px] text-blue-300 font-medium"><?php echo count($openOpportunities); ?> Open</span>
+                    <span class="text-[10px] text-blue-300 font-medium"><?php echo count($openOpportunities); ?> Open<?php if (count($closedOpportunities) > 0): ?> · <?php echo count($closedOpportunities); ?> Closed<?php endif; ?></span>
                 </label>
                 <div class="relative">
                     <select id="oppSelect" onchange="handleOpportunityChange(this.value)"
                         class="w-full bg-blue-950/60 border border-blue-600/70 rounded-xl py-3 pl-4 pr-10 text-sm text-white focus:ring-2 focus:ring-blue-400 focus:border-blue-400 transition-all cursor-pointer font-medium appearance-none">
                         <option value="">-- Choose Opportunity --</option>
-                        <?php foreach ($openOpportunities as $opportunityList): ?>
-                            <option value="<?php echo $opportunityList['id']; ?>"
-                                <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
-                                <?php echo htmlspecialchars($opportunityList['title']); ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)
-                            </option>
-                        <?php endforeach; ?>
+                        <?php if (!empty($openOpportunities)): ?>
+                            <optgroup label="Open Opportunities (<?php echo count($openOpportunities); ?>)">
+                                <?php foreach ($openOpportunities as $opportunityList): ?>
+                                    <option value="<?php echo $opportunityList['id']; ?>"
+                                        <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
+                                        <?php echo htmlspecialchars($opportunityList['title']); ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </optgroup>
+                        <?php endif; ?>
+                        <?php if (!empty($closedOpportunities)): ?>
+                            <optgroup label="Closed Opportunities (<?php echo count($closedOpportunities); ?>)">
+                                <?php foreach ($closedOpportunities as $opportunityList): ?>
+                                    <option value="<?php echo $opportunityList['id']; ?>"
+                                        <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
+                                        [Closed] <?php echo htmlspecialchars($opportunityList['title']); ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </optgroup>
+                        <?php endif; ?>
+                        <?php if (!empty($otherOpportunities)): ?>
+                            <optgroup label="Other Opportunities (<?php echo count($otherOpportunities); ?>)">
+                                <?php foreach ($otherOpportunities as $opportunityList): ?>
+                                    <option value="<?php echo $opportunityList['id']; ?>"
+                                        <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
+                                        [<?php echo htmlspecialchars($opportunityList['status']); ?>] <?php echo htmlspecialchars($opportunityList['title']); ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </optgroup>
+                        <?php endif; ?>
                     </select>
                     <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-blue-300 pointer-events-none text-xl">expand_more</span>
                 </div>
@@ -1102,8 +1141,16 @@ $minScore = $filters['min_score'];
             if (heroTotalSlots) heroTotalSlots.textContent = 'Open Slots';
             const heroSkillsContainer = document.getElementById('heroSkillsContainer');
             if (heroSkillsContainer) heroSkillsContainer.innerHTML = '<span class="text-xs text-slate-400 italic">Select an opportunity to view requirements</span>';
+            const heroStatusBadge = document.getElementById('heroStatusBadge');
+            const heroStatusDot = document.getElementById('heroStatusDot');
             const heroStatusText = document.getElementById('heroStatusText');
             if (heroStatusText) heroStatusText.textContent = 'Select Opportunity';
+            if (heroStatusBadge) {
+                heroStatusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-bold text-xs rounded-full';
+            }
+            if (heroStatusDot) {
+                heroStatusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+            }
 
             document.getElementById('totalMatchesCount').textContent = '0';
             document.getElementById('heroPendingCount').textContent = '0';
@@ -1202,8 +1249,20 @@ $minScore = $filters['min_score'];
                     document.getElementById('heroCompensation').textContent = opp.compensation || 'Not specified';
                     document.getElementById('heroSchedule').textContent = opp.work_schedule || (opp.employment_type || 'Flexible');
                     
+                    const heroStatusBadge = document.getElementById('heroStatusBadge');
+                    const heroStatusDot = document.getElementById('heroStatusDot');
                     const heroStatusText = document.getElementById('heroStatusText');
-                    if (heroStatusText) heroStatusText.textContent = opp.status || 'Open';
+                    const oppStatus = opp.status || 'Open';
+                    if (heroStatusText) heroStatusText.textContent = oppStatus;
+                    if (heroStatusBadge) {
+                        if (oppStatus === 'Closed') {
+                            heroStatusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-300 font-bold text-xs rounded-full';
+                            if (heroStatusDot) heroStatusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+                        } else {
+                            heroStatusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold text-xs rounded-full';
+                            if (heroStatusDot) heroStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                        }
+                    }
                     
                     const heroTotalSlots = document.getElementById('heroTotalSlots');
                     if (heroTotalSlots) heroTotalSlots.textContent = opp.total_slots ? (opp.total_slots + ' Slots Available') : 'Open Slots';

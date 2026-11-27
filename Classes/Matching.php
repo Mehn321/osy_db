@@ -959,8 +959,7 @@ class Matching
                  JOIN osy_profiles p ON m.osy_id = p.id
                  LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
                  JOIN opportunities o ON m.opportunity_id = o.id
-                 WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))
-                   AND (m.is_application = 1 OR o.status = 'Open')";
+                 WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))";
         if ($applicationsOnly) {
             $query .= " AND m.is_application = 1";
         }
@@ -994,8 +993,7 @@ class Matching
         $query = "SELECT COUNT(*) as cnt
                   FROM {$this->table} m
                   JOIN opportunities o ON o.id = m.opportunity_id
-                  WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))
-                    AND (m.is_application = 1 OR o.status = 'Open')";
+                  WHERE m.opportunity_id = ? AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))";
         if ($applicationsOnly) {
             $query .= " AND m.is_application = 1";
         }
