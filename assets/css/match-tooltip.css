@@ -132,6 +132,13 @@
     color: #b91c1c;
 }
 
+.match-factor-warning .match-factor-status {
+    color: #c2410c;
+    background-color: #ffedd5;
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.25rem;
+}
+
 .match-factor-not_specified .match-factor-status,
 .match-factor-empty,
 .match-factor-note {

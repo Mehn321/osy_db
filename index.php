@@ -612,20 +612,20 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                                 Automated 8-Factor Deterministic &amp; AI Matching
                             </h3>
                             <p class="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed">
-                                Our platform evaluates your verified profile against every open opportunity using an 8-factor formula weighted equally at 12.5% per factor. The system incorporates Gemini AI semantic equivalence to recognize synonyms (e.g. culinary skills matching food preparation requirements).
+                                Our platform evaluates your verified profile against every open opportunity using an objective 8-factor formula weighted equally at 12.5% per factor. The system incorporates Gemini AI semantic equivalence and a smart learned vocational dictionary to recognize skill synonyms. If AI is temporarily unavailable, our smart fallback operates seamlessly and automatically re-evaluates matches once AI connectivity is restored.
                             </p>
                             <ul class="space-y-2.5 text-sm text-slate-700 dark:text-slate-300 pt-2">
                                 <li class="flex items-start gap-2.5">
                                     <span class="material-symbols-outlined text-indigo-600 text-base mt-0.5">analytics</span>
-                                    <span>Scores Required Skills, Profile Relevance, Education, Course, and Experience.</span>
+                                    <span>Scores Required Skills, Profile Relevance, Education, Course, Experience, Verified Certificates, Employment Schedule, and Age.</span>
                                 </li>
                                 <li class="flex items-start gap-2.5">
-                                    <span class="material-symbols-outlined text-indigo-600 text-base mt-0.5">analytics</span>
-                                    <span>Calculates age dynamically from date of birth against listing criteria.</span>
+                                    <span class="material-symbols-outlined text-indigo-600 text-base mt-0.5">psychology</span>
+                                    <span>Uses AI semantic understanding with a persistent learned dictionary that gets smarter over time.</span>
                                 </li>
                                 <li class="flex items-start gap-2.5">
-                                    <span class="material-symbols-outlined text-indigo-600 text-base mt-0.5">analytics</span>
-                                    <span>Shows transparent percentage contribution for each factor.</span>
+                                    <span class="material-symbols-outlined text-indigo-600 text-base mt-0.5">verified_user</span>
+                                    <span>Includes explicit statutory age validation (15–30) and transparent percentage contribution for each factor.</span>
                                 </li>
                             </ul>
                         </div>
@@ -875,7 +875,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         The 8-Factor Objective Matching Engine
                     </h2>
                     <p class="text-slate-600 dark:text-slate-300 text-base mt-4 leading-relaxed">
-                        Every job opportunity is evaluated equally across 8 standardized qualification areas (12.5% each). No favoritism, no guesswork—just transparent criteria.
+                        Every job opportunity is evaluated objectively across 8 standardized qualification areas (12.5% each). Powered by Gemini AI with a smart learned vocational dictionary fallback and automatic re-scoring.
                     </p>
                 </div>
 
@@ -887,7 +887,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                             <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300">12.5%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Required Skills</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Direct comparison between your profile skills and competencies required by the employer.</p>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Direct comparison between your profile skills and employer requirements, supported by AI semantic matching and learned vocational synonyms.</p>
                     </div>
 
                     <!-- Factor 2 -->
@@ -897,7 +897,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                             <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-purple-300">12.5%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Profile Relevance</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Gemini AI semantic analysis checking how your primary skill and stated interests align with the role description.</p>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">AI semantic analysis checking how your skills and interests relate to the job description without penalizing multi-skilled youth.</p>
                     </div>
 
                     <!-- Factor 3 -->
@@ -927,7 +927,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                             <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">12.5%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Certificates &amp; Licenses</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Awards match score for verified TESDA National Certificates (NC-II), driver's licenses, or professional credentials.</p>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Awards match score for verified occupational qualifications and certificates (TESDA NC-II, driver's licenses, or professional credentials).</p>
                     </div>
 
                     <!-- Factor 6 -->
@@ -957,7 +957,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                             <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-300">12.5%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Age Range</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Dynamic calculation from your birthdate to verify eligibility within statutory Katipunan ng Kabataan boundaries (15–30).</p>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Dynamic calculation from your birthdate against statutory Katipunan ng Kabataan boundaries (15–30), with automatic alerts and penalties for underage applicants.</p>
                     </div>
                 </div>
             </div>
@@ -1377,7 +1377,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                                 :class="activeFaq === 5 ? 'rotate-180' : ''">expand_more</span>
                         </button>
                         <div x-show="activeFaq === 5" x-collapse class="px-5 pb-5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-200/60 dark:border-slate-700/60 pt-3">
-                            For every open job opportunity, the system calculates a score from 0% to 100% by evaluating eight fixed parameters equally (12.5% each): employer required skills, profile relevance (with AI semantic support), educational level, field of study, certificates/licenses, experience, preferred employment type, and age qualification. You can view the full factor breakdown on any job card.
+                            For every open job opportunity, the system calculates a score from 0% to 100% by evaluating eight fixed parameters equally (12.5% each): employer required skills, profile relevance (with AI semantic &amp; learned vocational dictionary support), educational level, field of study, verified certificates/licenses, experience, preferred employment type, and age qualification. If AI is temporarily unavailable, a smart learned dictionary matches synonyms, and profiles are automatically queued to re-evaluate once AI is reconnected. You can view the full transparent factor breakdown on any job card.
                         </div>
                     </div>
                 </div>

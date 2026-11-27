@@ -10,6 +10,100 @@ class Matching
 {
     private Database $db;
     private string $table = 'osy_matches';
+    private array $learnedSynonyms = [];
+    private bool $learnedSynonymsLoaded = false;
+
+    private static array $seedSynonyms = [
+        'culinary' => ['cooking', 'kitchen', 'food', 'chef', 'baking', 'cook', 'food preparation', 'culinary arts', 'pastry'],
+        'cooking' => ['culinary', 'kitchen', 'food', 'chef', 'baking', 'cook', 'food preparation', 'culinary arts', 'pastry'],
+        'automotive' => ['mechanic', 'auto repair', 'car maintenance', 'engine repair', 'technician', 'vehicle maintenance'],
+        'mechanic' => ['automotive', 'auto repair', 'car maintenance', 'engine repair', 'technician', 'vehicle maintenance'],
+        'welding' => ['welder', 'metal', 'fabrication', 'construction', 'smaw', 'steel fabrication'],
+        'welder' => ['welding', 'metal', 'fabrication', 'construction', 'smaw', 'steel fabrication'],
+        'it' => ['computer', 'tech', 'software', 'hardware', 'programming', 'developer', 'coding', 'web developer', 'information technology'],
+        'computer' => ['it', 'tech', 'software', 'hardware', 'programming', 'developer', 'coding', 'web developer', 'information technology'],
+        'sales' => ['retail', 'cashier', 'marketing', 'customer service', 'store', 'store clerk', 'sales clerk'],
+        'cashier' => ['sales', 'retail', 'customer service', 'store clerk', 'store'],
+        'housekeeping' => ['cleaning', 'maid', 'maintenance', 'janitor', 'janitorial', 'hotel maintenance'],
+        'cleaning' => ['housekeeping', 'maid', 'maintenance', 'janitor', 'janitorial'],
+        'driving' => ['driver', 'truck', 'delivery', 'transport', 'logistics', 'vehicle', 'courier'],
+        'driver' => ['driving', 'truck', 'delivery', 'transport', 'logistics', 'vehicle', 'courier'],
+        'construction' => ['carpentry', 'carpenter', 'masonry', 'mason', 'building', 'scaffolding'],
+        'carpentry' => ['construction', 'carpenter', 'woodworking', 'building'],
+        'electrical' => ['electrician', 'wiring', 'electronics', 'power maintenance', 'electrical installation'],
+        'agriculture' => ['farming', 'crop production', 'gardening', 'horticulture', 'livestock', 'farmer'],
+        'plumbing' => ['plumber', 'pipe fitting', 'water installation', 'pipe installer'],
+        'tailoring' => ['sewing', 'dressmaking', 'garments', 'tailor', 'apparel', 'needlework'],
+        'sewing' => ['tailoring', 'dressmaking', 'garments', 'tailor', 'apparel', 'needlework']
+    ];
+
+    public function areTermsSemanticallyRelated(string $termA, string $termB): bool
+    {
+        $a = strtolower(trim($termA));
+        $b = strtolower(trim($termB));
+        if ($a === '' || $b === '') {
+            return false;
+        }
+        if ($a === $b || strpos($a, $b) !== false || strpos($b, $a) !== false) {
+            return true;
+        }
+
+        // Check hardcoded seed
+        if (isset(self::$seedSynonyms[$a]) && in_array($b, self::$seedSynonyms[$a], true)) {
+            return true;
+        }
+        if (isset(self::$seedSynonyms[$b]) && in_array($a, self::$seedSynonyms[$b], true)) {
+            return true;
+        }
+        foreach (self::$seedSynonyms as $key => $syns) {
+            if ((strpos($a, $key) !== false || in_array($a, $syns, true)) &&
+                (strpos($b, $key) !== false || in_array($b, $syns, true))) {
+                return true;
+            }
+        }
+
+        // Check database-learned synonyms if available
+        $this->ensureLearnedSynonymsLoaded();
+        if (isset($this->learnedSynonyms[$a]) && in_array($b, $this->learnedSynonyms[$a], true)) {
+            return true;
+        }
+        if (isset($this->learnedSynonyms[$b]) && in_array($a, $this->learnedSynonyms[$b], true)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function ensureLearnedSynonymsLoaded(): void
+    {
+        if ($this->learnedSynonymsLoaded || !isset($this->db)) {
+            return;
+        }
+        try {
+            $rows = $this->db->fetchAll("SELECT term_a, term_b FROM ai_semantic_synonyms");
+            foreach ($rows as $row) {
+                $tA = strtolower(trim((string) ($row['term_a'] ?? '')));
+                $tB = strtolower(trim((string) ($row['term_b'] ?? '')));
+                if ($tA !== '' && $tB !== '') {
+                    $this->learnedSynonyms[$tA][] = $tB;
+                    $this->learnedSynonyms[$tB][] = $tA;
+                }
+            }
+        } catch (Throwable $e) {
+            // Table might not exist in early tests or disconnected mode
+        }
+        $this->learnedSynonymsLoaded = true;
+    }
+
+    public function isSmartSynonymMatch(array $profileSkills, string $requirement): bool
+    {
+        foreach ($profileSkills as $profileSkill) {
+            if ($this->areTermsSemanticallyRelated($profileSkill, $requirement)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public function __construct(Database $database)
     {
@@ -19,14 +113,20 @@ class Matching
     /**
      * Create a match between OSY and opportunity
      */
-    public function createMatch(int $osy_id, int $opportunity_id, int $match_score): array
+    public function createMatch(int $osy_id, int $opportunity_id, int $match_score, string $semantic_status = 'fallback', ?string $score_breakdown = null): array
     {
         try {
-            $query = "INSERT INTO {$this->table} 
-                     (osy_id, opportunity_id, match_score, is_application, status, created_at)
-                     VALUES (?, ?, ?, 0, 'Pending', NOW())";
-
-            $this->db->execute($query, [$osy_id, $opportunity_id, $match_score], "iii");
+            try {
+                $query = "INSERT INTO {$this->table} 
+                         (osy_id, opportunity_id, match_score, semantic_status, score_breakdown, is_application, status, created_at)
+                         VALUES (?, ?, ?, ?, ?, 0, 'Pending', NOW())";
+                $this->db->execute($query, [$osy_id, $opportunity_id, $match_score, $semantic_status, $score_breakdown], "iiiss");
+            } catch (Throwable $e1) {
+                $query = "INSERT INTO {$this->table} 
+                         (osy_id, opportunity_id, match_score, is_application, status, created_at)
+                         VALUES (?, ?, ?, 0, 'Pending', NOW())";
+                $this->db->execute($query, [$osy_id, $opportunity_id, $match_score], "iii");
+            }
 
             return [
                 'success' => true,
@@ -301,6 +401,12 @@ class Matching
                     $found = true;
                     $usedSemantic = true;
                 }
+                // Smart Fallback using learned vocational semantic dictionary if AI was unavailable
+                if (!$found && empty($semanticMatches['available']) && $this->isSmartSynonymMatch($profileSkills, $requirement)) {
+                    $found = true;
+                    $usedSemantic = true;
+                }
+
                 if ($found) {
                     $matched[] = $requirement;
                 } else {
@@ -345,12 +451,25 @@ class Matching
             )
         ));
         $matchedRelevance = [];
+        $usedRelevanceSmart = false;
         foreach ($relevanceTerms as $index => $term) {
-            if (stripos($listingText, strtolower($term)) !== false || in_array($index, $semanticRelevant, true)) {
+            $termLower = strtolower($term);
+            $foundTerm = (stripos($listingText, $termLower) !== false || in_array($index, $semanticRelevant, true));
+            if (!$foundTerm && empty($semanticMatches['available'])) {
+                if ($this->areTermsSemanticallyRelated($termLower, $listingText)) {
+                    $foundTerm = true;
+                    $usedRelevanceSmart = true;
+                }
+            }
+            if ($foundTerm) {
                 $matchedRelevance[] = $term;
             }
         }
-        $relevanceScore = $relevanceTerms === [] ? 100 : (count($matchedRelevance) / count($relevanceTerms)) * 100;
+        $rawScore = $relevanceTerms === [] ? 100 : (count($matchedRelevance) / count($relevanceTerms)) * 100;
+        // Reward multi-skilled profiles so having extra diverse skills does not unfairly penalize relevance
+        $countBonus = count($matchedRelevance) >= 3 ? 100 : (count($matchedRelevance) === 2 ? max($rawScore, 75) : $rawScore);
+        $relevanceScore = min(100, $countBonus);
+
         $this->appendScoreFactor(
             $factors,
             'Profile Relevance',
@@ -359,7 +478,7 @@ class Matching
                 ? 'No profile skills or interests specified; considered matched.'
                 : count($matchedRelevance) . ' of ' . count($relevanceTerms) . ' profile skills or interests relate to the listing'
                     . ($matchedRelevance ? ': ' . implode(', ', $matchedRelevance) : ''),
-            !empty($semanticRelevant)
+            !empty($semanticRelevant) || $usedRelevanceSmart
         );
 
         // 3. EDUCATION LEVEL
@@ -443,12 +562,12 @@ class Matching
             );
         } else {
             $profileCerts = trim((string) ($profile['certificates'] ?? ''));
-            $profileDocs = trim((string) ($profile['identity_document_path'] ?? ''));
+            $certDoc = trim((string) ($profile['certificate_document_path'] ?? ''));
             $profileSkillsText = (string) ($profile['primary_skill'] ?? '') . ' ' . (string) ($profile['skills'] ?? '');
             $matched = false;
             if ($profileCerts !== '' && (stripos($profileCerts, $reqCert) !== false || stripos($reqCert, $profileCerts) !== false)) {
                 $matched = true;
-            } elseif (stripos($profileSkillsText, $reqCert) !== false || !empty($profileDocs)) {
+            } elseif (stripos($profileSkillsText, $reqCert) !== false || !empty($certDoc)) {
                 $matched = true;
             }
             $this->appendScoreFactor(
@@ -459,7 +578,7 @@ class Matching
                     ? 'Profile qualifications or documents meet certification requirement: ' . $reqCert
                     : 'Required certificate: ' . $reqCert . '; none listed or attached to profile',
                 false,
-                (!$matched && $profileCerts === '' && $profileDocs === '') ? 'not_specified' : null
+                (!$matched && $profileCerts === '' && $certDoc === '') ? 'not_specified' : null
             );
         }
 
@@ -521,6 +640,7 @@ class Matching
         // 8. AGE RANGE
         $minimumAge = (int) ($opportunity['age_min'] ?? 0);
         $maximumAge = (int) ($opportunity['age_max'] ?? 0);
+        $ageWarning = false;
         if ($minimumAge <= 0 && $maximumAge <= 0) {
             $this->appendScoreFactor(
                 $factors,
@@ -530,19 +650,30 @@ class Matching
             );
         } else {
             $age = $this->profileAge($profile);
+            $isUnderage = $age > 0 && $minimumAge > 0 && $age < $minimumAge;
+            $isOverage = $age > 0 && $maximumAge > 0 && $age > $maximumAge;
             $matched = $age > 0
                 && ($minimumAge === 0 || $age >= $minimumAge)
                 && ($maximumAge === 0 || $age <= $maximumAge);
             $range = $minimumAge > 0 && $maximumAge > 0
                 ? $minimumAge . '–' . $maximumAge
                 : ($minimumAge > 0 ? $minimumAge . '+' : 'up to ' . $maximumAge);
+
+            $detail = $age > 0 ? 'Profile age: ' . $age . '; required range: ' . $range : 'Age not provided in profile; required range: ' . $range;
+            if ($isUnderage) {
+                $ageWarning = true;
+                $detail = '⚠️ Warning: Candidate is below minimum age (' . $age . ' < ' . $minimumAge . ' years old). Penalized score applied.';
+            } elseif ($isOverage) {
+                $detail = 'Candidate exceeds maximum age range (' . $age . ' > ' . $maximumAge . ' years old).';
+            }
+
             $this->appendScoreFactor(
                 $factors,
                 'Age Range',
                 $matched ? 100 : 0,
-                $age > 0 ? 'Profile age: ' . $age . '; required range: ' . $range : 'Age not provided in profile; required range: ' . $range,
+                $detail,
                 false,
-                $age > 0 ? null : 'not_specified'
+                $age > 0 ? ($isUnderage ? 'warning' : null) : 'not_specified'
             );
         }
 
@@ -557,10 +688,18 @@ class Matching
         }
         unset($factor);
 
+        $finalScore = (int) round($total);
+        if ($ageWarning) {
+            // Apply penalized score for underage candidates (25% penalty, capped at 50%)
+            $finalScore = max(0, min(50, (int) round($finalScore * 0.75)));
+        }
+
         return [
-            'score' => (int) round($total),
+            'score' => $finalScore,
             'factors' => $factors,
             'semantic_available' => !empty($semanticMatches['available']),
+            'semantic_status' => !empty($semanticMatches['available']) ? 'ai_scored' : 'fallback',
+            'has_age_warning' => $ageWarning,
         ];
     }
 
@@ -1180,19 +1319,29 @@ class Matching
                     false,
                     $semanticMatches[$pairKey] ?? null
                 );
+                $semanticStatus = $breakdown['semantic_status'] ?? 'fallback';
+                $scoreBreakdownJson = json_encode($breakdown['factors'], JSON_UNESCAPED_UNICODE);
                 if (!$existing) {
-                    $result = $this->createMatch($osy['id'], $opportunity_id, $breakdown['score']);
+                    $result = $this->createMatch($osy['id'], $opportunity_id, $breakdown['score'], $semanticStatus, $scoreBreakdownJson);
                     if (!$result['success']) {
                         throw new Exception($result['message']);
                     }
                     $created++;
                 }
                 if ($existing) {
-                    $this->db->execute(
-                        "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
-                        [$breakdown['score'], $existing['id']],
-                        'ii'
-                    );
+                    try {
+                        $this->db->execute(
+                            "UPDATE {$this->table} SET match_score = ?, semantic_status = ?, score_breakdown = ?, updated_at = NOW() WHERE id = ?",
+                            [$breakdown['score'], $semanticStatus, $scoreBreakdownJson, $existing['id']],
+                            'issi'
+                        );
+                    } catch (Throwable $e) {
+                        $this->db->execute(
+                            "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
+                            [$breakdown['score'], $existing['id']],
+                            'ii'
+                        );
+                    }
                     $updated++;
                 }
             }
@@ -1247,6 +1396,52 @@ class Matching
             }
         }
         return true;
+    }
+
+    /**
+     * Re-score matches that were computed via fallback once AI becomes available
+     */
+    public function upgradeFallbackMatches(int $limit = 25): int
+    {
+        try {
+            if (!$this->isAiAvailable()) {
+                return 0;
+            }
+            $rows = $this->db->fetchAll(
+                "SELECT DISTINCT m.osy_id
+                 FROM {$this->table} m
+                 JOIN opportunities o ON o.id = m.opportunity_id
+                 JOIN osy_profiles p ON p.id = m.osy_id
+                 WHERE m.semantic_status = 'fallback'
+                   AND o.status = 'Open'
+                   AND o.type = 'Job Opening'
+                   AND p.verification_status = 'Verified'
+                   AND COALESCE(p.eligibility_status, 'Eligible') = 'Eligible'
+                 LIMIT ?",
+                [$limit],
+                'i'
+            );
+            if (!$rows) {
+                return 0;
+            }
+            $profileIds = array_map('intval', array_column($rows, 'osy_id'));
+            $success = $this->updateScoresForProfiles($profileIds);
+            return $success ? count($profileIds) : 0;
+        } catch (Throwable $e) {
+            error_log('upgradeFallbackMatches error: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    public function isAiAvailable(): bool
+    {
+        try {
+            require_once __DIR__ . '/GeminiService.php';
+            $gemini = new GeminiService($this->db);
+            return $gemini->isConfigured();
+        } catch (Throwable $e) {
+            return false;
+        }
     }
 
     private function updateScoresForProfileBatch(array $profileIds): bool
@@ -1307,14 +1502,25 @@ class Matching
                         $semanticMatches[$pairKey] ?? null
                     );
 
+                    $semanticStatus = $breakdown['semantic_status'] ?? 'fallback';
+                    $scoreBreakdownJson = json_encode($breakdown['factors'], JSON_UNESCAPED_UNICODE);
+
                     if ($existing) {
-                        $this->db->execute(
-                            "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
-                            [$breakdown['score'], $existing['id']],
-                            'ii'
-                        );
+                        try {
+                            $this->db->execute(
+                                "UPDATE {$this->table} SET match_score = ?, semantic_status = ?, score_breakdown = ?, updated_at = NOW() WHERE id = ?",
+                                [$breakdown['score'], $semanticStatus, $scoreBreakdownJson, $existing['id']],
+                                'issi'
+                            );
+                        } catch (Throwable $e) {
+                            $this->db->execute(
+                                "UPDATE {$this->table} SET match_score = ?, updated_at = NOW() WHERE id = ?",
+                                [$breakdown['score'], $existing['id']],
+                                'ii'
+                            );
+                        }
                     } else {
-                        $result = $this->createMatch($profileId, $opportunityId, $breakdown['score']);
+                        $result = $this->createMatch($profileId, $opportunityId, $breakdown['score'], $semanticStatus, $scoreBreakdownJson);
                         if (!$result['success']) {
                             throw new Exception($result['message']);
                         }

@@ -105,7 +105,7 @@
         const rows = Array.isArray(factors) ? factors : [];
         const factorMarkup = rows.length
             ? rows.map((factor) => {
-                const status = ['matched', 'partial', 'not_matched', 'not_specified'].includes(factor.status)
+                const status = ['matched', 'partial', 'not_matched', 'not_specified', 'warning'].includes(factor.status)
                     ? factor.status
                     : 'not_specified';
                 const statusLabels = {
@@ -113,6 +113,7 @@
                     partial: 'Partial',
                     not_matched: 'Not matched',
                     not_specified: 'Not provided',
+                    warning: 'Warning',
                 };
                 return `<li class="match-factor-row match-factor-${status}">
                     <span class="match-factor-status">${statusLabels[status]} · ${Math.round(Number(factor.score) || 0)}%</span>
@@ -127,7 +128,7 @@
                 ? 'This live estimate uses text and rule-based comparisons; background matching may include semantic AI assistance. The final score remains rule-based.'
                 : (semanticAvailable
                     ? 'AI found no additional semantic equivalents; exact matches determined the item comparisons.'
-                    : 'Semantic matching was unavailable; exact text matching determined the item comparisons.'));
+                    : 'AI is temporarily offline or processing; smart learned synonyms were applied, and matches are queued to re-evaluate with AI once available.'));
 
         return `<span class="match-factor-wrap">
             <span class="match-factor-trigger ${scoreValue >= 70 ? 'score-high' : (scoreValue >= 40 ? 'score-medium' : 'score-low')}" tabindex="0" aria-describedby="${currentId}" aria-label="${scoreValue}% match. Hover or focus to see profile comparisons.">

@@ -369,4 +369,141 @@ assertMatching(
     'Expected one grouped semantic lookup for all queued profiles and opportunities.'
 );
 
+// ── New Test: Smart Fallback using learned vocational semantic dictionary ─────
+$smartFallbackMatcher = (new ReflectionClass(Matching::class))->newInstanceWithoutConstructor();
+$fallbackProfile = [
+    'primary_skill' => 'Cooking',
+    'skills' => 'Food preparation',
+    'interests' => '',
+    'education_level' => 'High School Graduate',
+    'age' => 20,
+    'barangay' => 'San Isidro',
+    'certificates' => '',
+    'certificate_document_path' => '',
+    'identity_document_path' => '/uploads/birth_certificate.jpg',
+];
+$fallbackOpportunity = [
+    'title' => 'Culinary Assistant',
+    'description' => 'Looking for kitchen staff',
+    'certification' => 'NCII Cookery',
+    'age_min' => 18,
+    'age_max' => 25,
+    'location' => 'Town',
+];
+
+// Required skill is 'Culinary Arts' (synonym of 'Cooking') with AI unavailable
+$fallbackBreakdown = $smartFallbackMatcher->calculateBreakdown(
+    $fallbackProfile,
+    $fallbackOpportunity,
+    [['skill' => 'Culinary Arts']],
+    ['available' => false]
+);
+$reqSkillFactor = array_values(array_filter($fallbackBreakdown['factors'], static fn($f) => $f['label'] === 'Required Skills'))[0] ?? null;
+assertMatching(
+    $reqSkillFactor !== null && (int) $reqSkillFactor['score'] === 100,
+    'Expected smart fallback to recognize Culinary Arts as a semantic synonym of Cooking without AI.'
+);
+assertMatching(
+    $fallbackBreakdown['semantic_status'] === 'fallback',
+    'Expected semantic_status to be marked as fallback when AI is unavailable.'
+);
+
+// ── New Test: Identity document does NOT grant 100% on Certificates ──────────
+$certFactor = array_values(array_filter($fallbackBreakdown['factors'], static fn($f) => $f['label'] === 'Certificates / Licenses'))[0] ?? null;
+assertMatching(
+    $certFactor !== null && (int) $certFactor['score'] === 0,
+    'Expected identity document (birth cert) NOT to grant certification match for NCII Cookery.'
+);
+
+// ── New Test: Underage Candidate Penalty and Explicit Warning Banner ───────────
+$underageProfile = $fallbackProfile;
+$underageProfile['age'] = 16;
+$underageBreakdown = $smartFallbackMatcher->calculateBreakdown(
+    $underageProfile,
+    $fallbackOpportunity,
+    [['skill' => 'Culinary Arts']],
+    ['available' => false]
+);
+assertMatching(
+    !empty($underageBreakdown['has_age_warning']),
+    'Expected underage candidate to trigger has_age_warning flag.'
+);
+$underageAgeFactor = array_values(array_filter($underageBreakdown['factors'], static fn($f) => $f['label'] === 'Age Range'))[0] ?? null;
+assertMatching(
+    $underageAgeFactor !== null && strpos($underageAgeFactor['detail'], 'Warning: Candidate is below minimum age') !== false,
+    'Expected explicit warning banner in Age Range factor detail for underage candidate.'
+);
+assertMatching(
+    $underageAgeFactor['status'] === 'warning',
+    'Expected Age Range status to be set to warning.'
+);
+assertMatching(
+    $underageBreakdown['score'] <= 50,
+    'Expected underage candidate overall match score to be penalized and capped at 50%.'
+);
+
+// ── New Test: AI Automatically Teaches & Persists Discovered Synonyms ────────
+class MatchingSynonymLearningDatabase extends Database
+{
+    public array $insertedSynonyms = [];
+    public function __construct()
+    {
+    }
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        if (strpos($query, 'ai_semantic_synonyms') !== false) {
+            $this->insertedSynonyms[] = [$params[0], $params[1]];
+        }
+        return 1;
+    }
+    public function fetchAll(string $query, array $params = [], string $types = ''): array
+    {
+        return [];
+    }
+}
+
+class MatchingLearningTestGemini extends GeminiService
+{
+    public Database $db;
+    public function __construct(Database $db)
+    {
+        $this->db = $db;
+    }
+    public function generateContent(string $prompt): string|false
+    {
+        return json_encode([
+            'comparisons' => [
+                [
+                    'id' => 'learn:1',
+                    'required_skill_indices' => [0],
+                    'profile_skill_indices' => [0],
+                    'interest_indices' => [],
+                ]
+            ]
+        ]);
+    }
+}
+
+$learningDb = new MatchingSynonymLearningDatabase();
+$learningGemini = new MatchingLearningTestGemini($learningDb);
+$learningBulkInput = [
+    [
+        'id' => 'learn:1',
+        'profile_skills' => ['Espresso preparation'],
+        'required_skills' => ['Barista'],
+        'interests' => [],
+        'listing_text' => 'Coffee shop barista',
+    ]
+];
+$learningGemini->matchProfileItemsSemanticallyBulk($learningBulkInput);
+assertMatching(
+    !empty($learningDb->insertedSynonyms),
+    'Expected Gemini semantic match to automatically persist discovered synonyms to database.'
+);
+assertMatching(
+    $learningDb->insertedSynonyms[0] === ['barista', 'espresso preparation']
+        || $learningDb->insertedSynonyms[0] === ['espresso preparation', 'barista'],
+    'Expected learned synonym pair (Barista <-> Espresso preparation) to be recorded.'
+);
+
 echo "Matching score checks passed.\n";

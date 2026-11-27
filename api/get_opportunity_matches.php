@@ -63,21 +63,36 @@ try {
 
     if ($opportunity['type'] === 'Job Opening') {
         foreach ($matches as &$match) {
-            $breakdownCacheKey = 'match_breakdown_' . hash(
-                'sha256',
-                serialize([$match, $opportunity, $requiredSkills])
-            );
-            $breakdown = $cache->remember(
-                $breakdownCacheKey,
-                // Listing a page of applicants must not make one Gemini API call
-                // per youth. Use the local breakdown; semantic matching is handled
-                // by the score-generation workflow, not this list endpoint.
-                fn() => $matching->calculateBreakdown($match, $opportunity, $requiredSkills),
-                60
-            );
-            $match['match_score'] = $breakdown['score'];
-            $match['match_factors'] = $breakdown['factors'];
-            $match['semantic_matching'] = $breakdown['semantic_available'];
+            $storedBreakdown = null;
+            if (!empty($match['score_breakdown'])) {
+                $decoded = json_decode((string) $match['score_breakdown'], true);
+                if (is_array($decoded)) {
+                    $storedBreakdown = $decoded;
+                }
+            }
+
+            if ($storedBreakdown !== null) {
+                $match['match_factors'] = $storedBreakdown;
+                $match['semantic_matching'] = (($match['semantic_status'] ?? '') === 'ai_scored');
+            } else {
+                $breakdownCacheKey = 'match_breakdown_' . hash(
+                    'sha256',
+                    serialize([$match, $opportunity, $requiredSkills])
+                );
+                $breakdown = $cache->remember(
+                    $breakdownCacheKey,
+                    // Listing a page of applicants must not make one Gemini API call
+                    // per youth. Use the smart breakdown; semantic matching is handled
+                    // by the score-generation workflow, not this list endpoint.
+                    fn() => $matching->calculateBreakdown($match, $opportunity, $requiredSkills),
+                    60
+                );
+                if (!isset($match['match_score']) || $match['match_score'] === null) {
+                    $match['match_score'] = $breakdown['score'];
+                }
+                $match['match_factors'] = $breakdown['factors'];
+                $match['semantic_matching'] = (($match['semantic_status'] ?? '') === 'ai_scored') || !empty($breakdown['semantic_available']);
+            }
         }
         unset($match);
     }

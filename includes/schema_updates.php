@@ -397,6 +397,71 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
         }
         // ── End User / Provider / AccountProfile schema migrations ─────────
 
+        // ── Matching and AI Semantic Synonyms schema migrations ───────────
+        $database->execute(
+            "CREATE TABLE IF NOT EXISTS `ai_semantic_synonyms` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `term_a` varchar(100) NOT NULL,
+                `term_b` varchar(100) NOT NULL,
+                `category` varchar(50) DEFAULT 'general',
+                `source` enum('system_seed','gemini_learned') DEFAULT 'gemini_learned',
+                `confidence` float DEFAULT 1.0,
+                `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uniq_synonym_pair` (`term_a`, `term_b`),
+                KEY `idx_term_a` (`term_a`),
+                KEY `idx_term_b` (`term_b`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        $matchColumns = array_column($database->fetchAll("SHOW COLUMNS FROM `osy_matches`"), 'Field');
+        if (!in_array('semantic_status', $matchColumns, true)) {
+            $database->execute("ALTER TABLE `osy_matches` ADD COLUMN `semantic_status` varchar(30) NOT NULL DEFAULT 'fallback' AFTER `match_score`");
+            $database->execute("ALTER TABLE `osy_matches` ADD INDEX `idx_semantic_status` (`semantic_status`)");
+        }
+        if (!in_array('score_breakdown', $matchColumns, true)) {
+            $database->execute("ALTER TABLE `osy_matches` ADD COLUMN `score_breakdown` text DEFAULT NULL AFTER `semantic_status`");
+        }
+
+        // Seed core system vocational synonyms if table is empty
+        $existingSynonymCount = (int) ($database->fetchOne("SELECT COUNT(*) as cnt FROM `ai_semantic_synonyms`")['cnt'] ?? 0);
+        if ($existingSynonymCount === 0) {
+            $seedSynonymGroups = [
+                'culinary' => ['cooking', 'kitchen', 'food', 'chef', 'baking', 'cook', 'food preparation', 'culinary arts', 'pastry'],
+                'automotive' => ['mechanic', 'auto repair', 'car maintenance', 'engine repair', 'technician', 'vehicle maintenance'],
+                'welding' => ['welder', 'metal', 'fabrication', 'construction', 'smaw', 'steel fabrication'],
+                'it' => ['computer', 'tech', 'software', 'hardware', 'programming', 'developer', 'coding', 'web developer', 'information technology'],
+                'sales' => ['retail', 'cashier', 'marketing', 'customer service', 'store', 'store clerk', 'sales clerk'],
+                'housekeeping' => ['cleaning', 'maid', 'maintenance', 'janitor', 'janitorial', 'hotel maintenance'],
+                'driving' => ['driver', 'truck', 'delivery', 'transport', 'logistics', 'vehicle', 'courier'],
+                'construction' => ['carpentry', 'carpenter', 'masonry', 'mason', 'building', 'scaffolding'],
+                'electrical' => ['electrician', 'wiring', 'electronics', 'power maintenance', 'electrical installation'],
+                'agriculture' => ['farming', 'crop production', 'gardening', 'horticulture', 'livestock', 'farmer'],
+                'plumbing' => ['plumber', 'pipe fitting', 'water installation', 'pipe installer'],
+                'tailoring' => ['sewing', 'dressmaking', 'garments', 'tailor', 'apparel', 'needlework']
+            ];
+
+            foreach ($seedSynonymGroups as $canonical => $synonyms) {
+                foreach ($synonyms as $syn) {
+                    $tA = strtolower(trim($canonical));
+                    $tB = strtolower(trim($syn));
+                    if ($tA !== $tB) {
+                        $database->execute(
+                            "INSERT IGNORE INTO `ai_semantic_synonyms` (`term_a`, `term_b`, `category`, `source`, `confidence`) VALUES (?, ?, 'vocational', 'system_seed', 1.0)",
+                            [$tA, $tB],
+                            'ss'
+                        );
+                        $database->execute(
+                            "INSERT IGNORE INTO `ai_semantic_synonyms` (`term_a`, `term_b`, `category`, `source`, `confidence`) VALUES (?, ?, 'vocational', 'system_seed', 1.0)",
+                            [$tB, $tA],
+                            'ss'
+                        );
+                    }
+                }
+            }
+        }
+        // ── End Matching and AI Semantic Synonyms schema migrations ───────
+
         @file_put_contents($schemaLockFile, '1');
     } catch (Throwable $e) {
         error_log('ensureApplicationSchemaUpdated error: ' . $e->getMessage());

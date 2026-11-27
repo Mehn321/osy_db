@@ -13,7 +13,7 @@ class GeminiService
     private int $activeKeyIndex = 0;
     private string $model;
     private string $apiUrl;
-    private Database $db;
+    protected Database $db;
     private ?string $lastError = null;
 
     public function __construct(Database $database)
@@ -64,6 +64,11 @@ class GeminiService
 
         $this->model = (string) $config['model'];
         $this->apiUrl = (string) $config['api_url'];
+    }
+
+    public function isConfigured(): bool
+    {
+        return !empty($this->apiKeys);
     }
 
     /**
@@ -403,10 +408,58 @@ class GeminiService
                 error_log('Gemini semantic batch response omitted one or more comparisons.');
                 return false;
             }
+            $this->persistLearnedSynonyms($chunk, $chunkResults);
             $results += $chunkResults;
         }
 
         return $results;
+    }
+
+    /**
+     * Persist confirmed semantic equivalences from Gemini into the learned dictionary
+     */
+    private function persistLearnedSynonyms(array $chunk, array $chunkResults): void
+    {
+        if (!isset($this->db)) {
+            return;
+        }
+        try {
+            foreach ($chunk as $item) {
+                $id = (string) ($item['id'] ?? '');
+                if (!isset($chunkResults[$id])) {
+                    continue;
+                }
+                $reqIndices = $chunkResults[$id]['required_skill_indices'] ?? [];
+                $profIndices = $chunkResults[$id]['profile_skill_indices'] ?? [];
+                $reqSkills = $item['employer_required_skills'] ?? [];
+                $profSkills = $item['profile_skills'] ?? [];
+
+                foreach ($reqIndices as $ri) {
+                    $reqTerm = strtolower(trim((string) ($reqSkills[$ri] ?? '')));
+                    if ($reqTerm === '') {
+                        continue;
+                    }
+                    foreach ($profIndices as $pi) {
+                        $profTerm = strtolower(trim((string) ($profSkills[$pi] ?? '')));
+                        if ($profTerm === '' || $profTerm === $reqTerm) {
+                            continue;
+                        }
+                        $this->db->execute(
+                            "INSERT IGNORE INTO `ai_semantic_synonyms` (`term_a`, `term_b`, `category`, `source`, `confidence`) VALUES (?, ?, 'vocational', 'gemini_learned', 1.0)",
+                            [$reqTerm, $profTerm],
+                            'ss'
+                        );
+                        $this->db->execute(
+                            "INSERT IGNORE INTO `ai_semantic_synonyms` (`term_a`, `term_b`, `category`, `source`, `confidence`) VALUES (?, ?, 'vocational', 'gemini_learned', 1.0)",
+                            [$profTerm, $reqTerm],
+                            'ss'
+                        );
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            // Non-blocking: table might not exist in early tests or disconnected mode
+        }
     }
 
     /**

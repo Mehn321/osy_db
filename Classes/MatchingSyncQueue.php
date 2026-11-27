@@ -64,6 +64,21 @@ class MatchingSyncQueue
         }
     }
 
+    public function requestFallbackUpgrade(): bool
+    {
+        try {
+            $matching = new Matching($this->db);
+            if (!$matching->isAiAvailable()) {
+                return false;
+            }
+            $upgraded = $matching->upgradeFallbackMatches(50);
+            return $upgraded > 0;
+        } catch (Throwable $e) {
+            error_log('requestFallbackUpgrade error: ' . $e->getMessage());
+            return false;
+        }
+    }
+
     public function startWorker(): bool
     {
         if (!function_exists('proc_open') && !function_exists('popen') && !function_exists('exec')) {
@@ -135,6 +150,12 @@ class MatchingSyncQueue
                      ORDER BY CASE WHEN work_key = 'all' THEN 0 ELSE 1 END, requested_at"
                 );
                 if (!$workItems) {
+                    // Before exiting, upgrade any pending fallback matches if AI is available
+                    try {
+                        $matching->upgradeFallbackMatches(25);
+                    } catch (Throwable $e) {
+                        // Non-blocking background upgrade error
+                    }
                     return true;
                 }
 

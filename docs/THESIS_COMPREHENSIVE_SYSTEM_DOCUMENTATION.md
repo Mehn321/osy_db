@@ -138,26 +138,28 @@ Understanding the separation of concepts is essential for academic research:
 
 The matching engine establishes alignment between a youth's qualifications and an opportunity's criteria.
 
-### 4.1 Deterministic 100-Point Mathematical Algorithm
-Implemented in `Classes/Matching.php`, the system computes a score based on dynamic factor weighting. Unlike arbitrary scoring, only criteria present in the opportunity are evaluated, and their relative weights are normalized to sum to 100%:
+### 4.1 Objective 8-Factor Mathematical Scoring Engine
+Implemented in `Classes/Matching.php`, the system computes a transparent score evaluated equally across 8 standardized qualification areas (12.5% each = 100% total):
 
-$$\text{Total Score} = \sum_{i=1}^{n} w_i \times \text{FactorScore}_i$$
+$$\text{Total Score} = \sum_{i=1}^{8} 12.5\% \times \text{FactorScore}_i$$
 
-The evaluated criteria include:
-1. **Primary & Secondary Skills Match (up to 30%–50%)**: Direct string matching and synonym dictionary mapping (*cooking, culinary, driving, welding, automotive, it, programming, sales, housekeeping, customer service*).
-2. **Educational Attainment Fit (up to 20%)**: Checks minimum education requirements (Elementary $\rightarrow$ High School $\rightarrow$ Senior High $\rightarrow$ Vocational $\rightarrow$ College Undergraduate $\rightarrow$ College Graduate).
-3. **Course / Field of Study (up to 15%)**: Alignment between applicant's course/degree and opportunity field.
-4. **Certifications & Licensures (up to 15%)**: Verifies presence of required TESDA NCII, professional licenses, or certificates.
-5. **Experience Requirements (up to 15%)**: Evaluates accumulated work/vocational experience against opportunity prerequisites.
-6. **Geographic Proximity (up to 15%)**: Prioritizes candidates residing in the same barangay or marked remote-compatible.
-7. **Work Schedule / Employment Type (up to 10%)**: Matches full-time, part-time, or shift preferences.
-8. **Age Range Compatibility (up to 10%)**: Validates age against specific opportunity minimums and maximums within statutory KK boundaries.
+The 8 standardized evaluation factors are:
+1. **Required Skills (12.5%)**: Compares youth competencies against mandatory skills set by the employer, supported by Gemini AI semantic equivalence and a smart learned vocational dictionary.
+2. **Profile Relevance (12.5%)**: Measures semantic alignment between the youth's skills/interests and the job description text without penalizing candidates with diverse multi-skill profiles.
+3. **Education Level (12.5%)**: Ordinal evaluation against educational thresholds (Elementary $\rightarrow$ High School $\rightarrow$ Senior High $\rightarrow$ Vocational $\rightarrow$ College Undergraduate $\rightarrow$ College Graduate $\rightarrow$ Bachelor $\rightarrow$ Master $\rightarrow$ Doctorate).
+4. **Course / Field of Study (12.5%)**: Alignment between applicant's course/degree and opportunity field.
+5. **Certifications & Licensures (12.5%)**: Verifies presence of authentic TESDA National Certificates (NC-II), driver's licenses, or professional credentials (`certificate_document_path`), avoiding false-positive matches from general identity documents.
+6. **Years of Experience (12.5%)**: Evaluates accumulated work/vocational experience proportionally against opportunity prerequisites (entry-level listings default to full score).
+7. **Work Schedule / Employment Type (12.5%)**: Matches preferred engagement status (full-time, part-time, seasonal, shift) with opportunity schedule.
+8. **Age Range Compatibility (12.5%)**: Dynamically calculated from birthdate against statutory Katipunan ng Kabataan boundaries (15–30), with automatic warning banners and score penalties applied for underage applicants.
 
-### 4.2 Google Gemini AI Integration
-The AI integration (`Classes/GeminiService.php`) operates in two capacities without replacing deterministic human authority:
-1. **Semantic Equivalence Analysis**: When skill phrasing differs (e.g., "Web Authoring" vs. "Frontend Development"), Gemini's semantic model evaluates conceptual equivalence and returns index matches to the PHP scoring pipeline.
-2. **Qualitative Match Narrative / Explanation**: Generates an evidence-grounded briefing for LYDO officers and employers explaining specific candidate strengths and prerequisite gaps. The explanation is cached in `osy_matches.ai_insight`.
-3. **Safety Fallback**: If the Gemini API key is unset, rate-limited, or unavailable, the system transparently falls back to local deterministic rule-based matching without crashing.
+### 4.2 Google Gemini AI & Continuous Semantic Learning Architecture
+The AI integration (`Classes/GeminiService.php`) operates without replacing deterministic human authority:
+1. **Semantic Equivalence Analysis**: Evaluates conceptual equivalence (e.g., "Culinary Arts" $\leftrightarrow$ "Cooking", "Welder" $\leftrightarrow$ "Fabrication") and returns index matches to the scoring pipeline.
+2. **Persistent Learned Synonym Knowledge Base (`ai_semantic_synonyms`)**: Every time Gemini confirms a semantic match between candidate qualifications and employer requirements, the pair is automatically written to a database-backed synonym dictionary.
+3. **Smart Fallback Engine**: If Gemini is temporarily offline, rate-limited, or unconfigured, the system does not fail or rely solely on raw substrings; it queries the learned vocational dictionary.
+4. **Automatic AI Upgrade & Recovery Queue**: Match records computed via fallback (`semantic_status = 'fallback'`) are monitored by `Classes/MatchingSyncQueue.php`. Once AI connectivity is confirmed available, the queue automatically re-scores and upgrades fallback records to `'ai_scored'`.
+5. **Qualitative Match Narrative / Explanation**: Generates on-demand briefings explaining candidate strengths and prerequisite gaps, cached in `osy_matches.ai_insight`.
 
 ### 4.3 Asynchronous Queue & Durable Sync Engine
 Recalculation does not block user transactions. `Classes/MatchingSyncQueue.php` maintains a transactional queue table (`matching_score_sync_queue`). When a youth edits their profile or an opportunity updates its required skills, a recalculation event is enqueued. Background workers execute via CLI/cron (`api/background_global_sync.php`), utilizing database-level locks (`GET_LOCK`) to prevent race conditions.
