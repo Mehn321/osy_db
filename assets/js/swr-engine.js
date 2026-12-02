@@ -3,13 +3,14 @@
  * 
  * Provides instant 0ms data presentation from memory/sessionStorage cache
  * while silently fetching updates in the background ("in secret").
- * If the database data has changed, it smoothly updates the UI without
- * wiping the DOM or showing annoying skeleton loaders.
+ * Deduplicates concurrent in-flight requests and supports background warming
+ * so even never-opened pages render immediately with cached data.
  */
 (() => {
     'use strict';
 
     window.__swrMemory = window.__swrMemory || new Map();
+    window.__swrInFlight = window.__swrInFlight || new Map();
 
     const STORAGE_PREFIX = 'swr_v1:';
     const DEFAULT_TTL = 5 * 60 * 1000; // 5 minutes
@@ -62,6 +63,31 @@
         } catch (e) {}
     }
 
+    function fetchJsonOnce(url, cacheKey, fetchOptions = {}) {
+        if (window.__swrInFlight.has(cacheKey)) {
+            return window.__swrInFlight.get(cacheKey);
+        }
+
+        const fetchOpts = Object.assign({
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }, fetchOptions);
+
+        const promise = fetch(url, fetchOpts)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                return response.json();
+            })
+            .finally(() => {
+                window.__swrInFlight.delete(cacheKey);
+            });
+
+        window.__swrInFlight.set(cacheKey, promise);
+        return promise;
+    }
+
     const swr = {
         get: function(key) {
             if (window.__swrMemory.has(key)) {
@@ -101,10 +127,30 @@
         },
 
         /**
+         * Silently pre-warm a cache slot in the background without triggering UI callbacks.
+         */
+        warm: async function(url, options = {}) {
+            const cacheKey = options.cacheKey || url;
+            const ttl = options.ttl || DEFAULT_TTL;
+            if (swr.get(cacheKey) !== null) {
+                return swr.get(cacheKey);
+            }
+            try {
+                const data = await fetchJsonOnce(url, cacheKey, Object.assign({ priority: 'low' }, options.fetchOptions || {}));
+                if (data && typeof data === 'object' && data.success !== false) {
+                    swr.set(cacheKey, data, ttl);
+                }
+                return data;
+            } catch (e) {
+                return null;
+            }
+        },
+
+        /**
          * Fetch with Stale-While-Revalidate:
          * 1. If cached data exists: calls onCacheHit(cached) and onData(cached, true) IMMEDIATELY (0ms).
          * 2. If NO cached data: calls onSkeleton() once.
-         * 3. Fetches fresh data from network in background ("in secret").
+         * 3. Fetches fresh data from network in background ("in secret") — reusing any in-flight warm request.
          * 4. If network data is received: calls onFreshData(fresh) and onData(fresh, false) and updates cache.
          */
         fetch: async function(url, options = {}) {
@@ -146,21 +192,10 @@
                 }
             }
 
-            // Silent network fetch in background
+            // Silent network fetch in background (deduped with any active warm-up)
             try {
-                const fetchOpts = Object.assign({
-                    credentials: 'same-origin',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                }, options.fetchOptions || {});
+                const freshData = await fetchJsonOnce(url, cacheKey, options.fetchOptions || {});
 
-                const response = await fetch(url, fetchOpts);
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-
-                const freshData = await response.json();
-
-                // Check if content has changed compared to cached data
                 const isDifferent = (cachedData === null) || !compare(cachedData, freshData);
 
                 if (isDifferent) {
@@ -178,14 +213,6 @@
                         } catch (e) {
                             console.warn('SWR fresh onData error:', e);
                         }
-                    }
-                } else if (cachedData === null) {
-                    swr.set(cacheKey, freshData, ttl);
-                    if (onFreshData) {
-                        try { onFreshData(freshData); } catch (e) { console.warn('SWR onFreshData error:', e); }
-                    }
-                    if (onData) {
-                        try { onData(freshData, false); } catch (e) { console.warn('SWR fresh onData error:', e); }
                     }
                 }
 
@@ -209,17 +236,28 @@
     // Auto-invalidate relevant caches when any mutative POST occurs
     document.addEventListener('submit', (e) => {
         const form = e.target;
-        const action = (form.action || '').toLowerCase();
+        const method = (form.method || 'GET').toUpperCase();
+        if (method !== 'POST') return;
+        const action = (form.action || window.location.href).toLowerCase();
+        swr.clear('dashboard');
         if (action.includes('opportunity') || action.includes('job') || action.includes('training')) {
             swr.clear('opportunity');
+            swr.clear('opportunities');
             swr.clear('job');
             swr.clear('training');
+            swr.clear('provider_reports');
+            swr.clear('opp_apps');
         }
         if (action.includes('notif')) {
             swr.clear('notif');
         }
-        if (action.includes('profile')) {
+        if (action.includes('profile') || action.includes('verify') || action.includes('sk')) {
             swr.clear('profile');
+            swr.clear('sk_');
+            swr.clear('verify_');
+        }
+        if (action.includes('setting')) {
+            swr.clear('settings');
         }
     }, true);
 

@@ -1,0 +1,225 @@
+%% Part 1: Accounts, security & communications
+%% Connector stubs show only the referenced primary key; the full entity is in its owning ERD file.
+erDiagram
+  application_migrations {
+    varchar migration_key PK
+    datetime applied_at
+  }
+  attachments {
+    int attachment_id PK
+    int notification_id FK
+    varchar original_name
+    varchar stored_name
+    varchar mime_type
+    int file_size
+    int uploaded_by FK
+    int recipient_user_id FK
+    datetime created_at
+  }
+  audit_logs {
+    int audit_log_id PK
+    int actor_id FK
+    varchar action
+    varchar target_type
+    int target_id
+    text metadata
+    datetime created_at
+  }
+  notification_group_users {
+    int notification_group_user_id PK
+    int group_id UK, FK
+    int user_id UK, FK
+  }
+  notification_groups {
+    int group_id PK
+    varchar name
+    int created_by FK
+    datetime created_at
+  }
+  notification_reads {
+    int notification_read_id PK
+    int notification_id UK, FK
+    int user_id UK, FK
+    datetime read_at
+  }
+  notification_role_recipients {
+    int notification_role_recipient_id PK
+    int notification_id UK, FK
+    enum role UK
+  }
+  notification_templates {
+    int template_id PK
+    varchar name
+    varchar subject
+    text body
+    enum type
+    int created_by FK
+    datetime created_at
+    datetime updated_at
+  }
+  notification_user_recipients {
+    int notification_user_recipient_id PK
+    int notification_id UK, FK
+    int user_id UK, FK
+  }
+  notifications {
+    int notification_id PK
+    varchar title
+    text message
+    enum type
+    enum recipient_type
+    enum status
+    int created_by FK
+    datetime created_at
+  }
+  provider_focus_terms {
+    int provider_focus_term_id PK
+    int user_id UK, FK
+    varchar term UK
+  }
+  push_notification_deliveries {
+    int push_delivery_id PK
+    int notification_id UK, FK
+    int user_id UK, FK
+    enum status
+    datetime updated_at
+  }
+  push_subscriptions {
+    int push_subscription_id PK
+    int user_id UK, FK
+    text endpoint
+    binary endpoint_hash UK
+    varchar p256dh
+    varchar auth
+    datetime created_at
+    datetime updated_at
+  }
+  system_settings {
+    varchar setting_key PK
+    text setting_value
+    datetime updated_at
+  }
+  user_2fa_codes {
+    int user_2fa_code_id PK
+    int user_id FK
+    enum channel
+    enum purpose
+    varchar otp_hash
+    datetime expires_at
+    int attempts
+    datetime created_at
+    datetime consumed_at
+  }
+  user_login_events {
+    int login_event_id PK
+    int user_id FK
+    varchar ip_address
+    varchar user_agent
+    datetime login_at
+    enum login_result
+    varchar failure_reason
+  }
+  user_password_history {
+    int password_history_id PK
+    int user_id FK
+    varchar password_hash
+    datetime created_at
+  }
+  user_remember_tokens {
+    int remember_token_id PK
+    int user_id FK
+    char selector UK
+    varchar validator_hash
+    datetime expires_at
+    datetime created_at
+    datetime last_used_at
+  }
+  user_role_profiles {
+    int user_role_profile_id PK
+    int user_id UK, FK
+    int barangay_id FK
+    varchar job_title
+    varchar department
+    varchar office_location
+    text bio
+    varchar official_position
+    date term_start
+    date term_end
+    varchar office_contact
+    varchar organization_name
+    varchar industry
+    varchar organization_address
+    varchar website
+    varchar accreditation
+    text provider_document_path
+    datetime updated_at
+  }
+  user_security_settings {
+    int user_security_setting_id PK
+    int user_id UK, FK
+    tinyint two_factor_enabled
+    tinyint alert_email_enabled
+    datetime last_password_changed_at
+    datetime updated_at
+  }
+  user_trusted_devices {
+    int trusted_device_id PK
+    int user_id FK
+    varchar token_hash
+    varchar device_label
+    varchar ip_address
+    datetime created_at
+    datetime last_used_at
+    datetime expires_at
+  }
+  users {
+    int user_id PK
+    varchar username UK
+    varchar email UK
+    varchar phone
+    datetime email_verified_at
+    datetime phone_verified_at
+    varchar password
+    varchar fullname
+    enum role
+    varchar singleton_provider_role UK
+    enum status
+    varchar image_path
+    tinyint temp_password_required
+    text approval_remark
+    int created_by FK
+    datetime last_login
+    datetime created_at
+    datetime updated_at
+  }
+  %% Connector stub; full entity: 02_youth_registry.mmd
+  barangays {
+    int barangay_id PK
+  }
+  users o|--o{ users : "fk_users_creator"
+  users ||--o| user_role_profiles : "fk_user_role_profiles_user"
+  barangays o|--o{ user_role_profiles : "fk_user_role_profiles_barangay (connector to 02_youth_registry.mmd)"
+  users ||--o{ provider_focus_terms : "fk_provider_focus_terms_user"
+  users ||--o| user_security_settings : "fk_user_security_settings_user"
+  users ||--o{ user_2fa_codes : "fk_user_2fa_codes_user"
+  users ||--o{ user_login_events : "fk_user_login_events_user"
+  users ||--o{ user_password_history : "fk_user_password_history_user"
+  users ||--o{ user_remember_tokens : "fk_user_remember_tokens_user"
+  users ||--o{ user_trusted_devices : "fk_user_trusted_devices_user"
+  users o|--o{ notifications : "fk_notifications_creator"
+  notifications ||--o{ notification_user_recipients : "fk_notification_user_recipients_notification"
+  users ||--o{ notification_user_recipients : "fk_notification_user_recipients_user"
+  notifications ||--o{ notification_role_recipients : "fk_notification_role_notification"
+  users ||--o{ notification_groups : "fk_notification_groups_creator"
+  notification_groups ||--o{ notification_group_users : "fk_notification_group_user_group"
+  users ||--o{ notification_group_users : "fk_notification_group_user_user"
+  notifications ||--o{ notification_reads : "fk_notification_reads_notification"
+  users ||--o{ notification_reads : "fk_notification_reads_user"
+  users o|--o{ notification_templates : "fk_notification_templates_creator"
+  notifications ||--o{ attachments : "fk_attachments_notification"
+  users ||--o{ attachments : "fk_attachments_uploaded_by"
+  users o|--o{ attachments : "fk_attachments_recipient"
+  notifications ||--o{ push_notification_deliveries : "fk_push_delivery_notification"
+  users ||--o{ push_notification_deliveries : "fk_push_delivery_user"
+  users ||--o{ push_subscriptions : "fk_push_subscriptions_user"
+  users o|--o{ audit_logs : "fk_audit_logs_actor"

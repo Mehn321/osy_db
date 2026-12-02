@@ -15,6 +15,7 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
     }
 
     try {
+        $database->disablePrimaryKeyRequirement();
         $database->initializeSchema(dirname(__DIR__) . '/database_dump.sql');
 
         $database->execute(

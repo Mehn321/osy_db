@@ -30,13 +30,10 @@ try {
         $cacheKey = 'dashboard_lydo';
         $data = $cache->remember($cacheKey, function () use ($dashboard) {
             return [
-                'stats'                      => $dashboard->getStats(),
-                'skill_distribution'         => $dashboard->getSkillDistribution(),
-                'status_distribution'        => $dashboard->getStatusDistribution(),
-                'recent_registrations'       => $dashboard->getRecentRegistrations(5),
-                'recent_opportunities'       => $dashboard->getRecentOpportunities(5),
-                'top_matched_osy'            => $dashboard->getTopMatchedOSY(5),
-                'opportunities_needing_match'=> $dashboard->getOpportunitiesNeedingMatches(5),
+                'stats'                => $dashboard->getStats(),
+                'skill_distribution'   => $dashboard->getSkillDistribution(),
+                'status_distribution'  => $dashboard->getStatusDistribution(),
+                'recent_registrations' => $dashboard->getRecentRegistrations(5),
             ];
         }, 60);
 

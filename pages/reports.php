@@ -505,7 +505,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                     console.error(data.message);
                     return;
                 }
-                renderCharts(data);
+                const loadCharts = window.ensureApexCharts ? window.ensureApexCharts() : Promise.resolve();
+                loadCharts.then(() => renderCharts(data)).catch(err => console.warn('ApexCharts load failed:', err));
             } catch (error) {
                 console.error('Unable to read report statistics response.', error);
             }

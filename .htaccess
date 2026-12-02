@@ -42,10 +42,14 @@ RewriteRule ^ - [E=REQ_SCHEME:http]
 
 # 3. Only redirect GET/HEAD requests to remove .php extension.
 # Never redirect POST requests (prevents dropping POST body data).
-# Never redirect API requests (/api/).
+# Never redirect API requests (/api/), SPA AJAX navigations, or background prefetches.
 RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$ [NC,OR]
 RewriteCond %{REQUEST_URI} ^/api/ [NC,OR]
-RewriteCond %{THE_REQUEST} /api/ [NC]
+RewriteCond %{THE_REQUEST} /api/ [NC,OR]
+RewriteCond %{HTTP:X-Requested-With} =XMLHttpRequest [NC,OR]
+RewriteCond %{HTTP:X-SPA-Nav} =1 [NC,OR]
+RewriteCond %{HTTP:Purpose} =prefetch [NC,OR]
+RewriteCond %{HTTP:Sec-Purpose} prefetch [NC]
 RewriteRule ^ - [S=1]
 
 RewriteCond %{THE_REQUEST} \s/+(.+?)\.php(?:[?\s]) [NC]

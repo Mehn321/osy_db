@@ -66,7 +66,7 @@ $phoneSecondsLeft = max(0, (int) ($pending['resend_available_at']['phone'] ?? 0)
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg">
     <title>Verify Registration</title>
-    <script src="<?php echo htmlspecialchars($basePath ?? ''); ?>/assets/js/tailwind.js"></script>
+    <link rel="stylesheet" href="<?php echo htmlspecialchars($basePath ?? ''); ?>/assets/css/tailwind.min.css?v=1" />
     <script defer src="../assets/js/async-actions.js"></script>
 </head>
 

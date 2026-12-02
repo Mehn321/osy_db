@@ -321,90 +321,94 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
                         </div>`).join('');
                 }
 
-                // Skill chart (ApexCharts)
-                const skills = data.skill_distribution || [];
-                const skillEl = document.getElementById('skillChart');
-                if (skillEl && skills.length) {
-                    skillEl.innerHTML = '';
-                    const options = {
-                        series: [{
-                            name: 'Youth Count',
-                            data: skills.map(s => Number(s.count))
-                        }],
-                        chart: {
-                            type: 'bar',
-                            height: 320,
-                            toolbar: { show: false },
-                            fontFamily: 'Inter, sans-serif',
-                            background: 'transparent'
-                        },
-                        colors: ['#00288e'],
-                        plotOptions: {
-                            bar: { borderRadius: 4, horizontal: false, columnWidth: '40%' }
-                        },
-                        dataLabels: { enabled: false },
-                        xaxis: {
-                            categories: skills.map(s => {
-                                const sk = s.primary_skill || 'Not Specified';
-                                return sk.length > 15 ? sk.slice(0,12) + '...' : sk;
-                            }),
-                            labels: { style: { colors: '#64748b', fontSize: '11px', fontWeight: 600 } }
-                        },
-                        yaxis: {
-                            labels: { style: { colors: '#64748b', fontSize: '11px', fontWeight: 600 } }
-                        },
-                        grid: { borderColor: '#e2e8f0', strokeDashArray: 4 },
-                        theme: { mode: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
-                    };
-                    const chart = new ApexCharts(skillEl, options);
-                    chart.render();
-                }
+                // Charts (lazy-load ApexCharts so non-chart pages pay 0 KB)
+                const loadCharts = window.ensureApexCharts ? window.ensureApexCharts() : Promise.resolve();
+                loadCharts.then(() => {
+                    // Skill chart (ApexCharts)
+                    const skills = data.skill_distribution || [];
+                    const skillEl = document.getElementById('skillChart');
+                    if (skillEl && skills.length) {
+                        skillEl.innerHTML = '';
+                        const options = {
+                            series: [{
+                                name: 'Youth Count',
+                                data: skills.map(s => Number(s.count))
+                            }],
+                            chart: {
+                                type: 'bar',
+                                height: 320,
+                                toolbar: { show: false },
+                                fontFamily: 'Inter, sans-serif',
+                                background: 'transparent'
+                            },
+                            colors: ['#00288e'],
+                            plotOptions: {
+                                bar: { borderRadius: 4, horizontal: false, columnWidth: '40%' }
+                            },
+                            dataLabels: { enabled: false },
+                            xaxis: {
+                                categories: skills.map(s => {
+                                    const sk = s.primary_skill || 'Not Specified';
+                                    return sk.length > 15 ? sk.slice(0,12) + '...' : sk;
+                                }),
+                                labels: { style: { colors: '#64748b', fontSize: '11px', fontWeight: 600 } }
+                            },
+                            yaxis: {
+                                labels: { style: { colors: '#64748b', fontSize: '11px', fontWeight: 600 } }
+                            },
+                            grid: { borderColor: '#e2e8f0', strokeDashArray: 4 },
+                            theme: { mode: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
+                        };
+                        const chart = new ApexCharts(skillEl, options);
+                        chart.render();
+                    }
 
-                // Status breakdown (ApexCharts)
-                const statusEl = document.getElementById('statusBreakdown');
-                if (statusEl) {
-                    statusEl.innerHTML = '';
-                    const dist = data.status_distribution || [];
-                    const options = {
-                        series: dist.map(d => Number(d.count)),
-                        chart: { type: 'donut', height: 260, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-                        labels: dist.map(d => d.status),
-                        colors: ['#1e3a8a', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#64748b', '#ec4899'],
-                        plotOptions: { pie: { donut: { size: '70%', labels: { show: true, name: { show: true }, value: { show: true } } } } },
-                        dataLabels: { enabled: false },
-                        legend: { position: 'bottom', fontSize: '13px', markers: { radius: 12 }, itemMargin: { horizontal: 10, vertical: 5 } },
-                        stroke: { show: false },
-                        theme: { mode: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
-                    };
-                    const chart2 = new ApexCharts(statusEl, options);
-                    chart2.render();
-                }
+                    // Status breakdown (ApexCharts)
+                    const statusEl = document.getElementById('statusBreakdown');
+                    if (statusEl) {
+                        statusEl.innerHTML = '';
+                        const dist = data.status_distribution || [];
+                        const options = {
+                            series: dist.map(d => Number(d.count)),
+                            chart: { type: 'donut', height: 260, fontFamily: 'Inter, sans-serif', background: 'transparent' },
+                            labels: dist.map(d => d.status),
+                            colors: ['#1e3a8a', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#64748b', '#ec4899'],
+                            plotOptions: { pie: { donut: { size: '70%', labels: { show: true, name: { show: true }, value: { show: true } } } } },
+                            dataLabels: { enabled: false },
+                            legend: { position: 'bottom', fontSize: '13px', markers: { radius: 12 }, itemMargin: { horizontal: 10, vertical: 5 } },
+                            stroke: { show: false },
+                            theme: { mode: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
+                        };
+                        const chart2 = new ApexCharts(statusEl, options);
+                        chart2.render();
+                    }
 
-                const applicationEl = document.getElementById('applicationOutcomes');
-                if (applicationEl) {
-                    applicationEl.innerHTML = '';
-                    const applicationLabels = ['Applied', 'Accepted', 'Hired', 'Rejected', 'Fired'];
-                    const applicationSeries = [
-                        Number(s.total_applied || 0),
-                        Number(s.accepted_matches || 0),
-                        Number(s.hired_matches || 0),
-                        Number(s.rejected_matches || 0),
-                        Number(s.fired_matches || 0)
-                    ];
-                    const applicationChart = new ApexCharts(applicationEl, {
-                        series: [{ name: 'Applications', data: applicationSeries }],
-                        chart: { type: 'bar', height: 260, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-                        plotOptions: { bar: { borderRadius: 4, horizontal: false, distributed: true, columnWidth: '45%' } },
-                        colors: ['#f59e0b', '#22c55e', '#2563eb', '#ef4444', '#e11d48'],
-                        dataLabels: { enabled: false },
-                        xaxis: { categories: applicationLabels, labels: { style: { fontSize: '10px' } } },
-                        yaxis: { labels: { style: { fontSize: '10px' } } },
-                        legend: { show: false },
-                        grid: { borderColor: '#e2e8f0', strokeDashArray: 4 },
-                        theme: { mode: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
-                    });
-                    applicationChart.render();
-                }
+                    const applicationEl = document.getElementById('applicationOutcomes');
+                    if (applicationEl) {
+                        applicationEl.innerHTML = '';
+                        const applicationLabels = ['Applied', 'Accepted', 'Hired', 'Rejected', 'Fired'];
+                        const applicationSeries = [
+                            Number(s.total_applied || 0),
+                            Number(s.accepted_matches || 0),
+                            Number(s.hired_matches || 0),
+                            Number(s.rejected_matches || 0),
+                            Number(s.fired_matches || 0)
+                        ];
+                        const applicationChart = new ApexCharts(applicationEl, {
+                            series: [{ name: 'Applications', data: applicationSeries }],
+                            chart: { type: 'bar', height: 260, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
+                            plotOptions: { bar: { borderRadius: 4, horizontal: false, distributed: true, columnWidth: '45%' } },
+                            colors: ['#f59e0b', '#22c55e', '#2563eb', '#ef4444', '#e11d48'],
+                            dataLabels: { enabled: false },
+                            xaxis: { categories: applicationLabels, labels: { style: { fontSize: '10px' } } },
+                            yaxis: { labels: { style: { fontSize: '10px' } } },
+                            legend: { show: false },
+                            grid: { borderColor: '#e2e8f0', strokeDashArray: 4 },
+                            theme: { mode: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
+                        });
+                        applicationChart.render();
+                    }
+                }).catch(err => console.warn('ApexCharts load failed:', err));
 
                 // Recent registrations
                 const tbody = document.getElementById('recentRegistrationsBody');

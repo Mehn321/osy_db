@@ -139,7 +139,16 @@ class Database
         if (!$this->conn->set_charset($this->charset)) {
             throw new Exception("Error loading character set: " . $this->conn->error);
         }
+    }
 
+    /**
+     * Disable primary key requirement for DDL/migration sessions (e.g. Aiven MySQL).
+     */
+    public function disablePrimaryKeyRequirement(): void
+    {
+        if (!$this->conn) {
+            return;
+        }
         try {
             @$this->conn->query("SET SESSION sql_require_primary_key = OFF");
         } catch (Throwable $e) {

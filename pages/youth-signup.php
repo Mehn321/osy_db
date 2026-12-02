@@ -629,7 +629,7 @@ if ($isAjaxRequest && !empty($errors)) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg">
     <title>Youth Sign Up - Youth Profiling System</title>
-    <script src="<?php echo (isset($basePath) ? $basePath : ''); ?>/assets/js/tailwind.js"></script>
+    <link rel="stylesheet" href="<?php echo (isset($basePath) ? $basePath : ''); ?>/assets/css/tailwind.min.css?v=1" />
     <link href="<?php echo (isset($basePath) ? $basePath : ''); ?>/assets/css/design-system.css" rel="stylesheet">
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
@@ -670,11 +670,11 @@ if ($isAjaxRequest && !empty($errors)) {
                     <!-- Card Header -->
                     <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-blue-800 px-6 sm:px-8 py-8 text-white">
                         <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-blue-200 text-xs font-semibold uppercase tracking-wider mb-2">
-                            <span class="material-symbols-outlined text-sm">assignment</span>
-                            ANNEX 3 • Official KK Profiling
+                            <span class="material-symbols-outlined text-sm">person_add</span>
+                            Youth account registration
                         </div>
-                        <h2 class="text-2xl sm:text-3xl font-bold">KK Survey Questionnaire</h2>
-                        <p class="text-blue-100 text-sm mt-1">Official Katipunan ng Kabataan Demographic Information & Youth Profiling (Municipality of Panaon)</p>
+                        <h2 class="text-2xl sm:text-3xl font-bold">Create your youth account</h2>
+                        <p class="text-blue-100 text-sm mt-1">Set up your account and youth profile to access local opportunities, training, and support.</p>
                     </div>
 
                     <!-- Card Body -->
@@ -711,25 +711,21 @@ if ($isAjaxRequest && !empty($errors)) {
                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
                             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
 
-                            <!-- Notice to the Respondent -->
-                            <div class="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl text-xs sm:text-sm text-slate-700 space-y-2">
-                                <div class="flex items-center gap-2 text-blue-950 font-bold">
-                                    <span class="material-symbols-outlined text-blue-700">info</span>
-                                    <span>TO THE RESPONDENT:</span>
-                                </div>
-                                <p>Good day! We are currently conducting a study that focuses on assessing the demographic information of the Katipunan ng Kabataan. We would like to ask your participation by taking your time to answer this questionnaire. Please read the questions carefully and answer them accurately.</p>
-                                <p class="text-xs font-semibold text-blue-900 tracking-wide uppercase">REST ASSURED THAT ALL INFORMATION GATHERED FROM THIS STUDY WILL BE TREATED WITH UTMOST CONFIDENTIALITY.</p>
+                            <div class="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl text-sm text-slate-700 flex items-start gap-3">
+                                <span class="material-symbols-outlined text-blue-700" aria-hidden="true">info</span>
+                                <p>Create your login, add the details needed for your youth profile, and provide one document for identity verification. Your registration will be reviewed by your SK Chairman before your account is activated.</p>
                             </div>
 
                             <p class="text-sm text-slate-600"><span class="font-bold text-red-600" aria-hidden="true">*</span> Required information</p>
                             <div id="signup-validation-summary" class="hidden rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert" aria-live="assertive"></div>
 
-                            <!-- STEP 1: Account Credentials -->
+                            <!-- Account details -->
                             <div>
                                 <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                                     <span class="material-symbols-outlined text-blue-700">account_circle</span>
-                                    Account Credentials
+                                    Your account
                                 </h3>
+                                <p class="text-sm text-slate-600 mb-4">Choose the username, email, and password youâ€™ll use to sign in.</p>
                                 <div class="space-y-4">
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Username</label>
@@ -773,16 +769,16 @@ if ($isAjaxRequest && !empty($errors)) {
                                 </div>
                             </div>
 
-                            <!-- I. PROFILE -->
+                            <!-- Personal information -->
                             <div class="border-t border-slate-200 pt-6">
                                 <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                                     <span class="material-symbols-outlined text-blue-700">badge</span>
-                                    I. Profile
+                                    Personal information
                                 </h3>
                                 <div class="space-y-4">
                                     <!-- Name of Respondent -->
                                     <div>
-                                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Name of Respondent</label>
+                                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Your name</label>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-1">Last Name <span class="text-red-600">*</span></label>
@@ -834,7 +830,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                             </div>
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Birthday (dd/mm/yy) <span class="text-red-600">*</span></label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Date of birth <span class="text-red-600">*</span></label>
                                             <input type="date" name="date_of_birth"
                                                 value="<?php echo htmlspecialchars($dateOfBirth); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -853,7 +849,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <!-- Contact # and Phone -->
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-1">Contact # <span class="text-red-600">*</span></label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-1">Mobile number <span class="text-red-600">*</span></label>
                                             <input type="tel" name="phone"
                                                 value="<?php echo htmlspecialchars($phone); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -887,18 +883,18 @@ if ($isAjaxRequest && !empty($errors)) {
                                 </div>
                             </div>
 
-                            <!-- II. DEMOGRAPHIC CHARACTERISTICS -->
+                            <!-- Youth profile -->
                             <div class="border-t border-slate-200 pt-6">
                                 <h3 class="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
                                     <span class="material-symbols-outlined text-blue-700">fact_check</span>
-                                    II. Demographic Characteristics
+                                    Youth profile
                                 </h3>
-                                <p class="text-xs text-slate-500 mb-6">Please put a check mark next to the word or phrase that matches your response.</p>
+                                <p class="text-sm text-slate-600 mb-6">These details help your local youth office understand your background and connect you with relevant services.</p>
 
                                 <div class="space-y-6">
-                                    <!-- 1. Civil Status -->
+                                    <!-- Civil status -->
                                     <div>
-                                        <label class="block text-sm font-bold text-slate-800 mb-2">1. Civil Status <span class="text-red-600">*</span></label>
+                                        <label class="block text-sm font-bold text-slate-800 mb-2">Civil status <span class="text-red-600">*</span></label>
                                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                             <?php
                                             $civilStatusList = ['Single', 'Married', 'Widowed', 'Divorced', 'Separated', 'Annulled', 'Unknown', 'Live-in'];
@@ -912,9 +908,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                         </div>
                                     </div>
 
-                                    <!-- 2. Youth Age Group -->
+                                    <!-- Youth age group -->
                                     <div>
-                                        <label class="block text-sm font-bold text-slate-800 mb-1">2. Youth Age Group <span class="text-red-600">*</span></label>
+                                        <label class="block text-sm font-bold text-slate-800 mb-1">Youth age group <span class="text-red-600">*</span></label>
                                         <p class="text-xs text-slate-500 mb-2">Automatically categorized based on your Birthday and Age.</p>
                                         <input type="hidden" name="youth_age_group" id="youth_age_group_input" value="<?php echo htmlspecialchars($youthAgeGroup); ?>">
                                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -922,29 +918,29 @@ if ($isAjaxRequest && !empty($errors)) {
                                                 <span class="material-symbols-outlined text-base">child_care</span>
                                                 <div>
                                                     <div class="text-sm font-bold">Child Youth</div>
-                                                    <div class="text-xs text-slate-500">15–17 years old</div>
+                                                    <div class="text-xs text-slate-500">15â€“17 years old</div>
                                                 </div>
                                             </div>
                                             <div class="age-group-badge p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 flex items-center gap-2.5 transition" data-group="Core Youth (18-24 yrs old)">
                                                 <span class="material-symbols-outlined text-base">person</span>
                                                 <div>
                                                     <div class="text-sm font-bold">Core Youth</div>
-                                                    <div class="text-xs text-slate-500">18–24 years old</div>
+                                                    <div class="text-xs text-slate-500">18â€“24 years old</div>
                                                 </div>
                                             </div>
                                             <div class="age-group-badge p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 flex items-center gap-2.5 transition" data-group="Young Adult (25-30 yrs old)">
                                                 <span class="material-symbols-outlined text-base">supervisor_account</span>
                                                 <div>
                                                     <div class="text-sm font-bold">Young Adult</div>
-                                                    <div class="text-xs text-slate-500">25–30 years old</div>
+                                                    <div class="text-xs text-slate-500">25â€“30 years old</div>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <!-- 3. Educational Background -->
+                                    <!-- Educational background -->
                                     <div>
-                                        <label class="block text-sm font-bold text-slate-800 mb-2">3. Educational Background <span class="text-red-600">*</span></label>
+                                        <label class="block text-sm font-bold text-slate-800 mb-2">Educational background <span class="text-red-600">*</span></label>
                                         <?php $educationLevels = $ref->getByCategory('education_level'); ?>
                                         <select name="education_level" required class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                             <option value="">Select Educational Background</option>
@@ -956,9 +952,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                         </select>
                                     </div>
 
-                                    <!-- 4. Youth Classification -->
+                                    <!-- Youth classification -->
                                     <div>
-                                        <label class="block text-sm font-bold text-slate-800 mb-2">4. Youth Classification <span class="text-red-600">*</span></label>
+                                        <label class="block text-sm font-bold text-slate-800 mb-2">Youth classification <span class="text-red-600">*</span></label>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                                             <?php
                                             $youthClassifications = [
@@ -998,9 +994,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                         </div>
                                     </div>
 
-                                    <!-- 5. Work Status -->
+                                    <!-- Work status -->
                                     <div>
-                                        <label class="block text-sm font-bold text-slate-800 mb-2">5. Work Status <span class="text-red-600">*</span></label>
+                                        <label class="block text-sm font-bold text-slate-800 mb-2">Work status <span class="text-red-600">*</span></label>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                                             <?php
                                             $workStatuses = [
@@ -1020,13 +1016,13 @@ if ($isAjaxRequest && !empty($errors)) {
                                         </div>
                                     </div>
 
-                                    <!-- 6, 7, 8, 9. Voter & KK Participation Section -->
+                                    <!-- Voting and KK participation -->
                                     <div class="pt-4 border-t border-slate-100 space-y-4">
                                         <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Voting & Assembly Participation</h4>
                                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                            <!-- 6. Registered SK Voter? -->
+                                            <!-- Registered SK voter -->
                                             <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
-                                                <label class="block text-sm font-bold text-slate-800 mb-2">6. Registered SK Voter? <span class="text-red-600">*</span></label>
+                                                <label class="block text-sm font-bold text-slate-800 mb-2">Registered SK voter <span class="text-red-600">*</span></label>
                                                 <div class="flex gap-4">
                                                     <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
                                                         <input type="radio" name="is_sk_voter" value="Yes" <?php echo $isSkVoter === 'Yes' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600"> Yes
@@ -1037,9 +1033,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                                 </div>
                                             </div>
 
-                                            <!-- 7. Registered National Voter? -->
+                                            <!-- Registered national voter -->
                                             <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
-                                                <label class="block text-sm font-bold text-slate-800 mb-2">7. Registered National Voter? <span class="text-red-600">*</span></label>
+                                                <label class="block text-sm font-bold text-slate-800 mb-2">Registered national voter <span class="text-red-600">*</span></label>
                                                 <div class="flex gap-4">
                                                     <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
                                                         <input type="radio" name="is_national_voter" value="Yes" <?php echo $isNationalVoter === 'Yes' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600"> Yes
@@ -1050,9 +1046,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                                 </div>
                                             </div>
 
-                                            <!-- 9. Did you vote last SK election? -->
+                                            <!-- Voted in last SK election -->
                                             <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
-                                                <label class="block text-sm font-bold text-slate-800 mb-2">9. Did you vote last SK election? <span class="text-red-600">*</span></label>
+                                                <label class="block text-sm font-bold text-slate-800 mb-2">Voted in the last SK election <span class="text-red-600">*</span></label>
                                                 <div class="flex gap-4">
                                                     <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
                                                         <input type="radio" name="voted_last_sk_election" value="Yes" <?php echo $votedLastSkElection === 'Yes' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600"> Yes
@@ -1064,9 +1060,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                             </div>
                                         </div>
 
-                                        <!-- 8. Have you already attended a KK Assembly? -->
+                                        <!-- KK assembly attendance -->
                                         <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
-                                            <label class="block text-sm font-bold text-slate-800 mb-2">8. Have you already attended a KK Assembly? <span class="text-red-600">*</span></label>
+                                            <label class="block text-sm font-bold text-slate-800 mb-2">Have you attended a KK Assembly? <span class="text-red-600">*</span></label>
                                             <div class="flex gap-6 mb-3">
                                                 <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
                                                     <input type="radio" name="attended_kk_assembly" value="Yes" <?php echo $attendedKkAssembly === 'Yes' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600" onchange="updateAssemblyView()"> Yes
@@ -1106,7 +1102,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                 </div>
                             </div>
 
-                            <!-- STEP 3: Skills & Interests -->
+                            <!-- Skills and interests -->
                             <div class="border-t border-slate-200 pt-6">
                                 <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                                     <span class="material-symbols-outlined text-blue-700">star</span>
@@ -1181,11 +1177,11 @@ if ($isAjaxRequest && !empty($errors)) {
                                 </div>
                             </div>
 
-                            <!-- STEP 4: Document Verification -->
+                            <!-- Identity verification -->
                             <div class="border-t border-slate-200 pt-6">
                                 <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                                     <span class="material-symbols-outlined text-blue-700">id_card</span>
-                                    Document Verification <span class="text-red-600" aria-hidden="true">*</span>
+                                    Verify your identity <span class="text-red-600" aria-hidden="true">*</span>
                                 </h3>
                                 <p class="text-sm text-slate-600 mb-4">Upload at least one document for identity
                                     verification. Choose either a government ID or a Certificate of Residency / Indigency.
@@ -1295,7 +1291,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                 <!-- Data Privacy Notice -->
                                 <div
                                     class="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-2xl max-h-48 overflow-y-auto">
-                                    <h4 class="font-bold text-blue-900 mb-2">📋 Data Privacy Notice (RA 10173 - Data
+                                    <h4 class="font-bold text-blue-900 mb-2">ðŸ“‹ Data Privacy Notice (RA 10173 - Data
                                         Privacy Act of 2012)</h4>
                                     <div class="text-xs text-slate-700 space-y-2">
                                         <p><strong>Collection and Use:</strong> Your personal information including
@@ -1377,13 +1373,13 @@ if ($isAjaxRequest && !empty($errors)) {
                             <div class="border-t border-slate-200 pt-6 flex gap-4">
                                 <button type="submit"
                                     class="flex-1 rounded-2xl bg-blue-700 text-white px-6 py-3 text-sm font-semibold hover:bg-blue-600 transition flex items-center justify-center gap-2">
-                                    <span class="material-symbols-outlined">check_circle</span>
-                                    Submit Registration
+                                    <span class="material-symbols-outlined">person_add</span>
+                                    Create my account
                                 </button>
                                 <a href="login.php"
                                     class="flex-1 rounded-2xl border border-slate-200 text-slate-700 px-6 py-3 text-sm font-semibold hover:bg-slate-50 transition flex items-center justify-center gap-2">
                                     <span class="material-symbols-outlined">arrow_back</span>
-                                    Back to Login
+                                    Sign in instead
                                 </a>
                             </div>
                         </form>

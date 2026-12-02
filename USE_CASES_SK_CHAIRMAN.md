@@ -6,7 +6,6 @@ direction LR
 actor SKChairman
 systemBoundary "Panaon Youth Portal"
     Login("Log in")
-    RememberLogin("Stay signed in for up to 90 days")
     VerifyLoginOTP("Verify login OTP")
     ResendLoginOTP("Resend login OTP")
     ForgotPassword("Forgot password")
@@ -35,7 +34,6 @@ systemBoundary "Panaon Youth Portal"
 end
 Login ..> : extend VerifyLoginOTP
 Login ..> : extend ResendLoginOTP
-Login ..> : extend RememberLogin
 ForgotPassword ..> : include VerifyResetOTP
 ForgotPassword ..> : extend ResendResetOTP
 VerifyResetOTP ..> : include ResetPassword

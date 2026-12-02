@@ -106,53 +106,7 @@ $pageTitle = 'About Us';
         }
     </style>
 
-    <script src="<?php echo (isset($basePath) ? $basePath : ""); ?>/assets/js/tailwind.js"></script>
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "surface-variant": "#e1e2e4",
-                        "primary": "#00288e",
-                        "primary-container": "#1e40af",
-                        "on-primary": "#ffffff",
-                        "secondary": "#525c87",
-                        "on-secondary": "#ffffff",
-                        "background": "#f8f9fb",
-                        "surface": "#f8f9fb",
-                        "on-surface": "#191c1e",
-                        "surface-container-low": "#f3f4f6",
-                        "surface-container-lowest": "#ffffff",
-                        "surface-container": "#edeef0",
-                        "surface-container-high": "#e7e8ea",
-                        "surface-container-highest": "#e1e2e4",
-                        "surface-bright": "#f8f9fb",
-                        "outline": "#757684",
-                        "outline-variant": "#c5c6d0",
-                        "error": "#ba1a1a",
-                        "error-container": "#ffdad6",
-                        "on-error-container": "#93000a",
-                        "tertiary": "#6b538c",
-                        "on-surface-variant": "#44474f",
-                        "on-background": "#191c1e"
-                    },
-                    borderRadius: {
-                        DEFAULT: "0.25rem",
-                        lg: "0.5rem",
-                        xl: "0.75rem",
-                        full: "9999px"
-                    },
-                    fontFamily: {
-                        headline: ["Inter"],
-                        display: ["Inter"],
-                        body: ["Inter"],
-                        label: ["Inter"]
-                    }
-                }
-            }
-        };
-    </script>
+    <link rel="stylesheet" href="<?php echo (isset($basePath) ? $basePath : ""); ?>/assets/css/tailwind.min.css?v=1" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg" />

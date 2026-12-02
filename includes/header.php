@@ -44,49 +44,39 @@ session_write_close();
     <link rel="apple-touch-icon" href="<?php echo $basePath; ?>/assets/images/logo.svg">
     <meta name="csrf-token" content="<?php echo htmlspecialchars(getCsrfToken()); ?>">
     <meta name="form-nonce" content="<?php echo htmlspecialchars(getFormNonce()); ?>">
-    <script src="<?php echo $basePath; ?>/assets/js/tailwind.js"></script>
-    <script defer src="<?php echo $basePath; ?>/assets/js/async-actions.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" href="<?php echo $basePath; ?>/assets/css/tailwind.min.css?v=1">
+    <link href="<?php echo $basePath; ?>/assets/css/design-system.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
     <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    animation: {
-                        'blob': 'blob 7s infinite',
-                        'shimmer': 'shimmer 2s linear infinite',
-                        'float': 'float 6s ease-in-out infinite',
-                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-                    },
-                    keyframes: {
-                        blob: {
-                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
-                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
-                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
-                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
-                        },
-                        shimmer: {
-                            from: { backgroundPosition: '200% 0' },
-                            to: { backgroundPosition: '-200% 0' },
-                        },
-                        float: {
-                            '0%, 100%': { transform: 'translateY(0)' },
-                            '50%': { transform: 'translateY(-20px)' },
-                        }
-                    }
-                }
-            }
+        window.PANAON_BASE_PATH = <?php echo json_encode($basePath); ?>;
+        window.PANAON_USER_ROLE = <?php echo json_encode($_SESSION['role'] ?? ''); ?>;
+        window.PANAON_USER_STATUS = <?php echo json_encode($_SESSION['status'] ?? ''); ?>;
+        window.ensureApexCharts = function () {
+            if (window.ApexCharts) return Promise.resolve(window.ApexCharts);
+            if (window.__apexPromise) return window.__apexPromise;
+            window.__apexPromise = new Promise(function (resolve, reject) {
+                var s = document.createElement('script');
+                s.src = 'https://cdn.jsdelivr.net/npm/apexcharts';
+                s.async = true;
+                s.onload = function () { resolve(window.ApexCharts); };
+                s.onerror = function () {
+                    window.__apexPromise = null;
+                    reject(new Error('Failed to load ApexCharts'));
+                };
+                document.head.appendChild(s);
+            });
+            return window.__apexPromise;
         };
     </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
-    <link href="<?php echo $basePath; ?>/assets/css/design-system.css" rel="stylesheet">
+    <script src="<?php echo $basePath; ?>/assets/js/swr-engine.js?v=4"></script>
+    <script defer src="<?php echo $basePath; ?>/assets/js/async-actions.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
-    <script src="<?php echo $basePath; ?>/assets/js/auto-filter.js"></script>
-    <script src="<?php echo $basePath; ?>/assets/js/profile-modal.js"></script>
-    <script src="<?php echo $basePath; ?>/assets/js/swr-engine.js?v=3"></script>
+    <script defer src="<?php echo $basePath; ?>/assets/js/auto-filter.js"></script>
+    <script defer src="<?php echo $basePath; ?>/assets/js/profile-modal.js"></script>
     <?php if ($user->isLoggedIn()): ?>
         <script>
             window.PANAON_PUSH_BASE = <?php echo json_encode($basePath); ?>;
@@ -395,14 +385,16 @@ session_write_close();
                             </button>
                             <div id="submenu-<?php echo $index; ?>" class="<?php echo $isSubActive ? '' : 'hidden'; ?> pl-10 pr-2 py-1 flex flex-col gap-1 mt-1">
                                 <?php foreach ($item['sub_items'] as $sub): ?>
-                                    <a href="<?php echo $basePath; ?>/pages/<?php echo $sub['path']; ?>" class="text-xs px-3 py-2 rounded-lg transition-colors <?php echo ($current_page == $sub['path'] ? 'text-blue-900 bg-blue-50 font-semibold dark:bg-blue-900/20 dark:text-blue-400' : 'text-slate-500 hover:text-blue-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'); ?>">
+                                    <?php $subHref = preg_replace('/\.php(?=$|\?)/', '', $sub['path']); ?>
+                                    <a href="<?php echo $basePath; ?>/pages/<?php echo $subHref; ?>" class="text-xs px-3 py-2 rounded-lg transition-colors <?php echo ($current_page == $sub['path'] ? 'text-blue-900 bg-blue-50 font-semibold dark:bg-blue-900/20 dark:text-blue-400' : 'text-slate-500 hover:text-blue-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'); ?>">
                                         <?php echo $sub['name']; ?>
                                     </a>
                                 <?php endforeach; ?>
                             </div>
                         </div>
                     <?php else: ?>
-                        <a href="<?php echo $basePath; ?>/pages/<?php echo $item['path']; ?>" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-transform duration-200 hover:translate-x-1 <?php echo ($isActive ? 'sidebar-active' : 'sidebar-inactive'); ?>">
+                        <?php $itemHref = preg_replace('/\.php(?=$|\?)/', '', $item['path']); ?>
+                        <a href="<?php echo $basePath; ?>/pages/<?php echo $itemHref; ?>" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-transform duration-200 hover:translate-x-1 <?php echo ($isActive ? 'sidebar-active' : 'sidebar-inactive'); ?>">
                             <span class="material-symbols-outlined"><?php echo $item['icon']; ?></span>
                             <span class="text-sm"><?php echo $item['name']; ?></span>
                             <?php if (isset($item['osy_only']) && $item['osy_only']): ?>
@@ -413,13 +405,13 @@ session_write_close();
                 <?php endforeach; ?>
 
                 <!-- Help Link -->
-                <a href="<?php echo $basePath; ?>/pages/help.php" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-transform duration-200 hover:translate-x-1 mt-2 pt-2 border-t border-slate-200/50 dark:border-slate-700/50 <?php echo ($current_page == 'help.php' ? 'sidebar-active' : 'sidebar-inactive'); ?>">
+                <a href="<?php echo $basePath; ?>/pages/help" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-transform duration-200 hover:translate-x-1 mt-2 pt-2 border-t border-slate-200/50 dark:border-slate-700/50 <?php echo ($current_page == 'help.php' ? 'sidebar-active' : 'sidebar-inactive'); ?>">
                     <span class="material-symbols-outlined">help</span>
                     <span class="text-sm">Help Center</span>
                 </a>
 
                 <?php if ($userRole === 'lydo'): ?>
-                    <a href="<?php echo $basePath; ?>/pages/settings.php?tab=match-youth" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-transform duration-200 hover:translate-x-1 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <a href="<?php echo $basePath; ?>/pages/settings?tab=match-youth" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-transform duration-200 hover:translate-x-1 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                         <span class="material-symbols-outlined text-[20px]">settings</span>
                         <span class="text-sm">Settings</span>
                     </a>
@@ -462,12 +454,12 @@ session_write_close();
 
                 <?php
                 $profileHref = match ($userRole) {
-                    'youth' => 'my-profile.php',
-                    default => 'account.php',
+                    'youth' => 'my-profile',
+                    default => 'account',
                 };
                 ?>
 
-                <a id="notificationBell" href="<?php echo $basePath; ?>/pages/my-notifications.php" class="relative inline-flex items-center text-slate-600 dark:text-slate-400 hover:text-blue-900 transition-colors">
+                <a id="notificationBell" href="<?php echo $basePath; ?>/pages/my-notifications" class="relative inline-flex items-center text-slate-600 dark:text-slate-400 hover:text-blue-900 transition-colors">
                     <span class="material-symbols-outlined">notifications</span>
                     <?php if (!empty($notifCount) && $notifCount > 0): ?>
                         <span data-notification-count class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full w-5 h-5 flex items-center justify-center font-bold shadow-sm border-2 border-white dark:border-slate-900"><?php echo $notifCount > 99 ? '99+' : $notifCount; ?></span>
@@ -665,7 +657,7 @@ session_write_close();
                     });
                 }
 
-                // Override global fetch to automatically inject CSRF token
+                // Override global fetch to automatically inject CSRF token and invalidate SWR caches on mutations
                 if (!window.originalFetch) {
                     window.originalFetch = window.fetch;
                     window.fetch = function(url, options = {}) {
@@ -690,6 +682,33 @@ session_write_close();
                                 }
                                 if (options.body instanceof FormData && !options.body.has('csrf_token')) {
                                     options.body.append('csrf_token', csrfToken);
+                                }
+                            }
+
+                            const targetUrl = (typeof url === 'string' ? url : (url && url.url ? url.url : '')).toLowerCase();
+                            if (targetUrl && !targetUrl.includes('push_unread') && !targetUrl.includes('save_push_subscription') && !targetUrl.includes('update_theme')) {
+                                if (window.__pageHtmlCache) {
+                                    window.__pageHtmlCache.clear();
+                                }
+                                if (window.swr) {
+                                    window.swr.clear('dashboard');
+                                    if (targetUrl.includes('opportunit') || targetUrl.includes('match') || targetUrl.includes('apply')) {
+                                        window.swr.clear('opportunity');
+                                        window.swr.clear('opportunities');
+                                        window.swr.clear('provider_reports');
+                                        window.swr.clear('opp_apps');
+                                    }
+                                    if (targetUrl.includes('profile') || targetUrl.includes('verify') || targetUrl.includes('sk')) {
+                                        window.swr.clear('profile');
+                                        window.swr.clear('sk_');
+                                        window.swr.clear('verify_');
+                                    }
+                                    if (targetUrl.includes('notif')) {
+                                        window.swr.clear('notif');
+                                    }
+                                    if (targetUrl.includes('setting') || targetUrl.includes('sync')) {
+                                        window.swr.clear('settings');
+                                    }
                                 }
                             }
                         }
@@ -743,6 +762,17 @@ session_write_close();
                 var currentSpaController = currentSpaController || null;
                 window.__pageHtmlCache = window.__pageHtmlCache || new Map();
 
+                function normalizeSpaCacheKey(rawUrl) {
+                    try {
+                        const u = new URL(rawUrl, window.location.origin);
+                        u.pathname = u.pathname.replace(/\.php$/, '');
+                        return u.href;
+                    } catch (e) {
+                        return rawUrl;
+                    }
+                }
+                window.__normalizeSpaCacheKey = normalizeSpaCacheKey;
+
                 async function navigateTo(url, pushState = true) {
                     // Cancel any ongoing navigation
                     if (currentSpaController) {
@@ -752,43 +782,51 @@ session_write_close();
                     const signal = currentSpaController.signal;
 
                     const progressBar = document.getElementById('spa-progress');
-                    const mainContent = document.querySelector('main');
+                    const normalizedKey = normalizeSpaCacheKey(url);
 
-                    // Check in-memory page cache (populated by background prefetcher)
-                    const normalizedUrl = new URL(url, window.location.origin).href;
-                    const cachedEntry = window.__pageHtmlCache.get(normalizedUrl);
-                    let html = null;
+                    try {
+                        // Check in-memory page cache (populated by background prefetcher)
+                        const cachedEntry = window.__pageHtmlCache.get(normalizedKey)
+                            || window.__pageHtmlCache.get(new URL(url, window.location.origin).href);
+                        let html = null;
 
-                    if (cachedEntry && (Date.now() - cachedEntry.time < 60000)) {
-                        try {
-                            html = await cachedEntry.promise;
-                        } catch (e) {
-                            html = null;
-                        }
-                    }
-
-                    if (!html) {
-                        if (progressBar) {
-                            progressBar.style.display = 'block';
-                            progressBar.style.width = '30%';
+                        if (cachedEntry && (Date.now() - cachedEntry.time < 120000)) {
+                            try {
+                                html = await cachedEntry.promise;
+                            } catch (e) {
+                                html = null;
+                            }
                         }
 
-                        try {
-                            const fetchPromise = fetch(url, { signal }).then(r => {
+                        if (!html) {
+                            if (progressBar) {
+                                progressBar.style.display = 'block';
+                                progressBar.style.width = '30%';
+                            }
+
+                            const fetchPromise = fetch(url, {
+                                signal,
+                                credentials: 'same-origin',
+                                headers: {
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    'X-SPA-Nav': '1'
+                                }
+                            }).then(r => {
                                 if (!r.ok) throw new Error('Navigation failed: ' + r.status);
                                 return r.text();
                             });
-                            window.__pageHtmlCache.set(normalizedUrl, { time: Date.now(), promise: fetchPromise });
-                            html = await fetchPromise;
-                        } catch (err) {
-                            window.__pageHtmlCache.delete(normalizedUrl);
-                            throw err;
+
+                            window.__pageHtmlCache.set(normalizedKey, { time: Date.now(), promise: fetchPromise });
+                            try {
+                                html = await fetchPromise;
+                            } catch (err) {
+                                window.__pageHtmlCache.delete(normalizedKey);
+                                throw err;
+                            }
                         }
-                    }
 
-                    if (progressBar) progressBar.style.width = '70%';
+                        if (progressBar) progressBar.style.width = '70%';
 
-                    try {
                         const parser = new DOMParser();
                         const doc = parser.parseFromString(html, 'text/html');
 
@@ -799,11 +837,25 @@ session_write_close();
                             // Update content
                             currentMain.innerHTML = newMain.innerHTML;
 
-                            // Update Page Title in Top Bar
-                            const newTitle = doc.querySelector('header h2') || doc.querySelector('h2');
-                            const currentTitleEl = document.querySelector('div.fixed.top-0 h2');
+                            // Update Page Title & Breadcrumbs in Top Bar
+                            const newTitle = doc.querySelector('.app-topbar h2') || doc.querySelector('header h2') || doc.querySelector('h2');
+                            const currentTitleEl = document.querySelector('.app-topbar h2') || document.querySelector('div.fixed.top-0 h2');
                             if (newTitle && currentTitleEl) {
                                 currentTitleEl.textContent = newTitle.textContent;
+                            }
+                            const newBreadcrumb = doc.querySelector('.app-topbar nav[aria-label="Breadcrumb"]');
+                            const currentTitleWrap = currentTitleEl ? currentTitleEl.parentElement : null;
+                            if (currentTitleWrap) {
+                                const oldBreadcrumb = currentTitleWrap.querySelector('nav[aria-label="Breadcrumb"]');
+                                if (newBreadcrumb) {
+                                    if (oldBreadcrumb) {
+                                        oldBreadcrumb.replaceWith(newBreadcrumb.cloneNode(true));
+                                    } else {
+                                        currentTitleWrap.appendChild(newBreadcrumb.cloneNode(true));
+                                    }
+                                } else if (oldBreadcrumb) {
+                                    oldBreadcrumb.remove();
+                                }
                             }
 
                             // Update Document Title
@@ -811,12 +863,12 @@ session_write_close();
 
                             if (pushState) {
                                 history.pushState({
-                                    url
-                                }, doc.title, url);
+                                    url: normalizedKey
+                                }, doc.title, normalizedKey);
                             }
 
                             // Highlight Active Sidebar Link
-                            updateSidebarHighlight(url);
+                            updateSidebarHighlight(normalizedKey);
 
                             // CRITICAL: Execute all scripts found in the new content
                             executeScripts(currentMain);
@@ -827,8 +879,6 @@ session_write_close();
                             // Scroll to top
                             window.scrollTo(0, 0);
                         } else {
-                            // If the loaded page cannot be rendered properly via SPA,
-                            // fall back to a full navigation to avoid incomplete page state.
                             window.location.href = url;
                             return;
                         }
@@ -840,17 +890,15 @@ session_write_close();
                         console.error('SPA Error:', error);
                         window.location.href = url;
                     } finally {
-                        // Only hide progress bar if this is still the active navigation
                         if (currentSpaController && currentSpaController.signal === signal) {
                             if (progressBar) {
                                 progressBar.style.width = '100%';
                                 setTimeout(() => {
-                                    // Re-check after timeout in case a new nav started
                                     if (!currentSpaController || currentSpaController.signal === signal) {
                                         progressBar.style.display = 'none';
                                         progressBar.style.width = '0';
                                     }
-                                }, 500);
+                                }, 300);
                             }
                             currentSpaController = null;
                         }
@@ -1017,14 +1065,13 @@ session_write_close();
                 function updateSidebarHighlight(url) {
                     const links = document.querySelectorAll('aside nav a');
                     const urlObj = new URL(url, window.location.origin);
-                    const path = urlObj.pathname + urlObj.search;
+                    const normalizedPath = urlObj.pathname.replace(/\.php$/, '');
 
                     links.forEach(link => {
                         const linkUrl = new URL(link.href, window.location.origin);
-                        const linkPath = linkUrl.pathname + linkUrl.search;
+                        const linkPath = linkUrl.pathname.replace(/\.php$/, '');
 
-                        // Check if it's the exact path or if this is a sub-item
-                        if (path.includes(linkPath) && linkPath.length > 1) {
+                        if (linkPath.length > 1 && (normalizedPath === linkPath || normalizedPath.startsWith(linkPath + '/'))) {
                             link.classList.add('sidebar-active');
                             link.classList.remove('sidebar-inactive');
                         } else {
@@ -1036,15 +1083,20 @@ session_write_close();
 
                 document.addEventListener('click', (e) => {
                     const link = e.target.closest('a');
-                    if (!link || e.ctrlKey || e.shiftKey || e.metaKey || e.button !== 0) return;
+                    if (!link || !link.href || e.ctrlKey || e.shiftKey || e.metaKey || e.button !== 0) return;
+                    if (link.hasAttribute('data-confirm')) return;
 
                     const url = new URL(link.href, window.location.origin);
                     if (url.origin === window.location.origin && !link.hasAttribute('download') && link.target !== '_blank') {
-                        const path = url.pathname;
+                        const path = url.pathname.toLowerCase();
                         const isAppPage = (path.endsWith('.php') || path.includes('/pages/'))
                             && !path.includes('logout')
+                            && !path.includes('login')
+                            && !path.includes('export-')
+                            && !path.includes('provider-document')
+                            && !path.includes('youth-document')
                             && !path.includes('/api/')
-                            && !path.startsWith('/uploads/');
+                            && !path.includes('/uploads/');
                         if (isAppPage) {
                             e.preventDefault();
                             navigateTo(link.href);

@@ -111,79 +111,10 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
         }
     </style>
 
-    <!-- Tailwind CSS -->
-    <script src="<?php echo (isset($basePath) ? $basePath : ""); ?>/assets/js/tailwind.js"></script>
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    animation: {
-                        'blob': 'blob 7s infinite',
-                        'shimmer': 'shimmer 2s linear infinite',
-                        'float': 'float 6s ease-in-out infinite',
-                    },
-                    keyframes: {
-                        blob: {
-                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
-                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
-                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
-                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
-                        },
-                        shimmer: {
-                            from: { backgroundPosition: '200% 0' },
-                            to: { backgroundPosition: '-200% 0' },
-                        },
-                        float: {
-                            '0%, 100%': { transform: 'translateY(0)' },
-                            '50%': { transform: 'translateY(-20px)' },
-                        }
-                    },
-                    colors: {
-                        "surface-variant": "#e1e2e4",
-                        "primary": "#00288e",
-                        "primary-container": "#1e40af",
-                        "primary-fixed": "#dce1ff",
-                        "on-primary": "#ffffff",
-                        "secondary": "#525c87",
-                        "on-secondary": "#ffffff",
-                        "tertiary": "#6b538c",
-                        "on-tertiary": "#ffffff",
-                        "background": "#f8f9fb",
-                        "on-background": "#191c1e",
-                        "surface": "#f8f9fb",
-                        "on-surface": "#191c1e",
-                        "on-surface-variant": "#44474f",
-                        "surface-container-low": "#f3f4f6",
-                        "surface-container-lowest": "#ffffff",
-                        "surface-container": "#edeef0",
-                        "surface-container-high": "#e7e8ea",
-                        "surface-container-highest": "#e1e2e4",
-                        "surface-bright": "#f8f9fb",
-                        "outline": "#757684",
-                        "outline-variant": "#c5c6d0",
-                        "error": "#ba1a1a",
-                        "error-container": "#ffdad6",
-                        "on-error-container": "#93000a"
-                    },
-                    borderRadius: {
-                        DEFAULT: "0.25rem",
-                        lg: "0.5rem",
-                        xl: "0.75rem",
-                        '2xl': "1rem",
-                        '3xl': "1.5rem",
-                        full: "9999px"
-                    },
-                    fontFamily: {
-                        headline: ["Inter", "sans-serif"],
-                        display: ["Inter", "sans-serif"],
-                        body: ["Inter", "sans-serif"],
-                        label: ["Inter", "sans-serif"]
-                    }
-                }
-            }
-        };
-    </script>
+    <!-- Tailwind CSS (Pre-compiled, zero runtime JS cost) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="<?php echo (isset($basePath) ? $basePath : ""); ?>/assets/css/tailwind.min.css?v=1" />
 
     <!-- Material Icons & Inter Font -->
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"

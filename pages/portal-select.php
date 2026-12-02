@@ -40,7 +40,7 @@ $colorClasses = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="<?php echo $basePath; ?>/assets/images/logo.svg">
     <title>Select Portal - Panaon KK Youth Profiling System</title>
-    <script src="<?php echo $basePath; ?>/assets/js/tailwind.js"></script>
+    <link rel="stylesheet" href="<?php echo $basePath; ?>/assets/css/tailwind.min.css?v=1" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
     <style>
@@ -68,7 +68,7 @@ $colorClasses = [
         <div class="mb-6 flex items-center gap-2 px-4 py-2.5 bg-blue-50 border border-blue-200 rounded-xl text-sm text-blue-800 font-medium">
             <span class="material-symbols-outlined text-base">history</span>
             Welcome back! You last signed in as <strong class="ml-1"><?php echo htmlspecialchars($rolePortalMap[$lastRole]['label']); ?></strong>.
-            <a href="<?php echo htmlspecialchars($rolePortalMap[$lastRole]['page']); ?>" class="ml-2 underline hover:no-underline font-semibold">Go there →</a>
+            <a href="<?php echo htmlspecialchars($rolePortalMap[$lastRole]['page']); ?>" class="ml-2 underline hover:no-underline font-semibold">Go there â†’</a>
         </div>
         <?php endif; ?>
 

@@ -19,48 +19,62 @@ class Dashboard
     {
         $cache = new Cache(60);
         return $cache->remember('dashboard_overall_stats', function () {
-            $profileStats = $this->db->fetchOne("
-                SELECT 
-                    COUNT(*) as total_kk,
-                    SUM(IF(profile_type = 'OSY', 1, 0)) as total_osy,
-                    SUM(IF(status = 'Active' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending', 1, 0)) as active_osy,
-                    SUM(IF(status = 'Employed' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending', 1, 0)) as employed_osy
-                FROM osy_profiles
-            ");
-
-            $opportunityStats = $this->db->fetchOne("
+            $row = $this->db->fetchOne("
                 SELECT
-                    SUM(IF(type = 'Job Opening', 1, 0)) AS total_job_opportunities,
-                    SUM(IF(type = 'Vocational Training', 1, 0)) AS total_training_opportunities
-                FROM opportunities
+                    p.total_kk,
+                    p.total_osy,
+                    p.active_osy,
+                    p.employed_osy,
+                    o.total_job_opportunities,
+                    o.total_training_opportunities,
+                    m.total_applied,
+                    m.accepted_matches,
+                    m.hired_matches,
+                    m.rejected_matches,
+                    m.fired_matches,
+                    n.total_notifications_sent
+                FROM (
+                    SELECT
+                        COUNT(*) AS total_kk,
+                        SUM(IF(profile_type = 'OSY', 1, 0)) AS total_osy,
+                        SUM(IF(status = 'Active' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending', 1, 0)) AS active_osy,
+                        SUM(IF(status = 'Employed' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending', 1, 0)) AS employed_osy
+                    FROM osy_profiles
+                ) p
+                CROSS JOIN (
+                    SELECT
+                        SUM(IF(type = 'Job Opening', 1, 0)) AS total_job_opportunities,
+                        SUM(IF(type = 'Vocational Training', 1, 0)) AS total_training_opportunities
+                    FROM opportunities
+                ) o
+                CROSS JOIN (
+                    SELECT
+                        COUNT(*) AS total_applied,
+                        SUM(IF(status = 'Accepted', 1, 0)) AS accepted_matches,
+                        SUM(IF(status = 'Hired', 1, 0)) AS hired_matches,
+                        SUM(IF(status = 'Rejected', 1, 0)) AS rejected_matches,
+                        SUM(IF(status = 'Fired', 1, 0)) AS fired_matches
+                    FROM osy_matches
+                    WHERE is_application = 1
+                ) m
+                CROSS JOIN (
+                    SELECT COUNT(*) AS total_notifications_sent FROM notifications
+                ) n
             ");
-
-            $matchStats = $this->db->fetchOne("
-                SELECT
-                    COUNT(*) AS total_applied,
-                    SUM(IF(status = 'Accepted', 1, 0)) AS accepted_matches,
-                    SUM(IF(status = 'Hired', 1, 0)) AS hired_matches,
-                    SUM(IF(status = 'Rejected', 1, 0)) AS rejected_matches,
-                    SUM(IF(status = 'Fired', 1, 0)) AS fired_matches
-                FROM osy_matches
-                WHERE is_application = 1
-            ");
-
-            $totalNotifications = $this->db->fetchOne("SELECT COUNT(*) as total FROM notifications")['total'] ?? 0;
 
             return [
-                'total_kk' => $profileStats['total_kk'] ?? 0,
-                'total_osy' => $profileStats['total_osy'] ?? 0,
-                'active_osy' => $profileStats['active_osy'] ?? 0,
-                'employed_osy' => $profileStats['employed_osy'] ?? 0,
-                'total_job_opportunities' => $opportunityStats['total_job_opportunities'] ?? 0,
-                'total_training_opportunities' => $opportunityStats['total_training_opportunities'] ?? 0,
-                'total_applied' => $matchStats['total_applied'] ?? 0,
-                'accepted_matches' => $matchStats['accepted_matches'] ?? 0,
-                'hired_matches' => $matchStats['hired_matches'] ?? 0,
-                'rejected_matches' => $matchStats['rejected_matches'] ?? 0,
-                'fired_matches' => $matchStats['fired_matches'] ?? 0,
-                'total_notifications_sent' => $totalNotifications
+                'total_kk' => $row['total_kk'] ?? 0,
+                'total_osy' => $row['total_osy'] ?? 0,
+                'active_osy' => $row['active_osy'] ?? 0,
+                'employed_osy' => $row['employed_osy'] ?? 0,
+                'total_job_opportunities' => $row['total_job_opportunities'] ?? 0,
+                'total_training_opportunities' => $row['total_training_opportunities'] ?? 0,
+                'total_applied' => $row['total_applied'] ?? 0,
+                'accepted_matches' => $row['accepted_matches'] ?? 0,
+                'hired_matches' => $row['hired_matches'] ?? 0,
+                'rejected_matches' => $row['rejected_matches'] ?? 0,
+                'fired_matches' => $row['fired_matches'] ?? 0,
+                'total_notifications_sent' => $row['total_notifications_sent'] ?? 0
             ];
         }, 60);
     }

@@ -740,11 +740,14 @@ require_once __DIR__ . '/../includes/header.php';
                 const d = res.data;
                 document.getElementById('reportsContent')?.classList.remove('hidden');
                 if (d.summary) renderSummaryCards(d.summary);
-                if (d.status_dist) renderStatusDonut(d.status_dist);
-                if (d.monthly) renderMonthlyChart(d.monthly);
-                if (d.top_skills) renderSkillsChart(d.top_skills);
                 if (d.per_posting) renderPerPosting(d.per_posting);
                 if (d.recent_apps) renderRecentApps(d.recent_apps);
+                const loadCharts = window.ensureApexCharts ? window.ensureApexCharts() : Promise.resolve();
+                loadCharts.then(() => {
+                    if (d.status_dist) renderStatusDonut(d.status_dist);
+                    if (d.monthly) renderMonthlyChart(d.monthly);
+                    if (d.top_skills) renderSkillsChart(d.top_skills);
+                }).catch(err => console.warn('ApexCharts load failed:', err));
             } catch (err) {
                 console.error('Error rendering provider reports:', err);
                 document.getElementById('reportsError')?.classList.remove('hidden');

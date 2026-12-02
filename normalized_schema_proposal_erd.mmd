@@ -1,0 +1,440 @@
+%% Complete entity-relationship diagram generated from normalized_schema_proposal.sql.
+%% Includes every table, column, and declared foreign-key relationship.
+erDiagram
+  barangays {
+    int barangay_id PK
+    varchar name UK
+  }
+  education_levels {
+    int education_level_id PK
+    varchar name UK
+    smallint sort_order
+  }
+  courses {
+    int course_id PK
+    varchar name UK
+  }
+  skill_catalog {
+    int skill_id PK
+    varchar name UK
+  }
+  govt_id_types {
+    int govt_id_type_id PK
+    varchar name UK
+  }
+  system_settings {
+    varchar setting_key PK
+    text setting_value
+    datetime updated_at
+  }
+  application_migrations {
+    varchar migration_key PK
+    datetime applied_at
+  }
+  users {
+    int user_id PK
+    varchar username UK
+    varchar email UK
+    varchar phone
+    datetime email_verified_at
+    datetime phone_verified_at
+    varchar password
+    varchar fullname
+    enum role
+    varchar singleton_provider_role UK
+    enum status
+    varchar image_path
+    tinyint temp_password_required
+    text approval_remark
+    int created_by FK
+    datetime last_login
+    datetime created_at
+    datetime updated_at
+  }
+  user_role_profiles {
+    int user_role_profile_id PK
+    int user_id UK, FK
+    int barangay_id FK
+    varchar job_title
+    varchar department
+    varchar office_location
+    text bio
+    varchar official_position
+    date term_start
+    date term_end
+    varchar office_contact
+    varchar organization_name
+    varchar industry
+    varchar organization_address
+    varchar website
+    varchar accreditation
+    text provider_document_path
+    datetime updated_at
+  }
+  provider_focus_terms {
+    int provider_focus_term_id PK
+    int user_id UK, FK
+    varchar term UK
+  }
+  user_security_settings {
+    int user_security_setting_id PK
+    int user_id UK, FK
+    tinyint two_factor_enabled
+    tinyint alert_email_enabled
+    datetime last_password_changed_at
+    datetime updated_at
+  }
+  user_2fa_codes {
+    int user_2fa_code_id PK
+    int user_id FK
+    enum channel
+    enum purpose
+    varchar otp_hash
+    datetime expires_at
+    int attempts
+    datetime created_at
+    datetime consumed_at
+  }
+  user_login_events {
+    int login_event_id PK
+    int user_id FK
+    varchar ip_address
+    varchar user_agent
+    datetime login_at
+    enum login_result
+    varchar failure_reason
+  }
+  user_password_history {
+    int password_history_id PK
+    int user_id FK
+    varchar password_hash
+    datetime created_at
+  }
+  user_remember_tokens {
+    int remember_token_id PK
+    int user_id FK
+    char selector UK
+    varchar validator_hash
+    datetime expires_at
+    datetime created_at
+    datetime last_used_at
+  }
+  user_trusted_devices {
+    int trusted_device_id PK
+    int user_id FK
+    varchar token_hash
+    varchar device_label
+    varchar ip_address
+    datetime created_at
+    datetime last_used_at
+    datetime expires_at
+  }
+  youth_profiles {
+    int youth_profile_id PK
+    int user_id UK, FK
+    enum profile_type
+    varchar first_name
+    varchar middle_name
+    varchar last_name
+    varchar suffix
+    date date_of_birth
+    enum gender
+    varchar civil_status
+    int education_level_id FK
+    int course_id FK
+    int experience_years
+    varchar preferred_employment_type
+    int barangay_id FK
+    varchar purok
+    text reason_for_not_in_school
+    varchar engagement_status
+    varchar eligibility_status
+    varchar occupation
+    varchar status
+    text deactivation_reason
+    varchar image_path
+    enum registration_status
+    enum verification_status
+    text verification_remark
+    tinyint consent_accepted
+    varchar youth_classification
+    varchar work_status
+    tinyint is_sk_voter
+    tinyint is_national_voter
+    tinyint attended_kk_assembly
+    varchar kk_assembly_attendance_count
+    varchar kk_assembly_absence_reason
+    tinyint voted_last_sk_election
+    int approved_by FK
+    datetime approved_at
+    datetime created_at
+    datetime updated_at
+  }
+  youth_profile_skills {
+    int youth_profile_skill_id PK
+    int youth_profile_id UK, FK
+    int skill_id UK, FK
+    enum skill_type
+    int primary_profile_id UK
+  }
+  youth_profile_interests {
+    int youth_profile_interest_id PK
+    int youth_profile_id UK, FK
+    varchar interest UK
+  }
+  youth_profile_specific_needs {
+    int youth_profile_specific_need_id PK
+    int youth_profile_id UK, FK
+    varchar specific_need UK
+  }
+  youth_profile_certificates {
+    int youth_certificate_id PK
+    int youth_profile_id UK, FK
+    varchar certificate_name UK
+    text document_path
+    datetime created_at
+  }
+  youth_govt_ids {
+    int youth_govt_id PK
+    int youth_profile_id UK, FK
+    int govt_id_type_id UK, FK
+    varchar id_number UK
+    varchar image_path
+    datetime created_at
+  }
+  youth_barangay_transfers {
+    int transfer_id PK
+    int youth_profile_id FK
+    int from_barangay_id FK
+    int to_barangay_id FK
+    enum status
+    text request_remark
+    text review_remark
+    int requested_by FK
+    int reviewed_by FK
+    datetime requested_at
+    datetime reviewed_at
+  }
+  opportunities {
+    int opportunity_id PK
+    varchar title
+    enum opportunity_type
+    varchar employment_type
+    varchar work_schedule
+    varchar training_provider
+    varchar duration
+    varchar modality
+    varchar certification
+    int education_level_id FK
+    int course_id FK
+    int experience_years
+    int age_min
+    int age_max
+    varchar location
+    varchar compensation
+    text description
+    int total_slots
+    date deadline
+    enum status
+    int created_by FK
+    int provider_id FK
+    datetime created_at
+    datetime updated_at
+  }
+  opportunity_benefits {
+    int opportunity_benefit_id PK
+    int opportunity_id UK, FK
+    varchar benefit UK
+  }
+  opportunity_required_skills {
+    int opportunity_required_skill_id PK
+    int opportunity_id UK, FK
+    int skill_id UK, FK
+    enum importance_level
+    datetime created_at
+  }
+  youth_matches {
+    int match_id PK
+    int youth_profile_id UK, FK
+    int opportunity_id UK, FK
+    int match_score
+    varchar semantic_status
+    tinyint is_application
+    enum status
+    text notes
+    text ai_insight
+    datetime created_at
+    datetime updated_at
+  }
+  youth_match_score_factors {
+    int match_score_factor_id PK
+    int match_id UK, FK
+    smallint factor_order UK
+    varchar label
+    decimal score
+    varchar status
+    text detail
+    tinyint semantic_used
+  }
+  matching_score_sync_queue {
+    varchar work_key PK
+    bigint generation
+    datetime requested_at
+  }
+  ai_semantic_synonyms {
+    int synonym_id PK
+    varchar term_a UK
+    varchar term_b UK
+    varchar category
+    enum source
+    float confidence
+    datetime created_at
+  }
+  ai_usage_log {
+    int usage_log_id PK
+    varchar endpoint
+    varchar model
+    int prompt_tokens
+    int response_tokens
+    int http_status
+    tinyint success
+    datetime created_at
+  }
+  notifications {
+    int notification_id PK
+    varchar title
+    text message
+    enum type
+    enum recipient_type
+    enum status
+    int created_by FK
+    datetime created_at
+  }
+  notification_user_recipients {
+    int notification_user_recipient_id PK
+    int notification_id UK, FK
+    int user_id UK, FK
+  }
+  notification_role_recipients {
+    int notification_role_recipient_id PK
+    int notification_id UK, FK
+    enum role UK
+  }
+  notification_groups {
+    int group_id PK
+    varchar name
+    int created_by FK
+    datetime created_at
+  }
+  notification_group_users {
+    int notification_group_user_id PK
+    int group_id UK, FK
+    int user_id UK, FK
+  }
+  notification_reads {
+    int notification_read_id PK
+    int notification_id UK, FK
+    int user_id UK, FK
+    datetime read_at
+  }
+  notification_templates {
+    int template_id PK
+    varchar name
+    varchar subject
+    text body
+    enum type
+    int created_by FK
+    datetime created_at
+    datetime updated_at
+  }
+  attachments {
+    int attachment_id PK
+    int notification_id FK
+    varchar original_name
+    varchar stored_name
+    varchar mime_type
+    int file_size
+    int uploaded_by FK
+    int recipient_user_id FK
+    datetime created_at
+  }
+  push_notification_deliveries {
+    int push_delivery_id PK
+    int notification_id UK, FK
+    int user_id UK, FK
+    enum status
+    datetime updated_at
+  }
+  push_subscriptions {
+    int push_subscription_id PK
+    int user_id UK, FK
+    text endpoint
+    binary endpoint_hash UK
+    varchar p256dh
+    varchar auth
+    datetime created_at
+    datetime updated_at
+  }
+  audit_logs {
+    int audit_log_id PK
+    int actor_id FK
+    varchar action
+    varchar target_type
+    int target_id
+    text metadata
+    datetime created_at
+  }
+  users o|--o{ users : "fk_users_creator"
+  users ||--o| user_role_profiles : "fk_user_role_profiles_user"
+  barangays o|--o{ user_role_profiles : "fk_user_role_profiles_barangay"
+  users ||--o{ provider_focus_terms : "fk_provider_focus_terms_user"
+  users ||--o| user_security_settings : "fk_user_security_settings_user"
+  users ||--o{ user_2fa_codes : "fk_user_2fa_codes_user"
+  users ||--o{ user_login_events : "fk_user_login_events_user"
+  users ||--o{ user_password_history : "fk_user_password_history_user"
+  users ||--o{ user_remember_tokens : "fk_user_remember_tokens_user"
+  users ||--o{ user_trusted_devices : "fk_user_trusted_devices_user"
+  users o|--o| youth_profiles : "fk_youth_profiles_user"
+  education_levels o|--o{ youth_profiles : "fk_youth_profiles_education"
+  courses o|--o{ youth_profiles : "fk_youth_profiles_course"
+  barangays o|--o{ youth_profiles : "fk_youth_profiles_barangay"
+  users o|--o{ youth_profiles : "fk_youth_profiles_approver"
+  youth_profiles ||--o{ youth_profile_skills : "fk_youth_profile_skills_profile"
+  skill_catalog ||--o{ youth_profile_skills : "fk_youth_profile_skills_skill"
+  youth_profiles ||--o{ youth_profile_interests : "fk_youth_profile_interests_profile"
+  youth_profiles ||--o{ youth_profile_specific_needs : "fk_youth_profile_needs_profile"
+  youth_profiles ||--o{ youth_profile_certificates : "fk_youth_profile_certificates_profile"
+  youth_profiles ||--o{ youth_govt_ids : "fk_youth_govt_ids_profile"
+  govt_id_types ||--o{ youth_govt_ids : "fk_youth_govt_ids_type"
+  youth_profiles ||--o{ youth_barangay_transfers : "fk_youth_transfers_profile"
+  barangays ||--o{ youth_barangay_transfers : "fk_youth_transfers_from_barangay"
+  barangays ||--o{ youth_barangay_transfers : "fk_youth_transfers_to_barangay"
+  users ||--o{ youth_barangay_transfers : "fk_youth_transfers_requester"
+  users o|--o{ youth_barangay_transfers : "fk_youth_transfers_reviewer"
+  education_levels o|--o{ opportunities : "fk_opportunities_education"
+  courses o|--o{ opportunities : "fk_opportunities_course"
+  users o|--o{ opportunities : "fk_opportunities_creator"
+  users o|--o{ opportunities : "fk_opportunities_provider"
+  opportunities ||--o{ opportunity_benefits : "fk_opportunity_benefits_opp"
+  opportunities ||--o{ opportunity_required_skills : "fk_opportunity_required_skills_opp"
+  skill_catalog ||--o{ opportunity_required_skills : "fk_opportunity_required_skills_skill"
+  youth_profiles ||--o{ youth_matches : "fk_youth_matches_profile"
+  opportunities ||--o{ youth_matches : "fk_youth_matches_opportunity"
+  youth_matches ||--o{ youth_match_score_factors : "fk_youth_match_score_factors_match"
+  users o|--o{ notifications : "fk_notifications_creator"
+  notifications ||--o{ notification_user_recipients : "fk_notification_user_recipients_notification"
+  users ||--o{ notification_user_recipients : "fk_notification_user_recipients_user"
+  notifications ||--o{ notification_role_recipients : "fk_notification_role_notification"
+  users ||--o{ notification_groups : "fk_notification_groups_creator"
+  notification_groups ||--o{ notification_group_users : "fk_notification_group_user_group"
+  users ||--o{ notification_group_users : "fk_notification_group_user_user"
+  notifications ||--o{ notification_reads : "fk_notification_reads_notification"
+  users ||--o{ notification_reads : "fk_notification_reads_user"
+  users o|--o{ notification_templates : "fk_notification_templates_creator"
+  notifications ||--o{ attachments : "fk_attachments_notification"
+  users ||--o{ attachments : "fk_attachments_uploaded_by"
+  users o|--o{ attachments : "fk_attachments_recipient"
+  notifications ||--o{ push_notification_deliveries : "fk_push_delivery_notification"
+  users ||--o{ push_notification_deliveries : "fk_push_delivery_user"
+  users ||--o{ push_subscriptions : "fk_push_subscriptions_user"
+  users o|--o{ audit_logs : "fk_audit_logs_actor"

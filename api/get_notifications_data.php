@@ -31,17 +31,49 @@ try {
 
     if ($view === 'inbox') {
         // Every user fetches their own inbox — no cache (realtime)
-        $limit         = (int)($_GET['limit'] ?? 50);
+        $limit = max(1, min(100, (int)($_GET['limit'] ?? 50)));
+        $includeAttachments = ($_GET['include_attachments'] ?? '1') !== '0';
         $notifications = $notification->getUserNotifications($userId, $limit);
-        foreach ($notifications as &$inboxNotification) {
-            $inboxNotification['attachments'] = $database->fetchAll(
-                'SELECT id, original_name, file_size FROM attachments WHERE entity_type = ? AND entity_id = ? ORDER BY id ASC',
-                ['notification', (int) $inboxNotification['id']],
-                'si'
-            ) ?: [];
+
+        if ($includeAttachments && !empty($notifications)) {
+            $notificationIds = array_values(array_unique(array_filter(array_map(
+                static fn($n) => (int)($n['id'] ?? 0),
+                $notifications
+            ))));
+
+            $attachmentsByNotification = [];
+            if (!empty($notificationIds)) {
+                $placeholders = implode(',', array_fill(0, count($notificationIds), '?'));
+                $types = 's' . str_repeat('i', count($notificationIds));
+                $attachmentRows = $database->fetchAll(
+                    "SELECT id, entity_id, original_name, file_size FROM attachments WHERE entity_type = ? AND entity_id IN ($placeholders) ORDER BY id ASC",
+                    array_merge(['notification'], $notificationIds),
+                    $types
+                ) ?: [];
+
+                foreach ($attachmentRows as $att) {
+                    $entityId = (int)($att['entity_id'] ?? 0);
+                    $attachmentsByNotification[$entityId][] = [
+                        'id' => $att['id'],
+                        'original_name' => $att['original_name'],
+                        'file_size' => $att['file_size'],
+                    ];
+                }
+            }
+
+            foreach ($notifications as &$inboxNotification) {
+                $nid = (int)($inboxNotification['id'] ?? 0);
+                $inboxNotification['attachments'] = $attachmentsByNotification[$nid] ?? [];
+            }
+            unset($inboxNotification);
+        } else {
+            foreach ($notifications as &$inboxNotification) {
+                $inboxNotification['attachments'] = [];
+            }
+            unset($inboxNotification);
         }
-        unset($inboxNotification);
-        $unread_count  = $notification->getUnreadCount($userId);
+
+        $unread_count = $notification->getUnreadCount($userId);
 
         echo json_encode([
             'success'      => true,

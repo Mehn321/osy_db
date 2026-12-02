@@ -17,6 +17,18 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 # Enable Apache modules for rewriting, compression, and caching headers
 RUN a2enmod rewrite deflate headers expires
 
+# Enable and tune PHP OPcache so classes and templates are not re-parsed on every request
+RUN (php -m | grep -qi opcache || docker-php-ext-install opcache) \
+    && { \
+        echo 'opcache.enable=1'; \
+        echo 'opcache.enable_cli=0'; \
+        echo 'opcache.memory_consumption=128'; \
+        echo 'opcache.interned_strings_buffer=16'; \
+        echo 'opcache.max_accelerated_files=10000'; \
+        echo 'opcache.validate_timestamps=0'; \
+        echo 'opcache.save_comments=1'; \
+    } > /usr/local/etc/php/conf.d/opcache-recommended.ini
+
 # Set working directory
 WORKDIR /var/www/html
 

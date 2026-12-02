@@ -201,7 +201,7 @@
         if (notificationPollInProgress || document.visibilityState === 'hidden') return;
         notificationPollInProgress = true;
         try {
-            const response = await fetch(apiUrl('get_notifications_data.php?view=inbox&limit=50'), {
+            const response = await fetch(apiUrl('get_notifications_data.php?view=inbox&limit=50&include_attachments=0'), {
                 cache: 'no-store',
                 credentials: 'same-origin'
             });
@@ -210,21 +210,26 @@
                 throw new Error(result.message || 'Unable to refresh notifications.');
             }
 
-            updateNotificationCount(Number(result.unread_count) || 0);
+            const unreadCount = Number(result.unread_count) || 0;
+            updateNotificationCount(unreadCount);
             const currentIds = new Set(result.notifications.map(notification => String(notification.id)));
+            let hasNewNotifications = knownNotificationIds === null;
             if (knownNotificationIds !== null) {
                 const newNotifications = result.notifications.filter(notification =>
                     !knownNotificationIds.has(String(notification.id))
                 );
                 if (newNotifications.length > 0) {
+                    hasNewNotifications = true;
                     window.dispatchEvent(new CustomEvent('panaon:notifications-received', {
-                        detail: { notifications: newNotifications, unreadCount: Number(result.unread_count) || 0 }
+                        detail: { notifications: newNotifications, unreadCount }
                     }));
                 }
             }
             knownNotificationIds = currentIds;
 
-            await pushUnreadNotificationsOnOpen();
+            if (unreadCount > 0 && hasNewNotifications) {
+                await pushUnreadNotificationsOnOpen();
+            }
         } catch (error) {
             console.warn('Unable to refresh real-time notifications:', error);
         } finally {

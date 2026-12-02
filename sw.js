@@ -1,4 +1,4 @@
-const CACHE_NAME = 'panaon-static-v2';
+const CACHE_NAME = 'panaon-static-v3';
 const STATIC_ASSET_REGEX = /\.(?:css|js|woff2?|ttf|eot|svg|png|jpg|jpeg|webp|gif|ico)(?:\?.*)?$/i;
 
 self.addEventListener('install', event => {
