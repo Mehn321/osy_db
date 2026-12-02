@@ -1,0 +1,124 @@
+%% Part 1: Accounts & security
+%% Connector stubs show only the referenced key; the complete entity is in its owning diagram.
+erDiagram
+  application_migrations {
+    varchar migration_key PK
+    datetime applied_at
+  }
+  system_settings {
+    varchar setting_key PK
+    text setting_value
+    datetime updated_at
+  }
+  users {
+    int user_id PK
+    varchar username UK
+    varchar email UK
+    varchar phone
+    datetime email_verified_at
+    datetime phone_verified_at
+    varchar password
+    varchar fullname
+    enum role
+    varchar singleton_provider_role UK
+    enum status
+    varchar image_path
+    tinyint temp_password_required
+    text approval_remark
+    int created_by FK
+    datetime last_login
+    datetime created_at
+    datetime updated_at
+  }
+  user_role_profiles {
+    int user_role_profile_id PK
+    int user_id UK, FK
+    int barangay_id FK
+    varchar job_title
+    varchar department
+    varchar office_location
+    text bio
+    varchar official_position
+    date term_start
+    date term_end
+    varchar office_contact
+    varchar organization_name
+    varchar industry
+    varchar organization_address
+    varchar website
+    varchar accreditation
+    text provider_document_path
+    datetime updated_at
+  }
+  provider_focus_terms {
+    int provider_focus_term_id PK
+    int user_id UK, FK
+    varchar term UK
+  }
+  user_security_settings {
+    int user_security_setting_id PK
+    int user_id UK, FK
+    tinyint two_factor_enabled
+    tinyint alert_email_enabled
+    datetime last_password_changed_at
+    datetime updated_at
+  }
+  user_2fa_codes {
+    int user_2fa_code_id PK
+    int user_id FK
+    enum channel
+    enum purpose
+    varchar otp_hash
+    datetime expires_at
+    int attempts
+    datetime created_at
+    datetime consumed_at
+  }
+  user_login_events {
+    int login_event_id PK
+    int user_id FK
+    varchar ip_address
+    varchar user_agent
+    datetime login_at
+    enum login_result
+    varchar failure_reason
+  }
+  user_password_history {
+    int password_history_id PK
+    int user_id FK
+    varchar password_hash
+    datetime created_at
+  }
+  user_remember_tokens {
+    int remember_token_id PK
+    int user_id FK
+    char selector UK
+    varchar validator_hash
+    datetime expires_at
+    datetime created_at
+    datetime last_used_at
+  }
+  user_trusted_devices {
+    int trusted_device_id PK
+    int user_id FK
+    varchar token_hash
+    varchar device_label
+    varchar ip_address
+    datetime created_at
+    datetime last_used_at
+    datetime expires_at
+  }
+  %% Connector stub; full entity is in 02_youth_opportunities.mmd
+  barangays {
+    int barangay_id PK
+  }
+  users o|--o{ users : "fk_users_creator"
+  users ||--o| user_role_profiles : "fk_user_role_profiles_user"
+  barangays o|--o{ user_role_profiles : "fk_user_role_profiles_barangay (connector to 02_youth_opportunities.mmd)"
+  users ||--o{ provider_focus_terms : "fk_provider_focus_terms_user"
+  users ||--o| user_security_settings : "fk_user_security_settings_user"
+  users ||--o{ user_2fa_codes : "fk_user_2fa_codes_user"
+  users ||--o{ user_login_events : "fk_user_login_events_user"
+  users ||--o{ user_password_history : "fk_user_password_history_user"
+  users ||--o{ user_remember_tokens : "fk_user_remember_tokens_user"
+  users ||--o{ user_trusted_devices : "fk_user_trusted_devices_user"

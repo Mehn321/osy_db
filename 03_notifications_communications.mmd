@@ -1,0 +1,108 @@
+%% Part 3: Notifications & communications
+%% Connector stubs show only the referenced key; the complete entity is in its owning diagram.
+erDiagram
+  notifications {
+    int notification_id PK
+    varchar title
+    text message
+    enum type
+    enum recipient_type
+    enum status
+    int created_by FK
+    datetime created_at
+  }
+  notification_groups {
+    int group_id PK
+    varchar name
+    int created_by FK
+    datetime created_at
+  }
+  notification_templates {
+    int template_id PK
+    varchar name
+    varchar subject
+    text body
+    enum type
+    int created_by FK
+    datetime created_at
+    datetime updated_at
+  }
+  notification_user_recipients {
+    int notification_user_recipient_id PK
+    int notification_id UK, FK
+    int user_id UK, FK
+  }
+  notification_role_recipients {
+    int notification_role_recipient_id PK
+    int notification_id UK, FK
+    enum role UK
+  }
+  notification_group_users {
+    int notification_group_user_id PK
+    int group_id UK, FK
+    int user_id UK, FK
+  }
+  notification_reads {
+    int notification_read_id PK
+    int notification_id UK, FK
+    int user_id UK, FK
+    datetime read_at
+  }
+  attachments {
+    int attachment_id PK
+    int notification_id FK
+    varchar original_name
+    varchar stored_name
+    varchar mime_type
+    int file_size
+    int uploaded_by FK
+    int recipient_user_id FK
+    datetime created_at
+  }
+  push_notification_deliveries {
+    int push_delivery_id PK
+    int notification_id UK, FK
+    int user_id UK, FK
+    enum status
+    datetime updated_at
+  }
+  push_subscriptions {
+    int push_subscription_id PK
+    int user_id UK, FK
+    text endpoint
+    binary endpoint_hash UK
+    varchar p256dh
+    varchar auth
+    datetime created_at
+    datetime updated_at
+  }
+  audit_logs {
+    int audit_log_id PK
+    int actor_id FK
+    varchar action
+    varchar target_type
+    int target_id
+    text metadata
+    datetime created_at
+  }
+  %% Connector stub; full entity is in 01_accounts_security.mmd
+  users {
+    int user_id PK
+  }
+  users o|--o{ notifications : "fk_notifications_creator (connector to 01_accounts_security.mmd)"
+  notifications ||--o{ notification_user_recipients : "fk_notification_user_recipients_notification"
+  users ||--o{ notification_user_recipients : "fk_notification_user_recipients_user (connector to 01_accounts_security.mmd)"
+  notifications ||--o{ notification_role_recipients : "fk_notification_role_notification"
+  users ||--o{ notification_groups : "fk_notification_groups_creator (connector to 01_accounts_security.mmd)"
+  notification_groups ||--o{ notification_group_users : "fk_notification_group_user_group"
+  users ||--o{ notification_group_users : "fk_notification_group_user_user (connector to 01_accounts_security.mmd)"
+  notifications ||--o{ notification_reads : "fk_notification_reads_notification"
+  users ||--o{ notification_reads : "fk_notification_reads_user (connector to 01_accounts_security.mmd)"
+  users o|--o{ notification_templates : "fk_notification_templates_creator (connector to 01_accounts_security.mmd)"
+  notifications ||--o{ attachments : "fk_attachments_notification"
+  users ||--o{ attachments : "fk_attachments_uploaded_by (connector to 01_accounts_security.mmd)"
+  users o|--o{ attachments : "fk_attachments_recipient (connector to 01_accounts_security.mmd)"
+  notifications ||--o{ push_notification_deliveries : "fk_push_delivery_notification"
+  users ||--o{ push_notification_deliveries : "fk_push_delivery_user (connector to 01_accounts_security.mmd)"
+  users ||--o{ push_subscriptions : "fk_push_subscriptions_user (connector to 01_accounts_security.mmd)"
+  users o|--o{ audit_logs : "fk_audit_logs_actor (connector to 01_accounts_security.mmd)"
