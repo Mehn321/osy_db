@@ -64,6 +64,13 @@ if (empty($storedPath)) {
 $subDir = in_array($type, ['certification', 'certificate'], true)
     ? 'certifications'
     : ($type === 'govt_id' ? 'govt_ids' : 'profiles');
+$documentPath = null;
+try {
+    $documentPath = UploadStorage::getLocalPath($storedPath);
+} catch (InvalidArgumentException $exception) {
+    $documentPath = null;
+}
+
 $uploadsBase = realpath(__DIR__ . '/../uploads');
 $decodedStoredPath = urldecode($storedPath);
 $documentName = basename($decodedStoredPath);
@@ -86,25 +93,25 @@ $candidatePaths[] = __DIR__ . '/../uploads/' . $documentName;
 $candidatePaths[] = __DIR__ . '/../' . ltrim($decodedStoredPath, '/\\');
 $candidatePaths[] = __DIR__ . '/../uploads/' . ltrim($decodedStoredPath, '/\\');
 
-$documentDirectory = $uploadsBase;
-$documentPath = false;
-foreach ($candidatePaths as $candidate) {
-    if (is_file($candidate)) {
-        $real = realpath($candidate);
-        $isWithinUploads = $real && $uploadsBase
-            && (strcasecmp($real, rtrim($uploadsBase, DIRECTORY_SEPARATOR)) === 0
-                || strncasecmp($real, $uploadsBaseWithSeparator, strlen($uploadsBaseWithSeparator)) === 0);
-        if ($isWithinUploads) {
-            $documentPath = $real;
-            break;
-        } elseif (!$uploadsBase && is_file($candidate)) {
-            $documentPath = $candidate;
-            break;
+if ($documentPath === null) {
+    foreach ($candidatePaths as $candidate) {
+        if (is_file($candidate)) {
+            $real = realpath($candidate);
+            $isWithinUploads = $real && $uploadsBase
+                && (strcasecmp($real, rtrim($uploadsBase, DIRECTORY_SEPARATOR)) === 0
+                    || strncasecmp($real, $uploadsBaseWithSeparator, strlen($uploadsBaseWithSeparator)) === 0);
+            if ($isWithinUploads) {
+                $documentPath = $real;
+                break;
+            } elseif (!$uploadsBase && is_file($candidate)) {
+                $documentPath = $candidate;
+                break;
+            }
         }
     }
 }
 
-if (!$documentPath || !is_file($documentPath)) {
+if ($documentPath === null || !is_file($documentPath)) {
     http_response_code(404);
     exit('Document not found.');
 }

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/UploadStorage.php';
 
 /**
  * OSY Profile Class
@@ -274,43 +275,7 @@ class OSYProfile
             throw new Exception("Invalid file type. Only {$allowedFormats} are allowed.");
         }
 
-        // Determine upload directory
-        if ($type === 'govt_id') {
-            $uploadDir = __DIR__ . '/../uploads/govt_ids';
-        } elseif ($type === 'certification') {
-            $uploadDir = __DIR__ . '/../uploads/certifications';
-        } else {
-            $uploadDir = __DIR__ . '/../uploads/profiles';
-        }
-
-        // Create directory if needed
-        if (!is_dir($uploadDir)) {
-            if (!mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
-                throw new Exception("Unable to create the upload directory. Please try again or contact an administrator.");
-            }
-        }
-
-        // Generate unique filename
-        $filename = $type . '_' . time() . '_' . uniqid() . '.' . $ext;
-        $filepath = $uploadDir . DIRECTORY_SEPARATOR . $filename;
-
-        // Move uploaded file
-        if (!move_uploaded_file($file['tmp_name'], $filepath)) {
-            throw new Exception("Failed to save the uploaded document. Please try again.");
-        }
-        if (!is_file($filepath) || filesize($filepath) <= 0) {
-            if (is_file($filepath)) {
-                unlink($filepath);
-            }
-            throw new Exception("The uploaded document could not be verified after saving. Please try again.");
-        }
-
-        if ($detectedMime !== 'application/pdf') {
-            require_once __DIR__ . '/ImageOptimizer.php';
-            ImageOptimizer::compressUploadedImage($filepath, $type === 'profile' ? 900 : 1400, 82);
-        }
-
-        // Return relative path for storage in database
+        // Keep the existing logical upload paths so database records remain portable.
         if ($type === 'govt_id') {
             $path = '/uploads/govt_ids/';
         } elseif ($type === 'certification') {
@@ -318,6 +283,17 @@ class OSYProfile
         } else {
             $path = '/uploads/profiles/';
         }
+
+        // Generate unique filename
+        $filename = $type . '_' . time() . '_' . uniqid() . '.' . $ext;
+
+        if ($detectedMime !== 'application/pdf') {
+            require_once __DIR__ . '/ImageOptimizer.php';
+            ImageOptimizer::compressUploadedImage($file['tmp_name'], $type === 'profile' ? 900 : 1400, 82);
+        }
+
+        $uploadKey = ltrim($path . $filename, '/');
+        UploadStorage::storeFile($file['tmp_name'], $uploadKey, $detectedMime);
 
         return $path . $filename;
     }
@@ -379,29 +355,11 @@ class OSYProfile
 
     private function deleteStoredUpload(string $storedPath): bool
     {
-        $uploadsRoot = realpath(__DIR__ . '/../uploads');
-        if (!$uploadsRoot) {
+        try {
+            return UploadStorage::delete($storedPath);
+        } catch (InvalidArgumentException $exception) {
             return false;
         }
-
-        $relativePath = preg_replace('#^[/\\\\]*uploads[/\\\\]+#i', '', $storedPath);
-        if (!is_string($relativePath) || $relativePath === '' || strpos($relativePath, '..') !== false) {
-            return false;
-        }
-
-        $candidate = $uploadsRoot . DIRECTORY_SEPARATOR
-            . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relativePath);
-        $resolvedPath = realpath($candidate);
-        if ($resolvedPath === false) {
-            return true;
-        }
-
-        $uploadsRootPrefix = rtrim($uploadsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
-        if (stripos($resolvedPath, $uploadsRootPrefix) !== 0 || !is_file($resolvedPath)) {
-            return false;
-        }
-
-        return unlink($resolvedPath);
     }
 
     /**

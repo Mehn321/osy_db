@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/User.php';
 require_once __DIR__ . '/../Classes/ImageOptimizer.php';
+require_once __DIR__ . '/../Classes/UploadStorage.php';
 
 requireLogin();
 requireRole('lydo');
@@ -37,9 +38,15 @@ if ($storedPath === '') {
 }
 
 $documentName = basename($storedPath);
-$documentDirectory = realpath(__DIR__ . '/../uploads/providers');
-$documentPath = $documentDirectory ? realpath($documentDirectory . DIRECTORY_SEPARATOR . $documentName) : false;
-if (!$documentPath || strpos($documentPath, $documentDirectory . DIRECTORY_SEPARATOR) !== 0 || !is_file($documentPath)) {
+try {
+    $documentPath = UploadStorage::getLocalPath($storedPath);
+    if ($documentPath === null) {
+        $documentPath = UploadStorage::getLocalPath('uploads/providers/' . $documentName);
+    }
+} catch (InvalidArgumentException $exception) {
+    $documentPath = null;
+}
+if ($documentPath === null || !is_file($documentPath)) {
     http_response_code(404);
     exit('Provider document not found.');
 }

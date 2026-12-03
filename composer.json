@@ -1,5 +1,6 @@
 {
     "require": {
+        "aws/aws-sdk-php": "^3.0",
         "minishlink/web-push": "^10.1"
     }
 }

@@ -10,7 +10,7 @@ if (!$id || $id <= 0) {
 
 require_once __DIR__ . '/../Classes/AttachmentService.php';
 $attachmentService = new AttachmentService($database);
-$attachment = $attachmentService->getPathById((int) $id);
+$attachment = $attachmentService->getById((int) $id);
 if (!$attachment) {
     http_response_code(404);
     exit;
@@ -100,8 +100,14 @@ if (!$authorized) {
     exit;
 }
 
+$attachmentPath = $attachmentService->getLocalPath($attachment);
+if ($attachmentPath === null || !is_file($attachmentPath)) {
+    http_response_code(404);
+    exit;
+}
+
 header('Cache-Control: private, no-store');
 header('Content-Type: ' . $attachment['mime_type']);
 header('Content-Length: ' . (string) $attachment['file_size']);
 header('Content-Disposition: inline; filename="' . str_replace(['"', "\r", "\n"], '', $attachment['original_name']) . '"');
-readfile($attachment['path']);
+readfile($attachmentPath);

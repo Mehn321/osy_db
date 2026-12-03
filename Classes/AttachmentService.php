@@ -1,9 +1,9 @@
 <?php
+require_once __DIR__ . '/UploadStorage.php';
 
 class AttachmentService
 {
     private Database $db;
-    private string $uploadDir;
 
     public const MAX_FILE_SIZE = 10485760;
     public const MAX_FILES = 3;
@@ -11,10 +11,6 @@ class AttachmentService
     public function __construct(Database $database)
     {
         $this->db = $database;
-        $this->uploadDir = dirname(__DIR__) . '/uploads/attachments';
-        if (!is_dir($this->uploadDir)) {
-            mkdir($this->uploadDir, 0755, true);
-        }
     }
 
     public function validateAndStore(array $file, string $entityType, int $entityId, int $uploadedBy): array
@@ -54,8 +50,15 @@ class AttachmentService
         }
 
         $storedName = bin2hex(random_bytes(16)) . ($extension !== '' ? '.' . $extension : '');
-        $target = $this->uploadDir . '/' . $storedName;
-        if (!move_uploaded_file((string) $file['tmp_name'], $target)) {
+        $storageKey = 'uploads/attachments/' . $storedName;
+        try {
+            UploadStorage::storeFile((string) $file['tmp_name'], $storageKey, $mime);
+            $target = UploadStorage::getLocalPath($storageKey);
+            if ($target === null) {
+                throw new RuntimeException('The stored attachment could not be verified.');
+            }
+        } catch (Throwable $exception) {
+            error_log('Unable to store attachment: ' . $exception->getMessage());
             return ['success' => false, 'message' => 'Unable to save the attachment.'];
         }
 
@@ -78,7 +81,7 @@ class AttachmentService
                 'file_size' => $size,
             ];
         } catch (Throwable $e) {
-            @unlink($target);
+            UploadStorage::delete($storageKey);
             error_log('Unable to record attachment: ' . $e->getMessage());
             return ['success' => false, 'message' => 'Unable to record the attachment: ' . $e->getMessage()];
         }
@@ -124,7 +127,7 @@ class AttachmentService
             $result = $this->validateAndStore($file, $entityType, $entityId, $uploadedBy);
             if (!$result['success']) {
                 foreach ($stored as $attachment) {
-                    @unlink($this->uploadDir . '/' . $attachment['stored_name']);
+                    UploadStorage::delete('uploads/attachments/' . $attachment['stored_name']);
                     $this->db->execute('DELETE FROM attachments WHERE id = ?', [$attachment['id']], 'i');
                 }
                 return ['success' => false, 'message' => $result['message'], 'attachments' => []];
@@ -147,11 +150,23 @@ class AttachmentService
 
         $copies = [];
         foreach ($sourceAttachments as $source) {
-            $sourcePath = $this->uploadDir . '/' . $source['stored_name'];
-            if (!is_file($sourcePath)) continue;
+            $sourceName = basename((string) ($source['stored_name'] ?? ''));
+            if ($sourceName === '') {
+                continue;
+            }
+            $sourceKey = 'uploads/attachments/' . $sourceName;
+            $sourcePath = UploadStorage::getLocalPath($sourceKey);
+            if ($sourcePath === null) {
+                continue;
+            }
             $storedName = bin2hex(random_bytes(16)) . '.' . strtolower(pathinfo((string) $source['original_name'], PATHINFO_EXTENSION));
-            $target = $this->uploadDir . '/' . $storedName;
-            if (!copy($sourcePath, $target)) continue;
+            $targetKey = 'uploads/attachments/' . $storedName;
+            UploadStorage::storeFile($sourcePath, $targetKey, (string) $source['mime_type']);
+            $target = UploadStorage::getLocalPath($targetKey);
+            if ($target === null) {
+                UploadStorage::delete($targetKey);
+                throw new RuntimeException('The copied attachment could not be verified.');
+            }
             $this->db->execute(
                 "INSERT INTO attachments
                  (entity_type, entity_id, original_name, stored_name, mime_type, file_size, uploaded_by, recipient_user_id, created_at)
@@ -202,7 +217,7 @@ class AttachmentService
         ) ?: [];
     }
 
-    public function getPathById(int $id): ?array
+    public function getById(int $id): ?array
     {
         $attachment = $this->db->fetchOne(
             'SELECT * FROM attachments WHERE id = ? LIMIT 1',
@@ -212,12 +227,17 @@ class AttachmentService
         if (!$attachment) {
             return null;
         }
-        $path = $this->uploadDir . '/' . $attachment['stored_name'];
-        if (!is_file($path)) {
+        return $attachment;
+    }
+
+    public function getLocalPath(array $attachment): ?string
+    {
+        $storedName = basename((string) ($attachment['stored_name'] ?? ''));
+        if ($storedName === '') {
             return null;
         }
-        $attachment['path'] = $path;
-        return $attachment;
+
+        return UploadStorage::getLocalPath('uploads/attachments/' . $storedName);
     }
 
     private function uploadErrorMessage(int $error): string

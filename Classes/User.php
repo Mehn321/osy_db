@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/UploadStorage.php';
 
 /**
  * User Class
@@ -1167,22 +1168,13 @@ class User
                 throw new Exception('Invalid image format. Allowed formats: JPG, PNG, GIF, WEBP.');
             }
 
-            $uploadDir = __DIR__ . '/../uploads/profiles';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
-
             $filename = 'profile_user_' . $user_id . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
-            $targetPath = $uploadDir . '/' . $filename;
-
-            if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
-                throw new Exception('Failed to save uploaded image.');
-            }
 
             require_once __DIR__ . '/ImageOptimizer.php';
-            ImageOptimizer::compressUploadedImage($targetPath, 900, 82);
+            ImageOptimizer::compressUploadedImage($file['tmp_name'], 900, 82);
 
             $relativePath = 'uploads/profiles/' . $filename;
+            UploadStorage::storeFile($file['tmp_name'], $relativePath, $mimeType);
             $this->db->execute("UPDATE users SET image_path = ? WHERE id = ?", [$relativePath, $user_id], 'si');
             $_SESSION['image_path']    = $relativePath;
             $_SESSION['_image_cached'] = 1; // mark header image cache as warm

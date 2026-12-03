@@ -7,6 +7,7 @@
  */
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../Classes/ImageOptimizer.php';
+require_once __DIR__ . '/../Classes/UploadStorage.php';
 
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
@@ -31,15 +32,13 @@ if (strpos($cleanSrc, 'uploads/') !== 0) {
     exit('Forbidden image path.');
 }
 
-$uploadsRoot = realpath(__DIR__ . '/../uploads');
-$candidate = realpath(__DIR__ . '/../' . $cleanSrc);
-
-if (
-    !$uploadsRoot
-    || !$candidate
-    || !is_file($candidate)
-    || strncasecmp($candidate, rtrim($uploadsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR, strlen(rtrim($uploadsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) !== 0
-) {
+try {
+    $candidate = UploadStorage::getLocalPath($cleanSrc);
+} catch (InvalidArgumentException $exception) {
+    http_response_code(403);
+    exit('Forbidden image path.');
+}
+if ($candidate === null) {
     http_response_code(404);
     exit('Image not found.');
 }

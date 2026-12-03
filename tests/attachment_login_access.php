@@ -68,10 +68,13 @@ assertAttachmentLoginAccess(
     'A mismatched recipient or an attachment without explicit ownership must not be mistaken for a recipient-scoped copy.'
 );
 
-$testUploadDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'osy-attachment-test-' . bin2hex(random_bytes(8));
-if (!mkdir($testUploadDir)) {
+$testUploadRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'osy-attachment-test-' . bin2hex(random_bytes(8));
+$testUploadDir = $testUploadRoot . DIRECTORY_SEPARATOR . 'attachments';
+if (!mkdir($testUploadDir, 0700, true)) {
     throw new RuntimeException('Unable to create the temporary attachment test directory.');
 }
+putenv('UPLOAD_STORAGE=local');
+putenv('UPLOADS_LOCAL_ROOT=' . $testUploadRoot);
 
 try {
     $sourcePath = $testUploadDir . DIRECTORY_SEPARATOR . 'source.txt';
@@ -80,9 +83,6 @@ try {
     $database = new AttachmentLoginAccessTestDatabase();
     $serviceReflection = new ReflectionClass(AttachmentService::class);
     $attachmentService = $serviceReflection->newInstanceWithoutConstructor();
-    $uploadDirectory = $serviceReflection->getProperty('uploadDir');
-    $uploadDirectory->setAccessible(true);
-    $uploadDirectory->setValue($attachmentService, $testUploadDir);
     $serviceDatabase = $serviceReflection->getProperty('db');
     $serviceDatabase->setAccessible(true);
     $serviceDatabase->setValue($attachmentService, $database);
@@ -131,6 +131,9 @@ try {
         }
     }
     rmdir($testUploadDir);
+    rmdir($testUploadRoot);
+    putenv('UPLOAD_STORAGE');
+    putenv('UPLOADS_LOCAL_ROOT');
 }
 
 echo "Attachment login and recipient access checks passed.\n";
