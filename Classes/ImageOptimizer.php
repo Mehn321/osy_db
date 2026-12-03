@@ -26,8 +26,8 @@ class ImageOptimizer
     public static function getCacheDir(): string
     {
         $dir = dirname(__DIR__) . '/cache/thumbs';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+            self::logThumbnailFallback('Unable to create thumbnail cache directory: ' . $dir);
         }
         return $dir;
     }
@@ -94,10 +94,14 @@ class ImageOptimizer
                 $preferWebp = $acceptsWebp && function_exists('imagewebp');
                 $targetPath = $preferWebp ? $webpPath : $jpgPath;
                 $targetMime = $preferWebp ? 'image/webp' : 'image/jpeg';
-                if (self::generateThumbnail($realPath, $mime, $width, $targetPath, $preferWebp)) {
+                if (!is_writable($cacheDir)) {
+                    self::logThumbnailFallback('Thumbnail cache directory is not writable: ' . $cacheDir);
+                } elseif (self::generateThumbnail($realPath, $mime, $width, $targetPath, $preferWebp)) {
                     $fileToServe = $targetPath;
                     $serveMime = $targetMime;
                 }
+            } else {
+                self::logThumbnailFallback('GD is unavailable; serving the original image instead of a thumbnail.');
             }
         }
 
@@ -210,6 +214,17 @@ class ImageOptimizer
     private static function hasGd(): bool
     {
         return extension_loaded('gd') && function_exists('imagecreatetruecolor');
+    }
+
+    private static function logThumbnailFallback(string $message): void
+    {
+        static $logged = false;
+        if ($logged) {
+            return;
+        }
+
+        $logged = true;
+        error_log($message);
     }
 
     private static function generateThumbnail(

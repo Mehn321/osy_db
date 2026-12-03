@@ -43,6 +43,10 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 # Copy application files (we'll rely on volume mount for development, but good practice to copy)
 COPY . /var/www/html/
 
+# Keep runtime thumbnail and data caches writable by Apache.
+RUN mkdir -p /var/www/html/cache/thumbs \
+    && chown www-data:www-data /var/www/html/cache /var/www/html/cache/thumbs
+
 # Install production dependencies, including minishlink/web-push.
 RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 

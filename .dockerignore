@@ -7,3 +7,4 @@ sms_log.txt
 config/local.php
 node_modules/
 vendor/
+cache/

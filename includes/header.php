@@ -485,7 +485,7 @@ session_write_close();
                         <div class="w-10 h-10 rounded-full overflow-hidden bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
                             <?php if ($headerProfileImage): ?>
                                 <?php $headerThumbUrl = $basePath . '/api/thumb.php?w=96&src=' . rawurlencode(ltrim($headerProfileImage, '/')); ?>
-                                <img src="<?php echo htmlspecialchars($headerThumbUrl); ?>" alt="" decoding="async" class="w-full h-full object-cover">
+                                <img src="<?php echo htmlspecialchars($headerThumbUrl); ?>" alt="" decoding="async" fetchpriority="high" class="w-full h-full object-cover">
                             <?php else: ?>
                                 <span class="material-symbols-outlined text-blue-900 dark:text-blue-200">account_circle</span>
                             <?php endif; ?>

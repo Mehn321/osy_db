@@ -9,6 +9,10 @@ mkdir -p /var/www/html/uploads/profiles
 mkdir -p /var/www/html/uploads/providers
 chown -R www-data:www-data /var/www/html/uploads
 
+# Ensure generated thumbnail/cache files can be written after bind mounts are applied.
+mkdir -p /var/www/html/cache/thumbs
+chown www-data:www-data /var/www/html/cache /var/www/html/cache/thumbs
+
 # Run database migrations once at container startup
 php /var/www/html/run_migrations.php || true
 

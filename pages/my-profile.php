@@ -394,7 +394,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                     <div class="text-center">
                         <div class="w-36 h-36 mx-auto rounded-full overflow-hidden border-4 border-white shadow-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
                             <?php if ($photoSrc): ?>
-                                <img id="profilePhotoPreview" src="<?php echo htmlspecialchars($photoSrc); ?>" alt="Profile photo" class="w-full h-full object-cover">
+                                <img id="profilePhotoPreview" src="<?php echo htmlspecialchars($photoSrc); ?>" alt="Profile photo" decoding="async" fetchpriority="high" class="w-full h-full object-cover">
                                 <span id="profilePhotoPlaceholder" class="material-symbols-outlined text-5xl text-slate-400 hidden" aria-hidden="true">person</span>
                             <?php else: ?>
                                 <img id="profilePhotoPreview" alt="Profile photo" class="w-full h-full object-cover hidden">
@@ -622,7 +622,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                                     <div class="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-600 p-2">
                                         <?php if ($isDocumentImage): ?>
                                             <a href="<?php echo htmlspecialchars($documentUrl); ?>" target="_blank" rel="noopener" class="shrink-0">
-                                                <img src="<?php echo htmlspecialchars($documentUrl); ?>" alt="Supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" class="h-14 w-14 rounded object-cover" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
+                                                <img src="<?php echo htmlspecialchars($documentUrl . '&w=96'); ?>" alt="Supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" decoding="async" class="h-14 w-14 rounded object-cover" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
                                                 <span class="hidden text-xs text-amber-700">Preview unavailable</span>
                                             </a>
                                         <?php else: ?>
@@ -657,7 +657,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
             <div class="flex flex-col sm:flex-row gap-6 items-start sm:items-center">
                 <div id="profilePhotoContainer" class="w-28 h-28 rounded-full overflow-hidden border-4 border-white/20 bg-white/10 flex items-center justify-center shrink-0">
                     <?php if ($photoSrc): ?>
-                        <img src="<?php echo htmlspecialchars($photoSrc); ?>" alt="Profile photo" class="w-full h-full object-cover">
+                        <img src="<?php echo htmlspecialchars($photoSrc); ?>" alt="Profile photo" decoding="async" fetchpriority="high" class="w-full h-full object-cover">
                     <?php else: ?>
                         <span class="material-symbols-outlined text-5xl text-white/70">person</span>
                     <?php endif; ?>
@@ -839,7 +839,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                                 <?php $isDocumentImage = in_array(strtolower(pathinfo($documentPath, PATHINFO_EXTENSION)), $imageExtensions, true); ?>
                                 <?php if ($isDocumentImage): ?>
                                     <a href="<?php echo htmlspecialchars($documentUrl); ?>" target="_blank" rel="noopener" class="group" title="Open supporting document in full size">
-                                        <img src="<?php echo htmlspecialchars($documentUrl . '&w=480'); ?>" alt="Certification or supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" decoding="async" class="w-full h-32 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
+                                        <img src="<?php echo htmlspecialchars($documentUrl . '&w=320'); ?>" alt="Certification or supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" decoding="async" class="w-full h-32 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
                                         <span class="hidden text-xs text-amber-700">Preview unavailable. Use the document link to open the file.</span>
                                     </a>
                                 <?php else: ?>
