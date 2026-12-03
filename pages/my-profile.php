@@ -295,7 +295,8 @@ $verificationStatus = $profile['verification_status'] ?? 'Pending';
 $needsAction = in_array($verificationStatus, ['Declined', 'Rejected', 'Action Required'], true);
 $isVerified = $verificationStatus === 'Verified';
 $fullName = trim(($profile['first_name'] ?? '') . ' ' . ($profile['middle_name'] ?? '') . ' ' . ($profile['last_name'] ?? '') . ' ' . ($profile['suffix'] ?? ''));
-$photoSrc = !empty($profile['image_path']) ? '../' . ltrim($profile['image_path'], '/') : '';
+$photoRaw = !empty($profile['image_path']) ? ltrim($profile['image_path'], '/') : '';
+$photoSrc = $photoRaw ? '../api/thumb.php?w=320&src=' . rawurlencode($photoRaw) : '';
 $govtDocumentUrl = 'youth-document.php?type=govt_id&profile_id=' . intval($profile['id']);
 $certificationDocumentPaths = [];
 if (!empty($profile['identity_document_path'])) {
@@ -804,7 +805,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                     <?php if (!empty($profile['govt_id_image'])): ?>
                         <?php if ($isGovtDocumentImage): ?>
                             <a href="<?php echo htmlspecialchars($govtDocumentUrl); ?>" target="_blank" rel="noopener" class="group block mt-3" title="Open government ID in full size">
-                                <img src="<?php echo htmlspecialchars($govtDocumentUrl); ?>" alt="Government ID document" loading="lazy" class="w-full h-40 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all">
+                                <img src="<?php echo htmlspecialchars($govtDocumentUrl . '&w=480'); ?>" alt="Government ID document" loading="lazy" decoding="async" class="w-full h-40 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all">
                                 <span class="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-blue-700 dark:text-blue-400"><span class="material-symbols-outlined text-sm">open_in_new</span> Click image to view full size</span>
                             </a>
                         <?php else: ?>
@@ -818,7 +819,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                         <?php $isCertificateImage = in_array(strtolower(pathinfo($certificateDocumentPath, PATHINFO_EXTENSION)), $imageExtensions, true); ?>
                         <?php if ($isCertificateImage): ?>
                             <a href="<?php echo htmlspecialchars($certificateDocumentUrl); ?>" target="_blank" rel="noopener" class="group block mt-3" title="Open certificate in full size">
-                                <img src="<?php echo htmlspecialchars($certificateDocumentUrl); ?>" alt="Certificate of Residency or Indigency" loading="lazy" class="w-full h-40 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all">
+                                <img src="<?php echo htmlspecialchars($certificateDocumentUrl . '&w=480'); ?>" alt="Certificate of Residency or Indigency" loading="lazy" decoding="async" class="w-full h-40 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all">
                             </a>
                         <?php else: ?>
                             <a href="<?php echo htmlspecialchars($certificateDocumentUrl); ?>" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-3 text-blue-700 font-semibold">
@@ -838,7 +839,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                                 <?php $isDocumentImage = in_array(strtolower(pathinfo($documentPath, PATHINFO_EXTENSION)), $imageExtensions, true); ?>
                                 <?php if ($isDocumentImage): ?>
                                     <a href="<?php echo htmlspecialchars($documentUrl); ?>" target="_blank" rel="noopener" class="group" title="Open supporting document in full size">
-                                        <img src="<?php echo htmlspecialchars($documentUrl); ?>" alt="Certification or supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" class="w-full h-32 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
+                                        <img src="<?php echo htmlspecialchars($documentUrl . '&w=480'); ?>" alt="Certification or supporting document <?php echo $documentIndex + 1; ?>" loading="lazy" decoding="async" class="w-full h-32 object-contain rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:ring-2 group-hover:ring-blue-500 transition-all" onerror="this.onerror=null;this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
                                         <span class="hidden text-xs text-amber-700">Preview unavailable. Use the document link to open the file.</span>
                                     </a>
                                 <?php else: ?>

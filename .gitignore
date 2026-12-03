@@ -5,6 +5,7 @@ sms_log.txt
 /scratch/
 /vendor/
 /node_modules/
+/cache/thumbs/
 .env
 .env.local
 .env.production

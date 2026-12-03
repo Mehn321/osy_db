@@ -5,12 +5,12 @@
 --   * 1NF: Multi-valued fields split into child/junction tables
 --     (youth_profile_skills, youth_profile_interests, youth_profile_specific_needs,
 --      youth_profile_certificates, youth_govt_ids, opportunity_benefits,
---      opportunity_required_skills, provider_focus_terms).
+--      opportunity_required_skills).
 --   * 2NF / 3NF: Shared lookups extracted to barangays, education_levels, courses,
 --     skill_catalog, and govt_id_types; derived/redundant columns removed
 --     (youth_profiles.age, youth_age_group, address, primary_skill, flat geo text;
 --      opportunities.experience_req; users.is_active, provider_type, official_provider_key,
---      barangay; ai_usage_log.total_tokens; audit_logs.actor_role; user_role_profiles.role).
+--      barangay; ai_usage_log.total_tokens; audit_logs.actor_role).
 --   * 4NF / 5NF: Independent multi-valued facts and notification/attachment recipients
 --     live in separate relations; composite keys verified for project-join integrity.
 
@@ -88,32 +88,30 @@ CREATE TABLE `users` (
   `email_verified_at` datetime DEFAULT NULL,
   `phone_verified_at` datetime DEFAULT NULL,
   `password` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `fullname` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `role` enum('admin','lydo','sk_chairman','youth','employer','training_provider') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'lydo',
-  -- Enforces at most one official PESO ('employer') and one official TESDA ('training_provider') account.
-  `singleton_provider_role` varchar(32) COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS (
-    CASE WHEN `role` IN ('employer','training_provider') THEN CAST(`role` AS CHAR(32)) ELSE NULL END
-  ) STORED,
+  `first_name` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `middle_name` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `last_name` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
   `status` enum('Active','Pending','Declined','Suspended','Action Required') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Active',
   `image_path` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `temp_password_required` tinyint(1) NOT NULL DEFAULT '0',
   `approval_remark` text COLLATE utf8mb4_unicode_ci,
-  `created_by` int DEFAULT NULL,
   `last_login` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_id`),
   UNIQUE KEY `uq_users_username` (`username`),
-  UNIQUE KEY `uq_users_email` (`email`),
-  UNIQUE KEY `uq_users_single_official_provider` (`singleton_provider_role`),
-  KEY `idx_users_role` (`role`),
-  KEY `idx_users_created_by` (`created_by`),
-  CONSTRAINT `fk_users_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
+  UNIQUE KEY `uq_users_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Every account must have exactly one role profile; create both rows together.
 CREATE TABLE `user_role_profiles` (
   `user_role_profile_id` int NOT NULL AUTO_INCREMENT,
   `user_id` int NOT NULL,
+  `role` enum('admin','lydo','sk_chairman','youth','employer','training_provider') COLLATE utf8mb4_unicode_ci NOT NULL,
+  -- Enforces at most one official PESO ('employer') and one official TESDA ('training_provider') account.
+  `singleton_provider_role` varchar(32) COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS (
+    CASE WHEN `role` IN ('employer','training_provider') THEN CAST(`role` AS CHAR(32)) ELSE NULL END
+  ) STORED,
   `barangay_id` int unsigned DEFAULT NULL,
   `job_title` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `department` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -127,23 +125,18 @@ CREATE TABLE `user_role_profiles` (
   `industry` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `organization_address` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `website` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `hiring_focus` text COLLATE utf8mb4_unicode_ci,
   `accreditation` varchar(180) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `training_specializations` text COLLATE utf8mb4_unicode_ci,
   `provider_document_path` text COLLATE utf8mb4_unicode_ci,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_role_profile_id`),
   UNIQUE KEY `uq_user_role_profiles_user` (`user_id`),
+  UNIQUE KEY `uq_user_role_profiles_single_official_provider` (`singleton_provider_role`),
+  KEY `idx_user_role_profiles_role` (`role`),
   KEY `idx_user_role_profiles_barangay` (`barangay_id`),
   CONSTRAINT `fk_user_role_profiles_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
   CONSTRAINT `fk_user_role_profiles_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`barangay_id`) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `provider_focus_terms` (
-  `provider_focus_term_id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int NOT NULL,
-  `term` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
-  PRIMARY KEY (`provider_focus_term_id`),
-  UNIQUE KEY `uq_provider_focus_terms_user_term` (`user_id`,`term`),
-  CONSTRAINT `fk_provider_focus_terms_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_security_settings` (
@@ -344,6 +337,7 @@ CREATE TABLE `youth_govt_ids` (
   CONSTRAINT `fk_youth_govt_ids_type` FOREIGN KEY (`govt_id_type_id`) REFERENCES `govt_id_types` (`govt_id_type_id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Requester identity comes from youth_profiles.user_id; only linked users may request a transfer.
 CREATE TABLE `youth_barangay_transfers` (
   `transfer_id` int NOT NULL AUTO_INCREMENT,
   `youth_profile_id` int NOT NULL,
@@ -352,7 +346,6 @@ CREATE TABLE `youth_barangay_transfers` (
   `status` enum('Pending','Approved','Rejected','Cancelled') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Pending',
   `request_remark` text COLLATE utf8mb4_unicode_ci,
   `review_remark` text COLLATE utf8mb4_unicode_ci,
-  `requested_by` int NOT NULL,
   `reviewed_by` int DEFAULT NULL,
   `requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `reviewed_at` datetime DEFAULT NULL,
@@ -360,13 +353,11 @@ CREATE TABLE `youth_barangay_transfers` (
   KEY `idx_transfer_from_barangay` (`from_barangay_id`),
   KEY `idx_transfer_destination` (`to_barangay_id`,`status`),
   KEY `idx_transfer_profile` (`youth_profile_id`,`status`),
-  KEY `idx_transfer_requester` (`requested_by`),
   KEY `idx_transfer_reviewer` (`reviewed_by`),
   CONSTRAINT `chk_youth_transfers_distinct_barangay` CHECK (`from_barangay_id` <> `to_barangay_id`),
   CONSTRAINT `fk_youth_transfers_profile` FOREIGN KEY (`youth_profile_id`) REFERENCES `youth_profiles` (`youth_profile_id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_youth_transfers_from_barangay` FOREIGN KEY (`from_barangay_id`) REFERENCES `barangays` (`barangay_id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_youth_transfers_to_barangay` FOREIGN KEY (`to_barangay_id`) REFERENCES `barangays` (`barangay_id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_youth_transfers_requester` FOREIGN KEY (`requested_by`) REFERENCES `users` (`user_id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_youth_transfers_reviewer` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

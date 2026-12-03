@@ -508,7 +508,7 @@ require_once __DIR__ . '/../includes/header.php';
                 const score = Number(app.match_score || 0);
                 const applicantInitial = String(app.first_name || '?').charAt(0).toUpperCase();
                 const applicantPhoto = app.image_path
-                    ? `<img src="../${escapeHtml(String(app.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+                    ? `<img src="../api/thumb.php?w=96&src=${encodeURIComponent(String(app.image_path).replace(/^\/+/, ''))}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
                     : '';
                 const notifySelector = canSendProviderNotifications ?
                     `<td data-label="Select" class="table-checkbox px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :

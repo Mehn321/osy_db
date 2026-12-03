@@ -1166,6 +1166,9 @@ class User
                 throw new Exception('Failed to save uploaded image.');
             }
 
+            require_once __DIR__ . '/ImageOptimizer.php';
+            ImageOptimizer::compressUploadedImage($targetPath, 900, 82);
+
             $relativePath = 'uploads/profiles/' . $filename;
             $this->db->execute("UPDATE users SET image_path = ? WHERE id = ?", [$relativePath, $user_id], 'si');
             $_SESSION['image_path']    = $relativePath;

@@ -594,7 +594,8 @@ require_once __DIR__ . '/../includes/header.php';
 
                 const photo = document.getElementById('lydoProfilePhoto');
                 if (p.image_path) {
-                    photo.innerHTML = '<img src="../' + String(p.image_path).replace(/^\/+/, '').replace(/[&<>"']/g, '') + '" alt="" class="h-full w-full object-cover">';
+                    const thumbSrc = '../api/thumb.php?w=160&src=' + encodeURIComponent(String(p.image_path).replace(/^\/+/, ''));
+                    photo.innerHTML = '<img src="' + thumbSrc + '" alt="" decoding="async" class="h-full w-full object-cover">';
                 } else {
                     photo.textContent = ((p.first_name || '').charAt(0) + (p.last_name || '').charAt(0)).toUpperCase() || '?';
                 }
@@ -778,7 +779,7 @@ require_once __DIR__ . '/../includes/header.php';
     }
     function renderRow(p) {
         const profilePhoto = p.image_path
-            ? `<img src="../${escapeHtml(String(p.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+            ? `<img src="../api/thumb.php?w=96&src=${encodeURIComponent(String(p.image_path).replace(/^\/+/, ''))}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
             : '';
         return `<tr class="profile-row hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
             <td data-label="Profile" class="px-6 py-4"><div class="w-10 h-10 shrink-0 overflow-hidden rounded-full bg-blue-200 flex items-center justify-center text-blue-900 font-bold">${profilePhoto}<span class="${profilePhoto ? 'hidden' : ''}">${escapeHtml((p.first_name||'?')[0].toUpperCase())}</span></div></td>

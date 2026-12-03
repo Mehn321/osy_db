@@ -1,6 +1,11 @@
-%% Part 3: Notifications & communications
-%% Connector stubs show only the referenced key; the complete entity is in its owning diagram.
+---
+config:
+  layout: elk
+---
 erDiagram
+  %% Part 3: Notifications & communications
+  %% Connector stubs (H-R) are minimal; the complete users entity is in Part 1.
+  direction LR
   notifications {
     int notification_id PK
     varchar title
@@ -29,23 +34,23 @@ erDiagram
   }
   notification_user_recipients {
     int notification_user_recipient_id PK
-    int notification_id UK, FK
-    int user_id UK, FK
+    int notification_id UK,FK
+    int user_id UK,FK
   }
   notification_role_recipients {
     int notification_role_recipient_id PK
-    int notification_id UK, FK
+    int notification_id UK,FK
     enum role UK
   }
   notification_group_users {
     int notification_group_user_id PK
-    int group_id UK, FK
-    int user_id UK, FK
+    int group_id UK,FK
+    int user_id UK,FK
   }
   notification_reads {
     int notification_read_id PK
-    int notification_id UK, FK
-    int user_id UK, FK
+    int notification_id UK,FK
+    int user_id UK,FK
     datetime read_at
   }
   attachments {
@@ -61,14 +66,14 @@ erDiagram
   }
   push_notification_deliveries {
     int push_delivery_id PK
-    int notification_id UK, FK
-    int user_id UK, FK
+    int notification_id UK,FK
+    int user_id UK,FK
     enum status
     datetime updated_at
   }
   push_subscriptions {
     int push_subscription_id PK
-    int user_id UK, FK
+    int user_id UK,FK
     text endpoint
     binary endpoint_hash UK
     varchar p256dh
@@ -85,24 +90,21 @@ erDiagram
     text metadata
     datetime created_at
   }
-  %% Connector stub; full entity is in 01_accounts_security.mmd
-  users {
-    int user_id PK
-  }
-  users o|--o{ notifications : "fk_notifications_creator (connector to 01_accounts_security.mmd)"
-  notifications ||--o{ notification_user_recipients : "fk_notification_user_recipients_notification"
-  users ||--o{ notification_user_recipients : "fk_notification_user_recipients_user (connector to 01_accounts_security.mmd)"
-  notifications ||--o{ notification_role_recipients : "fk_notification_role_notification"
-  users ||--o{ notification_groups : "fk_notification_groups_creator (connector to 01_accounts_security.mmd)"
-  notification_groups ||--o{ notification_group_users : "fk_notification_group_user_group"
-  users ||--o{ notification_group_users : "fk_notification_group_user_user (connector to 01_accounts_security.mmd)"
-  notifications ||--o{ notification_reads : "fk_notification_reads_notification"
-  users ||--o{ notification_reads : "fk_notification_reads_user (connector to 01_accounts_security.mmd)"
-  users o|--o{ notification_templates : "fk_notification_templates_creator (connector to 01_accounts_security.mmd)"
-  notifications ||--o{ attachments : "fk_attachments_notification"
-  users ||--o{ attachments : "fk_attachments_uploaded_by (connector to 01_accounts_security.mmd)"
-  users o|--o{ attachments : "fk_attachments_recipient (connector to 01_accounts_security.mmd)"
-  notifications ||--o{ push_notification_deliveries : "fk_push_delivery_notification"
-  users ||--o{ push_notification_deliveries : "fk_push_delivery_user (connector to 01_accounts_security.mmd)"
-  users ||--o{ push_subscriptions : "fk_push_subscriptions_user (connector to 01_accounts_security.mmd)"
-  users o|--o{ audit_logs : "fk_audit_logs_actor (connector to 01_accounts_security.mmd)"
+  %% H-R connect to the corresponding users.user_id relationships in Part 1.
+  notifications }o--o| H : "H: created by"
+  notifications ||--o{ notification_user_recipients : "has recipient"
+  notification_user_recipients }o--|| I : "I: recipient"
+  notifications ||--o{ notification_role_recipients : "target role"
+  notification_groups }o--|| J : "J: created by"
+  notification_groups ||--o{ notification_group_users : "has member"
+  K ||--o{ notification_group_users : "K: member"
+  notifications ||--o{ notification_reads : "read status"
+  L ||--o{ notification_reads : "L: reader"
+  M o|--o{ notification_templates : "M: created by"
+  notifications ||--o{ attachments : "has attachment"
+  N ||--o{ attachments : "N: uploaded by"
+  O o|--o{ attachments : "O: visible to"
+  notifications ||--o{ push_notification_deliveries : "delivery for"
+  P ||--o{ push_notification_deliveries : "P: recipient"
+  Q ||--o{ push_subscriptions : "Q: subscribes"
+  R o|--o{ audit_logs : "R: actor"

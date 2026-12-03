@@ -305,6 +305,11 @@ class OSYProfile
             throw new Exception("The uploaded document could not be verified after saving. Please try again.");
         }
 
+        if ($detectedMime !== 'application/pdf') {
+            require_once __DIR__ . '/ImageOptimizer.php';
+            ImageOptimizer::compressUploadedImage($filepath, $type === 'profile' ? 900 : 1400, 82);
+        }
+
         // Return relative path for storage in database
         if ($type === 'govt_id') {
             $path = '/uploads/govt_ids/';

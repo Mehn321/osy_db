@@ -36,7 +36,7 @@
         }
 
         const fullImage = viewer.querySelector('img');
-        fullImage.src = image.currentSrc || image.src;
+        fullImage.src = image.dataset.fullSrc || image.currentSrc || image.src;
         fullImage.alt = image.alt || 'Uploaded document';
         activeImage = image;
         previousOverflow = document.body.style.overflow;

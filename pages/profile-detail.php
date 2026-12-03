@@ -347,7 +347,7 @@ $matches = [];
 
                 var imgContainer = document.getElementById('profile-image-container');
                 if (profile.image_path) {
-                    imgContainer.innerHTML = '<img src="' + escapeHtml(profile.image_path) + '" alt="Profile" class="w-24 h-24 rounded-full object-cover">';
+                    imgContainer.innerHTML = '<img src="../api/thumb.php?w=320&src=' + encodeURIComponent(String(profile.image_path).replace(/^\/+/, '')) + '" alt="Profile" decoding="async" class="w-24 h-24 rounded-full object-cover">';
                 } else {
                     var initials = (profile.first_name.charAt(0) + profile.last_name.charAt(0)).toUpperCase();
                     imgContainer.innerHTML = '<div class="w-24 h-24 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-4xl font-bold">' + escapeHtml(initials) + '</div>';

@@ -1,8 +1,10 @@
 <?php
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/OSYProfile.php';
+require_once __DIR__ . '/../Classes/ImageOptimizer.php';
 
 requireLogin();
+session_write_close();
 
 $allowedTypes = [
     'govt_id'       => 'govt_id_image',
@@ -130,11 +132,25 @@ if (!in_array($mime, $allowedMimes, true)) {
     exit('Unsupported document type.');
 }
 
+$requestedWidth = isset($_GET['w']) && is_numeric($_GET['w']) ? (int) $_GET['w'] : 0;
+$downloadName = $type . '-' . $profileId . '.' . pathinfo($documentName, PATHINFO_EXTENSION);
+
+if ($requestedWidth > 0 && $mime !== 'application/pdf') {
+    ImageOptimizer::serveImage($documentPath, $requestedWidth, 'private, max-age=86400', $downloadName);
+}
+
+$etag = '"' . sha1($documentPath . '|' . filesize($documentPath) . '|' . filemtime($documentPath)) . '"';
+header('Cache-Control: private, max-age=86400');
+header('ETag: ' . $etag);
+if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && trim((string) $_SERVER['HTTP_IF_NONE_MATCH']) === $etag) {
+    http_response_code(304);
+    exit;
+}
+
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . filesize($documentPath));
-header('Content-Disposition: inline; filename="' . $type . '-' . $profileId . '.' . pathinfo($documentName, PATHINFO_EXTENSION) . '"');
+header('Content-Disposition: inline; filename="' . $downloadName . '"');
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: private, max-age=86400');
 readfile($documentPath);
 exit;
 

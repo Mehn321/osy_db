@@ -1405,7 +1405,7 @@ $minScore = $filters['min_score'];
                 'text-yellow-600' : 'text-orange-600');
             const firstLetter = match.first_name ? match.first_name.charAt(0).toUpperCase() : '?';
             const profilePhoto = match.image_path
-                ? `<img src="../${escapeMatchHtml(String(match.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+                ? `<img src="../api/thumb.php?w=96&src=${encodeURIComponent(String(match.image_path).replace(/^\/+/, ''))}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
                 : '';
             const matchData = JSON.stringify(match).replace(/"/g, '&quot;');
 

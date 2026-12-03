@@ -1,6 +1,6 @@
-%% Complete entity-relationship diagram generated from normalized_schema_proposal.sql.
-%% Includes every table, column, and declared foreign-key relationship.
 erDiagram
+  %% Complete entity-relationship diagram generated from normalized_schema_proposal.sql.
+  %% Includes every table, column, and declared foreign-key relationship.
   barangays {
     int barangay_id PK
     varchar name UK
@@ -39,21 +39,22 @@ erDiagram
     datetime email_verified_at
     datetime phone_verified_at
     varchar password
-    varchar fullname
-    enum role
-    varchar singleton_provider_role UK
+    varchar first_name
+    varchar middle_name
+    varchar last_name
     enum status
     varchar image_path
     tinyint temp_password_required
     text approval_remark
-    int created_by FK
     datetime last_login
     datetime created_at
     datetime updated_at
   }
   user_role_profiles {
     int user_role_profile_id PK
-    int user_id UK, FK
+    int user_id UK,FK
+    enum role
+    varchar singleton_provider_role UK
     int barangay_id FK
     varchar job_title
     varchar department
@@ -67,18 +68,15 @@ erDiagram
     varchar industry
     varchar organization_address
     varchar website
+    text hiring_focus
     varchar accreditation
+    text training_specializations
     text provider_document_path
     datetime updated_at
   }
-  provider_focus_terms {
-    int provider_focus_term_id PK
-    int user_id UK, FK
-    varchar term UK
-  }
   user_security_settings {
     int user_security_setting_id PK
-    int user_id UK, FK
+    int user_id UK,FK
     tinyint two_factor_enabled
     tinyint alert_email_enabled
     datetime last_password_changed_at
@@ -131,7 +129,7 @@ erDiagram
   }
   youth_profiles {
     int youth_profile_id PK
-    int user_id UK, FK
+    int user_id UK,FK
     enum profile_type
     varchar first_name
     varchar middle_name
@@ -172,32 +170,32 @@ erDiagram
   }
   youth_profile_skills {
     int youth_profile_skill_id PK
-    int youth_profile_id UK, FK
-    int skill_id UK, FK
+    int youth_profile_id UK,FK
+    int skill_id UK,FK
     enum skill_type
     int primary_profile_id UK
   }
   youth_profile_interests {
     int youth_profile_interest_id PK
-    int youth_profile_id UK, FK
+    int youth_profile_id UK,FK
     varchar interest UK
   }
   youth_profile_specific_needs {
     int youth_profile_specific_need_id PK
-    int youth_profile_id UK, FK
+    int youth_profile_id UK,FK
     varchar specific_need UK
   }
   youth_profile_certificates {
     int youth_certificate_id PK
-    int youth_profile_id UK, FK
+    int youth_profile_id UK,FK
     varchar certificate_name UK
     text document_path
     datetime created_at
   }
   youth_govt_ids {
     int youth_govt_id PK
-    int youth_profile_id UK, FK
-    int govt_id_type_id UK, FK
+    int youth_profile_id UK,FK
+    int govt_id_type_id UK,FK
     varchar id_number UK
     varchar image_path
     datetime created_at
@@ -210,7 +208,6 @@ erDiagram
     enum status
     text request_remark
     text review_remark
-    int requested_by FK
     int reviewed_by FK
     datetime requested_at
     datetime reviewed_at
@@ -243,20 +240,20 @@ erDiagram
   }
   opportunity_benefits {
     int opportunity_benefit_id PK
-    int opportunity_id UK, FK
+    int opportunity_id UK,FK
     varchar benefit UK
   }
   opportunity_required_skills {
     int opportunity_required_skill_id PK
-    int opportunity_id UK, FK
-    int skill_id UK, FK
+    int opportunity_id UK,FK
+    int skill_id UK,FK
     enum importance_level
     datetime created_at
   }
   youth_matches {
     int match_id PK
-    int youth_profile_id UK, FK
-    int opportunity_id UK, FK
+    int youth_profile_id UK,FK
+    int opportunity_id UK,FK
     int match_score
     varchar semantic_status
     tinyint is_application
@@ -268,7 +265,7 @@ erDiagram
   }
   youth_match_score_factors {
     int match_score_factor_id PK
-    int match_id UK, FK
+    int match_id UK,FK
     smallint factor_order UK
     varchar label
     decimal score
@@ -312,12 +309,12 @@ erDiagram
   }
   notification_user_recipients {
     int notification_user_recipient_id PK
-    int notification_id UK, FK
-    int user_id UK, FK
+    int notification_id UK,FK
+    int user_id UK,FK
   }
   notification_role_recipients {
     int notification_role_recipient_id PK
-    int notification_id UK, FK
+    int notification_id UK,FK
     enum role UK
   }
   notification_groups {
@@ -328,13 +325,13 @@ erDiagram
   }
   notification_group_users {
     int notification_group_user_id PK
-    int group_id UK, FK
-    int user_id UK, FK
+    int group_id UK,FK
+    int user_id UK,FK
   }
   notification_reads {
     int notification_read_id PK
-    int notification_id UK, FK
-    int user_id UK, FK
+    int notification_id UK,FK
+    int user_id UK,FK
     datetime read_at
   }
   notification_templates {
@@ -360,14 +357,14 @@ erDiagram
   }
   push_notification_deliveries {
     int push_delivery_id PK
-    int notification_id UK, FK
-    int user_id UK, FK
+    int notification_id UK,FK
+    int user_id UK,FK
     enum status
     datetime updated_at
   }
   push_subscriptions {
     int push_subscription_id PK
-    int user_id UK, FK
+    int user_id UK,FK
     text endpoint
     binary endpoint_hash UK
     varchar p256dh
@@ -384,10 +381,9 @@ erDiagram
     text metadata
     datetime created_at
   }
-  users o|--o{ users : "fk_users_creator"
-  users ||--o| user_role_profiles : "fk_user_role_profiles_user"
+  %% Create the user and its single role profile together; the FK alone cannot enforce the reverse requirement.
+  users ||--|| user_role_profiles : "fk_user_role_profiles_user"
   barangays o|--o{ user_role_profiles : "fk_user_role_profiles_barangay"
-  users ||--o{ provider_focus_terms : "fk_provider_focus_terms_user"
   users ||--o| user_security_settings : "fk_user_security_settings_user"
   users ||--o{ user_2fa_codes : "fk_user_2fa_codes_user"
   users ||--o{ user_login_events : "fk_user_login_events_user"
@@ -409,7 +405,6 @@ erDiagram
   youth_profiles ||--o{ youth_barangay_transfers : "fk_youth_transfers_profile"
   barangays ||--o{ youth_barangay_transfers : "fk_youth_transfers_from_barangay"
   barangays ||--o{ youth_barangay_transfers : "fk_youth_transfers_to_barangay"
-  users ||--o{ youth_barangay_transfers : "fk_youth_transfers_requester"
   users o|--o{ youth_barangay_transfers : "fk_youth_transfers_reviewer"
   education_levels o|--o{ opportunities : "fk_opportunities_education"
   courses o|--o{ opportunities : "fk_opportunities_course"

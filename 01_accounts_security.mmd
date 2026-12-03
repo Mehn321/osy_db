@@ -1,15 +1,12 @@
-%% Part 1: Accounts & security
-%% Connector stubs show only the referenced key; the complete entity is in its owning diagram.
+---
+config:
+  layout: elk
+---
 erDiagram
-  application_migrations {
-    varchar migration_key PK
-    datetime applied_at
-  }
-  system_settings {
-    varchar setting_key PK
-    text setting_value
-    datetime updated_at
-  }
+  %% Part 1: Accounts & security
+  %% Connector endpoints (A-C, E-G, H-R) link to entities in Parts 2 and 3.
+  %% Reverse left-group relationships to place those entities left of the central users/profile pair.
+  direction LR
   users {
     int user_id PK
     varchar username UK
@@ -18,21 +15,22 @@ erDiagram
     datetime email_verified_at
     datetime phone_verified_at
     varchar password
-    varchar fullname
-    enum role
-    varchar singleton_provider_role UK
+    varchar first_name
+    varchar middle_name
+    varchar last_name
     enum status
     varchar image_path
     tinyint temp_password_required
     text approval_remark
-    int created_by FK
     datetime last_login
     datetime created_at
     datetime updated_at
   }
   user_role_profiles {
     int user_role_profile_id PK
-    int user_id UK, FK
+    int user_id UK,FK
+    enum role
+    varchar singleton_provider_role UK
     int barangay_id FK
     varchar job_title
     varchar department
@@ -46,18 +44,15 @@ erDiagram
     varchar industry
     varchar organization_address
     varchar website
+    text hiring_focus
     varchar accreditation
+    text training_specializations
     text provider_document_path
     datetime updated_at
   }
-  provider_focus_terms {
-    int provider_focus_term_id PK
-    int user_id UK, FK
-    varchar term UK
-  }
   user_security_settings {
     int user_security_setting_id PK
-    int user_id UK, FK
+    int user_id UK,FK
     tinyint two_factor_enabled
     tinyint alert_email_enabled
     datetime last_password_changed_at
@@ -108,17 +103,38 @@ erDiagram
     datetime last_used_at
     datetime expires_at
   }
-  %% Connector stub; full entity is in 02_youth_opportunities.mmd
-  barangays {
-    int barangay_id PK
+  system_settings {
+    varchar setting_key PK
+    text setting_value
+    datetime updated_at
   }
-  users o|--o{ users : "fk_users_creator"
-  users ||--o| user_role_profiles : "fk_user_role_profiles_user"
-  barangays o|--o{ user_role_profiles : "fk_user_role_profiles_barangay (connector to 02_youth_opportunities.mmd)"
-  users ||--o{ provider_focus_terms : "fk_provider_focus_terms_user"
-  users ||--o| user_security_settings : "fk_user_security_settings_user"
-  users ||--o{ user_2fa_codes : "fk_user_2fa_codes_user"
-  users ||--o{ user_login_events : "fk_user_login_events_user"
-  users ||--o{ user_password_history : "fk_user_password_history_user"
-  users ||--o{ user_remember_tokens : "fk_user_remember_tokens_user"
-  users ||--o{ user_trusted_devices : "fk_user_trusted_devices_user"
+  application_migrations {
+    varchar migration_key PK
+    datetime applied_at
+  }
+  %% Keep the account and its role profile together near the diagram center.
+  users ||--||  user_role_profiles : "profile"
+  A o|--o{ user_role_profiles : "A: office location"
+  user_security_settings o|--|| users : "security settings"
+  user_2fa_codes }o--|| users : "OTP codes"
+  user_login_events }o--|| users : "login history"
+  user_password_history }o--|| users : "password history"
+  users ||--o{ user_remember_tokens : "remember login"
+  users ||--o{ user_trusted_devices : "trusted devices"
+  %% Cross-part connectors (A: barangays, B-C/E-G: Part 2, H-R: Part 3)
+  B o|--o| users : "B: account"
+  C }o--o| users : "C: approved by"
+  E }o--o| users : "E: reviewed by"
+  F }o--o| users : "F: created by"
+  users o|--o{ G : "G: provider account"
+  H }o--o| users : "H: notification creator"
+  I }o--|| users : "I: notification recipient"
+  J }o--|| users : "J: notification group creator"
+  users ||--o{ K : "K: group member"
+  users ||--o{ L : "L: notification reader"
+  users o|--o{ M : "M: template creator"
+  users ||--o{ N : "N: attachment uploader"
+  users o|--o{ O : "O: attachment recipient"
+  users ||--o{ P : "P: push delivery recipient"
+  users ||--o{ Q : "Q: push subscriber"
+  users o|--o{ R : "R: audit actor"

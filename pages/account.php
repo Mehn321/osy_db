@@ -227,7 +227,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="relative flex flex-wrap items-center gap-5">
             <div class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/25 bg-white/10 shadow-lg">
                 <?php if (!empty($account['image_path'])): ?>
-                    <img src="../<?php echo htmlspecialchars(ltrim($account['image_path'], '/')); ?>" alt="Profile photo" class="h-full w-full object-cover">
+                    <img src="../api/thumb.php?w=160&src=<?php echo rawurlencode(ltrim($account['image_path'], '/')); ?>" alt="Profile photo" decoding="async" class="h-full w-full object-cover">
                 <?php else: ?>
                     <span class="material-symbols-outlined text-5xl text-white/90">account_circle</span>
                 <?php endif; ?>
@@ -329,7 +329,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="flex w-full items-center gap-4 rounded-2xl bg-slate-50 p-4 dark:bg-slate-900/50 sm:w-auto">
                         <div id="profile-photo-preview" class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                             <?php if (!empty($account['image_path'])): ?>
-                                <img src="../<?php echo htmlspecialchars(ltrim($account['image_path'], '/')); ?>" alt="Current profile photo" class="h-full w-full object-cover">
+                                <img src="../api/thumb.php?w=160&src=<?php echo rawurlencode(ltrim($account['image_path'], '/')); ?>" alt="Current profile photo" decoding="async" class="h-full w-full object-cover">
                             <?php else: ?>
                                 <span class="material-symbols-outlined text-4xl text-slate-400">account_circle</span>
                             <?php endif; ?>

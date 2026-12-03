@@ -469,7 +469,8 @@ session_write_close();
                     <a href="<?php echo $basePath; ?>/pages/<?php echo $profileHref; ?>" title="View profile" aria-label="View profile" class="flex items-center gap-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                         <div class="w-10 h-10 rounded-full overflow-hidden bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
                             <?php if ($headerProfileImage): ?>
-                                <img src="<?php echo $basePath; ?>/<?php echo ltrim(htmlspecialchars($headerProfileImage), '/'); ?>" alt="" class="w-full h-full object-cover">
+                                <?php $headerThumbUrl = $basePath . '/api/thumb.php?w=96&src=' . rawurlencode(ltrim($headerProfileImage, '/')); ?>
+                                <img src="<?php echo htmlspecialchars($headerThumbUrl); ?>" alt="" decoding="async" class="w-full h-full object-cover">
                             <?php else: ?>
                                 <span class="material-symbols-outlined text-blue-900 dark:text-blue-200">account_circle</span>
                             <?php endif; ?>

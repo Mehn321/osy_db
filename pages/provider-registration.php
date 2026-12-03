@@ -141,8 +141,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
             $documentPaths = [];
             foreach ($filesToSave as $upload) {
                 $filename = 'provider_doc_' . time() . '_' . bin2hex(random_bytes(8)) . '.' . $extensions[$upload['mime']];
-                if (!move_uploaded_file($upload['file']['tmp_name'], $uploadDir . '/' . $filename)) {
+                $destPath = $uploadDir . '/' . $filename;
+                if (!move_uploaded_file($upload['file']['tmp_name'], $destPath)) {
                     throw new Exception('Failed to save an uploaded proof document.');
+                }
+                if ($upload['mime'] !== 'application/pdf') {
+                    require_once __DIR__ . '/../Classes/ImageOptimizer.php';
+                    ImageOptimizer::compressUploadedImage($destPath, 1400, 82);
                 }
                 $documentPaths[] = '/uploads/providers/' . $filename;
             }

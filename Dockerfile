@@ -8,9 +8,13 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     ca-certificates \
     libonig-dev \
     libzip-dev \
+    libjpeg62-turbo-dev \
+    libpng-dev \
+    libwebp-dev \
     zip \
     unzip \
-    && docker-php-ext-install pdo_mysql mysqli mbstring zip \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install pdo_mysql mysqli mbstring zip gd \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

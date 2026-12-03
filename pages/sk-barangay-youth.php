@@ -294,13 +294,15 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
 
                     <?php
-                    $pendingProfileImage = !empty($p['image_path']) ? '../' . ltrim($p['image_path'], '/') : '';
+                    $pendingProfileRaw = !empty($p['image_path']) ? ltrim($p['image_path'], '/') : '';
+                    $pendingProfileImage = $pendingProfileRaw ? '../api/thumb.php?w=480&src=' . rawurlencode($pendingProfileRaw) : '';
+                    $pendingProfileFull = $pendingProfileRaw ? '../' . $pendingProfileRaw : '';
                     $pendingGovtIdImage = !empty($p['govt_id_image']) ? 'youth-document.php?type=govt_id&profile_id=' . intval($p['id']) : '';
                     $pendingCertificate = !empty($p['certificate_document_path']) ? 'youth-document.php?type=certificate&profile_id=' . intval($p['id']) : '';
                     $pendingDocs = [
-                        ['label' => 'Profile Photo', 'path' => $pendingProfileImage, 'isImage' => true],
-                        ['label' => 'Government ID', 'path' => $pendingGovtIdImage, 'isImage' => !empty($p['govt_id_image']) && (bool) preg_match('/\.(jpe?g|png|gif)$/i', (string) $p['govt_id_image'])],
-                        ['label' => 'Certificate of Residency / Indigency', 'path' => $pendingCertificate, 'isImage' => !empty($p['certificate_document_path']) && (bool) preg_match('/\.(jpe?g|png|gif|webp)$/i', (string) $p['certificate_document_path'])],
+                        ['label' => 'Profile Photo', 'path' => $pendingProfileImage, 'full' => $pendingProfileFull, 'isImage' => true],
+                        ['label' => 'Government ID', 'path' => $pendingGovtIdImage ? $pendingGovtIdImage . '&w=480' : '', 'full' => $pendingGovtIdImage, 'isImage' => !empty($p['govt_id_image']) && (bool) preg_match('/\.(jpe?g|png|gif|webp)$/i', (string) $p['govt_id_image'])],
+                        ['label' => 'Certificate of Residency / Indigency', 'path' => $pendingCertificate ? $pendingCertificate . '&w=480' : '', 'full' => $pendingCertificate, 'isImage' => !empty($p['certificate_document_path']) && (bool) preg_match('/\.(jpe?g|png|gif|webp)$/i', (string) $p['certificate_document_path'])],
                     ];
                     if (!empty($p['identity_document_path'])) {
                         $storedCertificationPaths = json_decode((string) $p['identity_document_path'], true);
@@ -308,9 +310,11 @@ require_once __DIR__ . '/../includes/header.php';
                             ? array_values(array_filter($storedCertificationPaths, static fn($path) => is_string($path) && $path !== ''))
                             : [(string) $p['identity_document_path']];
                         foreach ($certificationPaths as $index => $certificationPath) {
+                            $certFull = 'youth-document.php?type=certification&profile_id=' . intval($p['id']) . '&index=' . $index;
                             $pendingDocs[] = [
                                 'label' => 'Certification / Document ' . ($index + 1),
-                                'path' => 'youth-document.php?type=certification&profile_id=' . intval($p['id']) . '&index=' . $index,
+                                'path' => $certFull . '&w=480',
+                                'full' => $certFull,
                                 'isImage' => (bool) preg_match('/\.(jpe?g|png|gif|webp)$/i', $certificationPath),
                             ];
                         }
@@ -334,9 +338,9 @@ require_once __DIR__ . '/../includes/header.php';
                                         <div class="rounded-xl border border-slate-200 bg-white dark:bg-slate-800 p-3">
                                             <p class="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400"><?= htmlspecialchars($doc['label']) ?></p>
                                             <?php if ($doc['isImage']): ?>
-                                                <img src="<?= htmlspecialchars($doc['path']) ?>" alt="<?= htmlspecialchars($doc['label']) ?>" data-approval-image role="button" tabindex="0" class="h-28 w-full cursor-zoom-in rounded-lg border border-slate-200 bg-white object-contain dark:border-slate-700">
+                                                <img src="<?= htmlspecialchars($doc['path']) ?>" data-full-src="<?= htmlspecialchars($doc['full']) ?>" alt="<?= htmlspecialchars($doc['label']) ?>" loading="lazy" decoding="async" data-approval-image role="button" tabindex="0" class="h-28 w-full cursor-zoom-in rounded-lg border border-slate-200 bg-white object-contain dark:border-slate-700">
                                             <?php else: ?>
-                                                <a href="<?= htmlspecialchars($doc['path']) ?>" target="_blank" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline">
+                                                <a href="<?= htmlspecialchars($doc['full']) ?>" target="_blank" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline">
                                                     <span class="material-symbols-outlined text-base">description</span>
                                                     Open file
                                                 </a>
@@ -574,7 +578,7 @@ require_once __DIR__ . '/../includes/header.php';
 
             const typeClass = person.profile_type === 'OSY' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700';
             const profilePhoto = person.image_path
-                ? `<img src="../${escapeHtml(String(person.image_path).replace(/^\/+/, ''))}" alt="" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
+                ? `<img src="../api/thumb.php?w=96&src=${encodeURIComponent(String(person.image_path).replace(/^\/+/, ''))}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
                 : '';
 
             return `
@@ -1039,7 +1043,7 @@ require_once __DIR__ . '/../includes/header.php';
         // Profile photo
         var photoWrap = document.getElementById('modalPhotoWrap');
         if (p.image_path) {
-            photoWrap.innerHTML = '<img src="../' + escHtml(String(p.image_path).replace(/^\/+/,'')) + '" alt="" class="w-full h-full object-cover">';
+            photoWrap.innerHTML = '<img src="../api/thumb.php?w=160&src=' + encodeURIComponent(String(p.image_path).replace(/^\/+/,'')) + '" alt="" decoding="async" class="w-full h-full object-cover">';
         } else {
             var ini = ((p.first_name||'').charAt(0) + (p.last_name||'').charAt(0)).toUpperCase();
             photoWrap.textContent = ini || '?';

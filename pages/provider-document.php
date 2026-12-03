@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/../init.php';
 require_once __DIR__ . '/../Classes/User.php';
+require_once __DIR__ . '/../Classes/ImageOptimizer.php';
 
 requireLogin();
 requireRole('lydo');
+session_write_close();
 $userModel = new User($database);
 $userModel->ensureProviderDocumentSchema();
 
@@ -48,9 +50,24 @@ if (!in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true)) {
     exit('Unsupported provider document.');
 }
 
+$requestedWidth = isset($_GET['w']) && is_numeric($_GET['w']) ? (int) $_GET['w'] : 0;
+$downloadName = 'provider-proof-' . $providerId . '.' . pathinfo($documentName, PATHINFO_EXTENSION);
+
+if ($requestedWidth > 0 && $mime !== 'application/pdf') {
+    ImageOptimizer::serveImage($documentPath, $requestedWidth, 'private, max-age=86400', $downloadName);
+}
+
+$etag = '"' . sha1($documentPath . '|' . filesize($documentPath) . '|' . filemtime($documentPath)) . '"';
+header('Cache-Control: private, max-age=86400');
+header('ETag: ' . $etag);
+if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && trim((string) $_SERVER['HTTP_IF_NONE_MATCH']) === $etag) {
+    http_response_code(304);
+    exit;
+}
+
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . filesize($documentPath));
-header('Content-Disposition: inline; filename="provider-proof-' . $providerId . '.' . pathinfo($documentName, PATHINFO_EXTENSION) . '"');
+header('Content-Disposition: inline; filename="' . $downloadName . '"');
 header('X-Content-Type-Options: nosniff');
 readfile($documentPath);
 exit;
