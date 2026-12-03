@@ -100,6 +100,7 @@ if (!$authorized) {
     exit;
 }
 
+header('Cache-Control: private, no-store');
 header('Content-Type: ' . $attachment['mime_type']);
 header('Content-Length: ' . (string) $attachment['file_size']);
 header('Content-Disposition: inline; filename="' . str_replace(['"', "\r", "\n"], '', $attachment['original_name']) . '"');

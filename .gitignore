@@ -6,6 +6,7 @@ sms_log.txt
 /vendor/
 /node_modules/
 /cache/thumbs/
+/uploads/
 .env
 .env.local
 .env.production
