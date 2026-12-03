@@ -6,16 +6,6 @@ erDiagram
   %% Part 3: Notifications & communications
   %% Connector stubs (H-R) are minimal; the complete users entity is in Part 1.
   direction LR
-  notifications {
-    int notification_id PK
-    varchar title
-    text message
-    enum type
-    enum recipient_type
-    enum status
-    int created_by FK
-    datetime created_at
-  }
   notification_user_recipients {
     int notification_user_recipient_id PK
     int notification_id UK,FK
@@ -25,12 +15,6 @@ erDiagram
     int notification_role_recipient_id PK
     int notification_id UK,FK
     enum role UK
-  }
-  notification_reads {
-    int notification_read_id PK
-    int notification_id UK,FK
-    int user_id UK,FK
-    datetime read_at
   }
   attachments {
     int attachment_id PK
@@ -42,6 +26,22 @@ erDiagram
     int uploaded_by FK
     int recipient_user_id FK
     datetime created_at
+  }
+  notifications {
+    int notification_id PK
+    varchar title
+    text message
+    enum type
+    enum recipient_type
+    enum status
+    int created_by FK
+    datetime created_at
+  }
+  notification_reads {
+    int notification_read_id PK
+    int notification_id UK,FK
+    int user_id UK,FK
+    datetime read_at
   }
   push_notification_deliveries {
     int push_delivery_id PK
@@ -91,19 +91,19 @@ erDiagram
     datetime created_at
   }
   %% H-R connect to the corresponding users.user_id relationships in Part 1.
-  %% Keep notification-owned tables together, followed by groups and delivery-related tables.
+  %% Balance three incoming and three outgoing relationships around the notifications hub.
+  notification_user_recipients }o--|| notifications : "has recipient"
+  notification_role_recipients }o--|| notifications : "target role"
+  attachments }o--|| notifications : "has attachment"
   notifications }o--o| H : "H: created by"
-  notifications ||--o{ notification_user_recipients : "has recipient"
-  notification_user_recipients }o--|| I : "I: recipient"
-  notifications ||--o{ notification_role_recipients : "target role"
   notifications ||--o{ notification_reads : "read status"
+  notifications ||--o{ push_notification_deliveries : "delivery for"
+  I ||--o{ notification_user_recipients : "I: recipient"
   L ||--o{ notification_reads : "L: reader"
-  notifications ||--o{ attachments : "has attachment"
   N ||--o{ attachments : "N: uploaded by"
   O o|--o{ attachments : "O: visible to"
-  notifications ||--o{ push_notification_deliveries : "delivery for"
   P ||--o{ push_notification_deliveries : "P: recipient"
-  notification_groups }o--|| J : "J: created by"
+  J ||--o{ notification_groups : "J: created by"
   notification_groups ||--o{ notification_group_users : "has member"
   K ||--o{ notification_group_users : "K: member"
   M o|--o{ notification_templates : "M: created by"
