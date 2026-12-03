@@ -24,7 +24,7 @@ RUN a2enmod rewrite deflate headers expires
 # Uploaded files are served only through authenticated PHP endpoints.
 RUN printf '<Directory /var/www/html/uploads>\n Require all denied\n</Directory>\n' \
     > /etc/apache2/conf-available/uploads-private.conf \
-    && a2enconf uploads-private expires
+    && a2enconf uploads-private
 
 # Enable and tune PHP OPcache so classes and templates are not re-parsed on every request
 RUN (php -m | grep -qi opcache || docker-php-ext-install opcache) \

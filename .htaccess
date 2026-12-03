@@ -43,6 +43,8 @@ RewriteRule ^ - [E=REQ_SCHEME:http]
 # 3. Only redirect GET/HEAD requests to remove .php extension.
 # Never redirect POST requests (prevents dropping POST body data).
 # Never redirect API requests (/api/), SPA AJAX navigations, or background prefetches.
+RewriteRule ^uploads(?:/|$) - [F,L,NC]
+
 RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$ [NC,OR]
 RewriteCond %{REQUEST_URI} ^/api/ [NC,OR]
 RewriteCond %{THE_REQUEST} /api/ [NC,OR]
