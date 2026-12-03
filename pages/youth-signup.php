@@ -537,32 +537,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     error_log('Unable to notify the SK Chairman of a new youth registration: ' . $e->getMessage());
                 }
 
-                /*
-                 * TEMPORARILY DISABLED: youth signup does not require email/mobile OTP.
-                 *
-                 * To restore signup verification, replace this redirect block with:
-                 *
-                 * $verificationResult = $user->beginSignupVerification($userId, $email, $phone);
-                 * if (!$verificationResult['success']) {
-                 *     $errors[] = $verificationResult['message'];
-                 *     $fieldErrors['_form'][] = end($errors);
-                 * } else {
-                 *     if ($isAjaxRequest) {
-                 *         header('Content-Type: application/json; charset=utf-8');
-                 *         echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
-                 *         exit;
-                 *     }
-                 *     header('Location: verify-signup.php');
-                 *     exit;
-                 * }
-                 */
-                if ($isAjaxRequest) {
-                    header('Content-Type: application/json; charset=utf-8');
-                    echo json_encode(['success' => true, 'redirect' => 'youth-login.php?registered=1']);
+                $verificationResult = $user->beginSignupVerification($userId, $email, $phone);
+                if (!$verificationResult['success']) {
+                    $errors[] = $verificationResult['message'];
+                    $fieldErrors['_form'][] = end($errors);
+                } else {
+                    if ($isAjaxRequest) {
+                        header('Content-Type: application/json; charset=utf-8');
+                        echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
+                        exit;
+                    }
+                    header('Location: verify-signup.php');
                     exit;
                 }
-                header('Location: youth-login.php?registered=1');
-                exit;
 
                 // Success message with next steps
                 $message = 'Sign up successful! Your registration has been submitted for approval. Your SK Chairman will review your information and documents. Please check back for updates.';
