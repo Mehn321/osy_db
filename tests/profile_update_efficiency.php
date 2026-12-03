@@ -1,0 +1,146 @@
+<?php
+
+require_once __DIR__ . '/../Classes/Database.php';
+require_once __DIR__ . '/../Classes/OSYProfile.php';
+
+class ProfileUpdateEfficiencyConnection
+{
+    public bool $transactionStarted = false;
+    public bool $transactionCommitted = false;
+
+    public function begin_transaction(): void
+    {
+        $this->transactionStarted = true;
+    }
+
+    public function commit(): void
+    {
+        $this->transactionCommitted = true;
+    }
+
+    public function rollback(): void
+    {
+        $this->transactionStarted = false;
+    }
+}
+
+class ProfileUpdateEfficiencyDatabase extends Database
+{
+    public array $executed = [];
+    public ProfileUpdateEfficiencyConnection $connection;
+
+    public function __construct()
+    {
+        $this->connection = new ProfileUpdateEfficiencyConnection();
+    }
+
+    public function getConnection()
+    {
+        return $this->connection;
+    }
+
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        return null;
+    }
+
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        $this->executed[] = [$query, $params, $types];
+        return 1;
+    }
+}
+
+class ProfileUpdateEfficiencyProfile extends OSYProfile
+{
+    public array $currentProfile = [];
+
+    public function getById(int $id): ?array
+    {
+        return $this->currentProfile;
+    }
+}
+
+class MatchingSyncQueue
+{
+    public static array $requestedProfileIds = [];
+
+    public function __construct(Database $database)
+    {
+    }
+
+    public function requestProfileSync(int $profileId): bool
+    {
+        self::$requestedProfileIds[] = $profileId;
+        return true;
+    }
+}
+
+function assertProfileUpdateEfficiency(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+$database = new ProfileUpdateEfficiencyDatabase();
+$profileReflection = new ReflectionClass(ProfileUpdateEfficiencyProfile::class);
+$profile = $profileReflection->newInstanceWithoutConstructor();
+$databaseProperty = new ReflectionProperty(OSYProfile::class, 'db');
+$databaseProperty->setAccessible(true);
+$databaseProperty->setValue($profile, $database);
+$currentProfileProperty = new ReflectionProperty(ProfileUpdateEfficiencyProfile::class, 'currentProfile');
+$currentProfileProperty->setValue($profile, [
+    'id' => 24,
+    'linked_user_id' => 7,
+    'first_name' => 'Alex',
+    'last_name' => 'Youth',
+    'email' => 'alex@example.test',
+    'phone' => '09123456789',
+    'primary_skill' => 'Cooking',
+]);
+
+$result = $profile->update(24, [
+    'first_name' => 'Alexis',
+    'last_name' => 'Youth',
+    'email' => 'alex@example.test',
+    'phone' => '09123456789',
+]);
+
+$userUpdates = array_values(array_filter(
+    $database->executed,
+    static fn(array $call): bool => str_starts_with($call[0], 'UPDATE users SET')
+));
+assertProfileUpdateEfficiency($result['success'], 'A contact-only profile update should complete.');
+assertProfileUpdateEfficiency(
+    count($userUpdates) === 1,
+    'Linked account fields should be saved with one UPDATE instead of separate name and contact queries.'
+);
+assertProfileUpdateEfficiency(
+    $database->connection->transactionStarted && $database->connection->transactionCommitted,
+    'The profile and linked-account updates should remain inside the existing transaction.'
+);
+assertProfileUpdateEfficiency(
+    MatchingSyncQueue::$requestedProfileIds === [],
+    'Contact-only changes should not launch an unnecessary matching recalculation.'
+);
+
+$database = new ProfileUpdateEfficiencyDatabase();
+$profile = $profileReflection->newInstanceWithoutConstructor();
+$databaseProperty->setValue($profile, $database);
+$currentProfileProperty->setValue($profile, [
+    'id' => 24,
+    'linked_user_id' => 7,
+    'first_name' => 'Alexis',
+    'last_name' => 'Youth',
+    'email' => 'alex@example.test',
+    'phone' => '09123456789',
+    'primary_skill' => 'Cooking',
+]);
+$profile->update(24, ['primary_skill' => 'Welding']);
+assertProfileUpdateEfficiency(
+    MatchingSyncQueue::$requestedProfileIds === [24],
+    'A matching-relevant profile change should still request recalculation.'
+);
+
+echo "Profile update efficiency checks passed.\n";

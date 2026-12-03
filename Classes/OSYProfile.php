@@ -615,6 +615,25 @@ class OSYProfile
             $params = [];
             $types = '';
             $removedDocumentPaths = [];
+            $matchingRelevantFields = [
+                'profile_type',
+                'age',
+                'education_level',
+                'course',
+                'experience_years',
+                'preferred_employment_type',
+                'certificates',
+                'primary_skill',
+                'skills',
+                'interests',
+                'registration_status',
+                'date_of_birth',
+                'youth_age_group',
+                'work_status',
+                'barangay',
+                'engagement_status',
+            ];
+            $matchingProfileChanged = false;
 
             $allowedFields = [
                 'profile_type',
@@ -666,6 +685,18 @@ class OSYProfile
 
             foreach ($data as $key => $value) {
                 if (in_array($key, $allowedFields)) {
+                    if (in_array($key, $matchingRelevantFields, true)) {
+                        $currentValue = $currentProfile[$key] ?? null;
+                        $normalizedCurrent = ($currentValue === '' || $currentValue === null)
+                            ? null
+                            : (string) $currentValue;
+                        $normalizedNew = ($value === '' || $value === null)
+                            ? null
+                            : (string) $value;
+                        if ($normalizedCurrent !== $normalizedNew) {
+                            $matchingProfileChanged = true;
+                        }
+                    }
                     $updates[] = "{$key} = ?";
                     $params[] = $value === '' ? null : $value;
                     $types .= (is_int($value) || $key == 'age' || $key == 'experience_years') ? 'i' : 's';
@@ -737,6 +768,7 @@ class OSYProfile
                 $updates[] = "certificate_document_path = ?";
                 $params[] = $certificatePath;
                 $types .= 's';
+                $matchingProfileChanged = true;
                 if ($existingCertificatePath !== '') {
                     $removedDocumentPaths[] = $existingCertificatePath;
                 }
@@ -744,6 +776,7 @@ class OSYProfile
                 $updates[] = "certificate_document_path = ?";
                 $params[] = null;
                 $types .= 's';
+                $matchingProfileChanged = true;
                 $removedDocumentPaths[] = $existingCertificatePath;
             }
 
@@ -762,12 +795,14 @@ class OSYProfile
             $conn->begin_transaction();
 
             if ($linkedUserId > 0) {
+                $userUpdates = [];
+                $userParams = [];
+                $userTypes = '';
+
                 if ($newFullname !== '') {
-                    $this->db->execute(
-                        "UPDATE users SET fullname = ? WHERE id = ?",
-                        [$newFullname, $linkedUserId],
-                        "si"
-                    );
+                    $userUpdates[] = 'fullname = ?';
+                    $userParams[] = $newFullname;
+                    $userTypes .= 's';
                 }
 
                 if ($newEmail !== '') {
@@ -785,13 +820,31 @@ class OSYProfile
                         throw new Exception("This email address is already in use by another account.");
                     }
 
-                    $this->db->execute(
-                        "UPDATE users SET email = ?, phone = ?, fullname = ? WHERE id = ?",
-                        [$newEmail, $newPhone, $newFullname, $linkedUserId],
-                        "sssi"
-                    );
+                    $userUpdates[] = 'email = ?';
+                    $userParams[] = $newEmail;
+                    $userTypes .= 's';
+                    $userUpdates[] = 'phone = ?';
+                    $userParams[] = $newPhone;
+                    $userTypes .= 's';
+                    if ($newFullname === '') {
+                        $userUpdates[] = 'fullname = ?';
+                        $userParams[] = $newFullname;
+                        $userTypes .= 's';
+                    }
                 } elseif ($newPhone !== '') {
-                    $this->db->execute("UPDATE users SET phone = ? WHERE id = ?", [$newPhone, $linkedUserId], 'si');
+                    $userUpdates[] = 'phone = ?';
+                    $userParams[] = $newPhone;
+                    $userTypes .= 's';
+                }
+
+                if ($userUpdates) {
+                    $userParams[] = $linkedUserId;
+                    $userTypes .= 'i';
+                    $this->db->execute(
+                        'UPDATE users SET ' . implode(', ', $userUpdates) . ' WHERE id = ?',
+                        $userParams,
+                        $userTypes
+                    );
                 }
             }
 
@@ -814,8 +867,10 @@ class OSYProfile
                 (new Cache())->forgetProfileImageData($linkedUserId > 0 ? $linkedUserId : null);
             }
 
-            $syncQueue = new MatchingSyncQueue($this->db);
-            $syncQueue->requestProfileSync($id);
+            if ($matchingProfileChanged) {
+                $syncQueue = new MatchingSyncQueue($this->db);
+                $syncQueue->requestProfileSync($id);
+            }
 
             return [
                 'success' => true,

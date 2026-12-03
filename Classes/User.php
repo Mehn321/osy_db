@@ -476,7 +476,7 @@ class User
             }
 
             $user = $this->db->fetchOne(
-                "SELECT id, username, email, password, fullname, role, is_active, status, barangay, official_provider_key, temp_password_required FROM users WHERE username = ? LIMIT 1",
+                "SELECT id, username, email, password, fullname, role, is_active, status, barangay, image_path, official_provider_key, temp_password_required FROM users WHERE username = ? LIMIT 1",
                 [$username],
                 "s"
             );
@@ -580,7 +580,7 @@ class User
                 // Mark header caches as fresh so the first post-login page load
                 // doesn't waste a round-trip re-fetching what we already know.
                 $_SESSION['_status_checked_at'] = time();
-                unset($_SESSION['_image_cached']); // force profile-image refresh on first load
+                $this->cacheSessionProfileImage($user['image_path'] ?? null);
 
                 $this->user_id = (int) $user['id'];
                 $this->username = $user['username'];
@@ -611,6 +611,7 @@ class User
                 'role' => $role,
                 'status' => $status,
                 'barangay' => $user['barangay'] ?? null,
+                'image_path' => $user['image_path'] ?? null,
                 'temp_password_required' => $tempPasswordRequired ? 1 : 0,
                 'is_new_device' => $isNewDevice,
             ];
@@ -645,6 +646,18 @@ class User
     public function isLoggedIn()
     {
         return isset($_SESSION['user_id']);
+    }
+
+    private function cacheSessionProfileImage(?string $imagePath): void
+    {
+        $imagePath = trim((string) $imagePath);
+        if ($imagePath !== '') {
+            $_SESSION['image_path'] = $imagePath;
+            $_SESSION['_image_cached'] = 1;
+            return;
+        }
+
+        unset($_SESSION['image_path'], $_SESSION['_image_cached']);
     }
 
     /**
@@ -711,7 +724,7 @@ class User
         $remembered = $this->db->fetchOne(
             "SELECT r.id, r.user_id, r.validator_hash, r.expires_at,
                     u.username, u.fullname, u.email, u.role, u.status, u.is_active,
-                    u.barangay, u.official_provider_key, u.temp_password_required
+                    u.barangay, u.image_path, u.official_provider_key, u.temp_password_required
              FROM user_remember_tokens r
              JOIN users u ON u.id = r.user_id
              WHERE r.selector = ?
@@ -751,7 +764,7 @@ class User
             : 0;
         // Mark status cache as fresh — data was just loaded from DB
         $_SESSION['_status_checked_at'] = time();
-        unset($_SESSION['_image_cached']); // force profile-image refresh on first load
+        $this->cacheSessionProfileImage($remembered['image_path'] ?? null);
 
         $this->user_id = (int) $remembered['user_id'];
         $this->username = $remembered['username'];
@@ -1792,6 +1805,7 @@ class User
         $_SESSION['email'] = $pendingUser['email'];
         $_SESSION['status'] = $pendingUser['status'];
         $_SESSION['barangay'] = $pendingUser['barangay'] ?? null;
+        $this->cacheSessionProfileImage($pendingUser['image_path'] ?? null);
         $_SESSION['temp_password_required'] = ($pendingUser['role'] ?? '') !== self::ROLE_YOUTH
             ? (int) ($pendingUser['temp_password_required'] ?? 0)
             : 0;

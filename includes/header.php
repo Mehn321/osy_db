@@ -268,7 +268,8 @@ session_write_close();
                 $lastCountCheck = (int) ($_SESSION['header_counts_cached_at'] ?? 0);
                 if ($now - $lastCountCheck >= 15) {
                     $notification = new Notification($database);
-                    $notifCount = (int) $notification->getUnreadCount($uid);
+                    $sessionRole = isset($_SESSION['role']) ? (string) $_SESSION['role'] : null;
+                    $notifCount = (int) $notification->getUnreadCount($uid, $sessionRole);
                     $_SESSION['header_notif_count'] = $notifCount;
 
                     $_SESSION['header_counts_cached_at'] = $now;

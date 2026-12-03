@@ -73,7 +73,7 @@ try {
             unset($inboxNotification);
         }
 
-        $unread_count = $notification->getUnreadCount($userId);
+        $unread_count = $notification->getUnreadCount($userId, (string) ($_SESSION['role'] ?? ''));
 
         echo json_encode([
             'success'      => true,

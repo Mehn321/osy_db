@@ -19,7 +19,10 @@ $notification = new Notification($database);
 $result = $notification->markAllAsRead((int) $_SESSION['user_id']);
 
 if ($result['success']) {
-    $result['unread_count'] = $notification->getUnreadCount((int) $_SESSION['user_id']);
+    $result['unread_count'] = $notification->getUnreadCount(
+        (int) $_SESSION['user_id'],
+        (string) ($_SESSION['role'] ?? '')
+    );
 }
 
 echo json_encode($result);

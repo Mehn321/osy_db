@@ -487,9 +487,9 @@ class Notification
     /**
      * Get unread count for user
      */
-    public function getUnreadCount(int $user_id)
+    public function getUnreadCount(int $user_id, ?string $role = null)
     {
-        $role = $this->getUserRole($user_id);
+        $role = $role ?? $this->getUserRole($user_id);
         $query = "SELECT COUNT(*) as count
                  FROM {$this->table} n
                  WHERE NOT EXISTS (

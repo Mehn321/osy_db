@@ -210,6 +210,15 @@ assertNotificationAudience(
 );
 
 $database->queries = [];
+$notification->getUnreadCount(13, 'training_provider');
+assertNotificationAudience(
+    count($database->queries) === 1
+        && str_contains($database->queries[0], "n.recipient_type = 'Role'")
+        && !str_contains($database->queries[0], 'SELECT role FROM users'),
+    'A known session role should avoid an extra database lookup when counting unread notifications.'
+);
+
+$database->queries = [];
 $database->notification = [
     'id' => 42,
     'recipient_type' => 'All',

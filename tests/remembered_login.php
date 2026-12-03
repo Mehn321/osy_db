@@ -132,6 +132,7 @@ function rememberedLoginTestUser(): array
         'is_active' => 1,
         'status' => 'Active',
         'barangay' => 'Poblacion',
+        'image_path' => 'uploads/profiles/remember-test.jpg',
         'official_provider_key' => null,
         'temp_password_required' => 0,
     ];
@@ -149,6 +150,11 @@ $_COOKIE = [];
 
 $login = $user->login('remember-test', 'Valid-Test-Password-123!', ['youth'], true, true);
 assertRememberedLogin(!empty($login['success']), 'Direct login should succeed when Remember me is selected.');
+assertRememberedLogin(
+    ($_SESSION['image_path'] ?? '') === 'uploads/profiles/remember-test.jpg'
+        && !empty($_SESSION['_image_cached']),
+    'Direct login should reuse the profile image already returned by its user lookup.'
+);
 assertRememberedLogin(count($database->tokens) === 1, 'Direct login should create one persistent-login token.');
 $issuedToken = reset($database->tokens);
 assertRememberedLogin(
@@ -193,6 +199,11 @@ $database->tokens[$selector] = [
 $_COOKIE['remember_login'] = $selector . ':' . $validator;
 $user->restoreRememberedLogin();
 assertRememberedLogin(($_SESSION['user_id'] ?? null) === 17, 'A valid remembered-login token should restore the authenticated session.');
+assertRememberedLogin(
+    ($_SESSION['image_path'] ?? '') === 'uploads/profiles/remember-test.jpg'
+        && !empty($_SESSION['_image_cached']),
+    'Remembered login should reuse the profile image already returned by its user lookup.'
+);
 $rotatedToken = null;
 foreach ($database->tokens as $storedToken) {
     if ($storedToken['id'] === 50) {

@@ -46,7 +46,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mark_read'])) {
 
 // Get user's notifications
 
-$unreadCount = $notification->getUnreadCount((int) $_SESSION['user_id']);
+$unreadCount = $notification->getUnreadCount(
+    (int) $_SESSION['user_id'],
+    (string) ($_SESSION['role'] ?? '')
+);
 ?>
 
 <div class="mb-10">

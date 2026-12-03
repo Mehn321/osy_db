@@ -33,7 +33,10 @@ $result = $notification->markAsRead($notificationId, $_SESSION['user_id']);
 
 if ($result['success']) {
     // Get new unread count
-    $unreadCount = $notification->getUnreadCount($_SESSION['user_id']);
+    $unreadCount = $notification->getUnreadCount(
+        (int) $_SESSION['user_id'],
+        (string) ($_SESSION['role'] ?? '')
+    );
     $result['unread_count'] = $unreadCount;
 }
 
