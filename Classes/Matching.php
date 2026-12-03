@@ -1061,6 +1061,25 @@ class Matching
         );
     }
 
+    /**
+     * Get submitted applications for OSY
+     */
+    public function getApplicationsForOSY(int $osy_id): array
+    {
+        $query = "SELECT m.*,
+                 o.title, o.type, o.location, o.compensation,
+                 p.first_name, p.last_name, p.primary_skill
+                 FROM {$this->table} m
+                 JOIN opportunities o ON m.opportunity_id = o.id
+                 JOIN osy_profiles p ON m.osy_id = p.id
+                 WHERE m.osy_id = ? AND m.is_application = 1
+                 ORDER BY m.match_score DESC";
+
+        return $this->normalizeTrainingApplicationStatuses(
+            $this->db->fetchAll($query, [$osy_id], "i")
+        );
+    }
+
     private function normalizeTrainingApplicationStatuses(array $matches): array
     {
         foreach ($matches as &$match) {

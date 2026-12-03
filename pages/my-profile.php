@@ -114,20 +114,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                     'date_of_birth' => $submittedDateOfBirth,
                     'gender' => $_POST['gender'] ?? $profile['gender'],
                     'civil_status' => $_POST['civil_status'] ?? $profile['civil_status'],
-                    'purok' => trim($_POST['purok'] ?? $profile['purok'] ?? ''),
+                    'region' => trim((string) ($_POST['region'] ?? $profile['region'] ?? Location::DEFAULT_REGION)),
+                    'purok' => trim((string) ($_POST['purok'] ?? $profile['purok'] ?? '')),
                     'province' => Location::isValidProvince(trim($_POST['province'] ?? '')) ? trim($_POST['province']) : ($profile['province'] ?? Location::DEFAULT_PROVINCE),
                     'municipality' => Location::isValidMunicipality(trim($_POST['province'] ?? Location::DEFAULT_PROVINCE), trim($_POST['municipality'] ?? '')) ? trim($_POST['municipality']) : ($profile['municipality'] ?? Location::DEFAULT_MUNICIPALITY),
                     'barangay' => $profile['barangay'],
                     'education_level' => $_POST['education_level'] ?? $profile['education_level'],
                     'occupation' => trim((string) ($_POST['occupation'] ?? '')),
                     'reason_for_not_in_school' => trim((string) ($_POST['reason_for_not_in_school'] ?? '')),
-                    'engagement_status' => $_POST['engagement_status'] ?? $profile['engagement_status'],
+                    'engagement_status' => trim((string) ($_POST['work_status'] ?? $profile['engagement_status'] ?? '')),
+                    'work_status' => trim((string) ($_POST['work_status'] ?? $profile['work_status'] ?? '')),
                     'govt_id_type' => $_POST['govt_id_type'] ?? $profile['govt_id_type'],
                     'govt_id_number' => trim((string) ($_POST['govt_id_number'] ?? '')),
                     'primary_skill' => trim((string) ($_POST['primary_skill'] ?? '')),
                     'skills' => trim((string) ($_POST['skills'] ?? '')),
                     'interests' => trim((string) ($_POST['interests'] ?? '')),
+                    'youth_classification' => trim((string) ($_POST['youth_classification'] ?? $profile['youth_classification'] ?? '')),
+                    'specific_needs' => !empty($_POST['specific_needs']) && is_array($_POST['specific_needs'])
+                        ? implode(', ', array_map('trim', $_POST['specific_needs']))
+                        : null,
+                    'is_sk_voter' => $_POST['is_sk_voter'] ?? null,
+                    'is_national_voter' => $_POST['is_national_voter'] ?? null,
+                    'voted_last_sk_election' => $_POST['voted_last_sk_election'] ?? null,
+                    'attended_kk_assembly' => $_POST['attended_kk_assembly'] ?? null,
+                    'kk_assembly_attendance_count' => ($_POST['attended_kk_assembly'] ?? '') === 'Yes'
+                        ? ($_POST['kk_assembly_attendance_count'] ?? null)
+                        : null,
+                    'kk_assembly_absence_reason' => ($_POST['attended_kk_assembly'] ?? '') === 'No'
+                        ? ($_POST['kk_assembly_absence_reason'] ?? null)
+                        : null,
                 ];
+
+                $profileTypeForClassification = $data['youth_classification'] !== ''
+                    ? ($data['youth_classification'] === 'Out of School Youth' ? 'OSY' : 'Regular')
+                    : ($profile['profile_type'] ?? 'Regular');
+                $data['profile_type'] = $profileTypeForClassification;
+                if ($submittedDateOfBirth !== '' && $messageType !== 'error') {
+                    $data['youth_age_group'] = $calculatedAge >= 15 && $calculatedAge <= 17
+                        ? 'Child Youth (15-17 yrs old)'
+                        : ($calculatedAge >= 18 && $calculatedAge <= 24
+                            ? 'Core Youth (18-24 yrs old)'
+                            : ($calculatedAge >= 25 && $calculatedAge <= 30
+                                ? 'Young Adult (25-30 yrs old)'
+                                : null));
+                } else {
+                    $data['youth_age_group'] = $profile['youth_age_group'] ?? null;
+                }
 
                 $profileImageFile = !empty($_FILES['profile_image']['name']) ? $_FILES['profile_image'] : null;
                 $govtIdImageFile = !empty($_FILES['govt_id_image']['name']) ? $_FILES['govt_id_image'] : null;
@@ -267,16 +299,28 @@ if (empty($govtIdTypes)) {
 $skillSuggestions = osy_ref_values($ref->getByCategory('skills'), $profile['primary_skill'] ?? '');
 $reasonSuggestions = osy_ref_values($ref->getByCategory('reason'), '');
 
-$engagementOptions = osy_ref_values([
+$workStatusOptions = osy_ref_values([
+    'Employed',
     'Unemployed',
     'Self-Employed',
-    'Part-Time Work',
-    'Full-Time Work',
-    'In Training',
-    'Studying',
-    'Working',
-    'Seeking Employment',
-], $profile['engagement_status'] ?? '');
+    'Currently looking for a Job',
+    'Not Interested Looking for a Job',
+], $profile['work_status'] ?? $profile['engagement_status'] ?? '');
+$youthClassificationOptions = osy_ref_values([
+    'In school Youth',
+    'Out of School Youth',
+    'Working Youth',
+    'Youth w/ Specific needs',
+], $profile['youth_classification'] ?? '');
+$specificNeedOptions = osy_ref_values([
+    'Person w/ Disability',
+    'Children in Conflict w/ Law',
+    'Indigenous People',
+], '');
+$specificNeeds = array_values(array_filter(array_map(
+    'trim',
+    explode(',', (string) ($profile['specific_needs'] ?? ''))
+)));
 
 $pendingTransfer = null;
 if (!empty($profile['id'])) {
@@ -314,8 +358,8 @@ $labelClass = 'block text-sm font-semibold text-slate-700 dark:text-slate-200 mb
 
 $matching = new Matching($database);
 $applications = [];
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
-    $applications = $matching->getMatchesForOSY($profile['id']);
+if ($isVerified) {
+    $applications = $matching->getApplicationsForOSY($profile['id']);
 }
 ?>
 
@@ -460,7 +504,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                             <div>
                                 <label class="<?php echo $labelClass; ?>">Civil status</label>
                                 <select name="civil_status" class="<?php echo $inputClass; ?>">
-                                    <?php foreach (['Single', 'Married', 'Widowed', 'Solo Parent'] as $civilOption): ?>
+                                    <?php foreach (osy_ref_values(['Single', 'Married', 'Widowed', 'Divorced', 'Separated', 'Annulled', 'Unknown', 'Live-in'], $profile['civil_status'] ?? '') as $civilOption): ?>
                                         <option value="<?php echo $civilOption; ?>" <?php echo (($profile['civil_status'] ?? '') === $civilOption) ? 'selected' : ''; ?>><?php echo $civilOption; ?></option>
                                     <?php endforeach; ?>
                                 </select>
@@ -477,6 +521,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                 </div>
                 <div class="p-6 space-y-4">
                     <?php
+                    $selectedRegion = $profile['region'] ?? Location::DEFAULT_REGION;
                     $selectedProvince = $profile['province'] ?? Location::DEFAULT_PROVINCE;
                     $selectedMunicipality = $profile['municipality'] ?? Location::DEFAULT_MUNICIPALITY;
                     $selectedBarangay = $profile['barangay'] ?? '';
@@ -516,11 +561,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                         <input type="text" name="occupation" maxlength="150" value="<?php echo htmlspecialchars($profile['occupation'] ?? ''); ?>" placeholder="e.g., Farmer, Student, Vendor" class="<?php echo $inputClass; ?>">
                     </div>
                     <div>
-                        <label class="<?php echo $labelClass; ?>">Engagement / work status</label>
-                        <select name="engagement_status" class="<?php echo $inputClass; ?>">
+                        <label class="<?php echo $labelClass; ?>">Work status</label>
+                        <select name="work_status" class="<?php echo $inputClass; ?>">
                             <option value="">Select status</option>
-                            <?php foreach ($engagementOptions as $statusOption): ?>
-                                <option value="<?php echo htmlspecialchars($statusOption); ?>" <?php echo (($profile['engagement_status'] ?? '') === $statusOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($statusOption); ?></option>
+                            <?php foreach ($workStatusOptions as $statusOption): ?>
+                                <option value="<?php echo htmlspecialchars($statusOption); ?>" <?php echo (($profile['work_status'] ?? $profile['engagement_status'] ?? '') === $statusOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($statusOption); ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -532,6 +577,76 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                                 <option value="<?php echo htmlspecialchars($reasonOption); ?>"></option>
                             <?php endforeach; ?>
                         </datalist>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="<?php echo $labelClass; ?>">Youth classification</label>
+                        <select name="youth_classification" id="youthClassification" class="<?php echo $inputClass; ?>">
+                            <option value="">Select classification</option>
+                            <?php foreach ($youthClassificationOptions as $classificationOption): ?>
+                                <option value="<?php echo htmlspecialchars($classificationOption); ?>" <?php echo (($profile['youth_classification'] ?? '') === $classificationOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($classificationOption); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2" id="specificNeedsField">
+                        <span class="<?php echo $labelClass; ?>">Specific needs</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <?php foreach ($specificNeedOptions as $needOption): ?>
+                                <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                                    <input type="checkbox" name="specific_needs[]" value="<?php echo htmlspecialchars($needOption); ?>" <?php echo in_array($needOption, $specificNeeds, true) ? 'checked' : ''; ?> class="rounded border-slate-300">
+                                    <?php echo htmlspecialchars($needOption); ?>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70">
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Voting and KK assembly participation</h2>
+                </div>
+                <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <?php foreach ([
+                        'is_sk_voter' => 'Registered SK voter',
+                        'is_national_voter' => 'Registered national voter',
+                        'voted_last_sk_election' => 'Voted in the last SK election',
+                    ] as $fieldName => $fieldLabel): ?>
+                        <div>
+                            <label class="<?php echo $labelClass; ?>"><?php echo htmlspecialchars($fieldLabel); ?></label>
+                            <select name="<?php echo htmlspecialchars($fieldName); ?>" class="<?php echo $inputClass; ?>">
+                                <option value="">Not provided</option>
+                                <?php foreach (['Yes', 'No'] as $yesNoOption): ?>
+                                    <option value="<?php echo $yesNoOption; ?>" <?php echo (($profile[$fieldName] ?? '') === $yesNoOption) ? 'selected' : ''; ?>><?php echo $yesNoOption; ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    <?php endforeach; ?>
+                    <div>
+                        <label class="<?php echo $labelClass; ?>">Attended a KK assembly</label>
+                        <select name="attended_kk_assembly" id="attendedKkAssembly" class="<?php echo $inputClass; ?>">
+                            <option value="">Not provided</option>
+                            <?php foreach (['Yes', 'No'] as $yesNoOption): ?>
+                                <option value="<?php echo $yesNoOption; ?>" <?php echo (($profile['attended_kk_assembly'] ?? '') === $yesNoOption) ? 'selected' : ''; ?>><?php echo $yesNoOption; ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div id="assemblyCountField">
+                        <label class="<?php echo $labelClass; ?>">If yes, how many times?</label>
+                        <select name="kk_assembly_attendance_count" class="<?php echo $inputClass; ?>">
+                            <option value="">Select frequency</option>
+                            <?php foreach (['1-2 Times', '3-4 Times', '5 and above'] as $countOption): ?>
+                                <option value="<?php echo htmlspecialchars($countOption); ?>" <?php echo (($profile['kk_assembly_attendance_count'] ?? '') === $countOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($countOption); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div id="assemblyReasonField">
+                        <label class="<?php echo $labelClass; ?>">If no, why?</label>
+                        <select name="kk_assembly_absence_reason" class="<?php echo $inputClass; ?>">
+                            <option value="">Select reason</option>
+                            <?php foreach (['There was no KK Assembly Meeting', 'Not Interested to Attend'] as $reasonOption): ?>
+                                <option value="<?php echo htmlspecialchars($reasonOption); ?>" <?php echo (($profile['kk_assembly_absence_reason'] ?? '') === $reasonOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($reasonOption); ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                 </div>
             </section>
@@ -740,6 +855,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                         <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['purok'] ?? ($profile['address'] ?? ''))); ?></dd>
                     </div>
                     <div>
+                        <dt class="text-slate-500">Region</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['region'] ?? '')); ?></dd>
+                    </div>
+                    <div>
                         <dt class="text-slate-500">Barangay</dt>
                         <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['barangay'] ?? '')); ?></dd>
                     </div>
@@ -767,11 +886,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                     </div>
                     <div>
                         <dt class="text-slate-500">Engagement</dt>
-                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['engagement_status'] ?? '')); ?></dd>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['work_status'] ?? $profile['engagement_status'] ?? '')); ?></dd>
                     </div>
                     <div class="sm:col-span-2">
                         <dt class="text-slate-500">Reason not in school</dt>
                         <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['reason_for_not_in_school'] ?? '')); ?></dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6">
+                <h3 class="font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2"><span class="material-symbols-outlined text-blue-800">fact_check</span> Youth survey information</h3>
+                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                    <div>
+                        <dt class="text-slate-500">Youth age group</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['youth_age_group'] ?? '')); ?></dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-500">Youth classification</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['youth_classification'] ?? '')); ?></dd>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <dt class="text-slate-500">Specific needs</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['specific_needs'] ?? '')); ?></dd>
+                    </div>
+                    <?php foreach ([
+                        'is_sk_voter' => 'Registered SK voter',
+                        'is_national_voter' => 'Registered national voter',
+                        'voted_last_sk_election' => 'Voted in the last SK election',
+                        'attended_kk_assembly' => 'Attended a KK assembly',
+                    ] as $fieldName => $fieldLabel): ?>
+                        <div>
+                            <dt class="text-slate-500"><?php echo htmlspecialchars($fieldLabel); ?></dt>
+                            <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile[$fieldName] ?? '')); ?></dd>
+                        </div>
+                    <?php endforeach; ?>
+                    <div>
+                        <dt class="text-slate-500">KK assembly attendance</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['kk_assembly_attendance_count'] ?? '')); ?></dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-500">Reason for not attending</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['kk_assembly_absence_reason'] ?? '')); ?></dd>
                     </div>
                 </dl>
             </section>
@@ -904,6 +1060,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isVerified) {
                     age.value = years >= 0 ? years : '';
                 });
             }
+            var youthClassification = document.getElementById('youthClassification');
+            var specificNeedsField = document.getElementById('specificNeedsField');
+            var attendedKkAssembly = document.getElementById('attendedKkAssembly');
+            var assemblyCountField = document.getElementById('assemblyCountField');
+            var assemblyReasonField = document.getElementById('assemblyReasonField');
+            function updateSurveyFields() {
+                if (youthClassification && specificNeedsField) {
+                    specificNeedsField.classList.toggle('hidden', youthClassification.value !== 'Youth w/ Specific needs');
+                }
+                if (attendedKkAssembly && assemblyCountField && assemblyReasonField) {
+                    assemblyCountField.classList.toggle('hidden', attendedKkAssembly.value !== 'Yes');
+                    assemblyReasonField.classList.toggle('hidden', attendedKkAssembly.value !== 'No');
+                }
+            }
+            if (youthClassification) {
+                youthClassification.addEventListener('change', function() {
+                    if (youthClassification.value !== 'Youth w/ Specific needs' && specificNeedsField) {
+                        specificNeedsField.querySelectorAll('input[type="checkbox"]').forEach(function(checkbox) {
+                            checkbox.checked = false;
+                        });
+                    }
+                    updateSurveyFields();
+                });
+            }
+            if (attendedKkAssembly) attendedKkAssembly.addEventListener('change', updateSurveyFields);
+            updateSurveyFields();
+
             var photoInput = document.getElementById('profileImageInput');
             var preview = document.getElementById('profilePhotoPreview');
             var placeholder = document.getElementById('profilePhotoPlaceholder');

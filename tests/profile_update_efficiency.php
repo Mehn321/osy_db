@@ -13,9 +13,10 @@ class ProfileUpdateEfficiencyConnection
         $this->transactionStarted = true;
     }
 
-    public function commit(): void
+    public function commit(): bool
     {
         $this->transactionCommitted = true;
+        return true;
     }
 
     public function rollback(): void
