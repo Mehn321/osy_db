@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/access_control.php';
 class AttachmentLoginAccessTestDatabase extends Database
 {
     public array $executed = [];
+    public bool $failAttachmentInsert = false;
 
     public function __construct()
     {
@@ -14,6 +15,9 @@ class AttachmentLoginAccessTestDatabase extends Database
     public function execute(string $query, array $params = [], string $types = ''): int
     {
         $this->executed[] = [$query, $params, $types];
+        if ($this->failAttachmentInsert && str_contains($query, 'INSERT INTO attachments')) {
+            throw new RuntimeException('Simulated attachment insert failure.');
+        }
         return 1;
     }
 
@@ -102,6 +106,34 @@ try {
     assertAttachmentLoginAccess(
         $unsupportedCopyRejected,
         'The attachment service must reject copying attachments for unsupported entities.'
+    );
+
+    $filesBeforeFailedCopy = array_values(array_diff(scandir($testUploadDir) ?: [], ['.', '..']));
+    $database->failAttachmentInsert = true;
+    $copyFailureRaised = false;
+    try {
+        $attachmentService->copyForEntity(
+            [[
+                'stored_name' => 'source.txt',
+                'original_name' => 'notice.txt',
+                'mime_type' => 'text/plain',
+                'file_size' => strlen('test attachment'),
+            ]],
+            'notification',
+            12,
+            4,
+            12
+        );
+    } catch (RuntimeException $exception) {
+        $copyFailureRaised = str_contains($exception->getMessage(), 'Simulated attachment insert failure');
+    }
+    $database->failAttachmentInsert = false;
+    $filesAfterFailedCopy = array_values(array_diff(scandir($testUploadDir) ?: [], ['.', '..']));
+    sort($filesBeforeFailedCopy);
+    sort($filesAfterFailedCopy);
+    assertAttachmentLoginAccess(
+        $copyFailureRaised && $filesBeforeFailedCopy === $filesAfterFailedCopy,
+        'A copied file must be removed when its attachment database insert fails.'
     );
 
     $copies = $attachmentService->copyForEntity(

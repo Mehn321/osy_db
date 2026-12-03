@@ -22,6 +22,15 @@ final class UploadStorage
         throw new RuntimeException('UPLOAD_STORAGE must be either "local" or "r2".');
     }
 
+    public static function isProfileImageKey(string $key): bool
+    {
+        try {
+            return strpos(self::normalizeKey($key), self::UPLOAD_PREFIX . 'profiles/') === 0;
+        } catch (InvalidArgumentException $exception) {
+            return false;
+        }
+    }
+
     public static function storeFile(string $sourcePath, string $key, string $contentType): void
     {
         if (!is_file($sourcePath) || !is_readable($sourcePath)) {
@@ -61,6 +70,9 @@ final class UploadStorage
             throw new RuntimeException('The local upload directory is outside the configured uploads root.');
         }
         if (!copy($sourcePath, $destination)) {
+            if (is_file($destination) && !unlink($destination)) {
+                error_log('Unable to remove a partial local upload after a copy failure.');
+            }
             throw new RuntimeException('Unable to save the uploaded file locally.');
         }
         @chmod($destination, 0600);

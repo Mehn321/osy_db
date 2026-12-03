@@ -1144,6 +1144,8 @@ class User
      */
     public function updateProfileImage(int $user_id, array $file): array
     {
+        $storedUploadPath = null;
+        $databaseUpdated = false;
         try {
             if (!isset($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
                 throw new Exception('No image file selected.');
@@ -1174,8 +1176,10 @@ class User
             ImageOptimizer::compressUploadedImage($file['tmp_name'], 900, 82);
 
             $relativePath = 'uploads/profiles/' . $filename;
+            $storedUploadPath = $relativePath;
             UploadStorage::storeFile($file['tmp_name'], $relativePath, $mimeType);
             $this->db->execute("UPDATE users SET image_path = ? WHERE id = ?", [$relativePath, $user_id], 'si');
+            $databaseUpdated = true;
             $_SESSION['image_path']    = $relativePath;
             $_SESSION['_image_cached'] = 1; // mark header image cache as warm
 
@@ -1201,7 +1205,16 @@ class User
                 'message' => 'Profile photo updated successfully',
                 'image_path' => $relativePath
             ];
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
+            if ($storedUploadPath !== null && !$databaseUpdated) {
+                try {
+                    if (!UploadStorage::delete($storedUploadPath)) {
+                        error_log('Unable to clean up a profile image after the user update failed.');
+                    }
+                } catch (Throwable $cleanupException) {
+                    error_log('Unable to clean up a profile image after the user update failed: ' . $cleanupException->getMessage());
+                }
+            }
             return [
                 'success' => false,
                 'message' => $e->getMessage()

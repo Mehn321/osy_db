@@ -25,9 +25,9 @@ if ($src === '') {
     exit('Missing image source.');
 }
 
-// Restrict strictly to files inside /uploads/
+// Thumbnails are only used for profile photos; private documents use authorized document routes.
 $cleanSrc = ltrim(str_replace(['\\', "\0"], ['/', ''], $src), '/');
-if (strpos($cleanSrc, 'uploads/') !== 0) {
+if (!UploadStorage::isProfileImageKey($cleanSrc)) {
     http_response_code(403);
     exit('Forbidden image path.');
 }

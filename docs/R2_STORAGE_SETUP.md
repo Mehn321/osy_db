@@ -22,7 +22,7 @@ Set these variables for the Render web service:
 
 Add credentials through Render’s environment-variable settings, not to source files or Git. `render.yaml` declares these settings so they can be configured there.
 
-The PHP app continues storing logical keys such as `uploads/profiles/...` in MySQL. Authorized PHP endpoints retrieve objects from R2; the bucket itself is not public.
+The PHP app continues storing logical keys such as `uploads/profiles/...` in MySQL. Authorized PHP endpoints retrieve objects from R2; the bucket itself is not public. Profile thumbnails are restricted to profile-image keys, while government IDs, supporting documents, provider documents, and attachments use their authorization-checked document endpoints.
 
 ## Migrating files that still exist locally
 

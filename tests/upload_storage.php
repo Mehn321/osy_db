@@ -33,6 +33,18 @@ try {
         'The local adapter must delete stored uploads.'
     );
 
+    assertUploadStorage(
+        UploadStorage::isProfileImageKey('uploads/profiles/avatar.jpg'),
+        'The thumbnail route must accept profile image keys.'
+    );
+    assertUploadStorage(
+        !UploadStorage::isProfileImageKey('uploads/govt_ids/id.jpg')
+            && !UploadStorage::isProfileImageKey('uploads/certifications/proof.pdf')
+            && !UploadStorage::isProfileImageKey('uploads/providers/proof.pdf')
+            && !UploadStorage::isProfileImageKey('uploads/attachments/document.jpg'),
+        'The thumbnail route must reject private document and attachment keys.'
+    );
+
     $traversalRejected = false;
     try {
         UploadStorage::getLocalPath('uploads/../outside.txt');

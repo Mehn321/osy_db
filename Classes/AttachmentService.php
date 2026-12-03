@@ -13,6 +13,16 @@ class AttachmentService
         $this->db = $database;
     }
 
+    private function deleteStoredAttachment(string $storageKey): bool
+    {
+        try {
+            return UploadStorage::delete($storageKey);
+        } catch (Throwable $exception) {
+            error_log('Unable to delete stored attachment: ' . $exception->getMessage());
+            return false;
+        }
+    }
+
     public function validateAndStore(array $file, string $entityType, int $entityId, int $uploadedBy): array
     {
         if ($entityType !== 'notification') {
@@ -58,6 +68,9 @@ class AttachmentService
                 throw new RuntimeException('The stored attachment could not be verified.');
             }
         } catch (Throwable $exception) {
+            if (!$this->deleteStoredAttachment($storageKey)) {
+                error_log('Stored attachment could not be cleaned up after verification failed.');
+            }
             error_log('Unable to store attachment: ' . $exception->getMessage());
             return ['success' => false, 'message' => 'Unable to save the attachment.'];
         }
@@ -81,7 +94,9 @@ class AttachmentService
                 'file_size' => $size,
             ];
         } catch (Throwable $e) {
-            UploadStorage::delete($storageKey);
+            if (!$this->deleteStoredAttachment($storageKey)) {
+                error_log('Stored attachment could not be cleaned up after its database insert failed.');
+            }
             error_log('Unable to record attachment: ' . $e->getMessage());
             return ['success' => false, 'message' => 'Unable to record the attachment: ' . $e->getMessage()];
         }
@@ -127,8 +142,14 @@ class AttachmentService
             $result = $this->validateAndStore($file, $entityType, $entityId, $uploadedBy);
             if (!$result['success']) {
                 foreach ($stored as $attachment) {
-                    UploadStorage::delete('uploads/attachments/' . $attachment['stored_name']);
-                    $this->db->execute('DELETE FROM attachments WHERE id = ?', [$attachment['id']], 'i');
+                    if (!$this->deleteStoredAttachment('uploads/attachments/' . $attachment['stored_name'])) {
+                        error_log('Unable to clean up an attachment after a later attachment failed.');
+                    }
+                    try {
+                        $this->db->execute('DELETE FROM attachments WHERE id = ?', [$attachment['id']], 'i');
+                    } catch (Throwable $exception) {
+                        error_log('Unable to remove attachment metadata after a later attachment failed: ' . $exception->getMessage());
+                    }
                 }
                 return ['success' => false, 'message' => $result['message'], 'attachments' => []];
             }
@@ -161,28 +182,36 @@ class AttachmentService
             }
             $storedName = bin2hex(random_bytes(16)) . '.' . strtolower(pathinfo((string) $source['original_name'], PATHINFO_EXTENSION));
             $targetKey = 'uploads/attachments/' . $storedName;
-            UploadStorage::storeFile($sourcePath, $targetKey, (string) $source['mime_type']);
-            $target = UploadStorage::getLocalPath($targetKey);
-            if ($target === null) {
-                UploadStorage::delete($targetKey);
-                throw new RuntimeException('The copied attachment could not be verified.');
+            $storageAttempted = false;
+            try {
+                $storageAttempted = true;
+                UploadStorage::storeFile($sourcePath, $targetKey, (string) $source['mime_type']);
+                $target = UploadStorage::getLocalPath($targetKey);
+                if ($target === null) {
+                    throw new RuntimeException('The copied attachment could not be verified.');
+                }
+                $this->db->execute(
+                    "INSERT INTO attachments
+                     (entity_type, entity_id, original_name, stored_name, mime_type, file_size, uploaded_by, recipient_user_id, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())",
+                    [
+                        $entityType,
+                        $entityId,
+                        $source['original_name'],
+                        $storedName,
+                        $source['mime_type'],
+                        (int) $source['file_size'],
+                        $uploadedBy,
+                        $recipientUserId,
+                    ],
+                    'sisssiii'
+                );
+            } catch (Throwable $exception) {
+                if ($storageAttempted && !$this->deleteStoredAttachment($targetKey)) {
+                    error_log('Copied attachment could not be cleaned up after copy failed.');
+                }
+                throw $exception;
             }
-            $this->db->execute(
-                "INSERT INTO attachments
-                 (entity_type, entity_id, original_name, stored_name, mime_type, file_size, uploaded_by, recipient_user_id, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())",
-                [
-                    $entityType,
-                    $entityId,
-                    $source['original_name'],
-                    $storedName,
-                    $source['mime_type'],
-                    (int) $source['file_size'],
-                    $uploadedBy,
-                    $recipientUserId,
-                ],
-                'sisssiii'
-            );
             $copies[] = [
                 'id' => (int) $this->db->lastInsertId(),
                 'original_name' => $source['original_name'],

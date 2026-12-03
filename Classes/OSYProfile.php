@@ -293,7 +293,18 @@ class OSYProfile
         }
 
         $uploadKey = ltrim($path . $filename, '/');
-        UploadStorage::storeFile($file['tmp_name'], $uploadKey, $detectedMime);
+        try {
+            UploadStorage::storeFile($file['tmp_name'], $uploadKey, $detectedMime);
+        } catch (Throwable $exception) {
+            try {
+                if (!UploadStorage::delete($uploadKey)) {
+                    error_log('Unable to clean up a failed youth profile upload.');
+                }
+            } catch (Throwable $cleanupException) {
+                error_log('Unable to clean up a failed youth profile upload: ' . $cleanupException->getMessage());
+            }
+            throw $exception;
+        }
 
         return $path . $filename;
     }
@@ -309,18 +320,30 @@ class OSYProfile
         }
 
         $paths = [];
-        foreach ($files['name'] as $index => $name) {
-            if ($name === '' || ($files['error'][$index] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-                continue;
-            }
+        try {
+            foreach ($files['name'] as $index => $name) {
+                if ($name === '' || ($files['error'][$index] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                    continue;
+                }
 
-            $paths[] = $this->uploadImage([
-                'name' => $name,
-                'type' => $files['type'][$index] ?? '',
-                'tmp_name' => $files['tmp_name'][$index] ?? '',
-                'error' => $files['error'][$index] ?? UPLOAD_ERR_NO_FILE,
-                'size' => $files['size'][$index] ?? 0,
-            ], $type);
+                $path = $this->uploadImage([
+                    'name' => $name,
+                    'type' => $files['type'][$index] ?? '',
+                    'tmp_name' => $files['tmp_name'][$index] ?? '',
+                    'error' => $files['error'][$index] ?? UPLOAD_ERR_NO_FILE,
+                    'size' => $files['size'][$index] ?? 0,
+                ], $type);
+                if ($path !== null) {
+                    $paths[] = $path;
+                }
+            }
+        } catch (Throwable $exception) {
+            foreach ($paths as $path) {
+                if (!$this->deleteStoredUpload($path)) {
+                    error_log('Unable to clean up a partial supporting-document upload: ' . basename($path));
+                }
+            }
+            throw $exception;
         }
 
         return $paths;
@@ -357,7 +380,8 @@ class OSYProfile
     {
         try {
             return UploadStorage::delete($storedPath);
-        } catch (InvalidArgumentException $exception) {
+        } catch (Throwable $exception) {
+            error_log('Unable to delete stored profile document: ' . $exception->getMessage());
             return false;
         }
     }
@@ -367,6 +391,8 @@ class OSYProfile
      */
     public function create(array $data, ?array $profileImageFile = null, ?array $govtIdImageFile = null, ?array $certificationFile = null, ?array $certificateFile = null): array
     {
+        $newUploadPaths = [];
+        $profileInsertCompleted = false;
         try {
             unset($data['email'], $data['phone']);
             if (isset($data['purok'])) {
@@ -377,16 +403,26 @@ class OSYProfile
             $profileImagePath = null;
             if ($profileImageFile) {
                 $profileImagePath = $this->uploadImage($profileImageFile, 'profile');
+                if ($profileImagePath !== null) {
+                    $newUploadPaths[] = $profileImagePath;
+                }
             }
 
             $govtIdImagePath = null;
             if ($govtIdImageFile) {
                 $govtIdImagePath = $this->uploadImage($govtIdImageFile, 'govt_id');
+                if ($govtIdImagePath !== null) {
+                    $newUploadPaths[] = $govtIdImagePath;
+                }
             }
 
             $certificationPath = null;
             $certificationPaths = $this->uploadFiles($certificationFile, 'certification');
+            array_push($newUploadPaths, ...$certificationPaths);
             $certificatePath = $certificateFile ? $this->uploadImage($certificateFile, 'certification') : null;
+            if ($certificatePath !== null) {
+                $newUploadPaths[] = $certificatePath;
+            }
 
             // Add the paths to data
             $data['govt_id_image'] = $govtIdImagePath;
@@ -402,6 +438,7 @@ class OSYProfile
             $query = "INSERT INTO {$this->table} (" . implode(',', $columns) . ") VALUES ($placeholders)";
 
             $this->db->execute($query, $values, $types);
+            $profileInsertCompleted = true;
 
             $id = $this->db->lastInsertId();
 
@@ -419,7 +456,14 @@ class OSYProfile
                 'message' => 'Youth profile registered successfully',
                 'id' => $id
             ];
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
+            if (!$profileInsertCompleted) {
+                foreach (array_unique($newUploadPaths) as $path) {
+                    if (!$this->deleteStoredUpload($path)) {
+                        error_log('Unable to clean up an upload after youth profile creation failed: ' . basename($path));
+                    }
+                }
+            }
             return [
                 'success' => false,
                 'message' => $e->getMessage()
@@ -563,6 +607,9 @@ class OSYProfile
         bool $removeCertificate = false
     ): array
     {
+        $newUploadPaths = [];
+        $updatedProfileImagePath = null;
+        $databaseCommitted = false;
         try {
             $currentProfile = $this->getById($id);
             if (!$currentProfile) {
@@ -664,14 +711,18 @@ class OSYProfile
             // Handle profile image upload if provided
             if ($profileImageFile) {
                 $profileImagePath = $this->uploadImage($profileImageFile, 'profile');
-                $updates[] = "image_path = ?";
-                $params[] = $profileImagePath;
-                $types .= 's';
-                if (!empty($currentProfile['linked_user_id'])) {
-                    try {
+                if ($profileImagePath !== null) {
+                    $newUploadPaths[] = $profileImagePath;
+                    $existingProfileImagePath = trim((string) ($currentProfile['image_path'] ?? ''));
+                    if ($existingProfileImagePath !== '') {
+                        $removedDocumentPaths[] = $existingProfileImagePath;
+                    }
+                    $updates[] = "image_path = ?";
+                    $params[] = $profileImagePath;
+                    $types .= 's';
+                    $updatedProfileImagePath = $profileImagePath;
+                    if (!empty($currentProfile['linked_user_id'])) {
                         $this->db->execute("UPDATE users SET image_path = ? WHERE id = ? AND role = 'youth'", [$profileImagePath, (int)$currentProfile['linked_user_id']], 'si');
-                    } catch (Throwable $e) {
-                        // ignore if user record update fails
                     }
                 }
             }
@@ -679,9 +730,16 @@ class OSYProfile
             // Handle government ID image upload if provided
             if ($govtIdImageFile) {
                 $govtIdImagePath = $this->uploadImage($govtIdImageFile, 'govt_id');
-                $updates[] = "govt_id_image = ?";
-                $params[] = $govtIdImagePath;
-                $types .= 's';
+                if ($govtIdImagePath !== null) {
+                    $newUploadPaths[] = $govtIdImagePath;
+                    $existingGovtIdPath = trim((string) ($currentProfile['govt_id_image'] ?? ''));
+                    if ($existingGovtIdPath !== '') {
+                        $removedDocumentPaths[] = $existingGovtIdPath;
+                    }
+                    $updates[] = "govt_id_image = ?";
+                    $params[] = $govtIdImagePath;
+                    $types .= 's';
+                }
             }
 
             $existingCertificationPaths = $this->getDocumentPaths($currentProfile['identity_document_path'] ?? null);
@@ -706,6 +764,7 @@ class OSYProfile
             $newCertificationPaths = $certificationFile
                 ? $this->uploadFiles($certificationFile, 'certification')
                 : [];
+            array_push($newUploadPaths, ...$newCertificationPaths);
             if ($newCertificationPaths || $normalizedRemoveIndices) {
                 foreach ($normalizedRemoveIndices as $index) {
                     $removedDocumentPaths[] = $existingCertificationPaths[$index];
@@ -723,12 +782,15 @@ class OSYProfile
             $existingCertificatePath = trim((string) ($currentProfile['certificate_document_path'] ?? ''));
             if ($certificateFile) {
                 $certificatePath = $this->uploadImage($certificateFile, 'certification');
-                $updates[] = "certificate_document_path = ?";
-                $params[] = $certificatePath;
-                $types .= 's';
-                $matchingProfileChanged = true;
-                if ($existingCertificatePath !== '') {
-                    $removedDocumentPaths[] = $existingCertificatePath;
+                if ($certificatePath !== null) {
+                    $newUploadPaths[] = $certificatePath;
+                    $updates[] = "certificate_document_path = ?";
+                    $params[] = $certificatePath;
+                    $types .= 's';
+                    $matchingProfileChanged = true;
+                    if ($existingCertificatePath !== '') {
+                        $removedDocumentPaths[] = $existingCertificatePath;
+                    }
                 }
             } elseif ($removeCertificate && $existingCertificatePath !== '') {
                 $updates[] = "certificate_document_path = ?";
@@ -811,13 +873,25 @@ class OSYProfile
 
             $query = "UPDATE {$this->table} SET " . implode(', ', $updates) . ", updated_at = NOW() WHERE id = ?";
             $this->db->execute($query, $params, $types);
-            $conn->commit();
+            if (!$conn->commit()) {
+                throw new RuntimeException('Unable to commit youth profile update.');
+            }
+            $databaseCommitted = true;
 
             $cleanupFailures = [];
             foreach (array_unique($removedDocumentPaths) as $removedPath) {
                 if (!$this->deleteStoredUpload($removedPath)) {
                     $cleanupFailures[] = basename($removedPath);
                 }
+            }
+
+            if (
+                $updatedProfileImagePath !== null
+                && $linkedUserId > 0
+                && $linkedUserId === (int) ($_SESSION['user_id'] ?? 0)
+            ) {
+                $_SESSION['image_path'] = $updatedProfileImagePath;
+                $_SESSION['_image_cached'] = 1;
             }
 
             if ($profileImageFile) {
@@ -837,9 +911,20 @@ class OSYProfile
                     ? 'Some removed document files could not be deleted from storage: ' . implode(', ', $cleanupFailures)
                     : null
             ];
-        } catch (Exception $e) {
-            if (isset($conn)) {
-                $conn->rollback();
+        } catch (Throwable $e) {
+            if (isset($conn) && !$databaseCommitted) {
+                try {
+                    $conn->rollback();
+                } catch (Throwable $rollbackException) {
+                    error_log('Unable to roll back profile update: ' . $rollbackException->getMessage());
+                }
+            }
+            if (!$databaseCommitted) {
+                foreach (array_unique($newUploadPaths) as $path) {
+                    if (!$this->deleteStoredUpload($path)) {
+                        error_log('Unable to clean up an upload after youth profile update failed: ' . basename($path));
+                    }
+                }
             }
             return [
                 'success' => false,

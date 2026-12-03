@@ -34,6 +34,11 @@ try {
     $pendingTransfer = null;
 }
 
+$photoPath = (string) ($profile['image_path'] ?? '');
+$photoSrc = $photoPath !== ''
+    ? '../api/thumb.php?w=320&src=' . rawurlencode(ltrim($photoPath, '/'))
+    : '';
+
 echo json_encode([
     'profile' => $profile,
     'applications' => $applications,
@@ -41,5 +46,5 @@ echo json_encode([
     'session_status' => $_SESSION['status'] ?? 'Pending',
     'needsAction' => in_array($profile['verification_status'] ?? '', ['Declined', 'Rejected', 'Action Required'], true),
     'isVerified' => ($profile['verification_status'] ?? '') === 'Verified',
-    'photoSrc' => !empty($profile['image_path']) ? '../' . ltrim($profile['image_path'], '/') : ''
+    'photoSrc' => $photoSrc
 ]);

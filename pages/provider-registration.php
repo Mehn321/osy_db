@@ -7,6 +7,8 @@ http_response_code(410);
 echo 'Provider registration is closed. PESO and TESDA use designated official accounts. Please contact LYDO for assistance.';
 exit;
 
+require_once __DIR__ . '/../Classes/ProviderDocumentStorage.php';
+
 $userModel = new User($database);
 $message = '';
 $messageType = 'success';
@@ -46,6 +48,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
     } elseif (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
         $errors[] = 'This form has already been submitted or the session expired. Please refresh the page and try again.';
     } else {
+        $storedDocumentKeys = [];
+        $providerAccountCreated = false;
         try {
             if (!in_array($providerType, ['employer', 'training_provider'], true)) {
                 throw new Exception('Please select a valid provider type.');
@@ -128,28 +132,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
                 throw new Exception('Please upload a proof of legitimacy document.');
             }
 
-            $uploadDir = __DIR__ . '/../uploads/providers';
-            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
-                throw new Exception('Unable to prepare the document upload directory.');
-            }
-
-            $extensions = [
-                'image/jpeg' => 'jpg',
-                'image/png' => 'png',
-                'application/pdf' => 'pdf',
-            ];
             $documentPaths = [];
             foreach ($filesToSave as $upload) {
-                $filename = 'provider_doc_' . time() . '_' . bin2hex(random_bytes(8)) . '.' . $extensions[$upload['mime']];
-                $destPath = $uploadDir . '/' . $filename;
-                if (!move_uploaded_file($upload['file']['tmp_name'], $destPath)) {
-                    throw new Exception('Failed to save an uploaded proof document.');
-                }
-                if ($upload['mime'] !== 'application/pdf') {
-                    require_once __DIR__ . '/../Classes/ImageOptimizer.php';
-                    ImageOptimizer::compressUploadedImage($destPath, 1400, 82);
-                }
-                $documentPaths[] = '/uploads/providers/' . $filename;
+                $storedPath = ProviderDocumentStorage::store($upload['file']['tmp_name'], $upload['mime']);
+                $documentPaths[] = $storedPath;
+                $storedDocumentKeys[] = ltrim($storedPath, '/');
             }
             $documentPath = json_encode($documentPaths, JSON_UNESCAPED_SLASHES);
             if ($documentPath === false) {
@@ -186,6 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
             $result = $userModel->createUser($data);
 
             if ($result['success']) {
+                $providerAccountCreated = true;
                 $verificationResult = $userModel->beginSignupVerification($result['user_id'], $email, $phone);
                 if (!$verificationResult['success']) {
                     throw new Exception($verificationResult['message']);
@@ -193,10 +181,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
                 header('Location: verify-signup.php');
                 exit;
             } else {
+                foreach ($storedDocumentKeys as $key) {
+                    try {
+                        if (!UploadStorage::delete($key)) {
+                            error_log('Unable to remove a provider document after registration failed.');
+                        }
+                    } catch (Throwable $cleanupException) {
+                        error_log('Unable to remove a provider document after registration failed: ' . $cleanupException->getMessage());
+                    }
+                }
                 $message = $result['message'];
                 $messageType = 'error';
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
+            if (!$providerAccountCreated) {
+                foreach ($storedDocumentKeys as $key) {
+                    try {
+                        if (!UploadStorage::delete($key)) {
+                            error_log('Unable to remove a provider document after registration failed.');
+                        }
+                    } catch (Throwable $cleanupException) {
+                        error_log('Unable to remove a provider document after registration failed: ' . $cleanupException->getMessage());
+                    }
+                }
+            }
             $errors[] = $e->getMessage();
             $messageType = 'error';
             $message = 'There was an issue submitting your registration. Please fix the highlighted errors and try again.';
