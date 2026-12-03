@@ -18,6 +18,29 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
         $database->disablePrimaryKeyRequirement();
         $database->initializeSchema(dirname(__DIR__) . '/database_dump.sql');
 
+        $opportunityIndexRows = $database->fetchAll("SHOW INDEX FROM `opportunities`");
+        $opportunityIndexes = [];
+        foreach ($opportunityIndexRows as $indexRow) {
+            $indexName = (string) ($indexRow['Key_name'] ?? '');
+            $sequence = (int) ($indexRow['Seq_in_index'] ?? 0);
+            if ($indexName !== '' && $sequence > 0) {
+                $opportunityIndexes[$indexName][$sequence] = (string) ($indexRow['Column_name'] ?? '');
+            }
+        }
+        $hasProviderCreatedIndex = false;
+        foreach ($opportunityIndexes as $columns) {
+            ksort($columns);
+            if (array_slice(array_values($columns), 0, 2) === ['provider_id', 'created_at']) {
+                $hasProviderCreatedIndex = true;
+                break;
+            }
+        }
+        if (!$hasProviderCreatedIndex) {
+            $database->execute(
+                "ALTER TABLE `opportunities` ADD INDEX `idx_opportunity_provider_created` (`provider_id`, `created_at`)"
+            );
+        }
+
         $database->execute(
             "CREATE TABLE IF NOT EXISTS `attachments` (
                 `id` int(11) NOT NULL AUTO_INCREMENT,

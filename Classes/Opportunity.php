@@ -250,18 +250,43 @@ class Opportunity
      * @param int|null $providerId  Provider user ID (defaults to current session user).
      * @param int      $limit       Max rows to return (0 = no limit).
      * @param int      $offset      Row offset for pagination.
+     * @param array    $filters     Optional type, status, and search filters.
      */
-    public function getByProvider(?int $providerId = null, int $limit = 0, int $offset = 0): array
+    public function getByProvider(?int $providerId = null, int $limit = 0, int $offset = 0, array $filters = []): array
     {
         $this->autoCloseExpired();
         $providerId = $providerId ?? (int) ($_SESSION['user_id'] ?? 0);
         $query  = "SELECT o.*, u.fullname AS provider_name
                    FROM {$this->table} o
                    LEFT JOIN users u ON o.provider_id = u.id
-                   WHERE o.provider_id = ?
-                   ORDER BY o.created_at DESC";
+                   WHERE o.provider_id = ?";
         $params = [$providerId];
         $types  = 'i';
+
+        if (!empty($filters['allowed_type'])) {
+            $query .= " AND o.type = ?";
+            $params[] = $filters['allowed_type'];
+            $types .= 's';
+        }
+        if (isset($filters['type']) && $filters['type'] !== '' && $filters['type'] !== 'All') {
+            $query .= " AND LOCATE(LOWER(?), LOWER(o.type)) > 0";
+            $params[] = trim((string) $filters['type']);
+            $types .= 's';
+        }
+        if (isset($filters['status']) && $filters['status'] != 'All') {
+            $query .= " AND o.status = ?";
+            $params[] = $filters['status'];
+            $types .= 's';
+        }
+        if (!empty($filters['search'])) {
+            $query .= " AND (LOCATE(LOWER(?), LOWER(o.title)) > 0 OR LOCATE(LOWER(?), LOWER(o.location)) > 0)";
+            $search = (string) $filters['search'];
+            $params[] = $search;
+            $params[] = $search;
+            $types .= 'ss';
+        }
+
+        $query .= " ORDER BY o.created_at DESC";
 
         if ($limit > 0) {
             $query   .= ' LIMIT ? OFFSET ?';

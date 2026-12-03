@@ -165,7 +165,12 @@
                 ? options.compare
                 : (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+            const pageSignal = options.signal || window.__spaPageSignal || null;
             const cachedData = swr.get(cacheKey);
+
+            if (pageSignal && pageSignal.aborted) {
+                return null;
+            }
 
             if (cachedData !== null) {
                 if (onCacheHit) {
@@ -200,6 +205,9 @@
 
                 if (isDifferent) {
                     swr.set(cacheKey, freshData, ttl);
+                    if (pageSignal && pageSignal.aborted) {
+                        return freshData;
+                    }
                     if (onFreshData) {
                         try {
                             onFreshData(freshData);
@@ -218,6 +226,9 @@
 
                 return freshData;
             } catch (err) {
+                if (pageSignal && pageSignal.aborted) {
+                    return null;
+                }
                 console.warn('SWR background fetch failed for', url, err);
                 if (onError) {
                     try {

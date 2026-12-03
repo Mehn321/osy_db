@@ -834,7 +834,8 @@ ALTER TABLE `opportunities`
   ADD PRIMARY KEY (`id`),
   ADD KEY `created_by` (`created_by`),
   ADD KEY `idx_opportunity_type` (`type`),
-  ADD KEY `idx_opportunity_status` (`status`);
+  ADD KEY `idx_opportunity_status` (`status`),
+  ADD KEY `idx_opportunity_provider_created` (`provider_id`,`created_at`);
 
 --
 -- Indexes for table `opportunity_required_skills`

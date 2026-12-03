@@ -69,6 +69,10 @@
     }
 
     function pumpQueue() {
+        if (window.__spaNavigating) {
+            setTimeout(pumpQueue, 120);
+            return;
+        }
         while (activeWorkers < MAX_CONCURRENT && taskQueue.length > 0) {
             const task = taskQueue.shift();
             activeWorkers++;

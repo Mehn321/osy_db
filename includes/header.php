@@ -49,20 +49,35 @@ session_write_close();
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="<?php echo $basePath; ?>/assets/css/tailwind.min.css?v=1">
     <link href="<?php echo $basePath; ?>/assets/css/design-system.css" rel="stylesheet">
+    <link href="<?php echo $basePath; ?>/assets/css/match-tooltip.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
     <script>
         window.PANAON_BASE_PATH = <?php echo json_encode($basePath); ?>;
         window.PANAON_USER_ROLE = <?php echo json_encode($_SESSION['role'] ?? ''); ?>;
         window.PANAON_USER_STATUS = <?php echo json_encode($_SESSION['status'] ?? ''); ?>;
+        window.__spaTrackedCharts = window.__spaTrackedCharts || new Set();
         window.ensureApexCharts = function () {
-            if (window.ApexCharts) return Promise.resolve(window.ApexCharts);
+            function wrapApex(Lib) {
+                if (!Lib || Lib.__spaWrapped) return Lib;
+                var Wrapped = new Proxy(Lib, {
+                    construct: function (target, args, newTarget) {
+                        var instance = Reflect.construct(target, args, newTarget);
+                        window.__spaTrackedCharts.add(instance);
+                        return instance;
+                    }
+                });
+                Wrapped.__spaWrapped = true;
+                window.ApexCharts = Wrapped;
+                return Wrapped;
+            }
+            if (window.ApexCharts) return Promise.resolve(wrapApex(window.ApexCharts));
             if (window.__apexPromise) return window.__apexPromise;
             window.__apexPromise = new Promise(function (resolve, reject) {
                 var s = document.createElement('script');
                 s.src = 'https://cdn.jsdelivr.net/npm/apexcharts';
                 s.async = true;
-                s.onload = function () { resolve(window.ApexCharts); };
+                s.onload = function () { resolve(wrapApex(window.ApexCharts)); };
                 s.onerror = function () {
                     window.__apexPromise = null;
                     reject(new Error('Failed to load ApexCharts'));
@@ -691,6 +706,9 @@ session_write_close();
                                 if (window.__pageHtmlCache) {
                                     window.__pageHtmlCache.clear();
                                 }
+                                if (window.__parsedPageCache) {
+                                    window.__parsedPageCache.clear();
+                                }
                                 if (window.swr) {
                                     window.swr.clear('dashboard');
                                     if (targetUrl.includes('opportunit') || targetUrl.includes('match') || targetUrl.includes('apply')) {
@@ -762,6 +780,36 @@ session_write_close();
                 // --- Single Page Application (SPA) Logic ---
                 var currentSpaController = currentSpaController || null;
                 window.__pageHtmlCache = window.__pageHtmlCache || new Map();
+                window.__parsedPageCache = window.__parsedPageCache || new Map();
+                window.__spaNavEpoch = window.__spaNavEpoch || 0;
+                window.__spaGlobalScriptsLoaded = window.__spaGlobalScriptsLoaded || new Set();
+                window.__spaPageController = window.__spaPageController || null;
+                window.__spaPageSignal = window.__spaPageSignal || null;
+
+                function cleanupSpaPageLifecycle() {
+                    if (window.__spaPageController) {
+                        try {
+                            window.__spaPageController.abort();
+                        } catch (e) {}
+                    }
+                    window.__spaPageController = new AbortController();
+                    window.__spaPageSignal = window.__spaPageController.signal;
+
+                    if (window.__spaTrackedCharts && window.__spaTrackedCharts.size > 0) {
+                        window.__spaTrackedCharts.forEach(chart => {
+                            try {
+                                if (chart && typeof chart.destroy === 'function') chart.destroy();
+                            } catch (e) {}
+                        });
+                        window.__spaTrackedCharts.clear();
+                    }
+                }
+
+                // Initialize lifecycle controller for initial page load too
+                if (!window.__spaPageController) {
+                    window.__spaPageController = new AbortController();
+                    window.__spaPageSignal = window.__spaPageController.signal;
+                }
 
                 function normalizeSpaCacheKey(rawUrl) {
                     try {
@@ -774,8 +822,36 @@ session_write_close();
                 }
                 window.__normalizeSpaCacheKey = normalizeSpaCacheKey;
 
+                function extractParsedPage(html, cacheKey) {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    const newMain = doc.querySelector('main');
+                    if (!newMain) return null;
+
+                    const newTitle = doc.querySelector('.app-topbar h2') || doc.querySelector('header h2') || doc.querySelector('h2');
+                    const newBreadcrumb = doc.querySelector('.app-topbar nav[aria-label="Breadcrumb"]');
+                    const parsed = {
+                        time: Date.now(),
+                        title: doc.title,
+                        topbarTitle: newTitle ? newTitle.textContent : null,
+                        breadcrumbHtml: newBreadcrumb ? newBreadcrumb.outerHTML : null,
+                        mainHtml: newMain.innerHTML
+                    };
+                    if (cacheKey) {
+                        window.__parsedPageCache.set(cacheKey, parsed);
+                    }
+                    return parsed;
+                }
+
+                function nextAnimationFrame() {
+                    return new Promise(resolve => requestAnimationFrame(resolve));
+                }
+
                 async function navigateTo(url, pushState = true) {
-                    // Cancel any ongoing navigation
+                    const navEpoch = ++window.__spaNavEpoch;
+                    window.__spaNavigating = true;
+
+                    // Cancel any ongoing navigation fetch
                     if (currentSpaController) {
                         currentSpaController.abort();
                     }
@@ -784,178 +860,227 @@ session_write_close();
 
                     const progressBar = document.getElementById('spa-progress');
                     const normalizedKey = normalizeSpaCacheKey(url);
+                    let progressTimer = null;
+
+                    // Immediate 0ms visual feedback in sidebar
+                    updateSidebarHighlight(normalizedKey);
 
                     try {
-                        // Check in-memory page cache (populated by background prefetcher)
-                        const cachedEntry = window.__pageHtmlCache.get(normalizedKey)
-                            || window.__pageHtmlCache.get(new URL(url, window.location.origin).href);
-                        let html = null;
-
-                        if (cachedEntry && (Date.now() - cachedEntry.time < 120000)) {
-                            try {
-                                html = await cachedEntry.promise;
-                            } catch (e) {
-                                html = null;
-                            }
+                        let parsed = window.__parsedPageCache.get(normalizedKey);
+                        if (parsed && (Date.now() - parsed.time >= 120000)) {
+                            window.__parsedPageCache.delete(normalizedKey);
+                            parsed = null;
                         }
 
-                        if (!html) {
-                            if (progressBar) {
-                                progressBar.style.display = 'block';
-                                progressBar.style.width = '30%';
-                            }
+                        if (!parsed) {
+                            const cachedEntry = window.__pageHtmlCache.get(normalizedKey)
+                                || window.__pageHtmlCache.get(new URL(url, window.location.origin).href);
+                            let html = null;
 
-                            const fetchPromise = fetch(url, {
-                                signal,
-                                credentials: 'same-origin',
-                                headers: {
-                                    'X-Requested-With': 'XMLHttpRequest',
-                                    'X-SPA-Nav': '1'
+                            if (cachedEntry && (Date.now() - cachedEntry.time < 120000)) {
+                                try {
+                                    html = await cachedEntry.promise;
+                                } catch (e) {
+                                    html = null;
                                 }
-                            }).then(r => {
-                                if (!r.ok) throw new Error('Navigation failed: ' + r.status);
-                                return r.text();
-                            });
-
-                            window.__pageHtmlCache.set(normalizedKey, { time: Date.now(), promise: fetchPromise });
-                            try {
-                                html = await fetchPromise;
-                            } catch (err) {
-                                window.__pageHtmlCache.delete(normalizedKey);
-                                throw err;
                             }
+
+                            if (navEpoch !== window.__spaNavEpoch || signal.aborted) return;
+
+                            if (!html) {
+                                progressTimer = setTimeout(() => {
+                                    if (navEpoch === window.__spaNavEpoch && progressBar) {
+                                        progressBar.style.display = 'block';
+                                        progressBar.style.width = '35%';
+                                    }
+                                }, 80);
+
+                                const fetchPromise = fetch(url, {
+                                    signal,
+                                    credentials: 'same-origin',
+                                    headers: {
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                        'X-SPA-Nav': '1'
+                                    }
+                                }).then(r => {
+                                    if (!r.ok) throw new Error('Navigation failed: ' + r.status);
+                                    return r.text();
+                                });
+
+                                window.__pageHtmlCache.set(normalizedKey, { time: Date.now(), promise: fetchPromise });
+                                try {
+                                    html = await fetchPromise;
+                                } catch (err) {
+                                    window.__pageHtmlCache.delete(normalizedKey);
+                                    throw err;
+                                }
+                            }
+
+                            if (navEpoch !== window.__spaNavEpoch || signal.aborted) return;
+                            parsed = extractParsedPage(html, normalizedKey);
+                        } else {
+                            // Yield one frame so ultra-rapid sidebar clicks coalesce and never
+                            // mount/execute intermediate pages that are immediately superseded.
+                            await nextAnimationFrame();
+                            if (navEpoch !== window.__spaNavEpoch || signal.aborted) return;
                         }
 
-                        if (progressBar) progressBar.style.width = '70%';
-
-                        const parser = new DOMParser();
-                        const doc = parser.parseFromString(html, 'text/html');
-
-                        const newMain = doc.querySelector('main');
                         const currentMain = document.querySelector('main');
+                        if (parsed && currentMain) {
+                            if (progressTimer) { clearTimeout(progressTimer); progressTimer = null; }
+                            if (progressBar && progressBar.style.display === 'block') {
+                                progressBar.style.width = '80%';
+                            }
 
-                        if (newMain && currentMain) {
-                            // Update content
-                            currentMain.innerHTML = newMain.innerHTML;
+                            // Clean up previous page's listeners, ApexCharts, and callbacks BEFORE DOM swap
+                            cleanupSpaPageLifecycle();
+
+                            // Pause table observer during bulk DOM replacement
+                            window.__spaPauseTableObserver = true;
+                            currentMain.innerHTML = parsed.mainHtml;
+                            window.__spaPauseTableObserver = false;
 
                             // Update Page Title & Breadcrumbs in Top Bar
-                            const newTitle = doc.querySelector('.app-topbar h2') || doc.querySelector('header h2') || doc.querySelector('h2');
                             const currentTitleEl = document.querySelector('.app-topbar h2') || document.querySelector('div.fixed.top-0 h2');
-                            if (newTitle && currentTitleEl) {
-                                currentTitleEl.textContent = newTitle.textContent;
+                            if (parsed.topbarTitle && currentTitleEl) {
+                                currentTitleEl.textContent = parsed.topbarTitle;
                             }
-                            const newBreadcrumb = doc.querySelector('.app-topbar nav[aria-label="Breadcrumb"]');
                             const currentTitleWrap = currentTitleEl ? currentTitleEl.parentElement : null;
                             if (currentTitleWrap) {
                                 const oldBreadcrumb = currentTitleWrap.querySelector('nav[aria-label="Breadcrumb"]');
-                                if (newBreadcrumb) {
-                                    if (oldBreadcrumb) {
-                                        oldBreadcrumb.replaceWith(newBreadcrumb.cloneNode(true));
-                                    } else {
-                                        currentTitleWrap.appendChild(newBreadcrumb.cloneNode(true));
+                                if (parsed.breadcrumbHtml) {
+                                    const tpl = document.createElement('template');
+                                    tpl.innerHTML = parsed.breadcrumbHtml;
+                                    const newCrumb = tpl.content.firstElementChild;
+                                    if (oldBreadcrumb && newCrumb) {
+                                        oldBreadcrumb.replaceWith(newCrumb);
+                                    } else if (newCrumb) {
+                                        currentTitleWrap.appendChild(newCrumb);
                                     }
                                 } else if (oldBreadcrumb) {
                                     oldBreadcrumb.remove();
                                 }
                             }
 
-                            // Update Document Title
-                            document.title = doc.title;
+                            document.title = parsed.title;
 
                             if (pushState) {
-                                history.pushState({
-                                    url: normalizedKey
-                                }, doc.title, normalizedKey);
+                                history.pushState({ url: normalizedKey }, parsed.title, normalizedKey);
                             }
 
-                            // Highlight Active Sidebar Link
                             updateSidebarHighlight(normalizedKey);
-
-                            // CRITICAL: Execute all scripts found in the new content
                             executeScripts(currentMain);
-
-                            // Re-initialize dynamic elements
                             reinitializeState();
-
-                            // Scroll to top
                             window.scrollTo(0, 0);
                         } else {
                             window.location.href = url;
                             return;
                         }
                     } catch (error) {
-                        if (error.name === 'AbortError') {
-                            console.log('Navigation aborted:', url);
+                        if (error.name === 'AbortError' || navEpoch !== window.__spaNavEpoch) {
                             return;
                         }
                         console.error('SPA Error:', error);
                         window.location.href = url;
                     } finally {
-                        if (currentSpaController && currentSpaController.signal === signal) {
-                            if (progressBar) {
+                        if (progressTimer) clearTimeout(progressTimer);
+                        if (navEpoch === window.__spaNavEpoch) {
+                            window.__spaNavigating = false;
+                            if (progressBar && progressBar.style.display === 'block') {
                                 progressBar.style.width = '100%';
                                 setTimeout(() => {
-                                    if (!currentSpaController || currentSpaController.signal === signal) {
+                                    if (navEpoch === window.__spaNavEpoch) {
                                         progressBar.style.display = 'none';
                                         progressBar.style.width = '0';
                                     }
-                                }, 300);
+                                }, 180);
                             }
                             currentSpaController = null;
                         }
                     }
                 }
 
-                // Script Execution Engine: Manually runs scripts in AJAX-loaded content
+                // Script Execution Engine: Runs page scripts cleanly and auto-binds them to the page AbortSignal
                 function executeScripts(container) {
-                    // Remove any scripts previously injected by the SPA engine so
-                    // they don't accumulate across navigations (prevents stale loaders
-                    // and duplicate event-listener registration that causes stuck loading).
                     document.querySelectorAll('script[data-spa-injected]').forEach(s => s.remove());
-
-                    // Reset the external-script dedup set on every navigation so that
-                    // external helpers re-execute cleanly on the fresh page content.
                     window.__spaExecutedScripts = new Set();
 
-                    const scripts = container.querySelectorAll('script');
-                    scripts.forEach(oldScript => {
-                        const isExternal = !!oldScript.src;
-                        const scriptKey = isExternal ? 'src:' + oldScript.src : null;
+                    const singletonFiles = ['match-tooltip.js', 'approval-image-viewer.js'];
+                    const pageSignal = window.__spaPageSignal;
 
-                        // Only deduplicate external src scripts within the same navigation
-                        if (isExternal && window.__spaExecutedScripts.has(scriptKey)) {
+                    // Temporarily intercept document/window addEventListener so every listener registered
+                    // by the newly mounted page is automatically removed when navigating away.
+                    const origDocAdd = Document.prototype.addEventListener;
+                    const origWinAdd = Window.prototype.addEventListener;
+                    function bindSignalOption(options) {
+                        if (!pageSignal) return options;
+                        if (options === undefined || options === null) return { signal: pageSignal };
+                        if (typeof options === 'boolean') return { capture: options, signal: pageSignal };
+                        if (typeof options === 'object' && !options.signal) {
+                            return Object.assign({}, options, { signal: pageSignal });
+                        }
+                        return options;
+                    }
+
+                    document.addEventListener = function (type, listener, options) {
+                        if (type === 'DOMContentLoaded' && document.readyState !== 'loading' && typeof listener === 'function') {
+                            queueMicrotask(() => {
+                                if (!pageSignal || !pageSignal.aborted) listener();
+                            });
                             return;
                         }
+                        return origDocAdd.call(this, type, listener, bindSignalOption(options));
+                    };
+                    window.addEventListener = function (type, listener, options) {
+                        return origWinAdd.call(this, type, listener, bindSignalOption(options));
+                    };
 
-                        if (isExternal) {
-                            window.__spaExecutedScripts.add(scriptKey);
-                        }
+                    try {
+                        const scripts = container.querySelectorAll('script');
+                        scripts.forEach(oldScript => {
+                            const isExternal = !!oldScript.src;
+                            const scriptKey = isExternal ? 'src:' + oldScript.src : null;
 
-                        const newScript = document.createElement('script');
-                        // Mark so we can remove it on the next navigation
-                        newScript.setAttribute('data-spa-injected', '1');
-                        Array.from(oldScript.attributes).forEach(attr => {
-                            if (attr.name !== 'data-spa-injected') {
-                                newScript.setAttribute(attr.name, attr.value);
+                            if (isExternal && window.__spaExecutedScripts.has(scriptKey)) {
+                                return;
+                            }
+                            if (isExternal) {
+                                window.__spaExecutedScripts.add(scriptKey);
+                                const isSingleton = singletonFiles.some(name => oldScript.src.includes(name));
+                                if (isSingleton && window.__spaGlobalScriptsLoaded.has(scriptKey)) {
+                                    return;
+                                }
+                                if (isSingleton) {
+                                    window.__spaGlobalScriptsLoaded.add(scriptKey);
+                                }
+                            }
+
+                            const newScript = document.createElement('script');
+                            newScript.setAttribute('data-spa-injected', '1');
+                            Array.from(oldScript.attributes).forEach(attr => {
+                                if (attr.name !== 'data-spa-injected') {
+                                    newScript.setAttribute(attr.name, attr.value);
+                                }
+                            });
+
+                            if (oldScript.src) {
+                                newScript.src = oldScript.src;
+                            } else {
+                                let code = oldScript.textContent;
+                                code = code.replace(/^(\s*)(const|let)\s+/gm, '$1var ');
+                                newScript.textContent = code;
+                            }
+
+                            try {
+                                document.body.appendChild(newScript);
+                            } catch (err) {
+                                console.error('SPA script execution error:', err);
                             }
                         });
-
-                        if (oldScript.src) {
-                            newScript.src = oldScript.src;
-                        } else {
-                            // Convert top-level const and let to var so SPA re-navigation
-                            // never triggers "Identifier 'xyz' has already been declared" SyntaxErrors.
-                            let code = oldScript.textContent;
-                            code = code.replace(/^(\s*)(const|let)\s+/gm, '$1var ');
-                            newScript.textContent = code;
-                        }
-
-                        try {
-                            document.body.appendChild(newScript);
-                        } catch (err) {
-                            console.error('SPA script execution error:', err);
-                        }
-                    });
+                    } finally {
+                        document.addEventListener = origDocAdd;
+                        window.addEventListener = origWinAdd;
+                    }
                 }
 
                 function reinitializeState() {
@@ -1000,55 +1125,70 @@ session_write_close();
                 }
 
                 function initializeResponsiveTables() {
-                    document.querySelectorAll('main table:not(.table-no-stack)').forEach(table => {
-                        // Wrap table in overflow container for horizontal scroll on mobile
-                        // (skip if already wrapped)
-                        if (!table.closest('.table-responsive-wrapper')) {
-                            const wrapper = document.createElement('div');
-                            wrapper.className = 'table-responsive-wrapper';
-                            table.parentNode.insertBefore(wrapper, table);
-                            wrapper.appendChild(table);
-                        }
+                    const prevPaused = window.__spaPauseTableObserver;
+                    window.__spaPauseTableObserver = true;
+                    try {
+                        document.querySelectorAll('main table:not(.table-no-stack)').forEach(table => {
+                            if (!table.closest('.table-responsive-wrapper')) {
+                                const wrapper = document.createElement('div');
+                                wrapper.className = 'table-responsive-wrapper';
+                                table.parentNode.insertBefore(wrapper, table);
+                                wrapper.appendChild(table);
+                            }
 
-                        const ths = Array.from(table.querySelectorAll('thead th'));
-                        const labels = ths.map(th => {
-                            if (th.querySelector('input[type="checkbox"]')) return 'Select';
-                            return th.textContent.trim();
-                        });
-                        table.classList.add('responsive-table');
-                        table.querySelectorAll('tbody tr').forEach(row => {
-                            if (row.classList.contains('skeleton-row')) return;
-                            row.querySelectorAll('td').forEach((cell, index) => {
-                                if (cell.hasAttribute('colspan')) return;
-                                if (cell.querySelector('input[type="checkbox"]') && !cell.textContent.trim()) {
-                                    cell.classList.add('table-checkbox');
-                                    cell.dataset.label = 'Select';
-                                    return;
-                                }
-                                const label = labels[index] || '';
-                                if (label && !cell.dataset.label) {
-                                    cell.dataset.label = label;
-                                }
-                                if (/action/i.test(label) || cell.querySelector('button, a[href*="edit"], a[href*="detail"]')) {
-                                    cell.classList.add('table-actions');
-                                }
+                            const ths = Array.from(table.querySelectorAll('thead th'));
+                            const labels = ths.map(th => {
+                                if (th.querySelector('input[type="checkbox"]')) return 'Select';
+                                return th.textContent.trim();
+                            });
+                            table.classList.add('responsive-table');
+                            table.querySelectorAll('tbody tr').forEach(row => {
+                                if (row.dataset.respInit === '1' || row.classList.contains('skeleton-row')) return;
+                                row.dataset.respInit = '1';
+                                row.querySelectorAll('td').forEach((cell, index) => {
+                                    if (cell.hasAttribute('colspan')) return;
+                                    if (cell.querySelector('input[type="checkbox"]') && !cell.textContent.trim()) {
+                                        cell.classList.add('table-checkbox');
+                                        cell.dataset.label = 'Select';
+                                        return;
+                                    }
+                                    const label = labels[index] || '';
+                                    if (label && !cell.dataset.label) {
+                                        cell.dataset.label = label;
+                                    }
+                                    if (/action/i.test(label) || cell.querySelector('button, a[href*="edit"], a[href*="detail"]')) {
+                                        cell.classList.add('table-actions');
+                                    }
+                                });
                             });
                         });
-                    });
+                    } finally {
+                        window.__spaPauseTableObserver = prevPaused;
+                    }
                 }
 
                 if (typeof window !== 'undefined' && window.MutationObserver && !window.__tableObserverInitialized) {
                     window.__tableObserverInitialized = true;
-                    const tableObserver = new MutationObserver((mutations) => {
-                        let hasRowChanges = false;
-                        for (const m of mutations) {
-                            if (m.addedNodes.length > 0) {
-                                hasRowChanges = true;
-                                break;
-                            }
-                        }
-                        if (hasRowChanges) {
+                    let tableRafScheduled = false;
+                    const scheduleResponsiveTables = () => {
+                        if (tableRafScheduled) return;
+                        tableRafScheduled = true;
+                        requestAnimationFrame(() => {
+                            tableRafScheduled = false;
                             initializeResponsiveTables();
+                        });
+                    };
+                    const tableObserver = new MutationObserver((mutations) => {
+                        if (window.__spaPauseTableObserver) return;
+                        for (const m of mutations) {
+                            for (const node of m.addedNodes) {
+                                if (node.nodeType !== 1) continue;
+                                const tag = node.tagName;
+                                if (tag === 'TR' || tag === 'TABLE' || tag === 'TBODY' || (node.querySelector && node.querySelector('table'))) {
+                                    scheduleResponsiveTables();
+                                    return;
+                                }
+                            }
                         }
                     });
                     document.addEventListener('DOMContentLoaded', () => {
@@ -1117,11 +1257,14 @@ session_write_close();
                     const form = e.target;
                     const url = new URL(form.action || window.location.href, window.location.origin);
 
-                    if (url.origin === window.location.origin && url.pathname.includes('.php') && !url.pathname.includes('logout.php')) {
+                    if (url.origin === window.location.origin && (url.pathname.includes('.php') || url.pathname.includes('/pages/')) && !url.pathname.includes('logout')) {
                         e.preventDefault();
 
                         if (window.__pageHtmlCache) {
                             window.__pageHtmlCache.clear();
+                        }
+                        if (window.__parsedPageCache) {
+                            window.__parsedPageCache.clear();
                         }
 
                         const progressBar = document.getElementById('spa-progress');
@@ -1160,7 +1303,10 @@ session_write_close();
                             const currentMain = document.querySelector('main');
 
                             if (newMain && currentMain) {
+                                cleanupSpaPageLifecycle();
+                                window.__spaPauseTableObserver = true;
                                 currentMain.innerHTML = newMain.innerHTML;
+                                window.__spaPauseTableObserver = false;
                                 document.title = doc.title;
 
                                 // Handle potential redirect after POST

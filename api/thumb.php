@@ -5,10 +5,10 @@
  * Serves resized, disk-cached thumbnails (WebP/JPEG) for uploaded profile photos
  * so tables and avatars download ~3 KB instead of multi-megabyte originals.
  */
-require_once __DIR__ . '/../init.php';
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../Classes/ImageOptimizer.php';
 
-if (!$user->isLoggedIn()) {
+if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
     exit('Unauthorized');
 }

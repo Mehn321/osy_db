@@ -103,29 +103,9 @@ try {
 
     $loadData = function () use ($opportunity, $role, $userId, $filters, $database, $enrichOpportunities) {
         if (in_array($role, ['employer', 'training_provider'])) {
-            // Provider sees only their own postings
-            $postings = $opportunity->getByProvider($userId);
-            if ($role === 'training_provider') {
-                $postings = array_values(array_filter($postings, fn($o) => $o['type'] !== 'Job Opening'));
-            } elseif ($role === 'employer') {
-                $postings = array_values(array_filter($postings, fn($o) => $o['type'] === 'Job Opening'));
-            }
-            if (!empty($filters['type']) && $filters['type'] !== 'All') {
-                $searchType = strtolower(trim($filters['type']));
-                $postings = array_values(array_filter($postings, fn($o) =>
-                    strpos(strtolower($o['type'] ?? ''), $searchType) !== false
-                ));
-            }
-            if (!empty($filters['status']) && $filters['status'] !== 'All') {
-                $postings = array_values(array_filter($postings, fn($o) => $o['status'] === $filters['status']));
-            }
-            if (!empty($filters['search'])) {
-                $search = strtolower($filters['search']);
-                $postings = array_values(array_filter($postings, fn($o) =>
-                    strpos(strtolower($o['title'] ?? ''), $search) !== false ||
-                    strpos(strtolower($o['location'] ?? ''), $search) !== false
-                ));
-            }
+            $providerFilters = $filters;
+            $providerFilters['allowed_type'] = $role === 'employer' ? 'Job Opening' : 'Vocational Training';
+            $postings = $opportunity->getByProvider($userId, 0, 0, $providerFilters);
             return $enrichOpportunities($postings);
         } elseif ($role === 'youth') {
             // Youth sees public opportunities (filtered by type if set)
