@@ -11,7 +11,7 @@ class ProviderNotificationService
 
     public function send(int $providerId, int $opportunityId, string $audience, array $matchIds, string $title, string $message, array $channels, string $purpose, ?array $uploadedFiles = null): array
     {
-        if ($providerId <= 0 || $opportunityId <= 0 || !in_array($audience, ['applicants', 'matched'], true)) {
+        if ($providerId <= 0 || $opportunityId <= 0) {
             return ['success' => false, 'message' => 'Invalid provider notification request.'];
         }
         if (
@@ -23,8 +23,9 @@ class ProviderNotificationService
         ) {
             return ['success' => false, 'message' => 'Enter a valid title and plain-text message without placeholder variables.'];
         }
-        if (count($matchIds) === 0 || count($matchIds) > 100) {
-            return ['success' => false, 'message' => 'Select between 1 and 100 recipients.'];
+        $purpose = trim($purpose);
+        if ($purpose === '' || mb_strlen($purpose) > 255) {
+            return ['success' => false, 'message' => 'Enter a purpose of up to 255 characters.'];
         }
 
         $provider = $this->db->fetchOne(
@@ -44,37 +45,32 @@ class ProviderNotificationService
         if (!$opportunity) {
             return ['success' => false, 'message' => 'You can only message youth associated with your own opportunity.'];
         }
+
+        $statusPrefix = 'status:';
+        $statusAudience = strpos($audience, $statusPrefix) === 0
+            ? substr($audience, strlen($statusPrefix))
+            : null;
+        $validApplicationStatuses = $opportunity['type'] === 'Job Opening'
+            ? ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Hired', 'Fired']
+            : ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Training Started', 'Training Completed'];
+        $isStatusAudience = $statusAudience !== null
+            && in_array($statusAudience, $validApplicationStatuses, true);
+
+        if (!in_array($audience, ['applicants', 'matched'], true) && !$isStatusAudience) {
+            return ['success' => false, 'message' => 'Invalid provider notification audience.'];
+        }
         if ($audience === 'matched' && ($opportunity['status'] !== 'Open' || (!empty($opportunity['deadline']) && $opportunity['deadline'] < date('Y-m-d')))) {
             return ['success' => false, 'message' => 'Matched-youth outreach is available only for open opportunities before their deadline.'];
         }
 
-        $purposeAudiences = [
-            'application_update' => ['applicants'],
-            'interview_invitation' => ['applicants'],
-            'information_request' => ['applicants'],
-            'training_details' => ['applicants'],
-            'opportunity_outreach' => ['matched'],
-        ];
-        if (!isset($purposeAudiences[$purpose]) || !in_array($audience, $purposeAudiences[$purpose], true)) {
-            return ['success' => false, 'message' => 'That notification purpose is not available for the selected audience.'];
+        if (!$isStatusAudience) {
+            $matchIds = array_values(array_unique(array_map('intval', $matchIds)));
+            if (count($matchIds) === 0 || count($matchIds) > 100) {
+                return ['success' => false, 'message' => 'Select between 1 and 100 recipients.'];
+            }
+        } else {
+            $matchIds = [];
         }
-        if ($purpose === 'interview_invitation' && $opportunity['type'] !== 'Job Opening') {
-            return ['success' => false, 'message' => 'Interview invitations are available only for job applications.'];
-        }
-        if ($purpose === 'training_details' && $opportunity['type'] !== 'Vocational Training') {
-            return ['success' => false, 'message' => 'Training details are available only for vocational training opportunities.'];
-        }
-        if ($purpose === 'opportunity_outreach' && $opportunity['type'] !== 'Job Opening') {
-            return ['success' => false, 'message' => 'Matched-youth outreach is available only for job opportunities.'];
-        }
-
-        $matchIds = array_values(array_unique(array_map('intval', $matchIds)));
-        $placeholders = implode(',', array_fill(0, count($matchIds), '?'));
-        $params = [$opportunityId, ...$matchIds];
-        $types = 'i' . str_repeat('i', count($matchIds));
-        $audienceFilter = $audience === 'applicants'
-            ? 'm.is_application = 1'
-            : 'm.is_application = 0 AND m.match_score >= 70 AND p.verification_status = \'Verified\'';
 
         static $cachedCols = null;
         if ($cachedCols === null) {
@@ -87,6 +83,22 @@ class ProviderNotificationService
         $profileEmail = in_array('email', $cachedCols, true) ? 'p.email' : 'NULL';
         $profilePhone = in_array('phone', $cachedCols, true) ? 'p.phone' : 'NULL';
 
+        if ($isStatusAudience) {
+            $audienceFilter = 'm.is_application = 1 AND m.status = ?';
+            $recipientParams = [$providerId, $opportunityId, $statusAudience];
+            $recipientTypes = 'iis';
+            $recipientFilter = 'm.opportunity_id = ? AND ' . $audienceFilter;
+        } else {
+            $placeholders = implode(',', array_fill(0, count($matchIds), '?'));
+            $audienceFilter = $audience === 'applicants'
+                ? 'm.is_application = 1'
+                : 'm.is_application = 0 AND m.match_score >= 70 AND p.verification_status = \'Verified\'';
+            $recipientParams = [$providerId, $opportunityId, ...$matchIds];
+            $recipientTypes = 'ii' . str_repeat('i', count($matchIds));
+            $recipientFilter = "m.opportunity_id = ? AND m.id IN ({$placeholders}) AND {$audienceFilter}";
+        }
+        $recipientLimit = $isStatusAudience ? ' LIMIT 101' : '';
+
         $recipients = $this->db->fetchAll(
             "SELECT m.id AS match_id, m.osy_id, p.first_name, p.last_name, {$profileEmail} AS profile_email, {$profilePhone} AS profile_phone,
                     u.id AS user_id, u.email AS user_email, u.phone AS user_phone, o.title AS opportunity_title
@@ -97,12 +109,18 @@ class ProviderNotificationService
                AND u.role = 'youth'
                AND u.status = 'Active'
                AND COALESCE(u.is_active, 1) = 1
-             WHERE m.opportunity_id = ? AND m.id IN ({$placeholders}) AND {$audienceFilter}",
-            [$providerId, ...$params],
-            'i' . $types
+             WHERE {$recipientFilter}{$recipientLimit}",
+            $recipientParams,
+            $recipientTypes
         ) ?: [];
 
-        if (count($recipients) !== count($matchIds)) {
+        if ($isStatusAudience && count($recipients) === 0) {
+            return ['success' => false, 'message' => "No eligible applicants have the {$statusAudience} status."];
+        }
+        if ($isStatusAudience && count($recipients) > 100) {
+            return ['success' => false, 'message' => 'Status audiences are limited to 100 recipients. No notifications were sent.'];
+        }
+        if (!$isStatusAudience && count($recipients) !== count($matchIds)) {
             return ['success' => false, 'message' => 'One or more selected recipients are not eligible for this opportunity or audience. No notifications were sent.'];
         }
 

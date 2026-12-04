@@ -110,6 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $email = new EmailService($database);
 
                 $sentCount = 0;
+                $attemptedCount = 0;
                 $role = $_SESSION['role'] ?? '';
                 $providerAccount = in_array($role, ['employer', 'training_provider'], true)
                     ? $database->fetchOne(
@@ -133,27 +134,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (!in_array((int) $m['id'], $selectedMatchIds, true)) continue;
 
                     $personalMsg = 'From: ' . $senderLabel . "\n\n" . trim((string) $message_text);
+                    $recipientDelivered = false;
 
                     if ($send_sms && !empty($m['phone'])) {
-                        $sms->send($m['phone'], $personalMsg, $notification_title);
+                        $attemptedCount++;
+                        $result = $sms->send($m['phone'], $personalMsg, $notification_title);
+                        $recipientDelivered = $recipientDelivered || !empty($result['success']);
                     }
                     if ($send_email && !empty($m['email'])) {
-                        $email->send($m['email'], $notification_title, "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");
+                        $attemptedCount++;
+                        $result = $email->send($m['email'], $notification_title, "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");
+                        $recipientDelivered = $recipientDelivered || !empty($result['success']);
                     }
                     if ($send_in_app && !empty($m['active_linked_user_id'])) {
-                        $notification->sendToUser(
+                        $attemptedCount++;
+                        $result = $notification->sendToUser(
                             (int) $m['active_linked_user_id'],
                             $notification_title,
                             $personalMsg,
                             'Match'
                         );
+                        $recipientDelivered = $recipientDelivered || !empty($result['success']);
                     }
-                    $sentCount++;
+                    if ($recipientDelivered) {
+                        $sentCount++;
+                    }
                 }
 
                 $message = $sentCount
-                    ? "Notification sent to $sentCount selected applicant(s)."
-                    : 'Select at least one applicant before sending a notification.';
+                    ? "Notification delivery succeeded for $sentCount selected applicant(s)."
+                    : (!$selectedMatchIds
+                        ? 'Select at least one applicant before sending a notification.'
+                        : (!$send_sms && !$send_email && !$send_in_app
+                            ? 'Select at least one delivery method.'
+                            : ($attemptedCount > 0
+                                ? 'All notification delivery attempts failed.'
+                                : 'No selected applicants have a usable contact or active portal account for the selected delivery methods.')));
                 $messageType = $sentCount ? 'success' : 'error';
             } elseif ($opp && canManageMatchingOpportunity($opp)) {
                 $message = $containsTemplateVariables

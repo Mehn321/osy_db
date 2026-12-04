@@ -1,6 +1,10 @@
 ---
 config:
   layout: elk
+  elk:
+    preset: modelOrder
+    forceNodeModelOrder: true
+    nodePlacementAlignment: NONE
 ---
 erDiagram
   %% Part 3: Notifications & communications
@@ -99,13 +103,13 @@ erDiagram
   notifications ||--o{ notification_reads : "read status"
   notifications ||--o{ push_notification_deliveries : "delivery for"
   I ||--o{ notification_user_recipients : "I: recipient"
-  L ||--o{ notification_reads : "L: reader"
+  notification_reads ||--o{ L : "L: reader"
   N ||--o{ attachments : "N: uploaded by"
   O o|--o{ attachments : "O: visible to"
-  P ||--o{ push_notification_deliveries : "P: recipient"
+  push_notification_deliveries ||--o{ P : "P: recipient"
   J ||--o{ notification_groups : "J: created by"
   notification_groups ||--o{ notification_group_users : "has member"
-  K ||--o{ notification_group_users : "K: member"
+  notification_group_users ||--o{ K : "K: member"
   M o|--o{ notification_templates : "M: created by"
   Q ||--o{ push_subscriptions : "Q: subscribes"
   R o|--o{ audit_logs : "R: actor"

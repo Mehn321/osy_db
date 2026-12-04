@@ -96,6 +96,9 @@ if ($_SESSION['role'] !== 'lydo' && (int) $opportunity['provider_id'] !== (int) 
     exit('Access denied. You can only view applications for your own postings.');
 }
 $isTrainingOpportunity = $opportunity['type'] !== 'Job Opening';
+$notificationApplicationStatuses = $isTrainingOpportunity
+    ? ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Training Started', 'Training Completed']
+    : ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Hired', 'Fired'];
 
 // Retrieve applications query removed, using AJAX now
 require_once __DIR__ . '/../Classes/Reference.php';
@@ -165,7 +168,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="opportunity_id" value="<?php echo (int) $opportunityId; ?>">
 
                     <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-3 flex items-center justify-between text-sm">
-                        <span class="text-blue-900 dark:text-blue-300 font-medium">Selected Recipients:</span>
+                        <span id="providerRecipientLabel" class="text-blue-900 dark:text-blue-300 font-medium">Selected Recipients:</span>
                         <span id="providerRecipientCount" class="font-bold text-blue-900 dark:text-blue-200">0 selected</span>
                     </div>
 
@@ -174,6 +177,9 @@ require_once __DIR__ . '/../includes/header.php';
                             Audience
                             <select id="providerAudience" name="audience" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm">
                                 <option value="applicants">Selected applicants from list</option>
+                                <?php foreach ($notificationApplicationStatuses as $applicationStatus): ?>
+                                    <option value="status:<?php echo htmlspecialchars($applicationStatus, ENT_QUOTES, 'UTF-8'); ?>">All applicants - <?php echo htmlspecialchars($applicationStatus); ?></option>
+                                <?php endforeach; ?>
                                 <?php if ($opportunity['type'] === 'Job Opening'): ?>
                                     <option value="matched">Selected matched youth (70%+)</option>
                                 <?php endif; ?>
@@ -181,19 +187,10 @@ require_once __DIR__ . '/../includes/header.php';
                         </label>
                         <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">
                             Purpose
-                            <select id="providerPurpose" name="purpose" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm">
-                                <option value="application_update" data-audience="applicants">Application status update</option>
-                                <?php if ($opportunity['type'] === 'Job Opening'): ?>
-                                    <option value="interview_invitation" data-audience="applicants">Interview invitation or schedule</option>
-                                <?php else: ?>
-                                    <option value="training_details" data-audience="applicants">Training or enrollment details</option>
-                                <?php endif; ?>
-                                <option value="information_request" data-audience="applicants">Request more information</option>
-                                <?php if ($opportunity['type'] === 'Job Opening'): ?>
-                                    <option value="opportunity_outreach" data-audience="matched">Job opportunity outreach</option>
-                                <?php endif; ?>
-                            </select>
-                            <span id="providerPurposeHelp" class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400"></span>
+                            <input id="providerPurpose" name="purpose" type="text" maxlength="255" required
+                                class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm"
+                                placeholder="e.g. Enrollment schedule update">
+                            <span class="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">This purpose is included in the LYDO activity log.</span>
                         </label>
                     </div>
 
@@ -457,23 +454,48 @@ require_once __DIR__ . '/../includes/header.php';
         }
 
         function updateRecipientCount() {
-            const checkedBoxes = document.querySelectorAll('.provider-recipient:checked');
-            const totalBoxes = document.querySelectorAll('.provider-recipient');
+            const audience = document.getElementById('providerAudience')?.value || 'applicants';
+            const isStatusAudience = audience.indexOf('status:') === 0;
+            const statusName = isStatusAudience ? audience.substring('status:'.length) : '';
+            const checkboxes = Array.from(document.querySelectorAll('.provider-recipient'));
+            const recipientLabel = document.getElementById('providerRecipientLabel');
+
+            checkboxes.forEach((checkbox) => {
+                const isApplication = checkbox.dataset.isApplication === '1';
+                const eligible = audience === 'applicants'
+                    ? isApplication
+                    : audience === 'matched'
+                        ? !isApplication
+                            && Number(checkbox.dataset.matchScore) >= 70
+                            && checkbox.dataset.verificationStatus === 'Verified'
+                        : false;
+                checkbox.disabled = !eligible;
+                if (!eligible) checkbox.checked = false;
+            });
+
+            const eligibleBoxes = checkboxes.filter((checkbox) => !checkbox.disabled);
+            const checkedBoxes = eligibleBoxes.filter((checkbox) => checkbox.checked);
             const count = checkedBoxes.length;
 
             if (countLabel) {
-                countLabel.textContent = `${count} selected`;
+                countLabel.textContent = isStatusAudience
+                    ? `All applicants with status: ${statusName}`
+                    : `${count} selected`;
+            }
+            if (recipientLabel) {
+                recipientLabel.textContent = isStatusAudience ? 'Audience:' : 'Selected Recipients:';
             }
             if (headerBadge) {
                 headerBadge.textContent = count;
-                if (count > 0) {
+                if (!isStatusAudience && count > 0) {
                     headerBadge.classList.remove('hidden');
                 } else {
                     headerBadge.classList.add('hidden');
                 }
             }
             if (selectAllCb) {
-                if (totalBoxes.length > 0 && checkedBoxes.length === totalBoxes.length) {
+                selectAllCb.disabled = isStatusAudience || eligibleBoxes.length === 0;
+                if (!selectAllCb.disabled && checkedBoxes.length === eligibleBoxes.length) {
                     selectAllCb.checked = true;
                     selectAllCb.indeterminate = false;
                 } else if (count > 0) {
@@ -536,7 +558,7 @@ require_once __DIR__ . '/../includes/header.php';
                     ? `<img src="../api/thumb.php?w=96&src=${encodeURIComponent(String(app.image_path).replace(/^\/+/, ''))}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
                     : '';
                 const notifySelector = canSendProviderNotifications ?
-                    `<td data-label="Select" class="table-checkbox px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
+                    `<td data-label="Select" class="table-checkbox px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" data-is-application="${isApplication ? '1' : '0'}" data-match-score="${Number(app.match_score || 0)}" data-verification-status="${escapeHtml(app.verification_status || '')}" aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
                     '';
 
                 const statusControl = renderStatusControl(app);
@@ -736,8 +758,6 @@ require_once __DIR__ . '/../includes/header.php';
             const closeModalBtn = document.getElementById('closeNotifyModalBtn');
             const cancelModalBtn = document.getElementById('cancelNotifyModalBtn');
             const audienceSelect = document.getElementById('providerAudience');
-            const purposeSelect = document.getElementById('providerPurpose');
-            const purposeHelp = document.getElementById('providerPurposeHelp');
             const notificationForm = document.getElementById('providerNotificationForm');
             const resultLabel = document.getElementById('providerNotificationResult');
 
@@ -777,49 +797,24 @@ require_once __DIR__ . '/../includes/header.php';
                 selectAllCb.addEventListener('change', () => {
                     const checkboxes = document.querySelectorAll('.provider-recipient');
                     checkboxes.forEach(cb => {
-                        cb.checked = selectAllCb.checked;
+                        if (!cb.disabled) cb.checked = selectAllCb.checked;
                     });
                     updateRecipientCount();
                 });
             }
 
-            const purposeHelpText = {
-                application_update: 'Send a decision or progress update to people who applied.',
-                interview_invitation: 'Share interview timing or next steps with job applicants.',
-                information_request: 'Ask applicants for details needed to review their application.',
-                training_details: 'Share training, enrollment, or program-start information with applicants.',
-                opportunity_outreach: 'Invite eligible, verified matched youth who have not applied.',
-            };
-
-            const updatePurposeOptions = () => {
-                if (!purposeSelect || !audienceSelect) return;
-                const previousPurpose = purposeSelect.value;
-                [...purposeSelect.options].forEach(option => {
-                    option.hidden = option.dataset.audience !== audienceSelect.value;
-                });
-                if (purposeSelect.selectedOptions[0]?.hidden) {
-                    const firstVisibleOption = [...purposeSelect.options].find(option => !option.hidden);
-                    purposeSelect.value = firstVisibleOption ? firstVisibleOption.value : '';
-                } else {
-                    purposeSelect.value = previousPurpose;
-                }
-                if (purposeHelp) {
-                    purposeHelp.textContent = purposeHelpText[purposeSelect.value] || '';
-                }
-            };
-
-            if (purposeSelect && audienceSelect) {
-                updatePurposeOptions();
+            if (audienceSelect) {
                 audienceSelect.addEventListener('change', () => {
-                    updatePurposeOptions();
                     updateRecipientCount();
                     const submitBtn = notificationForm?.querySelector('button[type="submit"]');
                     if (submitBtn) {
-                        submitBtn.lastChild.textContent = audienceSelect.value === 'matched' ? ' Notify matched youth' : ' Send Notification';
+                        const selectedAudience = audienceSelect.value;
+                        submitBtn.lastChild.textContent = selectedAudience === 'matched'
+                            ? ' Notify matched youth'
+                            : selectedAudience.indexOf('status:') === 0
+                                ? ` Notify all ${selectedAudience.substring('status:'.length)} applicants`
+                                : ' Send Notification';
                     }
-                });
-                purposeSelect.addEventListener('change', () => {
-                    if (purposeHelp) purposeHelp.textContent = purposeHelpText[purposeSelect.value] || '';
                 });
             }
 
@@ -831,8 +826,10 @@ require_once __DIR__ . '/../includes/header.php';
 
             notificationForm?.addEventListener('submit', async event => {
                 event.preventDefault();
-                const selectedIds = [...document.querySelectorAll('.provider-recipient:checked')].map(input => input.value);
-                if (selectedIds.length === 0) {
+                const audience = audienceSelect?.value || 'applicants';
+                const isStatusAudience = audience.indexOf('status:') === 0;
+                const selectedIds = [...document.querySelectorAll('.provider-recipient:checked:not(:disabled)')].map(input => input.value);
+                if (!isStatusAudience && selectedIds.length === 0) {
                     resultLabel.textContent = 'Select at least one eligible recipient.';
                     resultLabel.className = 'text-sm text-rose-700';
                     resultLabel.classList.remove('hidden');
@@ -841,7 +838,9 @@ require_once __DIR__ . '/../includes/header.php';
 
                 const formData = new FormData(notificationForm);
                 formData.delete('match_ids[]');
-                selectedIds.forEach(id => formData.append('match_ids[]', id));
+                if (!isStatusAudience) {
+                    selectedIds.forEach(id => formData.append('match_ids[]', id));
+                }
                 const button = notificationForm.querySelector('button[type="submit"]');
                 button.disabled = true;
                 try {
@@ -851,6 +850,9 @@ require_once __DIR__ . '/../includes/header.php';
                     });
                     const result = await response.json();
                     resultLabel.textContent = result.message || 'Notification request completed.';
+                    if (Number.isFinite(Number(result.recipients))) {
+                        resultLabel.textContent += ` Recipients: ${Number(result.recipients)}.`;
+                    }
                     if (result.channels) {
                         const labels = {
                             in_app: 'Inbox',
