@@ -339,9 +339,12 @@ class Dashboard
      */
     public function getTopMatchedOSY($limit = 5)
     {
-        $query = "SELECT p.id, p.first_name, p.last_name, p.primary_skill, COUNT(m.id) as match_count, AVG(m.match_score) as avg_score
+        $query = "SELECT p.id, p.first_name, p.last_name, p.primary_skill,
+                         COUNT(CASE WHEN o.type = 'Job Opening' THEN m.id END) as match_count,
+                         AVG(CASE WHEN o.type = 'Job Opening' THEN m.match_score END) as avg_score
                  FROM osy_profiles p
                  LEFT JOIN osy_matches m ON p.id = m.osy_id
+                 LEFT JOIN opportunities o ON o.id = m.opportunity_id
                  GROUP BY p.id
                  ORDER BY match_count DESC, avg_score DESC
                  LIMIT ?";

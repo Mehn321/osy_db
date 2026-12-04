@@ -121,9 +121,10 @@ class Report
     {
         $query = "SELECT p.*, 
                  COUNT(DISTINCT m.id) as match_count,
-                 AVG(m.match_score) as avg_match_score
+                 AVG(CASE WHEN o.type = 'Job Opening' THEN m.match_score END) as avg_match_score
                  FROM osy_profiles p
                  LEFT JOIN osy_matches m ON p.id = m.osy_id
+                 LEFT JOIN opportunities o ON o.id = m.opportunity_id
                  " . $this->buildProfileFilterSql($filters, 'p');
 
         $query .= " GROUP BY p.id ORDER BY p.created_at DESC";
@@ -240,10 +241,18 @@ class Report
                  JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1 AND m.status = 'Fired'"
             ),
             'average_match_score' => $this->getQueryResult(
-                "SELECT AVG(m.match_score) as avg FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere
+                "SELECT AVG(m.match_score) as avg
+                 FROM osy_matches m
+                 JOIN osy_profiles p ON p.id = m.osy_id
+                 JOIN opportunities o ON o.id = m.opportunity_id
+                 " . $profileWhere . " AND o.type = 'Job Opening'" . $matchDateWhere
             ),
             'highest_match_score' => $this->getQueryResult(
-                "SELECT MAX(m.match_score) as max FROM osy_matches m JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere
+                "SELECT MAX(m.match_score) as max
+                 FROM osy_matches m
+                 JOIN osy_profiles p ON p.id = m.osy_id
+                 JOIN opportunities o ON o.id = m.opportunity_id
+                 " . $profileWhere . " AND o.type = 'Job Opening'" . $matchDateWhere
             ),
             'employment_success_rate' => $this->calculateSuccessRate($filters)
         ];
@@ -266,7 +275,7 @@ class Report
              FROM osy_matches m
              JOIN osy_profiles p ON m.osy_id = p.id
              JOIN opportunities o ON m.opportunity_id = o.id
-             {$profileWhere}{$matchDateWhere}
+             {$profileWhere} AND o.type = 'Job Opening'{$matchDateWhere}
              ORDER BY m.match_score DESC"
         );
     }

@@ -52,13 +52,62 @@ try {
             exit;
         }
 
+        $isPesoEmployer = false;
+        if ($role === 'employer') {
+            $provider = $database->fetchOne(
+                "SELECT official_provider_key, status, is_active
+                 FROM users
+                 WHERE id = ? AND role = 'employer'
+                 LIMIT 1",
+                [(int) $userId],
+                'i'
+            );
+            $isPesoEmployer = $provider
+                && strtolower(trim((string) ($provider['official_provider_key'] ?? ''))) === 'peso'
+                && ($provider['status'] ?? '') === 'Active'
+                && (int) ($provider['is_active'] ?? 0) === 1;
+        }
+
         $cacheKey = 'matches_opp_' . $userId . '_' . $oppId . '_' . $limit . '_' . $offset;
-        $data = $cache->remember($cacheKey, function () use ($matching, $oppId, $limit, $offset) {
+        $data = $cache->remember($cacheKey, function () use ($matching, $oppId, $limit, $offset, $role, $isPesoEmployer) {
+            $matches = $matching->getMatchesForOpportunity($oppId, 0, $limit, $offset);
+            if ($role !== 'lydo') {
+                foreach ($matches as &$match) {
+                    if ($isPesoEmployer && !empty($match['is_application'])) {
+                        $storedDocuments = trim((string) ($match['identity_document_path'] ?? ''));
+                        $decodedDocuments = json_decode($storedDocuments, true);
+                        $documentPaths = is_array($decodedDocuments)
+                            ? array_values(array_filter(
+                                $decodedDocuments,
+                                static fn($path): bool => is_string($path) && trim($path) !== ''
+                            ))
+                            : ($storedDocuments !== '' ? [$storedDocuments] : []);
+                        $match['supporting_document_count'] = count($documentPaths);
+                    }
+                    unset(
+                        $match['identity_document_path'],
+                        $match['certificate_document_path'],
+                        $match['govt_id_image'],
+                        $match['govt_id_number']
+                    );
+                }
+                unset($match);
+            }
+
             return [
-                'matches' => $matching->getMatchesForOpportunity($oppId, 0, $limit, $offset),
+                'matches' => $matches,
                 'total'   => $matching->countMatchesForOpportunity($oppId, 0),
             ];
         }, 30);
+
+        foreach ($data['matches'] as &$match) {
+            if (($match['type'] ?? '') !== 'Job Opening') {
+                $match['match_score'] = null;
+                $match['score_breakdown'] = null;
+                $match['semantic_status'] = 'not_applicable';
+            }
+        }
+        unset($match);
 
         if ($data['matches']) {
             $opportunityDetails = $opportunity->getById($oppId);
@@ -139,6 +188,15 @@ try {
                 ? $database->fetchAll($sql, $params, $types)
                 : $database->fetchAll($sql);
         }, 30);
+
+        foreach ($data as &$match) {
+            if (($match['opportunity_type'] ?? '') !== 'Job Opening') {
+                $match['match_score'] = null;
+                $match['score_breakdown'] = null;
+                $match['semantic_status'] = 'not_applicable';
+            }
+        }
+        unset($match);
 
         echo json_encode(['success' => true, 'matches' => $data, 'total' => count($data)]);
         exit;

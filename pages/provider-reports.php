@@ -313,7 +313,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Full name, age, sex, barangay</li>
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Education level &amp; primary skill</li>
                     <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Email &amp; phone number</li>
-                    <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Application status, match score &amp; date applied</li>
+                    <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[14px] text-emerald-400">check</span> Application status, <?php if (!$isTrainingProvider): ?>match score &amp; <?php endif; ?>date applied</li>
                 </ul>
                 <a id="downloadApplicantsCsv" href="<?= htmlspecialchars($applicantExportUrl, ENT_QUOTES, 'UTF-8') ?>"
                     class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-sm transition-all group-hover:shadow-lg group-hover:shadow-purple-600/30">

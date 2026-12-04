@@ -40,6 +40,30 @@ if ($role === 'lydo') {
     $authorized = true;
 } elseif ($role === 'youth' && (int) ($profile['linked_user_id'] ?? 0) === (int) ($_SESSION['user_id'] ?? 0)) {
     $authorized = true;
+} elseif ($role === 'employer' && $type === 'certification') {
+    $opportunityId = isset($_GET['opportunity_id']) && ctype_digit((string) $_GET['opportunity_id'])
+        ? (int) $_GET['opportunity_id']
+        : 0;
+    if ($opportunityId > 0) {
+        $authorized = (bool) $database->fetchOne(
+            "SELECT m.id
+             FROM osy_matches m
+             JOIN opportunities o ON o.id = m.opportunity_id
+             JOIN users provider ON provider.id = o.provider_id
+             WHERE m.opportunity_id = ?
+               AND m.osy_id = ?
+               AND m.is_application = 1
+               AND o.type = 'Job Opening'
+               AND provider.id = ?
+               AND provider.role = 'employer'
+               AND LOWER(TRIM(provider.official_provider_key)) = 'peso'
+               AND provider.status = 'Active'
+               AND provider.is_active = 1
+             LIMIT 1",
+            [$opportunityId, $profileId, (int) ($_SESSION['user_id'] ?? 0)],
+            'iii'
+        );
+    }
 }
 
 if (!$authorized) {

@@ -152,23 +152,42 @@ class Matching
                 throw new Exception('OSY profile ID is required to create a match');
             }
 
-            $existing = $this->getMatchByYouthAndOpportunity($osy_id, (int) $data['opportunity_id']);
+            $opportunityId = (int) ($data['opportunity_id'] ?? 0);
+            $opportunity = $this->db->fetchOne(
+                'SELECT type FROM opportunities WHERE id = ? LIMIT 1',
+                [$opportunityId],
+                'i'
+            );
+            if (!$opportunity) {
+                throw new Exception('Opportunity not found');
+            }
+            $isJobOpening = ($opportunity['type'] ?? '') === 'Job Opening';
+            $existing = $this->getMatchByYouthAndOpportunity((int) $osy_id, $opportunityId);
             if ($existing) {
-                $this->db->execute(
-                    "UPDATE {$this->table} SET is_application = 1, status = ?, updated_at = NOW() WHERE id = ?",
-                    [$data['status'] ?? 'Pending', (int) $existing['id']],
-                    'si'
-                );
+                $query = $isJobOpening
+                    ? "UPDATE {$this->table} SET is_application = 1, status = ?, updated_at = NOW() WHERE id = ?"
+                    : "UPDATE {$this->table} SET match_score = NULL, semantic_status = 'not_applicable', score_breakdown = NULL, is_application = 1, status = ?, updated_at = NOW() WHERE id = ?";
+                $this->db->execute($query, [$data['status'] ?? 'Pending', (int) $existing['id']], 'si');
                 $matchId = (int) $existing['id'];
-            } else {
+            } elseif ($isJobOpening) {
                 $query = "INSERT INTO {$this->table}
                          (osy_id, opportunity_id, status, is_application, created_at)
                          VALUES (?, ?, ?, 1, NOW())";
                 $this->db->execute($query, [
                     $osy_id,
-                    $data['opportunity_id'],
+                    $opportunityId,
                     $data['status'] ?? 'Pending'
-                ], "iis");
+                ], 'iis');
+                $matchId = (int) $this->db->lastInsertId();
+            } else {
+                $query = "INSERT INTO {$this->table}
+                         (osy_id, opportunity_id, match_score, semantic_status, score_breakdown, status, is_application, created_at)
+                         VALUES (?, ?, NULL, 'not_applicable', NULL, ?, 1, NOW())";
+                $this->db->execute($query, [
+                    $osy_id,
+                    $opportunityId,
+                    $data['status'] ?? 'Pending'
+                ], 'iis');
                 $matchId = (int) $this->db->lastInsertId();
             }
 
@@ -372,6 +391,16 @@ class Matching
 
     public function calculateBreakdown(array $profile, array $opportunity, array $requiredSkills, array $semanticMatches = []): array
     {
+        if (isset($opportunity['type']) && $opportunity['type'] !== 'Job Opening') {
+            return [
+                'score' => null,
+                'factors' => [],
+                'semantic_available' => false,
+                'semantic_status' => 'not_applicable',
+                'has_age_warning' => false,
+            ];
+        }
+
         $factors = [];
 
         // 1. SKILLS
@@ -798,6 +827,16 @@ class Matching
         ?array $semanticMatchesOverride = null
     ): array
     {
+        if (isset($opportunity['type']) && $opportunity['type'] !== 'Job Opening') {
+            return [
+                'score' => null,
+                'factors' => [],
+                'semantic_available' => false,
+                'semantic_status' => 'not_applicable',
+                'has_age_warning' => false,
+            ];
+        }
+
         $semanticMatches = [
             'required_skill_indices' => [],
             'profile_skill_indices' => [],
@@ -1052,8 +1091,13 @@ class Matching
                  FROM {$this->table} m
                  JOIN opportunities o ON m.opportunity_id = o.id
                  JOIN osy_profiles p ON m.osy_id = p.id
-                 WHERE m.osy_id = ? AND m.match_score >= ?
-                   AND (m.is_application = 1 OR o.status = 'Open')
+                 WHERE m.osy_id = ?
+                   AND (
+                       (o.type = 'Job Opening'
+                        AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))
+                        AND (m.is_application = 1 OR o.status = 'Open'))
+                       OR (o.type <> 'Job Opening' AND m.is_application = 1)
+                   )
                  ORDER BY m.match_score DESC";
 
         return $this->normalizeTrainingApplicationStatuses(
@@ -1084,6 +1128,11 @@ class Matching
     {
         foreach ($matches as &$match) {
             if (($match['type'] ?? '') !== 'Job Opening') {
+                $match['match_score'] = null;
+                $match['score_breakdown'] = null;
+                $match['semantic_status'] = 'not_applicable';
+                unset($match['match_factors'], $match['semantic_matching']);
+
                 if (($match['status'] ?? '') === 'In Progress') {
                     $match['status'] = 'Pending';
                 } elseif (($match['status'] ?? '') === 'Completed') {

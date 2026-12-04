@@ -18,6 +18,20 @@ $opportunityId = isset($_GET['opportunity_id']) && ctype_digit($_GET['opportunit
 $providerPrograms = [];
 $isTrainingProvider = ($_SESSION['role'] === 'training_provider');
 $isEmployer = ($_SESSION['role'] === 'employer');
+$providerIdentity = $isEmployer
+    ? $database->fetchOne(
+        "SELECT official_provider_key, status, is_active
+         FROM users
+         WHERE id = ? AND role = 'employer'
+         LIMIT 1",
+        [(int) $_SESSION['user_id']],
+        'i'
+    )
+    : null;
+$isPesoEmployer = $providerIdentity
+    && strtolower(trim((string) ($providerIdentity['official_provider_key'] ?? ''))) === 'peso'
+    && ($providerIdentity['status'] ?? '') === 'Active'
+    && (int) ($providerIdentity['is_active'] ?? 0) === 1;
 if ($isEmployer) {
     $pageTitle = 'Job Applicants';
 } elseif ($isTrainingProvider) {
@@ -312,6 +326,9 @@ require_once __DIR__ . '/../includes/header.php';
                     <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Applicant</th>
                     <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Details</th>
                     <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Primary Skill</th>
+                    <?php if ($isPesoEmployer): ?>
+                        <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Supporting Documents</th>
+                    <?php endif; ?>
                     <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 dark:text-slate-200 uppercase">Status</th>
                 </tr>
             </thead>
@@ -347,11 +364,12 @@ require_once __DIR__ . '/../includes/header.php';
         const isYouth = <?php echo $_SESSION['role'] === 'youth' ? 'true' : 'false'; ?>;
         const isTrainingProvider = <?php echo $isTrainingProvider ? 'true' : 'false'; ?>;
         const isTrainingOpportunity = <?php echo $isTrainingOpportunity ? 'true' : 'false'; ?>;
+        const canViewYouthDocuments = <?php echo $isPesoEmployer ? 'true' : 'false'; ?>;
         const currentRole = <?php echo json_encode((string) $_SESSION['role']); ?>;
         const csrfToken = "<?php echo htmlspecialchars(getCsrfToken()); ?>";
         let formNonce = "<?php echo htmlspecialchars(getFormNonce()); ?>";
         const canSendProviderNotifications = <?php echo in_array($_SESSION['role'], ['employer', 'training_provider'], true) ? 'true' : 'false'; ?>;
-        const tableColumnCount = isYouth ? 4 : (canSendProviderNotifications ? 5 : 4);
+        const tableColumnCount = isYouth ? 4 : (canSendProviderNotifications ? (canViewYouthDocuments ? 6 : 5) : 4);
         let allApps = [];
 
         function escapeHtml(str) {
@@ -505,7 +523,14 @@ require_once __DIR__ . '/../includes/header.php';
             let html = '';
             filtered.forEach(app => {
                 const isApplication = Number(app.is_application) === 1;
-                const score = Number(app.match_score || 0);
+                const hasJobMatchScore = app.type === 'Job Opening'
+                    && app.match_score !== null
+                    && app.match_score !== undefined
+                    && Number.isFinite(Number(app.match_score));
+                const score = hasJobMatchScore ? Number(app.match_score) : null;
+                const recommendationScore = hasJobMatchScore
+                    ? ` · ${typeof window.renderMatchFactorTooltip === 'function' ? window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching) : score + '%'}`
+                    : '';
                 const applicantInitial = String(app.first_name || '?').charAt(0).toUpperCase();
                 const applicantPhoto = app.image_path
                     ? `<img src="../api/thumb.php?w=96&src=${encodeURIComponent(String(app.image_path).replace(/^\/+/, ''))}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
@@ -515,6 +540,14 @@ require_once __DIR__ . '/../includes/header.php';
                     '';
 
                 const statusControl = renderStatusControl(app);
+                const supportingDocumentCount = Number(app.supporting_document_count || 0);
+                const supportingDocuments = canViewYouthDocuments && isApplication
+                    ? supportingDocumentCount
+                        ? `<div class="space-y-1">${Array.from({ length: supportingDocumentCount }, (_, index) =>
+                            `<a href="youth-document.php?type=certification&profile_id=${Number(app.osy_id)}&opportunity_id=${oppId}&index=${index}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"><span class="material-symbols-outlined text-sm">description</span>View document ${index + 1}</a>`
+                        ).join('')}</div>`
+                        : '<span class="text-xs text-slate-400">None uploaded</span>'
+                    : '';
 
                 const appliedStr = (app.applied_at || app.created_at || '').substring(0, 10);
 
@@ -531,7 +564,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="mt-0.5">
                         ${isApplication
                             ? '<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 rounded">Applicant</span>'
-                            : `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 rounded">Recommended · ${typeof window.renderMatchFactorTooltip === 'function' ? window.renderMatchFactorTooltip(score, app.match_factors, app.semantic_matching) : score + '%'}</span>`}
+                            : `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 rounded">Recommended${recommendationScore}</span>`}
                     </div>
                     <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 break-all">${escapeHtml(app.email || '')}${app.email && app.phone ? ' | ' : ''}${escapeHtml(app.phone || '')}</div>
                         </div>
@@ -544,6 +577,7 @@ require_once __DIR__ . '/../includes/header.php';
                     ${appliedStr ? `<div class="text-slate-400 text-[11px] pt-0.5">Applied: ${escapeHtml(appliedStr)}</div>` : ''}
                 </td>
                 <td data-label="Primary Skill" class="px-4 py-3 text-sm font-medium text-slate-800 dark:text-slate-200">${escapeHtml(app.primary_skill || '—')}</td>
+                ${canViewYouthDocuments ? `<td data-label="Supporting Documents" class="px-4 py-3">${supportingDocuments || '<span class="text-xs text-slate-400">—</span>'}</td>` : ''}
                 <td data-label="Status" class="px-4 py-3">${statusControl}</td>
             </tr>`;
             });

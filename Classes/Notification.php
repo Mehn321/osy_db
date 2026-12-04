@@ -122,6 +122,7 @@ class Notification
                 "SELECT DISTINCT p.created_by AS user_id
                      FROM osy_profiles p
                      JOIN osy_matches m ON p.id = m.osy_id
+                     JOIN opportunities o ON o.id = m.opportunity_id AND o.type = 'Job Opening'
                      JOIN users u ON u.id = p.created_by
                        AND u.role = 'youth'
                        AND u.status = 'Active'

@@ -198,6 +198,7 @@ if (!canManageMatchingOpportunity($selectedOpportunity)) {
     $selectedOpportunity = null;
     $selectedOpportunityId = null;
 }
+$hasJobOpportunity = ($selectedOpportunity['type'] ?? '') === 'Job Opening';
 $selectedOpportunitySkills = [];
 if ($selectedOpportunityId) {
     $skillsRaw = $database->fetchAll(
@@ -438,7 +439,7 @@ $minScore = $filters['min_score'];
             </div>
 
             <!-- 2. Minimum Match Score with Presets -->
-            <div class="mb-5 bg-blue-950/40 p-4 rounded-xl border border-blue-800/60">
+            <div id="matchScoreFilter" class="<?php echo $hasJobOpportunity ? '' : 'hidden'; ?> mb-5 bg-blue-950/40 p-4 rounded-xl border border-blue-800/60">
                 <div class="flex justify-between items-center mb-2">
                     <label for="scoreRangeInput" class="text-xs font-bold uppercase tracking-wide text-blue-200">Minimum Match Score</label>
                     <span id="scoreBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-black bg-blue-500 text-white">
@@ -471,7 +472,7 @@ $minScore = $filters['min_score'];
             </div>
 
             <!-- 3. Smart Shortlist Selector -->
-            <div class="mb-2 bg-blue-950/40 p-4 rounded-xl border border-blue-800/60">
+            <div id="shortlistSelector" class="<?php echo $hasJobOpportunity ? '' : 'hidden'; ?> mb-2 bg-blue-950/40 p-4 rounded-xl border border-blue-800/60">
                 <div class="flex items-center justify-between mb-2">
                     <label for="shortlistTarget" class="text-xs font-bold uppercase tracking-wide text-blue-200">Shortlist Target</label>
                     <div class="flex items-center gap-1.5">
@@ -904,7 +905,8 @@ $minScore = $filters['min_score'];
 
         window.currentOpportunityId = <?php echo $selectedOpportunityId ?: 'null'; ?>;
         window.currentOpportunityTitle = "<?php echo addslashes($selectedOpportunity['title'] ?? ''); ?>";
-        window.autoSelectShortlistAfterLoad = true;
+        window.isJobOpportunity = <?php echo $hasJobOpportunity ? 'true' : 'false'; ?>;
+        window.autoSelectShortlistAfterLoad = window.isJobOpportunity;
         window.switchOutcomeTab('Accepted');
 
         window.toggleStageSelection = function(status, checked) {
@@ -958,6 +960,7 @@ $minScore = $filters['min_score'];
         }
 
         window.selectTopShortlist = function() {
+            if (!window.isJobOpportunity) return;
             const targetInput = document.getElementById('shortlistTarget');
             const target = Math.min(500, Math.max(1, parseInt(targetInput.value, 10) || 1));
             targetInput.value = target;
@@ -979,6 +982,7 @@ $minScore = $filters['min_score'];
         window.filterMatchesBySearch = function() {
             const query = document.getElementById('applicantSearch').value.trim().toLocaleLowerCase();
             const threshold = parseInt(document.querySelector('input[name="min_score"]')?.value, 10) || 0;
+            const isJobOpportunity = window.isJobOpportunity;
             const matchingCards = [];
 
             document.querySelectorAll('.match-card').forEach((card) => {
@@ -986,7 +990,8 @@ $minScore = $filters['min_score'];
                 const skill = card.querySelector('h3 + p')?.textContent.trim().toLocaleLowerCase() || '';
                 const searchableText = `${name} ${skill}`;
                 const matchesQuery = !query || searchableText.includes(query);
-                const matchesScore = Number(card.dataset.score) >= threshold;
+                const hasScore = card.dataset.score !== '';
+                const matchesScore = !isJobOpportunity || !hasScore || Number(card.dataset.score) >= threshold;
                 const visible = matchesQuery && matchesScore;
                 card.style.display = visible ? '' : 'none';
                 if (visible) {
@@ -1249,6 +1254,12 @@ $minScore = $filters['min_score'];
                 // Update Hero information if present
                 if (result.opportunity) {
                     const opp = result.opportunity;
+                    window.isJobOpportunity = opp.type === 'Job Opening';
+                    document.getElementById('matchScoreFilter')?.classList.toggle('hidden', !window.isJobOpportunity);
+                    document.getElementById('shortlistSelector')?.classList.toggle('hidden', !window.isJobOpportunity);
+                    if (!window.isJobOpportunity) {
+                        window.autoSelectShortlistAfterLoad = false;
+                    }
                     document.getElementById('heroTitle').textContent = opp.title || 'Untitled Opportunity';
                     document.getElementById('heroDesc').textContent = opp.description || 'No description provided.';
                     document.getElementById('heroLocation').textContent = opp.location || 'Panaon';
@@ -1401,8 +1412,14 @@ $minScore = $filters['min_score'];
 
         window.renderMatchCardJS = function(match, status) {
             if (!match) return '';
+            const hasJobMatchScore = match.type === 'Job Opening' && match.match_score !== null && match.match_score !== undefined;
             const scoreClass = match.match_score >= 85 ? 'text-green-600' : (match.match_score >= 70 ?
                 'text-yellow-600' : 'text-orange-600');
+            const scoreHtml = hasJobMatchScore
+                ? (typeof window.renderMatchFactorTooltip === 'function'
+                    ? window.renderMatchFactorTooltip(match.match_score, match.match_factors, match.semantic_matching)
+                    : (match.match_score + '%'))
+                : '';
             const firstLetter = match.first_name ? match.first_name.charAt(0).toUpperCase() : '?';
             const profilePhoto = match.image_path
                 ? `<img src="../api/thumb.php?w=96&src=${encodeURIComponent(String(match.image_path).replace(/^\/+/, ''))}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
@@ -1458,7 +1475,7 @@ $minScore = $filters['min_score'];
         `;
 
             return `
-            <div id="matchCard-${match.id}" class="match-card min-w-0 w-full bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-visible group" data-score="${match.match_score}">
+            <div id="matchCard-${match.id}" class="match-card min-w-0 w-full bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-visible group" data-score="${hasJobMatchScore ? match.match_score : ''}">
                 <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
                     <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                         <input type="checkbox" value="${match.id}" data-status="${status}" aria-label="Select ${match.first_name} ${match.last_name}" class="match-select mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 cursor-pointer">
@@ -1471,7 +1488,7 @@ $minScore = $filters['min_score'];
                         </div>
                     </div>
                     <div class="text-right">
-                        <div class="text-sm font-black ${scoreClass} tracking-tighter">${typeof window.renderMatchFactorTooltip === 'function' ? window.renderMatchFactorTooltip(match.match_score, match.match_factors, match.semantic_matching) : (match.match_score + '%')}</div>
+                        ${hasJobMatchScore ? `<div class="text-sm font-black ${scoreClass} tracking-tighter">${scoreHtml}</div>` : ''}
                     </div>
                 </div>
                 ${actionHtml}

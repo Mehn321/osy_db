@@ -172,6 +172,7 @@ try {
                         $opp['semantic_matching'] = 'preview';
                     } else {
                         $opp['match_score'] = null;
+                        unset($opp['match_factors'], $opp['semantic_matching']);
                     }
                 }
                 unset($opp);

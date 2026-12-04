@@ -130,6 +130,26 @@ class MatchingScoringBatchMatcher extends Matching
     }
 }
 
+class TrainingMatchGenerationTestDatabase extends Database
+{
+    public int $writeCount = 0;
+
+    public function __construct()
+    {
+    }
+
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        return ['id' => (int) ($params[0] ?? 0), 'type' => 'Vocational Training'];
+    }
+
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        $this->writeCount++;
+        return 1;
+    }
+}
+
 function assertMatching(bool $condition, string $message): void
 {
     if (!$condition) {
@@ -211,6 +231,30 @@ $localBreakdown = $matchingWithoutDatabase->calculateProfileBreakdown(
 assertMatching(
     $localBreakdown['semantic_available'] === false,
     'Expected local-only profile scoring to skip semantic matching.'
+);
+
+$trainingOpportunity = $opportunity;
+$trainingOpportunity['type'] = 'Vocational Training';
+$trainingBreakdown = $matchingWithoutDatabase->calculateBreakdown($profile, $trainingOpportunity, []);
+$trainingProfileBreakdown = $matchingWithoutDatabase->calculateProfileBreakdown(
+    $profile,
+    $trainingOpportunity,
+    [['skill' => 'Cooking']],
+    true
+);
+assertMatching(
+    $trainingBreakdown['score'] === null
+        && $trainingBreakdown['factors'] === []
+        && $trainingProfileBreakdown['score'] === null
+        && $trainingProfileBreakdown['factors'] === [],
+    'Training opportunities must not produce a score or score factors.'
+);
+
+$trainingGenerationDatabase = new TrainingMatchGenerationTestDatabase();
+$trainingGeneration = (new Matching($trainingGenerationDatabase))->generateMatches(25);
+assertMatching(
+    !$trainingGeneration['success'] && $trainingGenerationDatabase->writeCount === 0,
+    'Training opportunities must be rejected before creating scored matches.'
 );
 
 $profile['date_of_birth'] = (new DateTimeImmutable('today'))->modify('-30 years')->format('Y-m-d');

@@ -445,7 +445,9 @@ $matches = [];
                             '</div>' +
                             '<div class="flex items-center justify-between">' +
                             '<span class="text-sm text-slate-600 dark:text-slate-400">' + escapeHtml(match.type || 'N/A') + '</span>' +
-                            '<span class="text-sm font-bold text-blue-900 dark:text-blue-400">Match Score: ' + match.match_score + '%</span>' +
+                            (match.type === 'Job Opening' && match.match_score !== null && match.match_score !== undefined
+                                ? '<span class="text-sm font-bold text-blue-900 dark:text-blue-400">Match Score: ' + match.match_score + '%</span>'
+                                : '') +
                             '</div>' +
                             '</div>';
                     }

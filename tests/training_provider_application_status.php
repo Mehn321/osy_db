@@ -6,6 +6,8 @@ class TrainingProviderStatusTestDatabase extends Database
 {
     public array $match = [];
     public array $updates = [];
+    public array $applicationRows = [];
+    public string $opportunityType = 'Vocational Training';
 
     public function __construct()
     {
@@ -13,13 +15,26 @@ class TrainingProviderStatusTestDatabase extends Database
 
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
+        if (strpos($query, 'FROM opportunities') !== false) {
+            return ['type' => $this->opportunityType];
+        }
         return $this->match ?: null;
+    }
+
+    public function fetchAll(string $query, array $params = [], string $types = ''): array
+    {
+        return $this->applicationRows;
     }
 
     public function execute(string $query, array $params = [], string $types = ''): int
     {
         $this->updates[] = [$query, $params];
         return 1;
+    }
+
+    public function lastInsertId()
+    {
+        return 99;
     }
 }
 
@@ -91,8 +106,48 @@ $reapplied = $matching->createMatchFromArray([
 ]);
 assertTrainingStatus($reapplied['success'], 'A cancelled training application should be re-applicable.');
 assertTrainingStatus(
-    strpos($database->updates[0][0], 'SET is_application = 1, status = ?') !== false,
-    'Reapplication should reset the existing application to Pending.'
+    strpos($database->updates[0][0], "SET match_score = NULL, semantic_status = 'not_applicable', score_breakdown = NULL") !== false,
+    'Training reapplication should clear any stored score before resetting application status.'
+);
+
+$database->applicationRows = [
+    ['type' => 'Vocational Training', 'status' => 'Completed', 'match_score' => 0, 'score_breakdown' => 'old score'],
+    ['type' => 'Job Opening', 'status' => 'Pending', 'match_score' => 86, 'score_breakdown' => 'job score'],
+];
+$applications = $matching->getApplicationsForOSY(17);
+assertTrainingStatus(
+    $applications[0]['match_score'] === null
+        && $applications[0]['score_breakdown'] === null
+        && $applications[0]['status'] === 'Training Completed'
+        && $applications[1]['match_score'] === 86,
+    'Training application reads should suppress scores while preserving status and job scores.'
+);
+
+$database->match = [];
+$database->updates = [];
+$database->opportunityType = 'Vocational Training';
+$newTrainingApplication = $matching->createMatchFromArray([
+    'profile_id' => 17,
+    'opportunity_id' => 31,
+    'status' => 'Pending',
+]);
+assertTrainingStatus($newTrainingApplication['success'], 'A new training application should be created.');
+assertTrainingStatus(
+    strpos($database->updates[0][0], "VALUES (?, ?, NULL, 'not_applicable', NULL, ?, 1, NOW())") !== false,
+    'New training applications should explicitly store no match score or scoring status.'
+);
+
+$database->updates = [];
+$database->opportunityType = 'Job Opening';
+$newJobApplication = $matching->createMatchFromArray([
+    'profile_id' => 17,
+    'opportunity_id' => 32,
+    'status' => 'Pending',
+]);
+assertTrainingStatus($newJobApplication['success'], 'A new job application should still be created.');
+assertTrainingStatus(
+    strpos($database->updates[0][0], 'match_score') === false,
+    'Job application creation should retain existing score behavior.'
 );
 
 echo "Training provider application status checks passed.\n";

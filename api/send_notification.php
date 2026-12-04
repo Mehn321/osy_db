@@ -258,7 +258,12 @@ switch ($target_group) {
       $profileStatus = $target_group === 'Unemployed' ? 'Unemployed' : $target_group;
       $profiles = array_values(array_filter($profiles, static fn(array $p): bool => ($p['status'] ?? '') === $profileStatus));
     } else {
-      $matched = $database->fetchAll("SELECT DISTINCT osy_id FROM osy_matches WHERE match_score >= 70");
+      $matched = $database->fetchAll(
+        "SELECT DISTINCT m.osy_id
+         FROM osy_matches m
+         JOIN opportunities o ON o.id = m.opportunity_id AND o.type = 'Job Opening'
+         WHERE m.match_score >= 70"
+      );
       $matchedIds = array_map('intval', array_column($matched, 'osy_id'));
       $profiles = array_values(array_filter($profiles, static fn(array $p): bool => in_array((int) $p['id'], $matchedIds, true)));
     }

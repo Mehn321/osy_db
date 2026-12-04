@@ -272,7 +272,7 @@ if ($type === 'applicants') {
                 {$emailSelect}                        AS email,
                 {$phoneSelect}                        AS phone,
                 m.status                              AS application_status,
-                m.match_score,
+                CASE WHEN o.type = 'Job Opening' THEN m.match_score ELSE NULL END AS match_score,
                 m.created_at                          AS applied_at
          FROM osy_matches m
          JOIN opportunities o ON o.id = m.opportunity_id
@@ -306,7 +306,7 @@ if ($type === 'applicants') {
     fputcsv($out, []);
 
     // ── Column headers ──────────────────────────────────────────────────────
-    fputcsv($out, [
+    $headers = [
         '#',
         $isEmployer ? 'Job Title' : 'Program Name',
         'Posting Type',
@@ -323,13 +323,16 @@ if ($type === 'applicants') {
         'Email',
         'Phone',
         'Application Status',
-        'Match Score',
-        'Date Applied',
-    ]);
+    ];
+    if (!$isTrainingProvider) {
+        $headers[] = 'Match Score';
+    }
+    $headers[] = 'Date Applied';
+    fputcsv($out, $headers);
 
     // ── Data rows ───────────────────────────────────────────────────────────
     foreach ($rows as $i => $r) {
-        fputcsv($out, [
+        $row = [
             $i + 1,
             safe($r['posting_title']),
             safe($r['posting_type']),
@@ -346,9 +349,12 @@ if ($type === 'applicants') {
             safe($r['email']),
             safe($r['phone']),
             safe($r['application_status']),
-            $r['match_score'] !== null ? (int)$r['match_score'] : '',
-            $r['applied_at'] ? date('Y-m-d', strtotime($r['applied_at'])) : '',
-        ]);
+        ];
+        if (!$isTrainingProvider) {
+            $row[] = $r['match_score'] !== null ? (int)$r['match_score'] : '';
+        }
+        $row[] = $r['applied_at'] ? date('Y-m-d', strtotime($r['applied_at'])) : '';
+        fputcsv($out, $row);
     }
 
     fclose($out);

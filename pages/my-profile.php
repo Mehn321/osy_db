@@ -1021,10 +1021,18 @@ if ($isVerified) {
                     <?php if (!empty($applications)): ?>
                         <div class="space-y-3">
                             <?php foreach ($applications as $app): ?>
+                                <?php $isJobApplication = ($app['type'] ?? '') === 'Job Opening'; ?>
                                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600">
                                     <div>
                                         <p class="font-semibold text-slate-900 dark:text-white"><?php echo htmlspecialchars($app['title'] ?? $app['opp_title'] ?? 'Opportunity'); ?></p>
-                                        <p class="text-sm text-slate-500">Match score: <?php echo isset($app['match_score']) ? round((float) $app['match_score']) : 0; ?>%</p>
+                                        <div class="mt-1 flex flex-wrap items-center gap-2">
+                                            <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold <?php echo $isJobApplication ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300'; ?>">
+                                                <?php echo $isJobApplication ? 'Job' : 'Training'; ?>
+                                            </span>
+                                            <?php if ($isJobApplication && $app['match_score'] !== null): ?>
+                                                <span class="text-sm text-slate-500">Match score: <?php echo round((float) $app['match_score']); ?>%</span>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                     <span class="self-start px-3 py-1 rounded-full text-xs font-bold <?php echo ($app['status'] ?? '') === 'Accepted' ? 'bg-green-100 text-green-700' : (($app['status'] ?? '') === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'); ?>">
                                         <?php echo htmlspecialchars($app['status'] ?? 'Pending'); ?>

@@ -19,6 +19,24 @@ try {
     $errors[] = "✘ core application schema: " . $e->getMessage();
 }
 
+// ─── 0.1. Clear match scores for non-job opportunities ───────────────────────
+try {
+    $database->execute(
+        "UPDATE osy_matches m
+         JOIN opportunities o ON o.id = m.opportunity_id
+        SET m.match_score = NULL, m.semantic_status = 'not_applicable', m.score_breakdown = NULL
+         WHERE o.type <> 'Job Opening'
+          AND (
+              m.match_score IS NOT NULL
+              OR m.semantic_status <> 'not_applicable'
+              OR m.score_breakdown IS NOT NULL
+          )"
+    );
+    $success[] = "✔ training opportunity match scores cleared";
+} catch (Throwable $e) {
+    $errors[] = "✘ training opportunity match scores: " . $e->getMessage();
+}
+
 // ─── 1. system_settings table ────────────────────────────────────────────────
 try {
     $database->getConnection()->query("
