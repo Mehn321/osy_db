@@ -50,6 +50,21 @@ if ($isTrainingProvider) {
         $opportunityObj->getByProvider((int) $_SESSION['user_id']),
         static fn(array $program): bool => $program['type'] !== 'Job Opening'
     ));
+    $trainingProgramStatusPriority = [
+        'Open' => 0,
+        'Training Started' => 1,
+        'Pending' => 2,
+        'Closed' => 3,
+        'Training Completed' => 4,
+    ];
+    usort($providerPrograms, static function (array $left, array $right) use ($trainingProgramStatusPriority): int {
+        $leftPriority = $trainingProgramStatusPriority[$left['status'] ?? ''] ?? 2;
+        $rightPriority = $trainingProgramStatusPriority[$right['status'] ?? ''] ?? 2;
+        if ($leftPriority !== $rightPriority) {
+            return $leftPriority <=> $rightPriority;
+        }
+        return strcasecmp((string) ($left['title'] ?? ''), (string) ($right['title'] ?? ''));
+    });
     if ($opportunityId <= 0) {
         $opportunityId = (int) ($providerPrograms[0]['id'] ?? 0);
     }
@@ -96,6 +111,38 @@ if ($_SESSION['role'] !== 'lydo' && (int) $opportunity['provider_id'] !== (int) 
     exit('Access denied. You can only view applications for your own postings.');
 }
 $isTrainingOpportunity = $opportunity['type'] !== 'Job Opening';
+$trainingOpportunityStatusInfo = [
+    'Open' => [
+        'label' => 'Open · Accepting applications',
+        'description' => 'Youth can apply to this program.',
+        'class' => 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
+    ],
+    'Closed' => [
+        'label' => 'Closed · Applications ended',
+        'description' => 'Youth can no longer apply. The training itself may still be underway.',
+        'class' => 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200',
+    ],
+    'Pending' => [
+        'label' => 'Pending · Not open for applications',
+        'description' => 'This program is pending and is not currently accepting applications.',
+        'class' => 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+    ],
+    'Training Started' => [
+        'label' => 'In progress · Training started',
+        'description' => 'Training is underway for this program.',
+        'class' => 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
+    ],
+    'Training Completed' => [
+        'label' => 'Completed · Training finished',
+        'description' => 'The training program has been marked complete.',
+        'class' => 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
+    ],
+];
+$selectedTrainingStatus = $trainingOpportunityStatusInfo[$opportunity['status'] ?? ''] ?? [
+    'label' => (string) ($opportunity['status'] ?? 'Unknown'),
+    'description' => 'Current program status.',
+    'class' => 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200',
+];
 $notificationApplicationStatuses = $isTrainingOpportunity
     ? ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Training Started', 'Training Completed']
     : ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Hired', 'Fired'];
@@ -117,9 +164,29 @@ require_once __DIR__ . '/../includes/header.php';
             </label>
             <select id="programSelector" onchange="if (this.value) window.location.href = 'opportunity-applications.php?opportunity_id=' + this.value" class="w-full max-w-xl rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-indigo-800 dark:bg-slate-800 dark:text-white">
                 <?php foreach ($providerPrograms as $program): ?>
-                    <option value="<?php echo (int) $program['id']; ?>" <?php echo (int) $program['id'] === $opportunityId ? 'selected' : ''; ?>><?php echo htmlspecialchars($program['title']); ?></option>
+                    <?php
+                    $programStatusLabel = $isTrainingProvider
+                        ? match ($program['status'] ?? '') {
+                            'Open' => 'Open · accepting applications',
+                            'Training Started' => 'In progress',
+                            'Pending' => 'Pending · not open for applications',
+                            'Closed' => 'Closed · applications ended',
+                            'Training Completed' => 'Completed',
+                            default => (string) ($program['status'] ?? 'Unknown'),
+                        }
+                        : (string) ($program['status'] ?? 'Unknown');
+                    ?>
+                    <option value="<?php echo (int) $program['id']; ?>" <?php echo (int) $program['id'] === $opportunityId ? 'selected' : ''; ?>><?php echo htmlspecialchars($program['title'] . ' — ' . $programStatusLabel); ?></option>
                 <?php endforeach; ?>
             </select>
+            <?php if ($isTrainingProvider): ?>
+                <div class="mt-3 flex flex-wrap items-center gap-2" role="status" aria-label="Selected training program status">
+                    <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold <?php echo $selectedTrainingStatus['class']; ?>">
+                        <?php echo htmlspecialchars($selectedTrainingStatus['label']); ?>
+                    </span>
+                    <span class="text-xs text-slate-600 dark:text-slate-300"><?php echo htmlspecialchars($selectedTrainingStatus['description']); ?></span>
+                </div>
+            <?php endif; ?>
             <p class="mt-2 text-xs <?php echo $providerLabelClasses; ?>">
                 Review applicants and recommendations for the selected <?php echo $isEmployer ? 'job opening' : 'training program'; ?>.
             </p>
@@ -216,6 +283,11 @@ require_once __DIR__ . '/../includes/header.php';
                         <p class="mt-1 text-xs text-slate-500">Up to 3 files, 10 MB each. PDF, DOC, XLS, PPT, TXT, JPG, or PNG.</p>
                     </div>
 
+                    <div id="providerNotificationResult" class="hidden items-start gap-2 rounded-xl border px-3 py-2.5 text-sm" role="status" aria-live="polite">
+                        <span id="providerNotificationResultIcon" class="material-symbols-outlined text-lg" aria-hidden="true"></span>
+                        <p id="providerNotificationResultText" class="font-medium"></p>
+                    </div>
+
                     <div class="border-t border-slate-200 dark:border-slate-700 pt-4 space-y-4">
                         <fieldset class="text-sm text-slate-700 dark:text-slate-200">
                             <legend class="font-semibold mb-2">Delivery Channels (3 options)</legend>
@@ -236,11 +308,12 @@ require_once __DIR__ . '/../includes/header.php';
                         </fieldset>
 
                         <div class="flex items-center justify-between pt-2">
-                            <p id="providerNotificationResult" class="hidden text-sm" role="status" aria-live="polite"></p>
                             <div class="flex items-center gap-3 ml-auto">
                                 <button type="button" id="cancelNotifyModalBtn" class="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Cancel</button>
-                                <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 shadow">
-                                    <span class="material-symbols-outlined text-base">send</span> Send Notification
+                                <button type="submit" id="providerNotificationSubmit" class="inline-flex items-center gap-2 rounded-xl bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 shadow disabled:cursor-wait disabled:opacity-70">
+                                    <span class="material-symbols-outlined text-base">send</span>
+                                    <span id="providerNotificationSubmitText">Send Notification</span>
+                                    <span id="providerNotificationSpinner" class="material-symbols-outlined hidden animate-spin text-base" aria-hidden="true">progress_activity</span>
                                 </button>
                             </div>
                         </div>
@@ -760,14 +833,63 @@ require_once __DIR__ . '/../includes/header.php';
             const audienceSelect = document.getElementById('providerAudience');
             const notificationForm = document.getElementById('providerNotificationForm');
             const resultLabel = document.getElementById('providerNotificationResult');
+            const resultIcon = document.getElementById('providerNotificationResultIcon');
+            const resultText = document.getElementById('providerNotificationResultText');
+            const submitButton = document.getElementById('providerNotificationSubmit');
+            const submitText = document.getElementById('providerNotificationSubmitText');
+            const spinner = document.getElementById('providerNotificationSpinner');
+
+            const getSubmitLabel = () => {
+                const audience = audienceSelect?.value || 'applicants';
+                if (audience === 'matched') return 'Notify matched youth';
+                if (audience.indexOf('status:') === 0) {
+                    return `Notify all ${audience.substring('status:'.length)} applicants`;
+                }
+                return 'Send Notification';
+            };
+
+            const showResult = (message, state) => {
+                const stateStyles = {
+                    info: {
+                        icon: 'progress_activity',
+                        classes: 'border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-200'
+                    },
+                    success: {
+                        icon: 'check_circle',
+                        classes: 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200'
+                    },
+                    error: {
+                        icon: 'error',
+                        classes: 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-200'
+                    }
+                };
+                const style = stateStyles[state];
+                resultIcon.textContent = style.icon;
+                resultText.textContent = message;
+                resultLabel.setAttribute('role', state === 'error' ? 'alert' : 'status');
+                resultLabel.setAttribute('aria-live', state === 'error' ? 'assertive' : 'polite');
+                resultLabel.className = `flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm ${style.classes}`;
+            };
+
+            const clearResult = () => {
+                resultLabel.className = 'hidden';
+                resultLabel.setAttribute('role', 'status');
+                resultLabel.setAttribute('aria-live', 'polite');
+                resultIcon.textContent = '';
+                resultText.textContent = '';
+            };
+
+            const setSubmitting = (isSubmitting) => {
+                submitButton.disabled = isSubmitting;
+                submitButton.setAttribute('aria-busy', isSubmitting ? 'true' : 'false');
+                submitText.textContent = isSubmitting ? 'Sending...' : getSubmitLabel();
+                spinner.classList.toggle('hidden', !isSubmitting);
+            };
 
             const openModal = () => {
                 if (modal) {
                     modal.classList.remove('hidden');
-                    if (resultLabel) {
-                        resultLabel.classList.add('hidden');
-                        resultLabel.textContent = '';
-                    }
+                    clearResult();
                     updateRecipientCount();
                 }
             };
@@ -806,15 +928,7 @@ require_once __DIR__ . '/../includes/header.php';
             if (audienceSelect) {
                 audienceSelect.addEventListener('change', () => {
                     updateRecipientCount();
-                    const submitBtn = notificationForm?.querySelector('button[type="submit"]');
-                    if (submitBtn) {
-                        const selectedAudience = audienceSelect.value;
-                        submitBtn.lastChild.textContent = selectedAudience === 'matched'
-                            ? ' Notify matched youth'
-                            : selectedAudience.indexOf('status:') === 0
-                                ? ` Notify all ${selectedAudience.substring('status:'.length)} applicants`
-                                : ' Send Notification';
-                    }
+                    if (submitButton && !submitButton.disabled) submitText.textContent = getSubmitLabel();
                 });
             }
 
@@ -830,9 +944,7 @@ require_once __DIR__ . '/../includes/header.php';
                 const isStatusAudience = audience.indexOf('status:') === 0;
                 const selectedIds = [...document.querySelectorAll('.provider-recipient:checked:not(:disabled)')].map(input => input.value);
                 if (!isStatusAudience && selectedIds.length === 0) {
-                    resultLabel.textContent = 'Select at least one eligible recipient.';
-                    resultLabel.className = 'text-sm text-rose-700';
-                    resultLabel.classList.remove('hidden');
+                    showResult('Select at least one eligible recipient.', 'error');
                     return;
                 }
 
@@ -841,17 +953,26 @@ require_once __DIR__ . '/../includes/header.php';
                 if (!isStatusAudience) {
                     selectedIds.forEach(id => formData.append('match_ids[]', id));
                 }
-                const button = notificationForm.querySelector('button[type="submit"]');
-                button.disabled = true;
+                setSubmitting(true);
+                showResult('Sending notification...', 'info');
                 try {
                     const response = await fetch('../api/send_provider_notification.php', {
                         method: 'POST',
                         body: formData
                     });
-                    const result = await response.json();
-                    resultLabel.textContent = result.message || 'Notification request completed.';
+                    let result;
+                    try {
+                        result = await response.json();
+                    } catch (error) {
+                        console.error('Unable to read provider notification response:', error);
+                        showResult(`The server returned an invalid response (HTTP ${response.status}).`, 'error');
+                        return;
+                    }
+
+                    const succeeded = response.ok && Boolean(result.success);
+                    let resultMessage = result.message || (succeeded ? 'Notification sent successfully.' : 'Notification was not sent.');
                     if (Number.isFinite(Number(result.recipients))) {
-                        resultLabel.textContent += ` Recipients: ${Number(result.recipients)}.`;
+                        resultMessage += ` Recipients: ${Number(result.recipients)}.`;
                     }
                     if (result.channels) {
                         const labels = {
@@ -860,28 +981,31 @@ require_once __DIR__ . '/../includes/header.php';
                             sms: 'SMS'
                         };
                         const summaries = Object.entries(result.channels).map(([name, stats]) => `${labels[name]} ${stats.sent} sent, ${stats.failed} failed, ${stats.skipped} skipped`);
-                        resultLabel.textContent += ` (${summaries.join(' | ')})`;
+                        resultMessage += ` (${summaries.join(' | ')})`;
                     }
-                    resultLabel.className = `text-sm ${result.success ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`;
-                    resultLabel.classList.remove('hidden');
-                    if (result.success) {
+                    showResult(resultMessage, succeeded ? 'success' : 'error');
+                    if (succeeded) {
                         document.querySelectorAll('.provider-recipient:checked').forEach(input => {
                             input.checked = false;
                         });
                         updateRecipientCount();
-                        const nonceResponse = await fetch('../api/get_form_nonce.php');
-                        const nonceResult = await nonceResponse.json();
-                        if (nonceResult.success) {
+                        try {
+                            const nonceResponse = await fetch('../api/get_form_nonce.php');
+                            if (!nonceResponse.ok) throw new Error(`HTTP ${nonceResponse.status}`);
+                            const nonceResult = await nonceResponse.json();
+                            if (!nonceResult.success) throw new Error('The server did not issue a new form token.');
                             formNonce = nonceResult.form_nonce;
                             notificationForm.querySelector('[name="form_nonce"]').value = formNonce;
+                        } catch (error) {
+                            console.error('Unable to refresh provider notification form token:', error);
+                            showResult(`${resultMessage} Refresh the page before sending another notification.`, 'success');
                         }
                     }
                 } catch (error) {
-                    resultLabel.textContent = 'Network error while sending notifications.';
-                    resultLabel.className = 'text-sm text-rose-700 dark:text-rose-400';
-                    resultLabel.classList.remove('hidden');
+                    console.error('Provider notification request failed:', error);
+                    showResult('Unable to reach the server. Check your connection and try again.', 'error');
                 } finally {
-                    button.disabled = false;
+                    setSubmitting(false);
                 }
             });
         }

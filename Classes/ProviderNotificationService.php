@@ -9,6 +9,24 @@ class ProviderNotificationService
         $this->db = $database;
     }
 
+    protected function createNotificationService(): Notification
+    {
+        require_once __DIR__ . '/Notification.php';
+        return new Notification($this->db);
+    }
+
+    protected function createEmailService(): EmailService
+    {
+        require_once __DIR__ . '/EmailService.php';
+        return new EmailService($this->db);
+    }
+
+    protected function createSmsService(): SmsService
+    {
+        require_once __DIR__ . '/SmsService.php';
+        return new SmsService($this->db);
+    }
+
     public function send(int $providerId, int $opportunityId, string $audience, array $matchIds, string $title, string $message, array $channels, string $purpose, ?array $uploadedFiles = null): array
     {
         if ($providerId <= 0 || $opportunityId <= 0) {
@@ -58,6 +76,9 @@ class ProviderNotificationService
 
         if (!in_array($audience, ['applicants', 'matched'], true) && !$isStatusAudience) {
             return ['success' => false, 'message' => 'Invalid provider notification audience.'];
+        }
+        if ($audience === 'matched' && $opportunity['type'] !== 'Job Opening') {
+            return ['success' => false, 'message' => 'Matched-youth outreach is available only for job opportunities.'];
         }
         if ($audience === 'matched' && ($opportunity['status'] !== 'Open' || (!empty($opportunity['deadline']) && $opportunity['deadline'] < date('Y-m-d')))) {
             return ['success' => false, 'message' => 'Matched-youth outreach is available only for open opportunities before their deadline.'];
@@ -148,18 +169,9 @@ class ProviderNotificationService
             $counts[$channel] = ['sent' => 0, 'failed' => 0, 'skipped' => 0];
         }
 
-        require_once __DIR__ . '/Notification.php';
-        $notification = new Notification($this->db);
-        $emailService = null;
-        $smsService = null;
-        if (!empty($channels['email'])) {
-            require_once __DIR__ . '/EmailService.php';
-            $emailService = new EmailService($this->db);
-        }
-        if (!empty($channels['sms'])) {
-            require_once __DIR__ . '/SmsService.php';
-            $smsService = new SmsService($this->db);
-        }
+        $notification = $this->createNotificationService();
+        $emailService = !empty($channels['email']) ? $this->createEmailService() : null;
+        $smsService = !empty($channels['sms']) ? $this->createSmsService() : null;
         $deliveryErrors = [];
         require_once __DIR__ . '/AttachmentService.php';
         $attachmentService = new AttachmentService($this->db);
@@ -176,7 +188,7 @@ class ProviderNotificationService
                 $saved = $notification->create([
                     'title' => $title,
                     'message' => $personalMessage,
-                    'type' => $audience === 'applicants' ? 'Opportunity' : 'Match',
+                    'type' => $audience === 'matched' ? 'Match' : 'Opportunity',
                     'recipient_type' => 'Specific',
                     'recipient_id' => (int) $recipient['user_id'],
                     'created_by' => $providerId,

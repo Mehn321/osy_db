@@ -254,8 +254,9 @@ $minScore = $filters['min_score'];
 
 <?php if ($message): ?>
     <div
-        class="mb-6 p-4 <?php echo $messageType === 'success' ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'; ?> rounded-xl">
-        <p class="<?php echo $messageType === 'success' ? 'text-green-800' : 'text-red-800'; ?> flex items-center gap-2">
+        class="mb-6 p-4 <?php echo $messageType === 'success' ? 'bg-green-50 border border-green-200 dark:bg-emerald-950/30 dark:border-emerald-800' : 'bg-red-50 border border-red-200 dark:bg-rose-950/30 dark:border-rose-800'; ?> rounded-xl"
+        role="<?php echo $messageType === 'success' ? 'status' : 'alert'; ?>" aria-live="polite" aria-atomic="true">
+        <p class="<?php echo $messageType === 'success' ? 'text-green-800 dark:text-emerald-200' : 'text-red-800 dark:text-rose-200'; ?> flex items-center gap-2 font-semibold">
             <span
                 class="material-symbols-outlined text-base"><?php echo $messageType === 'success' ? 'check_circle' : 'error'; ?></span>
             <?php echo htmlspecialchars($message); ?>
@@ -553,7 +554,8 @@ $minScore = $filters['min_score'];
                     id="broadcastOppName"><?php echo htmlspecialchars($selectedOpportunity['title'] ?? ''); ?></span>.
             </p>
         </div>
-        <form method="POST" class="p-6 space-y-6" onsubmit="return prepareBroadcastRecipients()">
+        <form id="broadcastNotificationForm" method="POST" class="p-6 space-y-6" onsubmit="return prepareBroadcastRecipients()">
+            <input type="hidden" name="broadcast_matches" value="1">
             <input type="hidden" name="opportunity_id" id="broadcastOppId"
                 value="<?php echo $selectedOpportunityId ?? ''; ?>">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
@@ -630,9 +632,10 @@ $minScore = $filters['min_score'];
                     class="px-6 py-3 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600">
                     Cancel
                 </button>
-                <button type="submit" name="broadcast_matches" value="1"
-                    class="px-6 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-md">
-                    Send Notification
+                <button type="submit" id="broadcastNotificationSubmit"
+                    class="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-md disabled:cursor-wait disabled:opacity-70">
+                    <span id="broadcastNotificationSubmitText">Send Notification</span>
+                    <span id="broadcastNotificationSpinner" class="material-symbols-outlined hidden animate-spin text-base" aria-hidden="true">progress_activity</span>
                 </button>
             </div>
         </form>
@@ -1113,7 +1116,9 @@ $minScore = $filters['min_score'];
             await loadMatchesAJAX(currentOpportunityId);
         }
 
+        let broadcastSubmitting = false;
         window.prepareBroadcastRecipients = function() {
+            if (broadcastSubmitting) return false;
             const selectedIds = Array.from(document.querySelectorAll('.match-select:checked'))
                 .map((input) => input.value);
             if (!selectedIds.length) {
@@ -1128,6 +1133,12 @@ $minScore = $filters['min_score'];
                 field.value = id;
                 return field;
             }));
+            broadcastSubmitting = true;
+            const submitButton = document.getElementById('broadcastNotificationSubmit');
+            submitButton.disabled = true;
+            submitButton.setAttribute('aria-busy', 'true');
+            document.getElementById('broadcastNotificationSubmitText').textContent = 'Sending...';
+            document.getElementById('broadcastNotificationSpinner').classList.remove('hidden');
             return true;
         }
 

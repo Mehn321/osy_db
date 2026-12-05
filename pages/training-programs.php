@@ -245,10 +245,11 @@ require_once __DIR__ . '/../includes/header.php';
             <select id="train_status" data-target=".train-card" data-filter-type="exact" data-filter-attr="status"
                 class="client-filter w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all">
                 <option value="All">All Status</option>
-                <option value="Open">Open</option>
-                <option value="Closed">Closed</option>
-                <option value="Training Started">Training Started</option>
-                <option value="Training Completed">Training Completed</option>
+                <option value="Open">Open — accepting applications</option>
+                <option value="Training Started">In progress — training started</option>
+                <option value="Pending">Pending — not open for applications</option>
+                <option value="Closed">Closed — no longer accepting applications</option>
+                <option value="Training Completed">Completed — training finished</option>
             </select>
         </div>
         <div class="flex gap-3">
@@ -360,11 +361,14 @@ require_once __DIR__ . '/../includes/header.php';
                 <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Status</label>
                 <select name="status" id="opp_status"
                     class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    <option value="Open">Open</option>
-                    <option value="Closed">Closed</option>
-                    <option value="Training Started">Training Started</option>
-                    <option value="Training Completed">Training Completed</option>
+                    <option value="Open">Open — accepting applications</option>
+                    <option value="Closed">Closed — no longer accepting applications</option>
+                    <option value="Training Started">In progress — training started</option>
+                    <option value="Training Completed">Completed — training finished</option>
                 </select>
+                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                    Closed stops new applications; it does not mean the training has ended. Use Completed when the training program is finished.
+                </p>
             </div>
 
             <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700/50">
@@ -436,11 +440,26 @@ require_once __DIR__ . '/../includes/header.php';
     function renderProgCard(opp) {
         const statusClasses = {
             Open: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-            Closed: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+            Closed: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
             'Training Started': 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
             'Training Completed': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
         };
+        const statusLabels = {
+            Open: 'Open · accepting applications',
+            Closed: 'Closed · applications ended',
+            'Training Started': 'In progress · training started',
+            'Training Completed': 'Completed · training finished',
+            Pending: 'Pending · not open for applications'
+        };
+        const statusDescriptions = {
+            Open: 'Youth can apply to this program.',
+            Closed: 'Youth can no longer apply. The training itself may still be underway.',
+            'Training Started': 'Training is underway for this program.',
+            'Training Completed': 'The training program has been marked complete.',
+            Pending: 'This program is pending and is not currently accepting applications.'
+        };
         const statusCls = statusClasses[opp.status] || 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
+        const statusLabel = statusLabels[opp.status] || opp.status;
         const deadline = opp.deadline ? new Date(opp.deadline).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : 'No deadline';
         
         let html = `
@@ -451,7 +470,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">${opp.type}</p>
                             <h3 class="text-xl font-bold text-slate-900 dark:text-white">${opp.title}</h3>
                         </div>
-                        <span class="px-3 py-1 ${statusCls} rounded-full text-xs font-bold">${opp.status}</span>
+                        <span title="${statusDescriptions[opp.status] || 'Current program status.'}" class="px-3 py-1 ${statusCls} rounded-full text-xs font-bold">${statusLabel}</span>
                     </div>
                     <p class="text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2">
                         <span class="material-symbols-outlined text-base">location_on</span> ${opp.location}
@@ -506,7 +525,19 @@ require_once __DIR__ . '/../includes/header.php';
             return;
         }
         
-        container.innerHTML = res.opportunities.map(renderProgCard).join('');
+        const statusPriority = {
+            Open: 0,
+            'Training Started': 1,
+            Pending: 2,
+            Closed: 3,
+            'Training Completed': 4
+        };
+        const prioritizedOpportunities = [...res.opportunities].sort((left, right) => {
+            const leftPriority = statusPriority[left.status] ?? 2;
+            const rightPriority = statusPriority[right.status] ?? 2;
+            return leftPriority - rightPriority || String(left.title).localeCompare(String(right.title));
+        });
+        container.innerHTML = prioritizedOpportunities.map(renderProgCard).join('');
     }
 
     function loadProgs() {

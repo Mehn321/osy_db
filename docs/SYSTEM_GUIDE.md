@@ -123,7 +123,7 @@ The portal supports three opportunity categories:
 
 Opportunity screens include general browsing/management, job-opening views, training-program views, provider-specific listings, and create/edit/manage flows. Youth-facing opportunity views are intended to show available listings; some views may filter by listing status, profile, provider, or category.
 
-Common listing fields are title, type, description, location, total slots, deadline, and status. Status values include `Open`, `Closed`, and `Pending`; training records can also use lifecycle statuses such as `Training Started` and `Training Completed`. The opportunity service can automatically close expired open listings when its query path invokes expiry handling.
+Common listing fields are title, type, description, location, total slots, deadline, and status. `Open` means applications are being accepted; `Pending` and `Closed` are not open for applications. `Closed` means new applications are no longer accepted and does not mean the training has finished. The opportunity service can automatically close expired open listings when its query path invokes expiry handling. Training opportunities may also use `Training Started` (the program is underway) and `Training Completed` (the program is marked finished); these are distinct from an application being closed and from the status of an individual applicant.
 
 Specific restrictions:
 

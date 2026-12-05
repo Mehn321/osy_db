@@ -1,14 +1,19 @@
 <?php
 require_once __DIR__ . '/../Classes/Database.php';
 require_once __DIR__ . '/../Classes/AuditLog.php';
+require_once __DIR__ . '/../Classes/EmailService.php';
+require_once __DIR__ . '/../Classes/SmsService.php';
 require_once __DIR__ . '/../Classes/ProviderNotificationService.php';
 
 class ProviderNotificationTestDatabase extends Database
 {
     public bool $approvedProvider = true;
     public bool $ownsOpportunity = true;
+    public bool $includeContacts = false;
+    public string $officialProviderKey = 'peso';
     public string $opportunityType = 'Job Opening';
     public array $savedMessages = [];
+    public array $savedTypes = [];
     public array $statusRecipients = [];
     public array $recipientQueries = [];
     public string $auditMetadata = '';
@@ -20,7 +25,7 @@ class ProviderNotificationTestDatabase extends Database
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
         if (str_contains($query, 'FROM users WHERE id = ?')) {
-            return $this->approvedProvider ? ['id' => 12, 'official_provider_key' => 'peso'] : null;
+            return $this->approvedProvider ? ['id' => 12, 'official_provider_key' => $this->officialProviderKey] : null;
         }
         if (str_contains($query, 'FROM opportunities WHERE id = ?')) {
             return $this->ownsOpportunity ? ['id' => 44, 'title' => 'Training', 'type' => $this->opportunityType, 'status' => 'Open', 'deadline' => null] : null;
@@ -44,8 +49,8 @@ class ProviderNotificationTestDatabase extends Database
                     'profile_email' => null,
                     'profile_phone' => null,
                     'user_id' => 31,
-                    'user_email' => null,
-                    'user_phone' => null,
+                    'user_email' => $this->includeContacts ? 'youth@example.test' : null,
+                    'user_phone' => $this->includeContacts ? '09171234567' : null,
                     'opportunity_title' => 'Training',
                 ]];
             }
@@ -57,6 +62,7 @@ class ProviderNotificationTestDatabase extends Database
     {
         if (str_contains($query, 'INSERT INTO notifications')) {
             $this->savedMessages[] = $params[1] ?? '';
+            $this->savedTypes[] = $params[2] ?? '';
         }
         if (str_contains($query, 'INSERT INTO audit_logs')) {
             $this->auditMetadata = (string) ($params[5] ?? '');
@@ -85,6 +91,66 @@ class ProviderNotificationTestDatabase extends Database
     }
 }
 
+class ProviderNotificationEmailTestDouble extends EmailService
+{
+    public bool $succeeds = true;
+    public array $messages = [];
+
+    public function __construct()
+    {
+    }
+
+    public function buildStyledEmail(string $title, string $message, ?string $ctaText = null, ?string $ctaUrl = null): string
+    {
+        return $title . $message . (string) $ctaText . (string) $ctaUrl;
+    }
+
+    public function send(string $to, string $subject, string $message, array $attachments = []): array
+    {
+        $this->messages[] = [$to, $subject, $message, $attachments];
+        return ['success' => $this->succeeds, 'message' => $this->succeeds ? 'Email delivered.' : 'Email failed.'];
+    }
+}
+
+class ProviderNotificationSmsTestDouble extends SmsService
+{
+    public bool $succeeds = true;
+    public array $messages = [];
+
+    public function __construct()
+    {
+    }
+
+    public function send($to, $message, string $title = 'Notification')
+    {
+        $this->messages[] = [$to, $message, $title];
+        return ['success' => $this->succeeds, 'message' => $this->succeeds ? 'SMS delivered.' : 'SMS failed.'];
+    }
+}
+
+class TestableProviderNotificationService extends ProviderNotificationService
+{
+    public ProviderNotificationEmailTestDouble $email;
+    public ProviderNotificationSmsTestDouble $sms;
+
+    public function __construct(Database $database)
+    {
+        parent::__construct($database);
+        $this->email = new ProviderNotificationEmailTestDouble();
+        $this->sms = new ProviderNotificationSmsTestDouble();
+    }
+
+    protected function createEmailService(): EmailService
+    {
+        return $this->email;
+    }
+
+    protected function createSmsService(): SmsService
+    {
+        return $this->sms;
+    }
+}
+
 function assertNotificationRejected(array $result, string $expected): void
 {
     if (!empty($result['success']) || !str_contains($result['message'] ?? '', $expected)) {
@@ -93,7 +159,7 @@ function assertNotificationRejected(array $result, string $expected): void
 }
 
 $database = new ProviderNotificationTestDatabase();
-$service = new ProviderNotificationService($database);
+$service = new TestableProviderNotificationService($database);
 $channels = ['in_app' => true, 'email' => false, 'sms' => false];
 
 $database->approvedProvider = false;
@@ -127,6 +193,85 @@ $trainingSent = $service->send(12, 44, 'applicants', [1], 'Training update', 'He
 if (empty($trainingSent['success']) || ($trainingSent['channels']['in_app']['sent'] ?? 0) !== 1) {
     throw new RuntimeException('Expected training details to be accepted for a training opportunity.');
 }
+if (end($database->savedTypes) !== 'Opportunity') {
+    throw new RuntimeException('Training applicant notices must be categorized as opportunity notifications.');
+}
+
+$database->officialProviderKey = 'tesda';
+$database->includeContacts = true;
+$allChannels = ['in_app' => true, 'email' => true, 'sms' => true];
+$tesdaSent = $service->send(
+    12,
+    44,
+    'applicants',
+    [1],
+    'Training update',
+    'Your training schedule is ready.',
+    $allChannels,
+    'Training schedule'
+);
+if (
+    empty($tesdaSent['success'])
+    || ($tesdaSent['channels']['in_app']['sent'] ?? 0) !== 1
+    || ($tesdaSent['channels']['email']['sent'] ?? 0) !== 1
+    || ($tesdaSent['channels']['sms']['sent'] ?? 0) !== 1
+    || !str_starts_with(end($database->savedMessages), "From: TESDA\n\n")
+    || !str_contains(end($service->email->messages)[2], 'From: TESDA')
+    || !str_contains(end($service->sms->messages)[1], 'From: TESDA')
+) {
+    throw new RuntimeException('TESDA applicant notifications must reach all selected delivery channels with the TESDA sender label.');
+}
+
+$database->opportunityType = 'Job Opening';
+$database->officialProviderKey = 'peso';
+$pesoSent = $service->send(
+    12,
+    44,
+    'applicants',
+    [1],
+    'Job update',
+    'Your application is being reviewed.',
+    $allChannels,
+    'Application progress'
+);
+if (
+    empty($pesoSent['success'])
+    || ($pesoSent['channels']['in_app']['sent'] ?? 0) !== 1
+    || ($pesoSent['channels']['email']['sent'] ?? 0) !== 1
+    || ($pesoSent['channels']['sms']['sent'] ?? 0) !== 1
+    || !str_starts_with(end($database->savedMessages), "From: PESO\n\n")
+) {
+    throw new RuntimeException('PESO applicant notifications must reach all selected delivery channels with the PESO sender label.');
+}
+
+$service->email->succeeds = false;
+$emailFailure = $service->send(12, 44, 'applicants', [1], 'Job update', 'Update', ['in_app' => false, 'email' => true, 'sms' => false], 'Email test');
+if (!empty($emailFailure['success']) || ($emailFailure['channels']['email']['failed'] ?? 0) !== 1) {
+    throw new RuntimeException('A failed email-only delivery must be reported as a failure.');
+}
+$service->email->succeeds = true;
+$service->sms->succeeds = false;
+$smsFailure = $service->send(12, 44, 'applicants', [1], 'Job update', 'Update', ['in_app' => false, 'email' => false, 'sms' => true], 'SMS test');
+if (!empty($smsFailure['success']) || ($smsFailure['channels']['sms']['failed'] ?? 0) !== 1) {
+    throw new RuntimeException('A failed SMS-only delivery must be reported as a failure.');
+}
+$service->sms->succeeds = true;
+
+$matchedSent = $service->send(12, 44, 'matched', [1], 'Job update', 'A job may suit you.', $channels, 'Matched job outreach');
+$matchedQuery = end($database->recipientQueries);
+if (
+    empty($matchedSent['success'])
+    || end($database->savedTypes) !== 'Match'
+    || !str_contains($matchedQuery[0], "m.is_application = 0 AND m.match_score >= 70 AND p.verification_status = 'Verified'")
+    || !str_starts_with(end($database->savedMessages), "From: PESO\n\n")
+) {
+    throw new RuntimeException('PESO matched-youth notifications must target verified matches and be categorized as match notifications.');
+}
+$database->opportunityType = 'Vocational Training';
+assertNotificationRejected(
+    $service->send(12, 44, 'matched', [1], 'Training update', 'Hello', $channels, 'Invalid matched audience'),
+    'only for job opportunities'
+);
 
 $database->opportunityType = 'Scholarship';
 $database->statusRecipients = [[
@@ -144,6 +289,9 @@ $database->statusRecipients = [[
 $statusSent = $service->send(12, 44, 'status:Training Started', [], 'Status update', 'Your training has started.', $channels, 'Training progress update');
 if (empty($statusSent['success']) || ($statusSent['channels']['in_app']['sent'] ?? 0) !== 1) {
     throw new RuntimeException('Expected a status audience to deliver to all eligible applicants at that status.');
+}
+if (end($database->savedTypes) !== 'Opportunity') {
+    throw new RuntimeException('Status-targeted applicant notices must be categorized as opportunity notifications.');
 }
 $statusQuery = end($database->recipientQueries);
 if (
