@@ -192,7 +192,7 @@ class ProviderNotificationService
                     'recipient_type' => 'Specific',
                     'recipient_id' => (int) $recipient['user_id'],
                     'created_by' => $providerId,
-                ]);
+                ], false);
                 $counts['in_app'][$saved['success'] ? 'sent' : 'failed']++;
                 if (!$saved['success']) $deliveryErrors[] = $saved['message'];
                 if (!empty($saved['success']) && $sourceAttachments) {

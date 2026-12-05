@@ -3,6 +3,8 @@ require_once __DIR__ . '/../Classes/Database.php';
 require_once __DIR__ . '/../Classes/AuditLog.php';
 require_once __DIR__ . '/../Classes/EmailService.php';
 require_once __DIR__ . '/../Classes/SmsService.php';
+require_once __DIR__ . '/../Classes/PushNotificationService.php';
+require_once __DIR__ . '/../Classes/Notification.php';
 require_once __DIR__ . '/../Classes/ProviderNotificationService.php';
 
 class ProviderNotificationTestDatabase extends Database
@@ -128,16 +130,46 @@ class ProviderNotificationSmsTestDouble extends SmsService
     }
 }
 
+class ProviderNotificationPushTestDouble extends PushNotificationService
+{
+    public int $sendCalls = 0;
+
+    public function __construct()
+    {
+    }
+
+    public function sendNotificationToAudience(
+        int $notificationId,
+        string $recipientType,
+        ?int $recipientId,
+        string $title,
+        string $message,
+        ?string $url = null
+    ): int {
+        $this->sendCalls++;
+        return 0;
+    }
+}
+
 class TestableProviderNotificationService extends ProviderNotificationService
 {
+    private Database $testDatabase;
     public ProviderNotificationEmailTestDouble $email;
     public ProviderNotificationSmsTestDouble $sms;
+    public ProviderNotificationPushTestDouble $push;
 
     public function __construct(Database $database)
     {
         parent::__construct($database);
+        $this->testDatabase = $database;
         $this->email = new ProviderNotificationEmailTestDouble();
         $this->sms = new ProviderNotificationSmsTestDouble();
+        $this->push = new ProviderNotificationPushTestDouble();
+    }
+
+    protected function createNotificationService(): Notification
+    {
+        return new Notification($this->testDatabase, $this->push);
     }
 
     protected function createEmailService(): EmailService
@@ -179,6 +211,9 @@ assertNotificationRejected($service->send(12, 44, 'applicants', [1], 'Update', '
 $sent = $service->send(12, 44, 'applicants', [1], 'Update', 'Your application status has been updated.', $channels, 'Registration confirmation and next steps');
 if (empty($sent['success']) || ($sent['channels']['in_app']['sent'] ?? 0) !== 1) {
     throw new RuntimeException('Expected a valid in-system applicant notification to succeed.');
+}
+if ($service->push->sendCalls !== 0) {
+    throw new RuntimeException('Provider in-app notifications must not block on synchronous Web Push delivery.');
 }
 if (!str_starts_with($database->savedMessages[0] ?? '', "From: PESO\n\n")) {
     throw new RuntimeException('Expected provider notifications to identify PESO as the sender.');

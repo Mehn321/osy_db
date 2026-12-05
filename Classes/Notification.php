@@ -23,7 +23,7 @@ class Notification
     /**
      * Create notification
      */
-    public function create(array $data)
+    public function create(array $data, bool $sendPush = true)
     {
         $transactionStarted = false;
         try {
@@ -75,14 +75,16 @@ class Notification
             }
             $this->db->commit();
             $transactionStarted = false;
-            $pushDeliveries = $this->push->sendNotificationToAudience(
-                $notificationId,
-                $recipientType,
-                $recipientId !== null ? (int) $recipientId : null,
-                (string) $data['title'],
-                (string) $data['message']
-            );
-            if ($pushDeliveries === 0 && $this->push->isConfigured()) {
+            $pushDeliveries = $sendPush
+                ? $this->push->sendNotificationToAudience(
+                    $notificationId,
+                    $recipientType,
+                    $recipientId !== null ? (int) $recipientId : null,
+                    (string) $data['title'],
+                    (string) $data['message']
+                )
+                : 0;
+            if ($sendPush && $pushDeliveries === 0 && $this->push->isConfigured()) {
                 error_log("No Web Push delivery succeeded for notification {$notificationId}; in-app delivery remains available.");
             }
 

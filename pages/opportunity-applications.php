@@ -441,7 +441,12 @@ require_once __DIR__ . '/../includes/header.php';
                         { value: 'Cancelled', label: 'Cancelled' }
                     ],
                     'Training Started': [
-                        { value: 'Training Started', label: 'Training Started' }
+                        { value: 'Training Started', label: 'Training Started' },
+                        { value: 'Training Completed', label: 'Training Completed' }
+                    ],
+                    'Did Not Pass': [
+                        { value: 'Did Not Pass', label: 'Did Not Pass' },
+                        { value: 'Training Completed', label: 'Training Completed (Passed retake)' }
                     ]
                 };
                 return trainingTransitions[status] || [{ value: status, label: status }];

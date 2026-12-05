@@ -66,9 +66,14 @@ assertTrainingStatus($trainingStarted['success'] && $database->updates, 'An acce
 $database->match['status'] = 'Training Started';
 $database->updates = [];
 $trainingCompleted = $matching->updateMatchStatus(42, 'Training Completed');
-assertTrainingStatus(!$trainingCompleted['success'], 'Training completion should be recorded through the program outcome workflow.');
-assertTrainingStatus(!$database->updates, 'An individual application must not bypass program completion outcomes.');
+assertTrainingStatus($trainingCompleted['success'] && $database->updates, 'A started student should be markable as Training Completed.');
 
+$database->match['status'] = 'Did Not Pass';
+$database->updates = [];
+$passedRetake = $matching->updateMatchStatus(42, 'Training Completed');
+assertTrainingStatus($passedRetake['success'] && $database->updates, 'A student who passes a retake should move from Did Not Pass to Training Completed.');
+
+$database->match['status'] = 'Training Started';
 $database->updates = [];
 $cancelledAfterStart = $matching->updateMatchStatus(42, 'Cancelled');
 assertTrainingStatus(!$cancelledAfterStart['success'], 'A training application cannot be cancelled after training has started.');
@@ -94,12 +99,22 @@ assertTrainingStatus(!$hiredBeforeAcceptance['success'], 'Training providers mus
 assertTrainingStatus(!$database->updates, 'Employer hiring statuses must not be written for training providers.');
 
 $database->match['opportunity_type'] = 'Job Opening';
+$database->match['status'] = 'Accepted';
+$database->updates = [];
+$database->opportunityType = 'Job Opening';
+$_SESSION['role'] = 'employer';
+$jobTrainingCompletion = $matching->updateMatchStatus(42, 'Training Completed');
+assertTrainingStatus(!$jobTrainingCompletion['success'], 'Job applications must not use Training Completed.');
+assertTrainingStatus(!$database->updates, 'Training completion must not be written for a job application.');
+
+$_SESSION['role'] = 'training_provider';
 $employerPosting = $matching->updateMatchStatus(42, 'Accepted');
 assertTrainingStatus(!$employerPosting['success'], 'Training providers must not update job applications.');
 assertTrainingStatus(!$database->updates, 'Job application status must remain unchanged.');
 
 $database->match['opportunity_type'] = 'Vocational Training';
 $database->match['status'] = 'Cancelled';
+$database->opportunityType = 'Vocational Training';
 $reapplied = $matching->createMatchFromArray([
     'profile_id' => 17,
     'opportunity_id' => 30,

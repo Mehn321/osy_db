@@ -46,6 +46,7 @@ if (!$match_id || !in_array($status, [
     'Pending',
     'Cancelled',
     'Training Started',
+    'Training Completed',
     'Hired',
     'Fired',
 ], true)) {
