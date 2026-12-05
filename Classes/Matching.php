@@ -1220,7 +1220,6 @@ class Matching
                 'Rejected',
                 'Cancelled',
                 'Training Started',
-                'Training Completed',
                 'Hired',
                 'Fired',
             ], true)) {
@@ -1255,7 +1254,7 @@ class Matching
                 $allowedTransitions = [
                     'Pending' => ['Accepted', 'Rejected'],
                     'Accepted' => ['Cancelled', 'Training Started'],
-                    'Training Started' => ['Training Completed'],
+                    'Training Started' => [],
                 ];
                 $currentStatus = (string) $match['status'];
                 if ($currentStatus === 'In Progress') {
@@ -1271,7 +1270,7 @@ class Matching
                 }
             } elseif ($role === 'training_provider') {
                 throw new Exception('Training providers can only update training applications.');
-            } elseif ($status === 'Cancelled' || $status === 'Training Started' || $status === 'Training Completed') {
+            } elseif ($status === 'Cancelled' || $status === 'Training Started') {
                 throw new Exception('Training lifecycle statuses are only valid for training applications.');
             }
 

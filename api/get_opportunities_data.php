@@ -76,7 +76,7 @@ try {
                  FROM osy_matches
                  WHERE opportunity_id IN ({$placeholders})
                    AND is_application = 1
-                   AND status IN ('Accepted', 'Hired', 'Training Started', 'Training Completed', 'In Progress', 'Completed')
+                   AND status IN ('Accepted', 'Hired', 'Training Started', 'Training Completed', 'Did Not Pass', 'In Progress', 'Completed')
                  GROUP BY opportunity_id",
                 $opportunityIds,
                 str_repeat('i', count($opportunityIds))

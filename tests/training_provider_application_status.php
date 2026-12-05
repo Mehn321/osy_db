@@ -66,7 +66,8 @@ assertTrainingStatus($trainingStarted['success'] && $database->updates, 'An acce
 $database->match['status'] = 'Training Started';
 $database->updates = [];
 $trainingCompleted = $matching->updateMatchStatus(42, 'Training Completed');
-assertTrainingStatus($trainingCompleted['success'] && $database->updates, 'A started training should be markable as Training Completed.');
+assertTrainingStatus(!$trainingCompleted['success'], 'Training completion should be recorded through the program outcome workflow.');
+assertTrainingStatus(!$database->updates, 'An individual application must not bypass program completion outcomes.');
 
 $database->updates = [];
 $cancelledAfterStart = $matching->updateMatchStatus(42, 'Cancelled');

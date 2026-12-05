@@ -38,9 +38,10 @@ class Opportunity
             if (($data['type'] ?? '') === 'Job Opening' && !$this->hasValidJobDeadline($data['deadline'] ?? null)) {
                 throw new Exception('A job opening deadline must be set to today or a future date.');
             }
+            $data['tuition_fee'] = $this->normalizeTuitionFee($data['tuition_fee'] ?? '0');
             $query = "INSERT INTO {$this->table} 
-                     (title, type, employment_type, work_schedule, experience_req, training_provider, duration, modality, location, compensation, benefits, certification, education_level, course, experience_years, description, total_slots, deadline, age_min, age_max, status, provider_id, created_by, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', ?, ?, NOW())";
+                     (title, type, employment_type, work_schedule, experience_req, training_provider, tuition_fee, duration, modality, location, compensation, benefits, certification, education_level, course, experience_years, description, total_slots, deadline, age_min, age_max, status, provider_id, created_by, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', ?, ?, NOW())";
             $this->db->execute($query, [
                 $data['title'],
                 $data['type'],
@@ -48,6 +49,7 @@ class Opportunity
                 $data['work_schedule'] ?? null,
                 $data['experience_req'] ?? null,
                 $data['training_provider'] ?? null,
+                $data['tuition_fee'],
                 $data['duration'] ?? null,
                 $data['modality'] ?? null,
                 $data['location'],
@@ -153,12 +155,22 @@ class Opportunity
             }
             $opportunityType = $data['type'] ?? $opportunity['type'];
             $this->assertRoleCanManageOpportunityType($opportunityType);
+            if (array_key_exists('tuition_fee', $data)) {
+                $data['tuition_fee'] = $this->normalizeTuitionFee($data['tuition_fee']);
+            }
             if (isset($data['status'])) {
                 $allowedStatuses = $opportunityType === 'Job Opening'
                     ? ['Open', 'Closed', 'Pending']
                     : ['Open', 'Closed', 'Pending', 'Training Started', 'Training Completed'];
                 if (!in_array($data['status'], $allowedStatuses, true)) {
                     throw new Exception('Invalid status for this opportunity type.');
+                }
+                if (
+                    $opportunityType !== 'Job Opening'
+                    && $data['status'] === 'Training Completed'
+                    && !in_array($opportunity['status'] ?? '', ['Training Started', 'Training Completed'], true)
+                ) {
+                    throw new Exception('Mark the training program as Training Started before completing it.');
                 }
                 if ($opportunityType === 'Job Opening' && $data['status'] === 'Open') {
                     $deadline = $data['deadline'] ?? $opportunity['deadline'] ?? null;
@@ -167,32 +179,136 @@ class Opportunity
                     }
                 }
             }
-            $updates = [];
-            $params = [];
-            $types = '';
-            foreach ($data as $key => $value) {
-                if (in_array($key, ['title', 'type', 'employment_type', 'work_schedule', 'experience_req', 'training_provider', 'duration', 'modality', 'location', 'compensation', 'benefits', 'certification', 'education_level', 'course', 'experience_years', 'description', 'total_slots', 'deadline', 'age_min', 'age_max', 'status'])) {
-                    $updates[] = "{$key} = ?";
-                    $params[] = $value === '' ? null : $value;
-                    $types .= ($key == 'total_slots' || $key == 'age_min' || $key == 'age_max' || $key == 'experience_years') ? 'i' : 's';
+            $statusChanged = isset($data['status']) && $data['status'] !== ($opportunity['status'] ?? null);
+            $syncTrainingLifecycle = $statusChanged
+                && $opportunityType !== 'Job Opening'
+                && in_array($data['status'], ['Training Started', 'Training Completed'], true);
+            $transactionStarted = false;
+            $startedMatchIds = [];
+            $completedStudentIds = [];
+
+            if ($syncTrainingLifecycle) {
+                if (!$this->db->beginTransaction()) {
+                    throw new Exception('Unable to begin the training status update.');
                 }
+                $transactionStarted = true;
             }
-            if (empty($updates)) {
-                throw new Exception("No valid fields to update");
+
+            try {
+                if ($syncTrainingLifecycle && $data['status'] === 'Training Completed') {
+                    if (!isset($data['completed_student_ids']) || !is_array($data['completed_student_ids'])) {
+                        throw new Exception('Select the students who passed before completing the training program.');
+                    }
+
+                    $startedRows = $this->db->fetchAll(
+                        "SELECT id FROM osy_matches
+                         WHERE opportunity_id = ? AND status = 'Training Started'
+                         FOR UPDATE",
+                        [$id],
+                        'i'
+                    );
+                    $startedMatchIds = array_map(
+                        static fn(array $row): int => (int) $row['id'],
+                        $startedRows
+                    );
+                    foreach ($data['completed_student_ids'] as $matchId) {
+                        $validatedId = filter_var($matchId, FILTER_VALIDATE_INT);
+                        if ($validatedId === false || $validatedId <= 0) {
+                            throw new Exception('Invalid training completion selection.');
+                        }
+                        if (!in_array($validatedId, $startedMatchIds, true)) {
+                            throw new Exception('A selected student is no longer in training for this program.');
+                        }
+                        $completedStudentIds[] = $validatedId;
+                    }
+                    $completedStudentIds = array_values(array_unique($completedStudentIds));
+                }
+
+                $updates = [];
+                $params = [];
+                $types = '';
+                foreach ($data as $key => $value) {
+                    if (in_array($key, ['title', 'type', 'employment_type', 'work_schedule', 'experience_req', 'training_provider', 'tuition_fee', 'duration', 'modality', 'location', 'compensation', 'benefits', 'certification', 'education_level', 'course', 'experience_years', 'description', 'total_slots', 'deadline', 'age_min', 'age_max', 'status'])) {
+                        $updates[] = "{$key} = ?";
+                        $params[] = $value === '' ? null : $value;
+                        $types .= ($key == 'total_slots' || $key == 'age_min' || $key == 'age_max' || $key == 'experience_years') ? 'i' : 's';
+                    }
+                }
+                if (empty($updates)) {
+                    throw new Exception("No valid fields to update");
+                }
+                $params[] = $id;
+                $types .= 'i';
+                $query = "UPDATE {$this->table} SET " . implode(', ', $updates) . ", updated_at = NOW() WHERE id = ?";
+                $this->db->execute($query, $params, $types);
+
+                if ($syncTrainingLifecycle && $data['status'] === 'Training Started') {
+                    $this->db->execute(
+                        "UPDATE osy_matches
+                         SET status = 'Training Started', updated_at = NOW()
+                         WHERE opportunity_id = ? AND status = 'Accepted'",
+                        [$id],
+                        'i'
+                    );
+                } elseif ($syncTrainingLifecycle && $data['status'] === 'Training Completed') {
+                    if ($completedStudentIds) {
+                        $placeholders = implode(',', array_fill(0, count($completedStudentIds), '?'));
+                        $this->db->execute(
+                            "UPDATE osy_matches
+                             SET status = 'Training Completed', updated_at = NOW()
+                             WHERE opportunity_id = ? AND status = 'Training Started' AND id IN ({$placeholders})",
+                            array_merge([$id], $completedStudentIds),
+                            'i' . str_repeat('i', count($completedStudentIds))
+                        );
+                    }
+                    $this->db->execute(
+                        "UPDATE osy_matches
+                         SET status = 'Did Not Pass', updated_at = NOW()
+                         WHERE opportunity_id = ? AND status = 'Training Started'",
+                        [$id],
+                        'i'
+                    );
+                }
+
+                if ($transactionStarted && !$this->db->commit()) {
+                    throw new Exception('Unable to save the training status update.');
+                }
+                $transactionStarted = false;
+            } catch (Throwable $e) {
+                if ($transactionStarted) {
+                    $this->db->rollback();
+                }
+                throw $e;
             }
-            $params[] = $id;
-            $types .= 'i';
-            $query = "UPDATE {$this->table} SET " . implode(', ', $updates) . ", updated_at = NOW() WHERE id = ?";
-            $this->db->execute($query, $params, $types);
+
             require_once __DIR__ . '/Cache.php';
             (new Cache())->forgetPrefix('opportunities_');
             (new Cache())->forget('landing_open_opportunities');
+            if ($syncTrainingLifecycle) {
+                (new Cache())->forgetPrefix('matches_opp_');
+            }
             $syncQueue = new MatchingSyncQueue($this->db);
             $syncQueue->requestAllSync();
             return ['success' => true, 'message' => 'Opportunity updated successfully'];
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             return ['success' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    private function normalizeTuitionFee($value): string
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return '0.00';
+        }
+        if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $value)) {
+            throw new Exception('Tuition must be a non-negative amount with up to two decimal places.');
+        }
+        $parts = explode('.', $value, 2);
+        if (strlen(ltrim($parts[0], '0')) > 8) {
+            throw new Exception('Tuition amount exceeds the supported limit.');
+        }
+        return number_format((float) $value, 2, '.', '');
     }
 
     /**

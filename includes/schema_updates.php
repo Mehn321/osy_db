@@ -41,6 +41,23 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
             );
         }
 
+        $tuitionColumn = $database->fetchOne("SHOW COLUMNS FROM `opportunities` LIKE 'tuition_fee'");
+        if (!$tuitionColumn) {
+            $database->execute(
+                "ALTER TABLE `opportunities` ADD COLUMN `tuition_fee` DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER `training_provider`"
+            );
+        }
+
+        $matchStatusColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_matches` LIKE 'status'");
+        if ($matchStatusColumn && stripos((string) ($matchStatusColumn['Type'] ?? ''), "'Did Not Pass'") === false) {
+            $database->execute(
+                "ALTER TABLE `osy_matches`
+                 MODIFY COLUMN `status`
+                 ENUM('Pending','Accepted','Rejected','Cancelled','Training Started','Training Completed','Did Not Pass','In Progress','Completed','Hired','Fired')
+                 DEFAULT 'Pending'"
+            );
+        }
+
         $database->execute(
             "CREATE TABLE IF NOT EXISTS `attachments` (
                 `id` int(11) NOT NULL AUTO_INCREMENT,

@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'employment_type' => $_POST['employment_type'] ?? null,
                     'work_schedule' => $_POST['work_schedule'] ?? null,
                     'experience_req' => $_POST['experience_req'] ?? null,
-                    'training_provider' => $_POST['training_provider'] ?? null,
+                    'tuition_fee' => $_POST['tuition_fee'] ?? '0',
                     'duration' => $_POST['duration'] ?? null,
                     'modality' => $_POST['modality'] ?? null,
                     'location' => $_POST['location'],
@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'employment_type' => $_POST['employment_type'] ?? null,
                 'work_schedule' => $_POST['work_schedule'] ?? null,
                 'experience_req' => $_POST['experience_req'] ?? null,
-                'training_provider' => $_POST['training_provider'] ?? null,
+                'tuition_fee' => $_POST['tuition_fee'] ?? '0',
                 'duration' => $_POST['duration'] ?? null,
                 'modality' => $_POST['modality'] ?? null,
                 'location' => $_POST['location'],
@@ -243,7 +243,7 @@ $filters = [
 
                 <div>
                     <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
-                    <select name="type" id="opp_type" required
+                    <select name="type" id="opp_type" required onchange="updateTuitionVisibility(this.value)"
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                         <option value="">Select Type</option>
                         <option value="Job Opening">Job Opening</option>
@@ -269,6 +269,13 @@ $filters = [
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
             </div>
+
+                <div>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Tuition Fee (₱)</label>
+                    <input type="number" name="tuition_fee" id="opp_tuition_fee" min="0" max="99999999.99" step="0.01" value="0" disabled
+                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Enter 0 if the training is free.</p>
+                </div>
 
                 <div>
                     <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Compensation</label>
@@ -386,6 +393,20 @@ $filters = [
     // Store opportunities data for JS access
     var opportunitiesData = {};
 
+    function updateTuitionVisibility(type) {
+        const tuitionInput = document.getElementById('opp_tuition_fee');
+        const isTraining = type === 'Vocational Training';
+        tuitionInput.disabled = !isTraining;
+        tuitionInput.closest('div').classList.toggle('hidden', !isTraining);
+    }
+
+    function formatOpportunityTuition(value) {
+        const amount = Number(value || 0);
+        return amount <= 0
+            ? 'Free'
+            : `₱${amount.toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+    }
+
     function openCreateModal(type) {
         document.getElementById('modalTitle').textContent = 'Create New ' + (type === 'Job Opening' ? 'Job' : 'Training');
         document.getElementById('opp_type').value = type;
@@ -395,6 +416,7 @@ $filters = [
         document.getElementById('statusContainer').classList.add('hidden');
         document.getElementById('opportunityForm').reset();
         document.getElementById('opp_type').value = type;
+        updateTuitionVisibility(type);
         document.getElementById('opportunityModal').classList.remove('hidden');
     }
 
@@ -413,6 +435,8 @@ $filters = [
             document.getElementById('opp_location').value = opp.location;
             document.getElementById('opp_total_slots').value = opp.total_slots;
             document.getElementById('opp_deadline').value = opp.deadline;
+            document.getElementById('opp_tuition_fee').value = Number(opp.tuition_fee || 0).toFixed(2);
+            updateTuitionVisibility(opp.type);
             document.getElementById('opp_compensation').value = opp.compensation || '';
             document.getElementById('opp_benefits').value = opp.benefits || '';
             document.getElementById('opp_certification').value = opp.certification || '';
@@ -502,6 +526,9 @@ $filters = [
                         <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap">${opportunityValue(opp.description)}</p>
                     </div>
                 `;
+            }
+            if (!isJob) {
+                html += `<div><p class="text-xs font-semibold text-slate-500 uppercase">Tuition</p><p class="text-sm font-bold text-slate-900 dark:text-white">${formatOpportunityTuition(opp.tuition_fee)}</p></div>`;
             }
             if (opp.compensation || opp.benefits || opp.certification || opp.duration || opp.modality) {
                 html += `<div class="space-y-3">`;
@@ -706,6 +733,9 @@ $filters = [
         let comp = opp.compensation ?
             `<div><p class="text-xs font-semibold text-slate-500 uppercase">${opp.type === 'Job Opening' ? 'Compensation' : 'Allowance / benefit'}</p><p class="text-lg font-bold text-slate-900 dark:text-white">${opportunityValue(opp.compensation)}</p></div>` :
             '';
+        const tuition = opp.type !== 'Job Opening'
+            ? `<div><p class="text-xs font-semibold text-slate-500 uppercase">Tuition</p><p class="text-lg font-bold text-slate-900 dark:text-white">${formatOpportunityTuition(opp.tuition_fee)}</p></div>`
+            : '';
         let cert = opp.certification ?
             `<div><p class="text-xs font-semibold text-slate-500 uppercase">Certification</p><p class="text-sm text-slate-700 dark:text-slate-300">${opportunityValue(opp.certification)}</p></div>` :
             '';
@@ -785,6 +815,7 @@ $filters = [
             <div class="p-6 space-y-4">
                 ${desc}
                     ${quickFacts ? `<div class="flex flex-wrap gap-2 text-xs text-slate-600 dark:text-slate-300">${quickFacts}</div>` : ''}
+                    ${tuition}
                     ${comp}
                     ${cert}
                     ${eligibility ? `<div><p class="text-xs font-semibold text-slate-500 uppercase mb-2">Eligibility preview</p><div class="flex flex-wrap gap-2 text-xs text-slate-700 dark:text-slate-300">${eligibility}</div></div>` : ''}

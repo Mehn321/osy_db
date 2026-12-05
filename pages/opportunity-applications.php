@@ -111,40 +111,21 @@ if ($_SESSION['role'] !== 'lydo' && (int) $opportunity['provider_id'] !== (int) 
     exit('Access denied. You can only view applications for your own postings.');
 }
 $isTrainingOpportunity = $opportunity['type'] !== 'Job Opening';
-$trainingOpportunityStatusInfo = [
-    'Open' => [
-        'label' => 'Open · Accepting applications',
-        'description' => 'Youth can apply to this program.',
-        'class' => 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-    ],
-    'Closed' => [
-        'label' => 'Closed · Applications ended',
-        'description' => 'Youth can no longer apply. The training itself may still be underway.',
-        'class' => 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200',
-    ],
-    'Pending' => [
-        'label' => 'Pending · Not open for applications',
-        'description' => 'This program is pending and is not currently accepting applications.',
-        'class' => 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
-    ],
-    'Training Started' => [
-        'label' => 'In progress · Training started',
-        'description' => 'Training is underway for this program.',
-        'class' => 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
-    ],
-    'Training Completed' => [
-        'label' => 'Completed · Training finished',
-        'description' => 'The training program has been marked complete.',
-        'class' => 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-    ],
+$trainingOpportunityStatusClasses = [
+    'Open' => 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
+    'Closed' => 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200',
+    'Pending' => 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+    'Training Started' => 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
+    'Training Completed' => 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
 ];
-$selectedTrainingStatus = $trainingOpportunityStatusInfo[$opportunity['status'] ?? ''] ?? [
-    'label' => (string) ($opportunity['status'] ?? 'Unknown'),
-    'description' => 'Current program status.',
-    'class' => 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200',
+$currentTrainingStatus = (string) ($opportunity['status'] ?? 'Unknown');
+$selectedTrainingStatus = [
+    'label' => $currentTrainingStatus,
+    'class' => $trainingOpportunityStatusClasses[$currentTrainingStatus]
+        ?? 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200',
 ];
 $notificationApplicationStatuses = $isTrainingOpportunity
-    ? ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Training Started', 'Training Completed']
+    ? ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Training Started', 'Training Completed', 'Did Not Pass']
     : ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Hired', 'Fired'];
 
 // Retrieve applications query removed, using AJAX now
@@ -162,31 +143,20 @@ require_once __DIR__ . '/../includes/header.php';
             <label for="programSelector" class="block text-xs font-bold uppercase tracking-wide mb-2 <?php echo $providerLabelClasses; ?>">
                 <?php echo $isEmployer ? 'Selected Job Opening' : 'Selected Training Program'; ?>
             </label>
-            <select id="programSelector" onchange="if (this.value) window.location.href = 'opportunity-applications.php?opportunity_id=' + this.value" class="w-full max-w-xl rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-indigo-800 dark:bg-slate-800 dark:text-white">
-                <?php foreach ($providerPrograms as $program): ?>
-                    <?php
-                    $programStatusLabel = $isTrainingProvider
-                        ? match ($program['status'] ?? '') {
-                            'Open' => 'Open · accepting applications',
-                            'Training Started' => 'In progress',
-                            'Pending' => 'Pending · not open for applications',
-                            'Closed' => 'Closed · applications ended',
-                            'Training Completed' => 'Completed',
-                            default => (string) ($program['status'] ?? 'Unknown'),
-                        }
-                        : (string) ($program['status'] ?? 'Unknown');
-                    ?>
-                    <option value="<?php echo (int) $program['id']; ?>" <?php echo (int) $program['id'] === $opportunityId ? 'selected' : ''; ?>><?php echo htmlspecialchars($program['title'] . ' — ' . $programStatusLabel); ?></option>
-                <?php endforeach; ?>
-            </select>
-            <?php if ($isTrainingProvider): ?>
-                <div class="mt-3 flex flex-wrap items-center gap-2" role="status" aria-label="Selected training program status">
-                    <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold <?php echo $selectedTrainingStatus['class']; ?>">
-                        <?php echo htmlspecialchars($selectedTrainingStatus['label']); ?>
-                    </span>
-                    <span class="text-xs text-slate-600 dark:text-slate-300"><?php echo htmlspecialchars($selectedTrainingStatus['description']); ?></span>
-                </div>
-            <?php endif; ?>
+            <div class="flex w-full items-center gap-3">
+                <select id="programSelector" onchange="if (this.value) window.location.href = 'opportunity-applications.php?opportunity_id=' + this.value" class="w-full min-w-0 max-w-xl flex-1 rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-indigo-800 dark:bg-slate-800 dark:text-white">
+                    <?php foreach ($providerPrograms as $program): ?>
+                        <option value="<?php echo (int) $program['id']; ?>" <?php echo (int) $program['id'] === $opportunityId ? 'selected' : ''; ?>><?php echo htmlspecialchars($program['title']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <?php if ($isTrainingProvider): ?>
+                    <div class="ml-auto shrink-0" role="status" aria-label="Selected training program status">
+                        <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold <?php echo $selectedTrainingStatus['class']; ?>">
+                            <?php echo htmlspecialchars($selectedTrainingStatus['label']); ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+            </div>
             <p class="mt-2 text-xs <?php echo $providerLabelClasses; ?>">
                 Review applicants and recommendations for the selected <?php echo $isEmployer ? 'job opening' : 'training program'; ?>.
             </p>
@@ -346,6 +316,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php if ($isTrainingOpportunity): ?>
                         <option value="Training Started">Training Started</option>
                         <option value="Training Completed">Training Completed</option>
+                        <option value="Did Not Pass">Did Not Pass</option>
                     <?php endif; ?>
                     <?php if ($isEmployer): ?>
                         <option value="Hired">Hired</option>
@@ -470,8 +441,7 @@ require_once __DIR__ . '/../includes/header.php';
                         { value: 'Cancelled', label: 'Cancelled' }
                     ],
                     'Training Started': [
-                        { value: 'Training Started', label: 'Training Started' },
-                        { value: 'Training Completed', label: 'Training Completed' }
+                        { value: 'Training Started', label: 'Training Started' }
                     ]
                 };
                 return trainingTransitions[status] || [{ value: status, label: status }];
@@ -507,7 +477,7 @@ require_once __DIR__ . '/../includes/header.php';
             const options = getStatusOptions(app.status);
             const statusClass = app.status === 'Accepted' || app.status === 'Hired' || app.status === 'Training Completed' ?
                 'border-emerald-300 bg-emerald-50 text-emerald-800 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200' :
-                (app.status === 'Rejected' || app.status === 'Cancelled' || app.status === 'Fired' ?
+                (app.status === 'Rejected' || app.status === 'Cancelled' || app.status === 'Did Not Pass' || app.status === 'Fired' ?
                     'border-rose-300 bg-rose-50 text-rose-800 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200' :
                     (app.status === 'Training Started' ?
                         'border-sky-300 bg-sky-50 text-sky-800 focus:border-sky-500 focus:ring-sky-500/20 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-200' :
@@ -515,7 +485,7 @@ require_once __DIR__ . '/../includes/header.php';
             if (isYouth || options.length <= 1) {
                 const badgeClass = app.status === 'Accepted' || app.status === 'Hired' || app.status === 'Training Completed' ?
                     'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' :
-                    (app.status === 'Rejected' || app.status === 'Cancelled' || app.status === 'Fired' ?
+                    (app.status === 'Rejected' || app.status === 'Cancelled' || app.status === 'Did Not Pass' || app.status === 'Fired' ?
                         'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300' :
                         (app.status === 'Training Started' ?
                             'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300' :

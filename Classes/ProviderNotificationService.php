@@ -70,7 +70,7 @@ class ProviderNotificationService
             : null;
         $validApplicationStatuses = $opportunity['type'] === 'Job Opening'
             ? ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Hired', 'Fired']
-            : ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Training Started', 'Training Completed'];
+            : ['Pending', 'Accepted', 'Rejected', 'Cancelled', 'Training Started', 'Training Completed', 'Did Not Pass'];
         $isStatusAudience = $statusAudience !== null
             && in_array($statusAudience, $validApplicationStatuses, true);
 

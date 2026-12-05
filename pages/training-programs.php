@@ -106,10 +106,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'title' => $_POST['title'],
                 'type' => $_POST['type'],
                 'location' => $_POST['location'],
-                'training_provider' => $_POST['training_provider'] ?? null,
+                'tuition_fee' => $_POST['tuition_fee'] ?? '0',
                 'duration' => $_POST['duration'] ?? null,
                 'modality' => $_POST['modality'] ?? null,
-                'compensation' => $_POST['compensation'] ?? null,
                 'benefits' => $_POST['benefits'] ?? null,
                 'certification' => $_POST['certification'] ?? null,
                 'description' => $_POST['description'] ?? null,
@@ -126,16 +125,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'title' => $_POST['title'],
                 'type' => $_POST['type'],
                 'location' => $_POST['location'],
-                'training_provider' => $_POST['training_provider'] ?? null,
+                'tuition_fee' => $_POST['tuition_fee'] ?? '0',
                 'duration' => $_POST['duration'] ?? null,
                 'modality' => $_POST['modality'] ?? null,
-                'compensation' => $_POST['compensation'] ?? null,
                 'benefits' => $_POST['benefits'] ?? null,
                 'certification' => $_POST['certification'] ?? null,
                 'description' => $_POST['description'] ?? null,
                 'total_slots' => $_POST['total_slots'],
                 'deadline' => $_POST['deadline'],
-                'status' => $_POST['status']
+                'status' => $_POST['status'],
+                'completed_student_ids' => json_decode((string) ($_POST['completed_student_ids'] ?? '[]'), true)
             ]);
             $message = $result['message'];
             if ($result['success']) {
@@ -245,11 +244,11 @@ require_once __DIR__ . '/../includes/header.php';
             <select id="train_status" data-target=".train-card" data-filter-type="exact" data-filter-attr="status"
                 class="client-filter w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all">
                 <option value="All">All Status</option>
-                <option value="Open">Open — accepting applications</option>
-                <option value="Training Started">In progress — training started</option>
-                <option value="Pending">Pending — not open for applications</option>
-                <option value="Closed">Closed — no longer accepting applications</option>
-                <option value="Training Completed">Completed — training finished</option>
+                <option value="Open">Open</option>
+                <option value="Training Started">Training Started</option>
+                <option value="Pending">Pending</option>
+                <option value="Closed">Closed</option>
+                <option value="Training Completed">Training Completed</option>
             </select>
         </div>
         <div class="flex gap-3">
@@ -286,6 +285,7 @@ require_once __DIR__ . '/../includes/header.php';
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
             <input type="hidden" id="opportunityId" name="opportunity_id">
             <input type="hidden" id="isUpdate" name="update_opportunity" value="0">
+            <input type="hidden" name="completed_student_ids" id="completedStudentIds" value="[]">
 
             <div>
                 <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Title</label>
@@ -319,13 +319,6 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
-            <div>
-                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Training Provider / Sponsor</label>
-                <input type="text" name="training_provider" id="opp_training_provider"
-                    placeholder="e.g., TESDA, LGU Mayor's Office, DOLE"
-                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-            </div>
-
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Duration</label>
@@ -345,6 +338,13 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
 
             <div>
+                <label for="opp_tuition_fee" class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Tuition Fee (₱)</label>
+                <input type="number" name="tuition_fee" id="opp_tuition_fee" min="0" max="99999999.99" step="0.01" value="0" required
+                    class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Enter 0 if the training is free.</p>
+            </div>
+
+            <div>
                 <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Certification Granted</label>
                 <input type="text" name="certification" id="opp_certification" placeholder="e.g., TESDA NCII"
                     class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
@@ -361,14 +361,12 @@ require_once __DIR__ . '/../includes/header.php';
                 <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Status</label>
                 <select name="status" id="opp_status"
                     class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    <option value="Open">Open — accepting applications</option>
-                    <option value="Closed">Closed — no longer accepting applications</option>
-                    <option value="Training Started">In progress — training started</option>
-                    <option value="Training Completed">Completed — training finished</option>
+                    <option value="Open">Open</option>
+                    <option value="Closed">Closed</option>
+                    <option value="Training Started">Training Started</option>
+                    <option value="Training Completed">Training Completed</option>
                 </select>
-                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                    Closed stops new applications; it does not mean the training has ended. Use Completed when the training program is finished.
-                </p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Start the program before marking it completed.</p>
             </div>
 
             <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700/50">
@@ -382,6 +380,24 @@ require_once __DIR__ . '/../includes/header.php';
                 </button>
             </div>
         </form>
+    </div>
+</div>
+
+<div id="completionModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-[60] overflow-y-auto p-3 sm:p-4 flex items-center justify-center">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Record Training Outcomes</h3>
+            <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Select students who passed. Other students who started this program will be marked Did Not Pass.</p>
+        </div>
+        <div id="completionCandidates" class="p-5 overflow-y-auto flex-1 space-y-2" aria-live="polite">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Loading students...</p>
+        </div>
+        <div id="completionError" class="hidden px-5 pb-3 text-sm text-rose-700 dark:text-rose-300" role="alert"></div>
+        <div class="px-5 py-4 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3">
+            <button type="button" onclick="cancelTrainingCompletion()" class="px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-bold">Cancel</button>
+            <button type="button" id="retryCompletionLoad" onclick="loadCompletionCandidates()" class="hidden px-4 py-2.5 bg-amber-100 text-amber-800 rounded-xl text-sm font-bold">Retry</button>
+            <button type="button" id="confirmTrainingCompletion" onclick="confirmTrainingCompletion()" class="px-4 py-2.5 bg-blue-900 text-white rounded-xl text-sm font-bold">Save Outcomes</button>
+        </div>
     </div>
 </div>
 
@@ -436,30 +452,34 @@ require_once __DIR__ . '/../includes/header.php';
 <script>
     var opportunitiesData = {};
     var userRole = <?php echo json_encode($_SESSION['role']); ?>;
+    let completionConfirmed = false;
+    let completionOpportunityId = 0;
+
+    function formatTuitionFee(value) {
+        const amount = Number(value || 0);
+        if (!Number.isFinite(amount) || amount <= 0) return 'Free';
+        return `₱${amount.toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+    }
+
+    function escapeCompletionText(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
 
     function renderProgCard(opp) {
         const statusClasses = {
             Open: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
             Closed: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+            Pending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
             'Training Started': 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
             'Training Completed': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
         };
-        const statusLabels = {
-            Open: 'Open · accepting applications',
-            Closed: 'Closed · applications ended',
-            'Training Started': 'In progress · training started',
-            'Training Completed': 'Completed · training finished',
-            Pending: 'Pending · not open for applications'
-        };
-        const statusDescriptions = {
-            Open: 'Youth can apply to this program.',
-            Closed: 'Youth can no longer apply. The training itself may still be underway.',
-            'Training Started': 'Training is underway for this program.',
-            'Training Completed': 'The training program has been marked complete.',
-            Pending: 'This program is pending and is not currently accepting applications.'
-        };
         const statusCls = statusClasses[opp.status] || 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
-        const statusLabel = statusLabels[opp.status] || opp.status;
+        const statusLabel = opp.status || 'Unknown';
         const deadline = opp.deadline ? new Date(opp.deadline).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : 'No deadline';
         
         let html = `
@@ -470,7 +490,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">${opp.type}</p>
                             <h3 class="text-xl font-bold text-slate-900 dark:text-white">${opp.title}</h3>
                         </div>
-                        <span title="${statusDescriptions[opp.status] || 'Current program status.'}" class="px-3 py-1 ${statusCls} rounded-full text-xs font-bold">${statusLabel}</span>
+                        <span class="px-2.5 py-1 ${statusCls} rounded-full text-xs font-bold">${statusLabel}</span>
                     </div>
                     <p class="text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2">
                         <span class="material-symbols-outlined text-base">location_on</span> ${opp.location}
@@ -479,7 +499,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="p-6 space-y-4">`;
                 
         if (opp.description) html += `<p class="text-sm text-slate-600 dark:text-slate-300 line-clamp-2">${opp.description}</p>`;
-        if (opp.training_provider) html += `<div><p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Provider</p><p class="text-lg font-bold text-slate-900 dark:text-white">${opp.training_provider}</p></div>`;
+        html += `<div><p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Tuition</p><p class="text-lg font-bold text-slate-900 dark:text-white">${formatTuitionFee(opp.tuition_fee)}</p></div>`;
         if (opp.certification) html += `<div><p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Certification</p><p class="text-sm text-slate-700 dark:text-slate-300">${opp.certification}</p></div>`;
         
         html += `
@@ -630,6 +650,8 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('statusContainer').classList.add('hidden');
             document.getElementById('opportunityForm').reset();
             document.getElementById('opp_type').value = type;
+            document.getElementById('completedStudentIds').value = '[]';
+            completionConfirmed = false;
             document.getElementById('opportunityModal').classList.remove('hidden');
         }
 
@@ -648,12 +670,16 @@ require_once __DIR__ . '/../includes/header.php';
                 document.getElementById('opp_location').value = opp.location;
                 document.getElementById('opp_total_slots').value = opp.total_slots;
                 document.getElementById('opp_deadline').value = opp.deadline;
-                document.getElementById('opp_training_provider').value = opp.training_provider || '';
+                document.getElementById('opp_tuition_fee').value = Number(opp.tuition_fee || 0).toFixed(2);
                 document.getElementById('opp_duration').value = opp.duration || '';
                 document.getElementById('opp_modality').value = opp.modality || '';
                 document.getElementById('opp_certification').value = opp.certification || '';
                 document.getElementById('opp_description').value = opp.description || '';
                 document.getElementById('opp_status').value = opp.status;
+                document.querySelector('#opp_status option[value="Training Completed"]').disabled =
+                    !['Training Started', 'Training Completed'].includes(opp.status);
+                completionConfirmed = false;
+                document.getElementById('completedStudentIds').value = '[]';
 
                 document.getElementById('opportunityModal').classList.remove('hidden');
             }
@@ -688,8 +714,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </p>
                 </div>
             `;
-            if (opp.training_provider) html +=
-                `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Training Provider</p><p class="text-sm font-medium text-slate-800 dark:text-slate-200 mt-0.5 break-words">${opp.training_provider}</p></div>`;
+            html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Tuition</p><p class="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 break-words">${formatTuitionFee(opp.tuition_fee)}</p></div>`;
             if (opp.duration || opp.modality) {
                 html += `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-2">
                     <div><p class="text-xs font-bold text-slate-500 uppercase">Duration</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.duration || 'N/A'}</p></div>
@@ -720,10 +745,83 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('opportunityModal').classList.add('hidden');
         }
 
-        
+        async function loadCompletionCandidates() {
+            const list = document.getElementById('completionCandidates');
+            const error = document.getElementById('completionError');
+            const retry = document.getElementById('retryCompletionLoad');
+            const confirm = document.getElementById('confirmTrainingCompletion');
+            error.classList.add('hidden');
+            retry.classList.add('hidden');
+            confirm.disabled = true;
+            list.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400">Loading students...</p>';
 
-        document.getElementById('opportunityForm')?.addEventListener('submit', function() {
+            try {
+                const response = await fetch(`../api/get_training_completion_candidates.php?opportunity_id=${completionOpportunityId}`, {
+                    headers: {Accept: 'application/json'},
+                    credentials: 'same-origin'
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success || !Array.isArray(result.candidates)) {
+                    throw new Error(result.message || `Unable to load students (HTTP ${response.status}).`);
+                }
+
+                if (result.candidates.length === 0) {
+                    list.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400">No students are currently marked Training Started for this program.</p>';
+                } else {
+                    list.innerHTML = result.candidates.map(student => {
+                        const fullName = `${student.first_name || ''} ${student.last_name || ''}`.trim();
+                        const detail = student.barangay ? ` · ${escapeCompletionText(student.barangay)}` : '';
+                        return `<label class="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 p-3 cursor-pointer">
+                            <input type="checkbox" class="completion-pass-checkbox h-4 w-4 rounded text-blue-900" value="${Number(student.id)}">
+                            <span class="text-sm font-semibold text-slate-800 dark:text-slate-200">${escapeCompletionText(fullName)}${detail}</span>
+                        </label>`;
+                    }).join('');
+                }
+                confirm.disabled = false;
+            } catch (loadError) {
+                console.error('Failed to load training completion candidates:', loadError);
+                list.innerHTML = '';
+                error.textContent = loadError.message || 'Unable to load students. Please retry.';
+                error.classList.remove('hidden');
+                retry.classList.remove('hidden');
+            }
+        }
+
+        function cancelTrainingCompletion() {
+            const program = opportunitiesData[completionOpportunityId];
+            if (program) {
+                document.getElementById('opp_status').value = program.status;
+            }
+            document.getElementById('completedStudentIds').value = '[]';
+            document.getElementById('completionModal').classList.add('hidden');
+            completionConfirmed = false;
+        }
+
+        function confirmTrainingCompletion() {
+            const selectedIds = Array.from(document.querySelectorAll('.completion-pass-checkbox:checked'))
+                .map(checkbox => Number(checkbox.value))
+                .filter(id => Number.isInteger(id) && id > 0);
+            document.getElementById('completedStudentIds').value = JSON.stringify(selectedIds);
+            completionConfirmed = true;
+            document.getElementById('completionModal').classList.add('hidden');
+            document.getElementById('opportunityForm').requestSubmit();
+        }
+
+        document.getElementById('opportunityForm')?.addEventListener('submit', function(event) {
             const submitBtn = document.getElementById('submitBtn');
+            const opportunityId = Number(document.getElementById('opportunityId').value);
+            const program = opportunitiesData[opportunityId];
+            const isCompletingProgram = program
+                && program.status !== 'Training Completed'
+                && document.getElementById('opp_status').value === 'Training Completed';
+
+            if (isCompletingProgram && !completionConfirmed) {
+                event.preventDefault();
+                completionOpportunityId = opportunityId;
+                document.getElementById('completionModal').classList.remove('hidden');
+                loadCompletionCandidates();
+                return;
+            }
             if (submitBtn) {
                 submitBtn.disabled = true;
                 submitBtn.textContent = 'Saving...';

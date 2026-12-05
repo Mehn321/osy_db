@@ -125,6 +125,8 @@ Opportunity screens include general browsing/management, job-opening views, trai
 
 Common listing fields are title, type, description, location, total slots, deadline, and status. `Open` means applications are being accepted; `Pending` and `Closed` are not open for applications. `Closed` means new applications are no longer accepted and does not mean the training has finished. The opportunity service can automatically close expired open listings when its query path invokes expiry handling. Training opportunities may also use `Training Started` (the program is underway) and `Training Completed` (the program is marked finished); these are distinct from an application being closed and from the status of an individual applicant.
 
+The TESDA training-program form records a tuition fee; a fee of zero represents free training. Program ownership is taken from the signed-in official training-provider account rather than a manually entered provider/sponsor field. When the program changes to `Training Started`, accepted student records are advanced to `Training Started`. When TESDA marks it `Training Completed`, the workflow asks which started students passed: selected students receive `Training Completed`, and the remaining started students receive `Did Not Pass`.
+
 Specific restrictions:
 
 - Employers manage job openings, not training or scholarship listings.
@@ -158,7 +160,7 @@ The matching interface and related endpoints support retrieving match/profile/op
 
 A youth can apply to an opportunity. The matching layer can create a profile-opportunity match or convert/update an existing match into an application record. This avoids treating a recommendation and an application as the same thing: the record includes an `is_application` flag.
 
-The portal includes opportunity application lists, applicant details, export paths, and status updates. Match/application statuses can include `Pending`, `Accepted`, `Rejected`, `Cancelled`, `Training Started`, `Training Completed`, `In Progress`, `Completed`, `Hired`, and `Fired`. Which statuses are valid depends on the opportunity and action; for example, job openings must not use training lifecycle statuses.
+The portal includes opportunity application lists, applicant details, export paths, and status updates. Match/application statuses can include `Pending`, `Accepted`, `Rejected`, `Cancelled`, `Training Started`, `Training Completed`, `Did Not Pass`, `In Progress`, `Completed`, `Hired`, and `Fired`. Which statuses are valid depends on the opportunity and action; for example, job openings must not use training lifecycle statuses. For training, `Training Completed` and `Did Not Pass` are recorded together with the program completion workflow.
 
 The portal records workflow state; it does not independently confirm that a hiring or training outcome happened in the real world.
 
