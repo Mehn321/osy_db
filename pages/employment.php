@@ -1024,13 +1024,31 @@ $minScore = $filters['min_score'];
                     opportunity_id: String(opportunityId),
                 });
                 if (index !== null) params.set('index', String(index));
+                const documentUrl = `youth-document.php?${params.toString()}`;
+                const documentItem = document.createElement('div');
+                documentItem.className = 'flex flex-col items-start gap-1';
+
+                if (type === 'certification') {
+                    const previewParams = new URLSearchParams(params);
+                    previewParams.set('w', '480');
+                    const preview = document.createElement('img');
+                    preview.src = `youth-document.php?${previewParams.toString()}`;
+                    preview.alt = `${label} preview`;
+                    preview.loading = 'lazy';
+                    preview.decoding = 'async';
+                    preview.className = 'max-h-40 max-w-full rounded-lg border border-slate-200 object-contain dark:border-slate-600';
+                    preview.addEventListener('error', () => preview.remove(), { once: true });
+                    documentItem.appendChild(preview);
+                }
+
                 const link = document.createElement('a');
-                link.href = `youth-document.php?${params.toString()}`;
+                link.href = documentUrl;
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
                 link.className = 'text-sm font-semibold text-blue-700 hover:underline dark:text-blue-400';
                 link.textContent = label;
-                certificateDocuments.appendChild(link);
+                documentItem.appendChild(link);
+                certificateDocuments.appendChild(documentItem);
             };
 
             for (let index = 0; index < documentCount; index++) {

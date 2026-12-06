@@ -681,12 +681,12 @@ try {
     $tmplCount = $database->fetchOne("SELECT COUNT(*) as cnt FROM `notification_templates`");
     if (($tmplCount['cnt'] ?? 0) == 0) {
         $conn->query("INSERT INTO `notification_templates` (`name`, `subject`, `body`, `type`, `created_by`, `created_at`) VALUES
-            ('Training Invitation', 'New Training Opportunity for You!', 'Hi {{name}}, maganda na balita! Nahanap kami ng training na para sa inyong skills: {{opportunity}}. Pumunta na sa Barangay Hall para mag-enroll. Salamat!', 'SMS/Email', 1, NOW()),
-            ('Job Match Alert', 'Job Opportunity Found!', 'Hello {{name}}, isang bagong trabaho sa {{company}} ay nagrekomenda para sa iyo batay sa iyong skills. Mag-apply na ngayon sa pamamagitan ng aming Opportunity Hub!', 'Email', 1, NOW()),
-            ('Registration Confirmation', NULL, 'Hi {{name}}, matagumpay na na-register ang inyong profile sa Municipal OSY Program. Ikaw na ay bahagi na ng aming Skills Matching System. Maraming salamat!', 'SMS', 1, NOW()),
-            ('Skill Upgrade Suggestion', 'Upskill Recommendation', 'Hi {{name}}, ang pagkumpleto ng {{course}} course ay magpapataas ng iyong match score ng {{percentage}}%. Bisitahin ang Barangay Hall para sa detalye!', 'Email', 1, NOW()),
-            ('Deadline Reminder', 'Application Deadline Soon!', 'Hi {{name}}, ang deadline para sa {{opportunity}} ay malapit na. Huwag palampasin ang pagkakataong ito! Makipag-ugnayan sa aming tanggapan agad.', 'SMS/Email', 1, NOW()),
-            ('Employment Congratulations', 'Congratulations on Your Employment!', 'Maligayang Bati, {{name}}! Matagumpay kang natanggap bilang empleyado. Ito ay bunga ng iyong pagsisikap at ng iyong pagsali sa aming OSY Program. Patuloy kang lumago!', 'SMS/Email', 1, NOW())
+            ('Training Invitation', 'New Training Opportunity for You!', 'Magandang balita! May bagong training na available para sa inyong skills. Pumunta na sa Barangay Hall para sa pag-enroll at iba pang detalye. Salamat!', 'SMS/Email', 1, NOW()),
+            ('Job Match Alert', 'Job Opportunity Found!', 'May bagong oportunidad sa trabaho na rekomendado batay sa inyong skills. Mag-apply na ngayon sa pamamagitan ng aming Opportunity Hub!', 'Email', 1, NOW()),
+            ('Registration Confirmation', NULL, 'Matagumpay na na-register ang inyong profile sa Municipal OSY Program. Ikaw ay bahagi na ng aming Skills Matching System. Maraming salamat!', 'SMS', 1, NOW()),
+            ('Skill Upgrade Suggestion', 'Upskill Recommendation', 'May recommended course na makakatulong sa pagpapalakas ng inyong skills at match opportunities. Bisitahin ang Barangay Hall para sa detalye!', 'Email', 1, NOW()),
+            ('Deadline Reminder', 'Application Deadline Soon!', 'Ang aplikasyon deadline ay malapit na. Huwag palampasin ang pagkakataong ito! Makipag-ugnayan sa aming tanggapan agad.', 'SMS/Email', 1, NOW()),
+            ('Employment Congratulations', 'Congratulations on Your Employment!', 'Maligayang bati! Matagumpay kang natanggap bilang empleyado. Patuloy kang lumago sa inyong napiling karera.', 'SMS/Email', 1, NOW())
         ");
     }
 

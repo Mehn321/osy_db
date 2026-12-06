@@ -562,6 +562,15 @@ class Notification
     public function createTemplate(array $data)
     {
         try {
+            foreach (['name', 'subject', 'body'] as $field) {
+                if (isset($data[$field]) && preg_match('/\{\{[^}]+\}\}/', (string) $data[$field])) {
+                    return [
+                        'success' => false,
+                        'message' => 'Remove placeholder variables from the template before saving.'
+                    ];
+                }
+            }
+
             $query = "INSERT INTO notification_templates 
                      (name, subject, body, type, created_by, created_at) 
                      VALUES (?, ?, ?, ?, ?, NOW())";
@@ -611,6 +620,15 @@ class Notification
     public function updateTemplate(int $id, array $data)
     {
         try {
+            foreach (['name', 'subject', 'body'] as $field) {
+                if (isset($data[$field]) && preg_match('/\{\{[^}]+\}\}/', (string) $data[$field])) {
+                    return [
+                        'success' => false,
+                        'message' => 'Remove placeholder variables from the template before saving.'
+                    ];
+                }
+            }
+
             $query = "UPDATE notification_templates
                      SET name = ?, subject = ?, body = ?, updated_at = NOW()
                      WHERE id = ?";
@@ -655,24 +673,4 @@ class Notification
         }
     }
 
-    /**
-     * Render template with variables
-     */
-    public function renderTemplate(array $template, array $variables = [])
-    {
-        $body = (string)($template['body'] ?? '');
-        $subject = (string)($template['subject'] ?? '');
-
-        foreach ($variables as $key => $value) {
-            $value = (string)($value ?? '');
-            $placeholder = '{{' . trim($key, '{} ') . '}}';
-            $body = str_replace($placeholder, $value, $body);
-            $subject = str_replace($placeholder, $value, $subject);
-        }
-
-        return [
-            'subject' => $subject,
-            'body' => $body
-        ];
-    }
 }

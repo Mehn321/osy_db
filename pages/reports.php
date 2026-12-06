@@ -493,9 +493,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         const statsRequest = new XMLHttpRequest();
         statsRequest.open('GET', `../api/report_stats.php?${params.toString()}`, true);
         statsRequest.setRequestHeader('Accept', 'application/json');
+        statsRequest.timeout = 20000;
+
+        function showReportLoadError(message) {
+            ['stat_total_youth', 'stat_total_job_opportunities', 'stat_total_training_opportunities']
+                .forEach(id => {
+                    const element = document.getElementById(id);
+                    if (element) element.textContent = 'N/A';
+                });
+
+            const profilingCount = document.getElementById('profilingCountSpan');
+            if (profilingCount) profilingCount.textContent = 'N/A';
+
+            [
+                'chart-profile-types',
+                'chart-application-outcomes',
+                'chart-employment-status',
+                'chart-monthly-registrations'
+            ].forEach(id => {
+                const element = document.getElementById(id);
+                if (element) element.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 text-center px-4">${message}</p>`;
+            });
+        }
+
         statsRequest.onload = function() {
             if (statsRequest.status < 200 || statsRequest.status >= 300) {
                 console.error(`Report statistics request failed: HTTP ${statsRequest.status}`);
+                showReportLoadError('Report statistics could not be loaded.');
                 return;
             }
 
@@ -503,16 +527,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                 const data = JSON.parse(statsRequest.responseText);
                 if (!data.success) {
                     console.error(data.message);
+                    showReportLoadError(data.message || 'Report statistics could not be loaded.');
                     return;
                 }
+                if (data.stats) {
+                    document.getElementById('stat_total_youth').textContent = data.stats.total_youth;
+                    document.getElementById('stat_total_job_opportunities').textContent = data.stats.total_job_opportunities;
+                    document.getElementById('stat_total_training_opportunities').textContent = data.stats.total_training_opportunities;
+                }
+                if (data.profilingCount !== undefined) {
+                    document.getElementById('profilingCountSpan').textContent = data.profilingCount;
+                    document.getElementById('profilingCountPlural').textContent = data.profilingCount === 1 ? '' : 's';
+                }
                 const loadCharts = window.ensureApexCharts ? window.ensureApexCharts() : Promise.resolve();
-                loadCharts.then(() => renderCharts(data)).catch(err => console.warn('ApexCharts load failed:', err));
+                loadCharts.then(() => renderCharts(data)).catch(err => {
+                    console.warn('ApexCharts load failed:', err);
+                    ['chart-profile-types', 'chart-application-outcomes', 'chart-employment-status', 'chart-monthly-registrations']
+                        .forEach(id => {
+                            const element = document.getElementById(id);
+                            if (element) element.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400 text-center px-4">Charts could not be loaded.</p>';
+                        });
+                });
             } catch (error) {
                 console.error('Unable to read report statistics response.', error);
+                showReportLoadError('The report response was invalid.');
             }
         };
         statsRequest.onerror = function() {
             console.error('Report statistics request failed.');
+            showReportLoadError('Report statistics could not be loaded.');
+        };
+        statsRequest.ontimeout = function() {
+            console.error('Report statistics request timed out.');
+            showReportLoadError('Loading report statistics took too long.');
+        };
+        statsRequest.onabort = function() {
+            showReportLoadError('Report statistics loading was interrupted.');
         };
         statsRequest.send();
 

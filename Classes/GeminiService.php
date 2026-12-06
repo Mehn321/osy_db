@@ -150,7 +150,8 @@ class GeminiService
                 return false;
             }
 
-            if ($httpCode === 429 && $attemptIndex < count($this->apiKeys) - 1) {
+            $invalidApiKey = $this->isInvalidApiKeyResponse((string) $response);
+            if (($httpCode === 429 || $invalidApiKey) && $attemptIndex < count($this->apiKeys) - 1) {
                 $this->activeKeyIndex = ($keyIndex + 1) % count($this->apiKeys);
                 continue;
             }
@@ -161,6 +162,8 @@ class GeminiService
                 $providerMessage = trim((string) ($errorResponse['error']['message'] ?? ''));
                 if ($httpCode === 429) {
                     $this->lastError = 'All configured Gemini API keys are currently rate-limited or out of quota. Try again after quota resets.';
+                } elseif ($invalidApiKey) {
+                    $this->lastError = 'All configured Gemini API keys were rejected as invalid. Replace or remove them in AI settings.';
                 } elseif (stripos($providerMessage, 'reported as leaked') !== false) {
                     $this->lastError = 'Gemini rejected the configured API key because it was reported as leaked. Revoke it in Google AI Studio and replace it in AI settings.';
                 } elseif (stripos($providerMessage, 'unregistered callers') !== false) {
@@ -182,6 +185,29 @@ class GeminiService
             $this->activeKeyIndex = $keyIndex;
             $this->persistActiveKeyFingerprint();
             return $responseText;
+        }
+
+        return false;
+    }
+
+    private function isInvalidApiKeyResponse(string $response): bool
+    {
+        $error = json_decode($response, true)['error'] ?? [];
+        $message = (string) ($error['message'] ?? '');
+        if (stripos($message, 'API key not valid') !== false) {
+            return true;
+        }
+
+        foreach (($error['errors'] ?? []) as $detail) {
+            if (is_array($detail) && ($detail['reason'] ?? '') === 'API_KEY_INVALID') {
+                return true;
+            }
+        }
+
+        foreach (($error['details'] ?? []) as $detail) {
+            if (is_array($detail) && ($detail['reason'] ?? '') === 'API_KEY_INVALID') {
+                return true;
+            }
         }
 
         return false;

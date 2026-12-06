@@ -49,6 +49,7 @@ try {
 
     echo json_encode(['success' => true, 'data' => $data]);
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    error_log('Reports data API error: ' . $e->getMessage());
     echo json_encode(['success' => false, 'message' => 'Error generating report data']);
 }

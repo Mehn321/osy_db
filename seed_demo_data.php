@@ -1157,19 +1157,19 @@ try {
         [
             'name' => 'Panaon Demo Opportunity Invitation',
             'subject' => 'A sample opportunity is available',
-            'body' => 'Hi {{name}}, a demo opportunity called {{opportunity}} is available in Panaon. Sign in to review the sample listing.',
+            'body' => 'A demo opportunity is available in Panaon. Sign in to review the sample listing.',
             'type' => 'SMS/Email',
         ],
         [
             'name' => 'Panaon Demo Application Update',
             'subject' => 'Sample application status update',
-            'body' => 'Hi {{name}}, the sample application for {{opportunity}} has a status update. Please sign in to view it.',
+            'body' => 'The sample application has a status update. Please sign in to view it.',
             'type' => 'Email',
         ],
         [
             'name' => 'Panaon Demo Profile Review',
             'subject' => 'Sample profile review reminder',
-            'body' => 'Hi {{name}}, your demo profile is marked {{status}}. Sign in to view the sample review details.',
+            'body' => 'Your demo profile has a status update. Sign in to view the sample review details.',
             'type' => 'SMS',
         ],
     ];

@@ -3,8 +3,7 @@
 /**
  * AJAX API – Broadcast Notification
  * Handles notification logging + optional SMS/Email to recipients.
- * Supports all template variables: {{name}}, {{barangay}}, {{opportunity}},
- * {{company}}, {{course}}, {{percentage}}
+ * Templates use complete plain-text messages without placeholders.
  * Returns JSON.
  */
 header('Content-Type: application/json');
@@ -88,11 +87,6 @@ if (!$smsEnabled && !$emailEnabled && !$inAppEnabled) {
   exit;
 }
 
-// ── Broadcast-wide template variables (same for all recipients) ───────────────
-$tplOpportunity = trim($_POST['tpl_opportunity'] ?? '');
-$tplCompany     = trim($_POST['tpl_company']     ?? '');
-$tplCourse      = trim($_POST['tpl_course']      ?? '');
-$tplPercentage  = trim($_POST['tpl_percentage']  ?? '');
 $templateId    = (int)($_POST['template_id'] ?? 0);
 
 $target_barangay = trim($_POST['target_barangay'] ?? '');
@@ -119,6 +113,11 @@ if ($templateId > 0) {
 
 if (!$title || !$message_text) {
   echo json_encode(['success' => false, 'message' => 'Title and message are required.']);
+  exit;
+}
+
+if (preg_match('/\{\{[^}]+\}\}/', $title . "\n" . $message_text) === 1) {
+  echo json_encode(['success' => false, 'message' => 'Remove placeholder variables from the title and message.']);
   exit;
 }
 
@@ -345,33 +344,6 @@ if (!empty($_FILES['attachment']['name'])) {
 }
 
 /**
- * Replace all template variables in a message string for a given recipient.
- */
-function replaceTemplateVars(string $text, array $rec, array $broadcastVars): string
-{
-  // Per-recipient (personalized)
-  $fullName = trim((string) ($rec['fullname'] ?? (($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''))));
-  global $notification;
-  $rendered = $notification->renderTemplate(['body' => $text], [
-    'name' => $fullName ?: ($rec['first_name'] ?? ''),
-    'barangay' => $rec['barangay'] ?? '',
-    'opportunity' => $broadcastVars['opportunity'],
-    'company' => $broadcastVars['company'],
-    'course' => $broadcastVars['course'],
-    'percentage' => $broadcastVars['percentage'],
-  ]);
-
-  return $rendered['body'];
-}
-
-$broadcastVars = [
-  'opportunity' => $tplOpportunity,
-  'company'     => $tplCompany,
-  'course'      => $tplCourse,
-  'percentage'  => $tplPercentage,
-];
-
-/**
  * Build the styled HTML email body.
  */
 function buildEmailHtml(string $recipientName, string $personalMsg, string $title): string
@@ -463,7 +435,7 @@ if ($smsEnabled || $emailEnabled) {
   }
 
   foreach ($recipients as $rec) {
-    $personalMsg  = replaceTemplateVars($message_text, $rec, $broadcastVars);
+    $personalMsg  = $message_text;
     $recipientName = trim((string) ($rec['fullname'] ?? (($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''))));
 
     if ($smsEnabled && !empty($rec['phone'])) {
@@ -621,7 +593,7 @@ if ($type === 'AI_Credit') {
       $seenRecipients[$seenKey] = true;
       $note = $notification->create([
         'title'          => $title,
-        'message'        => replaceTemplateVars($message_text, $rec, $broadcastVars),
+        'message'        => $message_text,
         'type'           => $type,
         'recipient_type' => 'Specific',
         'recipient_id'   => $recipientId

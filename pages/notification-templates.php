@@ -126,7 +126,8 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div>
                     <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Message Body</label>
-                    <textarea name="body" id="tmplBody" rows="4" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
+                    <textarea name="body" id="tmplBody" rows="4" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white" placeholder="Enter a complete message without placeholders."></textarea>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Use a complete, plain-text message. Placeholders are not supported.</p>
                 </div>
                 <div class="flex justify-end gap-3 pt-4">
                     <button type="button" onclick="document.getElementById('templateModal').classList.add('hidden')" class="px-6 py-3 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200">
@@ -198,8 +199,6 @@ require_once __DIR__ . '/../includes/header.php';
                 
                 const subjectHtml = template.subject ? `<div><p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Title</p><p class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(template.subject)}</p></div>` : '';
                 
-                const varsHtml = ['name', 'opportunity', 'company', 'course', 'percentage', 'barangay'].map(v => `<span class="px-2 py-1 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-300 rounded-md">{{${v}}}</span>`).join('');
-                
                 return `
                 <div class="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all flex flex-col">
                     <div class="p-6 border-b border-slate-200 dark:border-slate-700">
@@ -226,7 +225,6 @@ require_once __DIR__ . '/../includes/header.php';
                         <div>
                             <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-2">Message Body</p>
                             <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed italic">"${escapeHtml(template.body)}"</p>
-                            <div class="mt-4 flex flex-wrap gap-2">${varsHtml}</div>
                         </div>
                     </div>
                 </div>`;

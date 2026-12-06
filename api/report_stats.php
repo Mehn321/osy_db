@@ -107,9 +107,10 @@ try {
         'stats' => $stats,
         'profilingCount' => $profilingCount
     ]);
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    error_log('Report statistics API error: ' . $e->getMessage());
     echo json_encode([
         'success' => false,
-        'message' => $e->getMessage()
+        'message' => 'Unable to generate report statistics.'
     ]);
 }

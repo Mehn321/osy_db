@@ -60,6 +60,19 @@ class MatchingScoringTestKeyRotation extends GeminiService
     public array $attemptedKeys = [];
     public array $responses = [];
 
+    public function __construct(Database $database, ?array $apiKeys = null)
+    {
+        parent::__construct($database);
+        if ($apiKeys !== null) {
+            $apiKeysProperty = new ReflectionProperty(GeminiService::class, 'apiKeys');
+            $apiKeysProperty->setAccessible(true);
+            $apiKeysProperty->setValue($this, $apiKeys);
+            $activeKeyIndexProperty = new ReflectionProperty(GeminiService::class, 'activeKeyIndex');
+            $activeKeyIndexProperty->setAccessible(true);
+            $activeKeyIndexProperty->setValue($this, 0);
+        }
+    }
+
     protected function sendApiRequest(string $url, array $data, string $apiKey): array
     {
         $this->attemptedKeys[] = $apiKey;
@@ -373,6 +386,34 @@ assertMatching($keyService->generateContent('test prompt') === 'ok', 'Expected a
 assertMatching(
     $keyService->attemptedKeys === ['first-key', 'second-key'],
     'Expected quota fallback to try the next saved key without exposing keys in the response.'
+);
+
+$invalidKeyDatabase = new MatchingScoringTestDatabase([
+    ['setting_key' => 'gemini_api_keys', 'setting_value' => '["first-key","second-key"]'],
+]);
+$invalidKeyService = new MatchingScoringTestKeyRotation($invalidKeyDatabase, ['first-key', 'second-key']);
+$invalidKeyService->responses = [
+    ['response' => '{"error":{"message":"API key not valid. Please pass a valid API key."}}', 'http_code' => 400, 'error' => '', 'error_code' => 0],
+    ['response' => '{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}', 'http_code' => 200, 'error' => '', 'error_code' => 0],
+];
+assertMatching(
+    $invalidKeyService->generateContent('test prompt') === 'ok'
+        && $invalidKeyService->attemptedKeys === ['first-key', 'second-key'],
+    'Expected an invalid Gemini key to fall back to another configured key.'
+);
+
+$allInvalidKeyDatabase = new MatchingScoringTestDatabase([
+    ['setting_key' => 'gemini_api_keys', 'setting_value' => '["first-key","second-key"]'],
+]);
+$allInvalidKeyService = new MatchingScoringTestKeyRotation($allInvalidKeyDatabase, ['first-key', 'second-key']);
+$allInvalidKeyService->responses = [
+    ['response' => '{"error":{"message":"API key not valid. Please pass a valid API key."}}', 'http_code' => 400, 'error' => '', 'error_code' => 0],
+    ['response' => '{"error":{"message":"API key not valid. Please pass a valid API key."}}', 'http_code' => 400, 'error' => '', 'error_code' => 0],
+];
+assertMatching(
+    $allInvalidKeyService->generateContent('test prompt') === false
+        && str_contains((string) $allInvalidKeyService->getLastError(), 'Replace or remove them in AI settings'),
+    'Expected all invalid Gemini keys to produce an actionable settings error.'
 );
 
 $continuedService = new MatchingScoringTestKeyRotation($keyDatabase);

@@ -66,12 +66,7 @@ class TrainingBroadcastService
                 $seenRecipients[$dedupeKey] = true;
             }
 
-            $name = trim((string) ($recipient['first_name'] ?? ''));
-            $personalMessage = str_replace(
-                ['{{name}}', '{{opportunity}}'],
-                [$name, $opportunityTitle],
-                $message
-            );
+            $personalMessage = $message;
 
             if ($sendSms) {
                 if (!empty($recipient['phone'])) {

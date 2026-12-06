@@ -829,7 +829,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                                     placeholder="Enter a new Gemini API key"
                                     class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
                                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-                                    Keys are never displayed after saving. When Gemini reports quota exhaustion (HTTP 429), the service tries the next configured key. Other errors do not trigger key rotation.
+                                    Keys are never displayed after saving. The service tries the next configured key when Gemini reports quota exhaustion or rejects a key as invalid. Replace or remove keys that are invalid.
                                     <a href="https://ai.google.dev/tutorials/python_quickstart" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">Get a key from Google AI Studio</a>.
                                 </p>
                             </div>

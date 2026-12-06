@@ -130,7 +130,7 @@ $recipients = [
 $sent = $service->send(
     $recipients,
     'Welding Course',
-    'Hello {{name}}, apply for {{opportunity}}.',
+    'Hello, apply for this training opportunity.',
     true,
     true,
     44
@@ -145,18 +145,18 @@ assertTrainingBroadcast(
     'Training broadcasts should report actual per-channel delivery and avoid sending twice to the same linked account.'
 );
 assertTrainingBroadcast(
-    $notification->messages === [[5, 'Training Broadcast: Welding Course', 'Hello Ari, apply for Welding Course.', 'Opportunity', 44]],
-    'In-app training notices should be targeted to each active linked youth account with rendered message variables and the sender recorded.'
+    $notification->messages === [[5, 'Training Broadcast: Welding Course', 'Hello, apply for this training opportunity.', 'Opportunity', 44]],
+    'In-app training notices should be targeted to each active linked youth account with the sender recorded.'
 );
 assertTrainingBroadcast(
-    str_contains($sms->messages[1][1], 'Hello Bea, apply for Welding Course.')
-        && str_contains($email->messages[1][2], 'Hello Bea, apply for Welding Course.'),
-    'External training messages should render per-recipient variables.'
+    str_contains($sms->messages[1][1], 'Hello, apply for this training opportunity.')
+        && str_contains($email->messages[1][2], 'Hello, apply for this training opportunity.'),
+    'External training messages should use complete plain-text messages.'
 );
 
 $sms->succeeds = false;
 $email->succeeds = false;
-$partial = $service->send([$recipients[0]], 'Welding Course', 'Update for {{name}}.', true, true, 44);
+$partial = $service->send([$recipients[0]], 'Welding Course', 'There is a new training update.', true, true, 44);
 assertTrainingBroadcast(
     $partial['success']
         && str_contains($partial['message'], 'partially delivered')
