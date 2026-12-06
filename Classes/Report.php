@@ -23,12 +23,8 @@ class Report
     public function getYouthProfilingProfiles(array $filters = []): array
     {
         if (self::$columnNames === null) {
-            if (file_exists(dirname(__DIR__) . '/.schema_upgraded')) {
-                self::$columnNames = ['address', 'purok', 'suffix', 'occupation', 'province', 'municipality'];
-            } else {
-                $columnRows = $this->db->fetchAll("SHOW COLUMNS FROM osy_profiles");
-                self::$columnNames = array_column($columnRows, 'Field');
-            }
+            $columnRows = $this->db->fetchAll("SHOW COLUMNS FROM osy_profiles");
+            self::$columnNames = array_column($columnRows, 'Field');
         }
         $columnNames = self::$columnNames;
         $addressSelect = in_array('address', $columnNames, true) ? 'address' : "'' AS address";

@@ -212,6 +212,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
 
 $editId = isset($_GET['edit_id']) ? intval($_GET['edit_id']) : 0;
 $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id = ? AND role = 'sk_chairman'", [$editId], 'i') : null;
+$shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
+    && isset($_POST['create_chairman'])
+    && $messageType === 'error';
 ?>
 
 <?php require_once __DIR__ . '/../includes/header.php'; ?>
@@ -234,7 +237,7 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
     </div>
 </div>
 
-<?php if ($message): ?>
+<?php if ($message && !$shouldOpenCreateChairmanModal): ?>
     <div class="mb-6 p-4 <?php echo $messageType === 'error' ? 'bg-red-50 border border-red-200' : 'bg-green-50 border border-green-200'; ?> rounded-xl">
         <p class="<?php echo $messageType === 'error' ? 'text-red-800' : 'text-green-800'; ?> flex items-center gap-2">
             <span class="material-symbols-outlined text-base"><?php echo $messageType === 'error' ? 'error' : 'check_circle'; ?></span>
@@ -281,69 +284,79 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
     </div>
 </div>
 
-<div class="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start">
-    <div class="xl:sticky xl:top-24">
-        <div id="createChairmanPanel" class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700">
+<div id="createChairmanModal" class="fixed inset-0 z-[80] <?php echo $shouldOpenCreateChairmanModal ? 'flex' : 'hidden'; ?> items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="createChairmanTitle">
+    <div class="w-full max-w-2xl max-h-[calc(100vh-2rem)] overflow-y-auto rounded-3xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-700 px-6 py-5">
+            <div>
                 <div class="flex items-center gap-3">
                     <span class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 inline-flex items-center justify-center"><span class="material-symbols-outlined text-xl">person_add</span></span>
                     <div>
-                        <h2 class="text-base font-bold text-slate-900 dark:text-white">New SK Chairman</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Create a barangay account</p>
+                        <h2 id="createChairmanTitle" class="text-xl font-bold text-slate-900 dark:text-white">New SK Chairman</h2>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Create a barangay account</p>
                     </div>
                 </div>
             </div>
-            <form method="POST" class="p-5 space-y-4">
-                <input type="hidden" name="create_chairman" value="1">
-                <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <button type="button" id="closeCreateChairman" class="text-slate-500 hover:text-slate-900 dark:hover:text-white" title="Close create dialog" aria-label="Close create SK Chairman dialog"><span class="material-symbols-outlined">close</span></button>
+        </div>
+        <form method="POST" class="p-5 space-y-4">
+            <input type="hidden" name="create_chairman" value="1">
+            <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <?php if ($shouldOpenCreateChairmanModal): ?>
+                <div class="p-3 bg-red-50 border border-red-200 rounded-xl" role="alert">
+                    <p class="text-sm text-red-800"><?php echo htmlspecialchars($message); ?></p>
+                </div>
+            <?php endif; ?>
+            <div>
+                <label for="createFullname" class="text-xs font-bold text-slate-600 dark:text-slate-300">Full Name</label>
+                <input id="createFullname" name="fullname" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Juan dela Cruz">
+            </div>
+            <div>
+                <label for="createUsername" class="text-xs font-bold text-slate-600 dark:text-slate-300">Username</label>
+                <input id="createUsername" name="username" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="skchairman01">
+            </div>
+            <div>
+                <label for="createEmail" class="text-xs font-bold text-slate-600 dark:text-slate-300">Email Address</label>
+                <input id="createEmail" type="email" name="email" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="chairman@example.com">
+            </div>
+            <div>
+                <label for="createBarangay" class="text-xs font-bold text-slate-600 dark:text-slate-300">Assigned Barangay</label>
+                <select id="createBarangay" name="barangay" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white">
+                    <option value="">Select Barangay</option>
+                    <?php foreach ($barangays as $barangay): ?>
+                        <option value="<?php echo htmlspecialchars($barangay); ?>"><?php echo htmlspecialchars($barangay); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label for="createPosition" class="text-xs font-bold text-slate-600 dark:text-slate-300">Official Position</label>
+                <input id="createPosition" name="official_position" maxlength="150" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="e.g. SK Chairperson">
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <label for="createFullname" class="text-xs font-bold text-slate-600 dark:text-slate-300">Full Name</label>
-                    <input id="createFullname" name="fullname" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Juan dela Cruz">
+                    <label for="createTermStart" class="text-xs font-bold text-slate-600 dark:text-slate-300">Term Start</label>
+                    <input id="createTermStart" type="date" name="term_start" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white">
                 </div>
                 <div>
-                    <label for="createUsername" class="text-xs font-bold text-slate-600 dark:text-slate-300">Username</label>
-                    <input id="createUsername" name="username" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="skchairman01">
+                    <label for="createTermEnd" class="text-xs font-bold text-slate-600 dark:text-slate-300">Term End</label>
+                    <input id="createTermEnd" type="date" name="term_end" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white">
                 </div>
-                <div>
-                    <label for="createEmail" class="text-xs font-bold text-slate-600 dark:text-slate-300">Email Address</label>
-                    <input id="createEmail" type="email" name="email" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="chairman@example.com">
-                </div>
-                <div>
-                    <label for="createBarangay" class="text-xs font-bold text-slate-600 dark:text-slate-300">Assigned Barangay</label>
-                    <select id="createBarangay" name="barangay" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white">
-                        <option value="">Select Barangay</option>
-                        <?php foreach ($barangays as $barangay): ?>
-                            <option value="<?php echo htmlspecialchars($barangay); ?>"><?php echo htmlspecialchars($barangay); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div>
-                    <label for="createPosition" class="text-xs font-bold text-slate-600 dark:text-slate-300">Official Position</label>
-                    <input id="createPosition" name="official_position" maxlength="150" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="e.g. SK Chairperson">
-                </div>
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <div>
-                        <label for="createTermStart" class="text-xs font-bold text-slate-600 dark:text-slate-300">Term Start</label>
-                        <input id="createTermStart" type="date" name="term_start" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                        <label for="createTermEnd" class="text-xs font-bold text-slate-600 dark:text-slate-300">Term End</label>
-                        <input id="createTermEnd" type="date" name="term_end" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white">
-                    </div>
-                </div>
-                <div>
-                    <label for="createOfficeContact" class="text-xs font-bold text-slate-600 dark:text-slate-300">SK Office Contact</label>
-                    <input id="createOfficeContact" type="tel" name="office_contact" maxlength="50" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Optional office phone number">
-                </div>
-                <button type="submit" class="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-blue-900 text-white text-sm font-bold shadow-sm hover:bg-blue-800">
+            </div>
+            <div>
+                <label for="createOfficeContact" class="text-xs font-bold text-slate-600 dark:text-slate-300">SK Office Contact</label>
+                <input id="createOfficeContact" type="tel" name="office_contact" maxlength="50" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Optional office phone number">
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" id="cancelCreateChairman" class="rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 py-3 px-6 text-sm font-semibold">Cancel</button>
+                <button type="submit" class="inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-blue-900 text-white text-sm font-bold shadow-sm hover:bg-blue-800 px-6">
                     <span class="material-symbols-outlined text-lg">add</span>
                     Create Account
                 </button>
-            </form>
-        </div>
+            </div>
+        </form>
     </div>
+</div>
 
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
         <div class="px-5 md:px-6 py-4 border-b border-slate-200 dark:border-slate-700">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
@@ -360,7 +373,6 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
                         <option value="Active">Active</option>
                         <option value="Inactive">Inactive</option>
                     </select>
-                </div>
             </div>
         </div>
         <div class="overflow-x-auto">
@@ -413,8 +425,30 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
 </div>
 
 <script>
+    const createChairmanModal = document.getElementById('createChairmanModal');
+    const openCreateChairmanButton = document.getElementById('focusCreateChairman');
+    const openCreateChairman = () => {
+        createChairmanModal?.classList.replace('hidden', 'flex');
+        document.getElementById('createFullname')?.focus();
+    };
+    const closeCreateChairman = () => {
+        if (createChairmanModal?.classList.replace('flex', 'hidden')) {
+            openCreateChairmanButton?.focus();
+        }
+    };
+
     const editChairmanModal = document.getElementById('editChairmanModal');
     const closeEditChairman = () => editChairmanModal?.classList.replace('flex', 'hidden');
+    openCreateChairmanButton?.addEventListener('click', openCreateChairman);
+    document.getElementById('closeCreateChairman')?.addEventListener('click', closeCreateChairman);
+    document.getElementById('cancelCreateChairman')?.addEventListener('click', closeCreateChairman);
+    createChairmanModal?.addEventListener('click', event => {
+        if (event.target === createChairmanModal) closeCreateChairman();
+    });
+    if (createChairmanModal?.classList.contains('flex')) {
+        document.getElementById('createFullname')?.focus();
+    }
+
     document.querySelectorAll('.edit-chairman-btn').forEach(button => {
         button.addEventListener('click', () => {
             document.getElementById('editChairmanId').value = button.dataset.id;
@@ -432,7 +466,10 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
         if (event.target === editChairmanModal) closeEditChairman();
     });
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape') closeEditChairman();
+        if (event.key === 'Escape') {
+            closeCreateChairman();
+            closeEditChairman();
+        }
     });
 </script>
 
@@ -623,11 +660,6 @@ $editChairman = $editId > 0 ? $database->fetchOne("SELECT * FROM users WHERE id 
 
     document.getElementById('chairmenSearch')?.addEventListener('input', renderChairmen);
     document.getElementById('chairmenStatusFilter')?.addEventListener('change', renderChairmen);
-    document.getElementById('focusCreateChairman')?.addEventListener('click', () => {
-        document.getElementById('createChairmanPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        setTimeout(() => document.getElementById('createFullname')?.focus(), 350);
-    });
-
     loadChairmen();
 })();
 </script>

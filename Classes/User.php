@@ -1404,7 +1404,7 @@ class User
                     (username, email, phone, password, fullname, role, is_active, status,
                      barangay, provider_type, official_provider_key, provider_document_path,
                      temp_password_required, approval_remark, created_by, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
                 $this->db->execute($query, [
                     $data['username'],
                     $data['email'],

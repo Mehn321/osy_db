@@ -1,0 +1,88 @@
+<?php
+
+require_once __DIR__ . '/../Classes/Database.php';
+require_once __DIR__ . '/../Classes/User.php';
+
+class UserCreateInsertAlignmentTestDatabase extends Database
+{
+    public array $executed = [];
+
+    public function __construct()
+    {
+    }
+
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        return null;
+    }
+
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        $this->executed[] = [$query, $params, $types];
+        return 1;
+    }
+
+    public function beginTransaction()
+    {
+        return true;
+    }
+
+    public function commit()
+    {
+        return true;
+    }
+
+    public function rollback()
+    {
+        return true;
+    }
+
+    public function lastInsertId()
+    {
+        return 42;
+    }
+}
+
+function assertUserCreateInsertAlignment(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+$database = new UserCreateInsertAlignmentTestDatabase();
+$user = new User($database);
+$result = $user->createUser([
+    'username' => 'skchairman_test',
+    'email' => 'chairman@example.test',
+    'fullname' => 'Test Chairman',
+    'role' => 'sk_chairman',
+    'barangay' => 'Baga',
+    'temp_password_required' => 1,
+]);
+
+assertUserCreateInsertAlignment($result['success'], 'A valid SK Chairman account should be created.');
+assertUserCreateInsertAlignment(!empty($database->executed), 'The user INSERT should be executed.');
+
+[$query, $params, $types] = $database->executed[0];
+assertUserCreateInsertAlignment(
+    preg_match('/INSERT INTO users\s*\(([^)]+)\)\s*VALUES\s*\((.+)\)\s*$/is', $query, $matches) === 1,
+    'The user INSERT columns and values should be available for validation.'
+);
+
+$columns = array_map('trim', explode(',', $matches[1]));
+$values = array_map('trim', explode(',', $matches[2]));
+assertUserCreateInsertAlignment(
+    count($columns) === count($values),
+    'The users INSERT must provide one value for every column.'
+);
+assertUserCreateInsertAlignment(
+    substr_count($matches[2], '?') === count($params) && strlen($types) === count($params),
+    'The users INSERT placeholders, bound parameters, and type declarations must align.'
+);
+assertUserCreateInsertAlignment(
+    end($values) === 'NOW()',
+    'The users INSERT should continue assigning created_at with NOW().'
+);
+
+echo "User creation INSERT parameter alignment checks passed.\n";
