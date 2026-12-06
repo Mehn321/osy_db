@@ -405,7 +405,7 @@ try {
     }
 
     $database->execute(
-        "UPDATE users SET username = 'admin1', email = 'admin1@civichorizon.ph',
+        "UPDATE users SET username = 'admin1', email = 'dummyseeker22@gmail.com',
             role = 'lydo', status = 'Active', is_active = 1
          WHERE id = ?",
         [$primaryLydoId],

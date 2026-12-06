@@ -364,7 +364,7 @@ $accounts = [
     [
         'key' => 'lydo',
         'username' => 'demo_lydo',
-        'email' => 'dummyseeker22@gmail.com',
+        'email' => 'demo.lydo@panaon.example.test',
         'fullname' => 'Mateo Andres Villanueva',
         'role' => 'lydo',
         'is_active' => 1,
