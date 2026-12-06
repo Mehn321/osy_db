@@ -124,6 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $messageType = 'error';
     } elseif (isset($_POST['update_profile'])) {
         $fullname = trim((string) ($_POST['fullname'] ?? ''));
+        $username = trim((string) ($_POST['username'] ?? ''));
         $email = trim((string) ($_POST['email'] ?? ''));
         $phone = trim((string) ($_POST['phone'] ?? ''));
         $profileValues = [];
@@ -159,6 +160,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fullNameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
         if ($fullname === '' || $fullNameLength > 100) {
             $validationError = 'Enter a full name of no more than 100 characters.';
+        } elseif (strlen($username) < 3 || strlen($username) > 50) {
+            $validationError = 'Username must be between 3 and 50 characters.';
+        } elseif (!preg_match('/^[A-Za-z0-9._-]+$/', $username)) {
+            $validationError = 'Username may contain only letters, numbers, periods, underscores, and hyphens.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
             $validationError = 'Enter a valid email address of no more than 100 characters.';
         } elseif (strlen($phone) > 20) {
@@ -174,24 +179,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = $validationError;
             $messageType = 'error';
             $account['fullname'] = $fullname;
+            $account['username'] = $username;
             $account['email'] = $email;
             $account['phone'] = $phone;
         } else {
-            $result = $user->updateProfile($userId, $fullname, $email, $phone);
-            if ($result['success']) {
+            $usernameResult = $user->updateUsername($userId, $username);
+            $profileResult = $usernameResult['success']
+                ? $user->updateProfile($userId, $fullname, $email, $phone)
+                : $usernameResult;
+            if ($profileResult['success']) {
                 $roleResult = $user->updateRoleProfile($userId, $role, $profileValues);
+                $_SESSION['username'] = $username;
                 $_SESSION['fullname'] = $fullname;
                 $_SESSION['email'] = $email;
                 $_SESSION['phone'] = $phone;
+                $account['username'] = $username;
                 $account['fullname'] = $fullname;
                 $account['email'] = $email;
                 $account['phone'] = $phone;
                 $message = $roleResult['success']
                     ? 'Profile details saved successfully.'
-                    : 'Your name, email, and phone were saved, but role-specific details could not be saved: ' . $roleResult['message'];
+                    : 'Your account details were saved, but role-specific details could not be saved: ' . $roleResult['message'];
                 $messageType = $roleResult['success'] ? 'success' : 'error';
             } else {
-                $message = $result['message'];
+                $message = $profileResult['message'];
                 $messageType = 'error';
             }
         }
@@ -372,8 +383,8 @@ require_once __DIR__ . '/../includes/header.php';
                             <input id="phone" name="phone" type="tel" maxlength="20" value="<?php echo htmlspecialchars($account['phone'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
                         </div>
                         <div>
-                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Username</label>
-                            <input disabled value="<?php echo htmlspecialchars($account['username'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-100 dark:bg-slate-700/60 px-4 py-3 text-slate-500 dark:text-slate-400">
+                            <label for="username" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Username</label>
+                            <input id="username" name="username" required minlength="3" maxlength="50" pattern="[A-Za-z0-9._-]+" value="<?php echo htmlspecialchars($account['username'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
                         </div>
                         <?php if ($role === 'sk_chairman'): ?>
                             <div>
@@ -418,12 +429,12 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
                         <div>
                             <label for="new_password" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">New password</label>
-                            <input id="new_password" name="new_password" type="password" required minlength="12" autocomplete="new-password" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
-                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">At least 12 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
+                            <input id="new_password" name="new_password" type="password" required minlength="8" autocomplete="new-password" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">At least 8 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                         </div>
                         <div>
                             <label for="confirm_password" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Confirm new password</label>
-                            <input id="confirm_password" name="confirm_password" type="password" required minlength="12" autocomplete="new-password" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            <input id="confirm_password" name="confirm_password" type="password" required minlength="8" autocomplete="new-password" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
                         </div>
                         <button type="submit" class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold py-3">Change password</button>
                     </form>

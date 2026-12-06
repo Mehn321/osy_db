@@ -50,6 +50,7 @@ class User
     }
 
     private const PASSWORD_MIN_LENGTH = 12;
+    private const PASSWORD_CHANGE_MIN_LENGTH = 8;
     private const OTP_EXPIRY_SECONDS = 600;
     private const OTP_RESEND_COOLDOWN_SECONDS = 60;
     private const OTP_MAX_ATTEMPTS = 5;
@@ -970,6 +971,38 @@ class User
         }
     }
 
+    public function updateUsername(int $userId, string $username): array
+    {
+        $username = trim($username);
+
+        if (strlen($username) < 3 || strlen($username) > 50) {
+            return ['success' => false, 'message' => 'Username must be between 3 and 50 characters.'];
+        }
+        if (!preg_match('/^[A-Za-z0-9._-]+$/', $username)) {
+            return ['success' => false, 'message' => 'Username may contain only letters, numbers, periods, underscores, and hyphens.'];
+        }
+
+        try {
+            $existing = $this->db->fetchOne(
+                "SELECT id FROM users WHERE username = ? AND id <> ? LIMIT 1",
+                [$username, $userId],
+                "si"
+            );
+            if ($existing) {
+                return ['success' => false, 'message' => 'Username already exists.'];
+            }
+
+            $this->db->execute(
+                "UPDATE users SET username = ? WHERE id = ?",
+                [$username, $userId],
+                "si"
+            );
+            return ['success' => true, 'message' => 'Username updated successfully.', 'username' => $username];
+        } catch (Exception $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
     /**
      * Save details that are specific to a non-youth account role.
      */
@@ -1263,7 +1296,7 @@ class User
                 'username' => $user['username'] ?? '',
                 'email' => $user['email'] ?? '',
                 'fullname' => $user['fullname'] ?? '',
-            ]);
+            ], self::PASSWORD_CHANGE_MIN_LENGTH);
             if (!$passwordValidation['valid']) {
                 throw new Exception($passwordValidation['message']);
             }
@@ -1898,14 +1931,18 @@ class User
         $this->recordLoginEvent((int) $userRecord['id'], 'success', 'signup_verified');
     }
 
-    private function validateStrongPassword(string $password, array $context = [])
+    private function validateStrongPassword(
+        string $password,
+        array $context = [],
+        int $minimumLength = self::PASSWORD_MIN_LENGTH
+    )
     {
         $password = (string) $password;
 
-        if (strlen($password) < self::PASSWORD_MIN_LENGTH) {
+        if (strlen($password) < $minimumLength) {
             return [
                 'valid' => false,
-                'message' => 'Password must be at least ' . self::PASSWORD_MIN_LENGTH . ' characters long.'
+                'message' => 'Password must be at least ' . $minimumLength . ' characters long.'
             ];
         }
 
@@ -2368,7 +2405,7 @@ class User
                 'username' => $userRow['username'] ?? '',
                 'email' => $userRow['email'] ?? '',
                 'fullname' => $userRow['fullname'] ?? '',
-            ]);
+            ], self::PASSWORD_CHANGE_MIN_LENGTH);
             if (!$passwordValidation['valid']) {
                 throw new Exception($passwordValidation['message']);
             }

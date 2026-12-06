@@ -27,8 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'All fields are required.';
         } elseif ($new_password !== $confirm_password) {
             $error = 'New passwords do not match.';
-        } elseif (strlen($new_password) < 12) {
-            $error = 'New password must be at least 12 characters and include uppercase and lowercase letters, a number, and a symbol.';
+        } elseif (strlen($new_password) < 8) {
+            $error = 'New password must be at least 8 characters long.';
         } else {
             $result = $user->changePassword($_SESSION['user_id'], $current_password, $new_password);
             if ($result['success']) {
@@ -108,10 +108,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="relative">
                     <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><span class="material-symbols-outlined text-lg">lock</span></span>
                     <div class="relative">
-                        <input type="password" name="new_password" required minlength="12" autocomplete="new-password" class="block w-full pl-4 pr-12 py-2.5 bg-slate-100 border border-transparent focus:border-blue-900 focus:ring-0 rounded-lg text-sm" placeholder="Create a strong password">
+                        <input type="password" name="new_password" required minlength="8" autocomplete="new-password" class="block w-full pl-4 pr-12 py-2.5 bg-slate-100 border border-transparent focus:border-blue-900 focus:ring-0 rounded-lg text-sm" placeholder="Create a strong password">
                         <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                     </div>
-                    <p class="text-xs text-slate-500">At least 12 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
+                    <p class="text-xs text-slate-500">At least 8 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                 </div>
             </div>
 
@@ -120,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="relative">
                     <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><span class="material-symbols-outlined text-lg">lock</span></span>
                     <div class="relative">
-                        <input type="password" name="confirm_password" required minlength="12" autocomplete="new-password" class="block w-full pl-4 pr-12 py-2.5 bg-slate-100 border border-transparent focus:border-blue-900 focus:ring-0 rounded-lg text-sm" placeholder="Re-enter new password">
+                        <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password" class="block w-full pl-4 pr-12 py-2.5 bg-slate-100 border border-transparent focus:border-blue-900 focus:ring-0 rounded-lg text-sm" placeholder="Re-enter new password">
                         <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                     </div>
                 </div>

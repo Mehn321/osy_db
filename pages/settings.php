@@ -359,16 +359,16 @@ $scoringPct = $syncStats['total_possible'] > 0
                     <div>
                         <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">New Password</label>
                         <div class="relative">
-                            <input type="password" name="new_password" required placeholder="Create a strong password" minlength="12" autocomplete="new-password" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                            <input type="password" name="new_password" required placeholder="Create a strong password" minlength="8" autocomplete="new-password" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
                             <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                         </div>
-                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">At least 12 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">At least 8 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                     </div>
 
                     <div>
                         <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Confirm New Password</label>
                         <div class="relative">
-                            <input type="password" name="confirm_password" required placeholder="Confirm new password" minlength="12" autocomplete="new-password" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                            <input type="password" name="confirm_password" required placeholder="Confirm new password" minlength="8" autocomplete="new-password" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
                             <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                         </div>
                     </div>

@@ -146,7 +146,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="flex w-full items-center gap-3">
                 <select id="programSelector" onchange="if (this.value) window.location.href = 'opportunity-applications.php?opportunity_id=' + this.value" class="w-full min-w-0 max-w-xl flex-1 rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-indigo-800 dark:bg-slate-800 dark:text-white">
                     <?php foreach ($providerPrograms as $program): ?>
-                        <option value="<?php echo (int) $program['id']; ?>" <?php echo (int) $program['id'] === $opportunityId ? 'selected' : ''; ?>><?php echo htmlspecialchars($program['title']); ?></option>
+                        <option value="<?php echo (int) $program['id']; ?>" <?php echo (int) $program['id'] === $opportunityId ? 'selected' : ''; ?>><?php echo htmlspecialchars($program['title']); ?><?php if ($isTrainingProvider): ?> (<?php echo htmlspecialchars((string) ($program['status'] ?? 'Unknown')); ?>)<?php endif; ?></option>
                     <?php endforeach; ?>
                 </select>
                 <?php if ($isTrainingProvider): ?>

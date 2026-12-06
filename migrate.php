@@ -233,15 +233,12 @@ try {
             echo strtoupper($providerKey) . " account created. Initial password: " . $initialPassword . PHP_EOL;
         } else {
             $database->execute(
-                "UPDATE users SET username = ?, email = ?, fullname = ?, status = 'Active', is_active = 1, provider_type = ? WHERE id = ?",
+                "UPDATE users SET status = 'Active', is_active = 1, provider_type = ? WHERE id = ?",
                 [
-                    $account['username'],
-                    $account['email'],
-                    $account['fullname'],
                     $account['provider_type'],
                     (int) $existingOfficial['id'],
                 ],
-                'ssssi'
+                'si'
             );
         }
         $officialProviderAccounts[$providerKey]['id'] = (int) $existingOfficial['id'];
