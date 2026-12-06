@@ -102,11 +102,8 @@ if ($performanceDiagnosticsEnabled) {
     });
 }
 
-$schemaLockFile = __DIR__ . '/.schema_upgraded';
-if (!file_exists($schemaLockFile)) {
-    require_once __DIR__ . '/includes/schema_updates.php';
-    ensureApplicationSchemaUpdated($database);
-}
+require_once __DIR__ . '/includes/schema_updates.php';
+ensureApplicationSchemaUpdated($database);
 
 // Initialize core classes
 $user = new User($database);

@@ -284,8 +284,8 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
     </div>
 </div>
 
-<div id="createChairmanModal" class="fixed inset-0 z-[80] <?php echo $shouldOpenCreateChairmanModal ? 'flex' : 'hidden'; ?> items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="createChairmanTitle">
-    <div class="w-full max-w-2xl max-h-[calc(100vh-2rem)] overflow-y-auto rounded-3xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700">
+<div id="createChairmanModal" class="fixed inset-0 z-[80] <?php echo $shouldOpenCreateChairmanModal ? 'flex' : 'hidden'; ?> items-start sm:items-center justify-center overflow-y-auto bg-slate-950/60 p-3 sm:p-4 md:p-6" role="dialog" aria-modal="true" aria-labelledby="createChairmanTitle">
+    <div class="my-auto w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700">
         <div class="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-700 px-6 py-5">
             <div>
                 <div class="flex items-center gap-3">

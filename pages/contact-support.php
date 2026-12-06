@@ -9,7 +9,7 @@ if (!$user->isLoggedIn()) {
 
 $role = (string) ($_SESSION['role'] ?? '');
 $isLydo = $role === 'lydo';
-$fixedLydoSupportEmail = 'dummyseeker22@gmail.com';
+$fixedLydoSupportEmail = 'aclonhemday@gmail.com';
 $supportSetting = $database->fetchOne(
     "SELECT setting_value FROM system_settings WHERE setting_key = 'contact_support_email' LIMIT 1"
 );

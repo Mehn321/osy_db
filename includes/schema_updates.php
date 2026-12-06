@@ -7,10 +7,32 @@
  * Executed once during setup/deploy or when .schema_upgraded is missing.
  */
 
+function ensureApplicationMarkerColumn(Database $database): void
+{
+    $matchColumns = array_column($database->fetchAll("SHOW COLUMNS FROM `osy_matches`"), 'Field');
+    if (in_array('is_application', $matchColumns, true)) {
+        return;
+    }
+
+    $database->execute(
+        "ALTER TABLE `osy_matches` ADD COLUMN `is_application` TINYINT(1) NOT NULL DEFAULT 0 AFTER `match_score`"
+    );
+    $database->execute(
+        "UPDATE `osy_matches`
+         SET `is_application` = 1
+         WHERE `status` IN ('Accepted', 'Rejected', 'In Progress', 'Completed')"
+    );
+}
+
 function ensureApplicationSchemaUpdated(Database $database, bool $force = false): void
 {
     $schemaLockFile = dirname(__DIR__) . '/.schema_upgraded';
-    if (!$force && file_exists($schemaLockFile)) {
+    $schemaVersion = '2';
+    if (
+        !$force
+        && file_exists($schemaLockFile)
+        && trim((string) file_get_contents($schemaLockFile)) === $schemaVersion
+    ) {
         return;
     }
 
@@ -468,6 +490,8 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
 
+        ensureApplicationMarkerColumn($database);
+
         $matchColumns = array_column($database->fetchAll("SHOW COLUMNS FROM `osy_matches`"), 'Field');
         if (!in_array('semantic_status', $matchColumns, true)) {
             $database->execute("ALTER TABLE `osy_matches` ADD COLUMN `semantic_status` varchar(30) NOT NULL DEFAULT 'fallback' AFTER `match_score`");
@@ -516,7 +540,7 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
         }
         // ── End Matching and AI Semantic Synonyms schema migrations ───────
 
-        @file_put_contents($schemaLockFile, '1');
+        @file_put_contents($schemaLockFile, $schemaVersion);
     } catch (Throwable $e) {
         error_log('ensureApplicationSchemaUpdated error: ' . $e->getMessage());
         if ($force) {
