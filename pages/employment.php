@@ -108,14 +108,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     static fn(array $match): bool => in_array((int) $match['id'], $selectedMatchIds, true)
                 ));
 
-                require_once __DIR__ . '/../Classes/SmsService.php';
-                require_once __DIR__ . '/../Classes/EmailService.php';
-                $sms = new SmsService($database);
-                $email = new EmailService($database);
-
                 $sourceAttachments = [];
                 $attachmentError = null;
-                $attachmentErrors = [];
                 if ($selectedMatches && ($send_sms || $send_email || $send_in_app) && isset($_FILES['attachment'])) {
                     require_once __DIR__ . '/../Classes/AttachmentService.php';
                     $attachmentResult = (new AttachmentService($database))->storeUploadedFiles(
@@ -131,13 +125,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
 
-                $emailAttachments = array_map(static fn(array $attachment): array => [
-                    'name' => $attachment['original_name'],
-                    'path' => $attachment['path'],
-                ], $sourceAttachments);
-                $attachmentService = $sourceAttachments ? new AttachmentService($database) : null;
-                $sentCount = 0;
-                $attemptedCount = 0;
                 $role = $_SESSION['role'] ?? '';
                 $providerAccount = in_array($role, ['employer', 'training_provider'], true)
                     ? $database->fetchOne(
@@ -157,82 +144,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'sk_chairman' => 'SK Chairman',
                     default => 'Opportunity Team',
                 };
-                foreach ($attachmentError === null ? $selectedMatches : [] as $m) {
+                $personalMessage = 'From: ' . $senderLabel . "\n\n" . trim((string) $message_text);
+                $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+                $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+                $basePath = preg_replace('#/pages$#', '', $basePath) ?: '';
+                $attachmentDownloadBaseUrl = $scheme . '://' . $host . $basePath . '/api/download_attachment.php?id=';
 
-                    $personalMsg = 'From: ' . $senderLabel . "\n\n" . trim((string) $message_text);
-                    $recipientDelivered = false;
+                if ($attachmentError !== null) {
+                    $message = $attachmentError;
+                    $messageType = 'error';
+                } elseif (!$selectedMatchIds) {
+                    $message = 'Select at least one applicant before sending a notification.';
+                    $messageType = 'error';
+                } elseif (!$send_sms && !$send_email && !$send_in_app) {
+                    $message = 'Select at least one delivery method.';
+                    $messageType = 'error';
+                } else {
+                    require_once __DIR__ . '/../Classes/EmploymentNotificationDeliveryService.php';
+                    $delivery = (new EmploymentNotificationDeliveryService($database))->send(
+                        $selectedMatches,
+                        $notification_title,
+                        $personalMessage,
+                        ['sms' => $send_sms, 'email' => $send_email, 'in_app' => $send_in_app],
+                        (int) $_SESSION['user_id'],
+                        $sourceAttachments,
+                        $attachmentDownloadBaseUrl
+                    );
 
-                    if ($send_sms && !empty($m['phone'])) {
-                        $attemptedCount++;
-                        $smsMessage = $personalMsg;
-                        if ($sourceAttachments) {
-                            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-                            $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-                            $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
-                            $basePath = preg_replace('#/pages$#', '', $basePath) ?: '';
-                            $links = [];
-                            foreach ($sourceAttachments as $attachment) {
-                                $links[] = $attachment['original_name'] . ': ' . $scheme . '://' . $host . $basePath
-                                    . '/api/download_attachment.php?id=' . (int) $attachment['id'];
-                            }
-                            $smsMessage .= "\n\nAttachment download links:\n" . implode("\n", $links);
+                    $channelSummaries = [];
+                    $hasFailures = !empty($delivery['errors']);
+                    $channelLabels = ['sms' => 'SMS', 'email' => 'Email', 'in_app' => 'In-app'];
+                    $channelEnabled = ['sms' => $send_sms, 'email' => $send_email, 'in_app' => $send_in_app];
+                    foreach ($channelLabels as $channel => $label) {
+                        if (!$channelEnabled[$channel]) {
+                            continue;
                         }
-                        $result = $sms->send($m['phone'], $smsMessage, $notification_title);
-                        $recipientDelivered = $recipientDelivered || !empty($result['success']);
+                        $counts = $delivery['channels'][$channel];
+                        $channelSummaries[] = $label . ': ' . $counts['sent'] . ' sent, '
+                            . $counts['failed'] . ' failed, ' . $counts['skipped'] . ' skipped';
+                        $hasFailures = $hasFailures || $counts['failed'] > 0;
                     }
-                    if ($send_email && !empty($m['email'])) {
-                        $attemptedCount++;
-                        $result = $email->send(
-                            $m['email'],
-                            $notification_title,
-                            "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>",
-                            $emailAttachments
-                        );
-                        $recipientDelivered = $recipientDelivered || !empty($result['success']);
-                    }
-                    if ($send_in_app && !empty($m['active_linked_user_id'])) {
-                        $attemptedCount++;
-                        $result = $notification->sendToUser(
-                            (int) $m['active_linked_user_id'],
-                            $notification_title,
-                            $personalMsg,
-                            'Match',
-                            (int) $_SESSION['user_id']
-                        );
-                        $recipientDelivered = $recipientDelivered || !empty($result['success']);
-                        if (!empty($result['success']) && $sourceAttachments && $attachmentService !== null) {
-                            try {
-                                $attachmentService->copyForEntity(
-                                    $sourceAttachments,
-                                    'notification',
-                                    (int) $result['id'],
-                                    (int) $_SESSION['user_id'],
-                                    (int) $m['active_linked_user_id']
-                                );
-                            } catch (Throwable $exception) {
-                                error_log('Unable to attach files to an employment notification: ' . $exception->getMessage());
-                                $attachmentErrors[] = 'One or more files could not be attached to in-app notifications.';
-                            }
-                        }
-                    }
-                    if ($recipientDelivered) {
-                        $sentCount++;
-                    }
-                }
 
-                $message = $attachmentError ?? ($sentCount
-                    ? "Notification delivery succeeded for $sentCount selected applicant(s)."
-                    : (!$selectedMatchIds
-                        ? 'Select at least one applicant before sending a notification.'
-                        : (!$send_sms && !$send_email && !$send_in_app
-                            ? 'Select at least one delivery method.'
-                            : ($attemptedCount > 0
-                                ? 'All notification delivery attempts failed.'
-                                : 'No selected applicants have a usable contact or active portal account for the selected delivery methods.'))));
-                if ($attachmentErrors) {
-                    $message .= ' ' . implode(' ', array_unique($attachmentErrors));
+                    $message = !empty($delivery['success'])
+                        ? 'Notification delivered to ' . $delivery['recipients_delivered'] . ' of '
+                            . count($selectedMatches) . ' selected applicant(s).'
+                        : 'No selected delivery channel successfully delivered the notification.';
+                    if ($channelSummaries) {
+                        $message .= ' ' . implode(' | ', $channelSummaries) . '.';
+                    }
+                    if (!empty($delivery['errors'])) {
+                        $message .= ' Details: ' . implode(' ', $delivery['errors']);
+                    }
+                    $messageType = !empty($delivery['success']) && !$hasFailures ? 'success' : 'error';
                 }
-                $messageType = $sentCount && $attachmentError === null && !$attachmentErrors ? 'success' : 'error';
             } elseif ($opp && canManageMatchingOpportunity($opp)) {
                 $message = $containsTemplateVariables
                     ? 'Remove placeholder variables from the message before sending.'
@@ -664,7 +629,8 @@ $minScore = $filters['min_score'];
                     <input id="broadcastAttachments" type="file" name="attachment[]" multiple
                         accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png"
                         class="block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold hover:file:bg-slate-200">
-                    <p class="mt-1 text-xs text-slate-500">Up to 3 files, 10 MB each. PDF, DOC, XLS, PPT, TXT, JPG, or PNG.</p>
+                    <p class="mt-1 text-xs text-slate-500">Up to 3 files, 10 MB each. Files over 10 MB are rejected before upload. PDF, DOC, XLS, PPT, TXT, JPG, or PNG.</p>
+                    <p id="broadcastAttachmentStatus" class="mt-1 text-sm font-semibold text-rose-700 dark:text-rose-300" role="alert" aria-live="polite"></p>
                 </div>
             </div>
 
@@ -682,8 +648,7 @@ $minScore = $filters['min_score'];
                         <input type="checkbox" name="send_email"
                             class="w-4 h-4 text-blue-900 bg-slate-100 border-slate-300 rounded focus:ring-blue-900"
                             checked>
-                        <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">Auto-send via SMTP
-                            Email</span>
+                        <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">Auto-send Email (Brevo)</span>
                     </label>
                     <label class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" name="send_in_app"
@@ -704,7 +669,7 @@ $minScore = $filters['min_score'];
                 <button type="submit" id="broadcastNotificationSubmit"
                     class="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-md disabled:cursor-wait disabled:opacity-70">
                     <span id="broadcastNotificationSubmitText">Send Notification</span>
-                    <span id="broadcastNotificationSpinner" class="material-symbols-outlined hidden animate-spin text-base" aria-hidden="true">progress_activity</span>
+                    <span id="broadcastNotificationSpinner" class="material-symbols-outlined animate-spin text-base" aria-hidden="true" hidden style="display:none">progress_activity</span>
                 </button>
             </div>
         </form>
@@ -959,6 +924,52 @@ $minScore = $filters['min_score'];
 <script src="../assets/js/match-tooltip.js"></script>
 <script>
     (function() {
+        let broadcastSubmitting = false;
+        const broadcastFileInput = document.getElementById('broadcastAttachments');
+        const broadcastAttachmentStatus = document.getElementById('broadcastAttachmentStatus');
+        const maxBroadcastFileSize = 10 * 1024 * 1024;
+        const maxBroadcastFiles = 3;
+
+        function resetBroadcastSubmissionUi() {
+            const submitButton = document.getElementById('broadcastNotificationSubmit');
+            const submitText = document.getElementById('broadcastNotificationSubmitText');
+            const spinner = document.getElementById('broadcastNotificationSpinner');
+            if (!submitButton || !submitText || !spinner) return;
+
+            broadcastSubmitting = false;
+            submitButton.disabled = false;
+            submitButton.removeAttribute('aria-busy');
+            submitText.textContent = 'Send Notification';
+            spinner.hidden = true;
+            spinner.style.display = 'none';
+        }
+
+        resetBroadcastSubmissionUi();
+        window.addEventListener('pageshow', resetBroadcastSubmissionUi);
+
+        if (broadcastFileInput) {
+            broadcastFileInput.addEventListener('change', function() {
+                const files = Array.from(broadcastFileInput.files || []);
+                const oversizedFile = files.find((file) => file.size > maxBroadcastFileSize);
+                let errorMessage = '';
+
+                if (files.length > maxBroadcastFiles) {
+                    errorMessage = 'You can attach up to 3 files per notification. Remove the extra files before continuing.';
+                } else if (oversizedFile) {
+                    errorMessage = `${oversizedFile.name} is larger than 10 MB. Choose a smaller file; it was not uploaded.`;
+                }
+
+                if (errorMessage) {
+                    broadcastFileInput.value = '';
+                    if (broadcastAttachmentStatus) broadcastAttachmentStatus.textContent = errorMessage;
+                    customAlert(errorMessage, 'Attachment not accepted', 'error');
+                    return;
+                }
+
+                if (broadcastAttachmentStatus) broadcastAttachmentStatus.textContent = '';
+            });
+        }
+
         window.switchTab = function(tab) {
             if (tab === 'shortlisted') {
                 document.getElementById('tabShortlisted').className =
@@ -1028,25 +1039,31 @@ $minScore = $filters['min_score'];
                 const documentItem = document.createElement('div');
                 documentItem.className = 'flex flex-col items-start gap-1';
 
+                const link = document.createElement('a');
+                link.href = documentUrl;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.className = 'text-sm font-semibold text-blue-700 hover:underline dark:text-blue-400';
+
                 if (type === 'certification') {
                     const previewParams = new URLSearchParams(params);
                     previewParams.set('w', '480');
                     const preview = document.createElement('img');
                     preview.src = `youth-document.php?${previewParams.toString()}`;
                     preview.alt = `${label} preview`;
+                    link.setAttribute('aria-label', label);
                     preview.loading = 'lazy';
                     preview.decoding = 'async';
                     preview.className = 'max-h-40 max-w-full rounded-lg border border-slate-200 object-contain dark:border-slate-600';
-                    preview.addEventListener('error', () => preview.remove(), { once: true });
-                    documentItem.appendChild(preview);
+                    preview.addEventListener('error', () => {
+                        link.textContent = label;
+                        link.removeAttribute('aria-label');
+                    }, { once: true });
+                    link.appendChild(preview);
+                } else {
+                    link.textContent = label;
                 }
 
-                const link = document.createElement('a');
-                link.href = documentUrl;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-                link.className = 'text-sm font-semibold text-blue-700 hover:underline dark:text-blue-400';
-                link.textContent = label;
                 documentItem.appendChild(link);
                 certificateDocuments.appendChild(documentItem);
             };
@@ -1257,9 +1274,19 @@ $minScore = $filters['min_score'];
             await loadMatchesAJAX(currentOpportunityId);
         }
 
-        let broadcastSubmitting = false;
         window.prepareBroadcastRecipients = function() {
             if (broadcastSubmitting) return false;
+            const fileInput = document.getElementById('broadcastAttachments');
+            const files = Array.from(fileInput ? fileInput.files : []);
+            if (files.length > maxBroadcastFiles || files.some((file) => file.size > maxBroadcastFileSize)) {
+                const message = files.length > maxBroadcastFiles
+                    ? 'You can attach up to 3 files per notification.'
+                    : 'Attachments must be 10 MB or smaller each.';
+                if (fileInput) fileInput.value = '';
+                if (broadcastAttachmentStatus) broadcastAttachmentStatus.textContent = message;
+                customAlert(message, 'Attachment not accepted', 'error');
+                return false;
+            }
             const selectedIds = Array.from(document.querySelectorAll('.match-select:checked'))
                 .map((input) => input.value);
             if (!selectedIds.length) {
@@ -1279,7 +1306,9 @@ $minScore = $filters['min_score'];
             submitButton.disabled = true;
             submitButton.setAttribute('aria-busy', 'true');
             document.getElementById('broadcastNotificationSubmitText').textContent = 'Sending...';
-            document.getElementById('broadcastNotificationSpinner').classList.remove('hidden');
+            const spinner = document.getElementById('broadcastNotificationSpinner');
+            spinner.hidden = false;
+            spinner.style.display = 'inline-block';
             return true;
         }
 
@@ -1665,7 +1694,7 @@ $minScore = $filters['min_score'];
                         <span class="material-symbols-outlined text-[18px] animate-pulse">auto_awesome</span> ${match.ai_insight ? 'View AI Rationale' : 'Analyze with AI'}
                     </button>
                     <div id="aiInsight-${match.id}" class="${match.ai_insight ? '' : 'hidden'} mt-3 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-lg border-l-4 border-blue-500 text-[12px] text-slate-600 dark:text-slate-300 italic leading-relaxed">
-                        ${match.ai_insight || ''}
+                        ${escapeMatchHtml(formatAIInsight(match.ai_insight)).replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>')}
                     </div>
                 </div>
             </div>
@@ -1760,6 +1789,24 @@ $minScore = $filters['min_score'];
 
         window.updateMatchStatus = updateMatchStatus;
 
+        function formatAIInsight(insight) {
+            const raw = String(insight ?? '').trim();
+            if (!raw) return '';
+
+            let parsed = null;
+            try {
+                parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
+            } catch (_) {}
+
+            if (parsed && typeof parsed === 'object') {
+                const summary = String(parsed.summary ?? '').trim();
+                const benefit = String(parsed.specific_benefit ?? parsed.specificBenefit ?? '').trim();
+                return [summary, benefit].filter(Boolean).join('\n\n');
+            }
+
+            return raw;
+        }
+
         async function analyzeMatchAI(matchId) {
             const btn = document.getElementById('aiBtn-' + matchId);
             const insightBox = document.getElementById('aiInsight-' + matchId);
@@ -1794,7 +1841,12 @@ $minScore = $filters['min_score'];
                 const data = await res.json();
 
                 if (data.success) {
-                    insightBox.textContent = data.insight;
+                    const formattedInsight = formatAIInsight(data.insight);
+                    insightBox.replaceChildren();
+                    formattedInsight.split('\n\n').forEach((paragraph, index) => {
+                        if (index > 0) insightBox.appendChild(document.createElement('br'));
+                        insightBox.append(document.createTextNode(paragraph));
+                    });
                     insightBox.classList.remove('hidden');
                     btn.innerHTML =
                         '<span class="material-symbols-outlined text-[18px]">auto_awesome</span> View AI Rationale';

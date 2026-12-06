@@ -310,10 +310,10 @@ class GeminiService
         - Req: {$opportunity['certification']}
         
         TASK:
-        Return a JSON object with two keys: 'summary' and 'specific_benefit'.
-        The 'summary' value should be a concise 2-sentence explanation of the alignment.
-        The 'specific_benefit' value should be one clear benefit.
-        Tone: Encouraging. Return valid JSON only.";
+        Return plain text only, with no JSON, labels, or key names.
+        The first two sentences should concisely explain the alignment.
+        Then add one clear sentence describing a specific benefit.
+        Tone: Encouraging.";
     }
 
     /**

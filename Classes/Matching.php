@@ -1160,7 +1160,8 @@ class Matching
         $query = "SELECT p.*, m.*,
                  m.id AS id, m.id AS match_id, m.status AS status, m.created_at AS applied_at,
                  p.id AS osy_id, p.status AS profile_status,
-                 u.email AS email, u.phone AS phone,
+                 COALESCE(NULLIF(u.email, ''), NULLIF(p.email, '')) AS email,
+                 COALESCE(NULLIF(u.phone, ''), NULLIF(p.phone, '')) AS phone,
                  CASE WHEN u.status = 'Active' AND COALESCE(u.is_active, 1) = 1 THEN u.id ELSE NULL END AS active_linked_user_id,
                  o.title, o.type
                  FROM {$this->table} m

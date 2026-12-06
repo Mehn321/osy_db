@@ -130,6 +130,13 @@ HTML;
       ];
     }
 
+    if (!function_exists('curl_init')) {
+      return [
+        'success' => false,
+        'message' => 'Email delivery is unavailable because the cURL extension is not enabled.',
+      ];
+    }
+
     $attachmentPayload = [];
     foreach ($attachments as $attachment) {
       $path = is_array($attachment) ? ($attachment['path'] ?? '') : '';
@@ -160,6 +167,9 @@ HTML;
     $payload = json_encode($payloadData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
     $ch = curl_init();
+    if ($ch === false) {
+      return ['success' => false, 'message' => 'Unable to initialize the Brevo email request.'];
+    }
     curl_setopt_array($ch, [
       CURLOPT_URL            => 'https://api.brevo.com/v3/smtp/email',
       CURLOPT_POST           => true,

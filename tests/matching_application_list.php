@@ -63,6 +63,11 @@ assertMatchingApplicationList(
     'The employer applicant pipeline must exclude youth who did not apply.'
 );
 assertMatchingApplicationList(
+    strpos($applicantPipelineQuery, "COALESCE(NULLIF(u.email, ''), NULLIF(p.email, '')) AS email") !== false
+        && strpos($applicantPipelineQuery, "COALESCE(NULLIF(u.phone, ''), NULLIF(p.phone, '')) AS phone") !== false,
+    'The applicant notification workflow should fall back to contact details saved on the youth profile.'
+);
+assertMatchingApplicationList(
     $applicantPipelineParams === [91, 0] && $applicantPipelineTypes === 'ii',
     'The applicant pipeline query must stay scoped to the selected opportunity.'
 );

@@ -272,7 +272,7 @@ class AttachmentService
     private function uploadErrorMessage(int $error): string
     {
         return match ($error) {
-            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'The attachment exceeds the server upload limit.',
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Each attachment must be no larger than 10 MB. The server rejected the oversized file before processing it.',
             UPLOAD_ERR_PARTIAL => 'The attachment upload was interrupted.',
             UPLOAD_ERR_NO_FILE => 'No attachment was selected.',
             default => 'Unable to upload the attachment.',
