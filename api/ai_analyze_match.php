@@ -23,7 +23,8 @@ if (!in_array($role, ['lydo', 'employer', 'training_provider'], true)) {
 }
 
 // Get input
-$data = json_decode(file_get_contents('php://input'), true);
+$rawInput = $GLOBALS['_RAW_INPUT'] ?? file_get_contents('php://input');
+$data = json_decode($rawInput, true);
 $match_id = isset($data['match_id']) ? intval($data['match_id']) : 0;
 
 if (!$match_id) {

@@ -9,6 +9,24 @@
 // Load configuration
 require_once __DIR__ . '/config/database.php';
 
+$performanceDiagnosticsEnabled = filter_var(
+    getenv('PERF_DIAGNOSTICS') ?: 'false',
+    FILTER_VALIDATE_BOOLEAN
+);
+$performanceRequestStartedAt = $performanceDiagnosticsEnabled ? microtime(true) : null;
+$performancePath = strtolower(parse_url($_SERVER['SCRIPT_NAME'] ?? '', PHP_URL_PATH) ?: '');
+$performanceBufferExcludedPaths = [
+    '/api/thumb.php',
+    '/api/download_attachment.php',
+    '/pages/provider-document.php',
+    '/pages/youth-document.php',
+    '/pages/export-applications.php',
+    '/pages/export-provider-report.php',
+];
+if ($performanceDiagnosticsEnabled && !in_array($performancePath, $performanceBufferExcludedPaths, true)) {
+    ob_start();
+}
+
 // Load all classes
 require_once __DIR__ . '/Classes/Database.php';
 require_once __DIR__ . '/Classes/User.php';
@@ -64,6 +82,24 @@ try {
             'ssl_verify_server_cert' => DB_SSL_VERIFY_SERVER_CERT ? 'true' : 'false',
         ]);
     }
+}
+
+if ($performanceDiagnosticsEnabled) {
+    register_shutdown_function(static function () use ($database, $performanceRequestStartedAt): void {
+        if (headers_sent()) {
+            return;
+        }
+
+        $metrics = $database->getPerformanceMetrics();
+        $appDuration = round((microtime(true) - $performanceRequestStartedAt) * 1000, 2);
+        header(sprintf(
+            'Server-Timing: app;dur=%.2f, dbconn;dur=%.2f, dbquery;dur=%.2f, dbcount;desc="%d"',
+            $appDuration,
+            $metrics['connection_ms'],
+            $metrics['query_ms'],
+            $metrics['query_count']
+        ));
+    });
 }
 
 $schemaLockFile = __DIR__ . '/.schema_upgraded';
@@ -272,7 +308,7 @@ if (PHP_SAPI !== 'cli') {
 
         $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
         $base = ($scriptDir === '/' || $scriptDir === '.') ? '' : preg_replace('#/(pages|api)$#', '', $scriptDir);
-        $scriptTag = "\n<script src=\"" . htmlspecialchars($base, ENT_QUOTES, 'UTF-8') . "/assets/js/instant-prefetch.js\" defer></script>\n</body>";
+        $scriptTag = "\n<script src=\"" . htmlspecialchars($base, ENT_QUOTES, 'UTF-8') . "/assets/js/instant-prefetch.js?v=2\" defer></script>\n</body>";
 
         return str_ireplace('</body>', $scriptTag, $buffer);
     });

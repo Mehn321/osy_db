@@ -103,12 +103,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )));
 
                 $matched = $matching->getMatchesForOpportunity($opp_id, 0, null, null, true);
+                $selectedMatches = array_values(array_filter(
+                    $matched,
+                    static fn(array $match): bool => in_array((int) $match['id'], $selectedMatchIds, true)
+                ));
 
                 require_once __DIR__ . '/../Classes/SmsService.php';
                 require_once __DIR__ . '/../Classes/EmailService.php';
                 $sms = new SmsService($database);
                 $email = new EmailService($database);
 
+                $sourceAttachments = [];
+                $attachmentError = null;
+                $attachmentErrors = [];
+                if ($selectedMatches && ($send_sms || $send_email || $send_in_app) && isset($_FILES['attachment'])) {
+                    require_once __DIR__ . '/../Classes/AttachmentService.php';
+                    $attachmentResult = (new AttachmentService($database))->storeUploadedFiles(
+                        $_FILES['attachment'],
+                        'notification',
+                        $opp_id,
+                        (int) $_SESSION['user_id']
+                    );
+                    if (!empty($attachmentResult['success'])) {
+                        $sourceAttachments = $attachmentResult['attachments'];
+                    } else {
+                        $attachmentError = $attachmentResult['message'] ?? 'Unable to save the attachments.';
+                    }
+                }
+
+                $emailAttachments = array_map(static fn(array $attachment): array => [
+                    'name' => $attachment['original_name'],
+                    'path' => $attachment['path'],
+                ], $sourceAttachments);
+                $attachmentService = $sourceAttachments ? new AttachmentService($database) : null;
                 $sentCount = 0;
                 $attemptedCount = 0;
                 $role = $_SESSION['role'] ?? '';
@@ -130,20 +157,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'sk_chairman' => 'SK Chairman',
                     default => 'Opportunity Team',
                 };
-                foreach ($matched as $m) {
-                    if (!in_array((int) $m['id'], $selectedMatchIds, true)) continue;
+                foreach ($attachmentError === null ? $selectedMatches : [] as $m) {
 
                     $personalMsg = 'From: ' . $senderLabel . "\n\n" . trim((string) $message_text);
                     $recipientDelivered = false;
 
                     if ($send_sms && !empty($m['phone'])) {
                         $attemptedCount++;
-                        $result = $sms->send($m['phone'], $personalMsg, $notification_title);
+                        $smsMessage = $personalMsg;
+                        if ($sourceAttachments) {
+                            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                            $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+                            $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+                            $basePath = preg_replace('#/pages$#', '', $basePath) ?: '';
+                            $links = [];
+                            foreach ($sourceAttachments as $attachment) {
+                                $links[] = $attachment['original_name'] . ': ' . $scheme . '://' . $host . $basePath
+                                    . '/api/download_attachment.php?id=' . (int) $attachment['id'];
+                            }
+                            $smsMessage .= "\n\nAttachment download links:\n" . implode("\n", $links);
+                        }
+                        $result = $sms->send($m['phone'], $smsMessage, $notification_title);
                         $recipientDelivered = $recipientDelivered || !empty($result['success']);
                     }
                     if ($send_email && !empty($m['email'])) {
                         $attemptedCount++;
-                        $result = $email->send($m['email'], $notification_title, "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");
+                        $result = $email->send(
+                            $m['email'],
+                            $notification_title,
+                            "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>",
+                            $emailAttachments
+                        );
                         $recipientDelivered = $recipientDelivered || !empty($result['success']);
                     }
                     if ($send_in_app && !empty($m['active_linked_user_id'])) {
@@ -152,16 +196,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             (int) $m['active_linked_user_id'],
                             $notification_title,
                             $personalMsg,
-                            'Match'
+                            'Match',
+                            (int) $_SESSION['user_id']
                         );
                         $recipientDelivered = $recipientDelivered || !empty($result['success']);
+                        if (!empty($result['success']) && $sourceAttachments && $attachmentService !== null) {
+                            try {
+                                $attachmentService->copyForEntity(
+                                    $sourceAttachments,
+                                    'notification',
+                                    (int) $result['id'],
+                                    (int) $_SESSION['user_id'],
+                                    (int) $m['active_linked_user_id']
+                                );
+                            } catch (Throwable $exception) {
+                                error_log('Unable to attach files to an employment notification: ' . $exception->getMessage());
+                                $attachmentErrors[] = 'One or more files could not be attached to in-app notifications.';
+                            }
+                        }
                     }
                     if ($recipientDelivered) {
                         $sentCount++;
                     }
                 }
 
-                $message = $sentCount
+                $message = $attachmentError ?? ($sentCount
                     ? "Notification delivery succeeded for $sentCount selected applicant(s)."
                     : (!$selectedMatchIds
                         ? 'Select at least one applicant before sending a notification.'
@@ -169,8 +228,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             ? 'Select at least one delivery method.'
                             : ($attemptedCount > 0
                                 ? 'All notification delivery attempts failed.'
-                                : 'No selected applicants have a usable contact or active portal account for the selected delivery methods.')));
-                $messageType = $sentCount ? 'success' : 'error';
+                                : 'No selected applicants have a usable contact or active portal account for the selected delivery methods.'))));
+                if ($attachmentErrors) {
+                    $message .= ' ' . implode(' ', array_unique($attachmentErrors));
+                }
+                $messageType = $sentCount && $attachmentError === null && !$attachmentErrors ? 'success' : 'error';
             } elseif ($opp && canManageMatchingOpportunity($opp)) {
                 $message = $containsTemplateVariables
                     ? 'Remove placeholder variables from the message before sending.'
@@ -554,7 +616,7 @@ $minScore = $filters['min_score'];
                     id="broadcastOppName"><?php echo htmlspecialchars($selectedOpportunity['title'] ?? ''); ?></span>.
             </p>
         </div>
-        <form id="broadcastNotificationForm" method="POST" class="p-6 space-y-6" onsubmit="return prepareBroadcastRecipients()">
+        <form id="broadcastNotificationForm" method="POST" enctype="multipart/form-data" class="p-6 space-y-6" onsubmit="return prepareBroadcastRecipients()">
             <input type="hidden" name="broadcast_matches" value="1">
             <input type="hidden" name="opportunity_id" id="broadcastOppId"
                 value="<?php echo $selectedOpportunityId ?? ''; ?>">
@@ -596,6 +658,13 @@ $minScore = $filters['min_score'];
                     <textarea id="customMessageArea" name="custom_message" rows="5" required
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white font-mono"
                         placeholder="Write the message recipients should receive.">You have been shortlisted for this opportunity. Please prepare for next steps.</textarea>
+                </div>
+                <div>
+                    <label for="broadcastAttachments" class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Attachments</label>
+                    <input id="broadcastAttachments" type="file" name="attachment[]" multiple
+                        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png"
+                        class="block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold hover:file:bg-slate-200">
+                    <p class="mt-1 text-xs text-slate-500">Up to 3 files, 10 MB each. PDF, DOC, XLS, PPT, TXT, JPG, or PNG.</p>
                 </div>
             </div>
 
@@ -1684,6 +1753,7 @@ $minScore = $filters['min_score'];
             }
 
             const originalHtml = btn.innerHTML;
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 100000);
             btn.disabled = true;
@@ -1694,11 +1764,13 @@ $minScore = $filters['min_score'];
                 const res = await fetch('../api/ai_analyze_match.php', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
                     },
                     signal: controller.signal,
                     body: JSON.stringify({
-                        match_id: matchId
+                        match_id: matchId,
+                        csrf_token: csrfToken
                     })
                 });
                 const data = await res.json();

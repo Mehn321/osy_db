@@ -228,25 +228,8 @@
         }
     }, { passive: true });
 
-    // 2. Idle Role & Sidebar Pre-Warming (HTML + API Data, queued 2 at a time)
-    function startIdlePrewarming() {
-        // Warm primary role pages + their API datasets in priority order
-        roleTargets.forEach(item => {
-            const pageUrl = basePath + '/pages/' + item.page;
-            warmPageHtml(pageUrl, false);
-            if (item.api) {
-                warmApiData(item.api, item.key, item.ttl, false);
-            }
-        });
-
-        // Warm any remaining sidebar links (e.g., reports, logs, account, help)
-        document.querySelectorAll('aside nav a[href]').forEach(a => {
-            if (isPrefetchable(a)) {
-                warmPageHtml(a.href, false);
-            }
-        });
-
-        // Preload ApexCharts in idle time for roles with charts so reports/dashboard open instantly
+    // 2. Defer optional chart loading until the browser is idle.
+    function startOptionalPreloads() {
         if (typeof window.ensureApexCharts === 'function' && ['lydo', 'employer', 'training_provider'].includes(userRole)) {
             window.ensureApexCharts().catch(() => {});
         }
@@ -270,9 +253,9 @@
     const startBackgroundTasks = () => {
         initServiceWorker();
         if (window.requestIdleCallback) {
-            requestIdleCallback(startIdlePrewarming, { timeout: 1500 });
+            window.requestIdleCallback(startOptionalPreloads);
         } else {
-            setTimeout(startIdlePrewarming, 500);
+            setTimeout(startOptionalPreloads, 500);
         }
     };
 

@@ -1810,6 +1810,7 @@ class User
         $_SESSION['email'] = $pendingUser['email'];
         $_SESSION['status'] = $pendingUser['status'];
         $_SESSION['barangay'] = $pendingUser['barangay'] ?? null;
+        $_SESSION['_status_checked_at'] = time();
         $this->cacheSessionProfileImage($pendingUser['image_path'] ?? null);
         $_SESSION['temp_password_required'] = ($pendingUser['role'] ?? '') !== self::ROLE_YOUTH
             ? (int) ($pendingUser['temp_password_required'] ?? 0)

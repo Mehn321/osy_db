@@ -30,76 +30,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($opp['type'] === 'Job Opening') {
                 $message = 'Broadcasts can only be sent for training programs.';
             } else {
-                $message_text = $_POST['custom_message'];
-                $target_group = $_POST['target_group'];
+                $message_text = trim((string) ($_POST['custom_message'] ?? ''));
+                $rawTargetGroup = $_POST['target_group'] ?? '';
+                $target_group = is_string($rawTargetGroup) ? trim($rawTargetGroup) : '';
                 $send_sms = isset($_POST['send_sms']);
                 $send_email = isset($_POST['send_email']);
 
-                // Determine Recipients
-                $recipients = [];
-                if ($target_group === 'Specific' && !empty($_POST['specific_ids'])) {
-                    foreach ($_POST['specific_ids'] as $id) {
-                        $p = $osyProfile->getById(intval($id));
-                        if ($p) $recipients[] = $p;
-                    }
+                $validTargetGroups = ['All', 'OSY', 'Non-OSY', 'Unemployed', 'In Training', 'Employed', 'Specific'];
+                if (!in_array($target_group, $validTargetGroups, true)) {
+                    $message = 'Choose a valid training broadcast audience.';
+                } elseif ($message_text === '') {
+                    $message = 'Enter a message before sending the training broadcast.';
+                } elseif ($target_group === 'Specific' && empty($_POST['specific_ids'])) {
+                    $message = 'Select at least one youth profile for a specific broadcast.';
                 } else {
-                    // Map frontend groups to OSYProfile filters
-                    $filters = [];
-                    if ($target_group === 'OSY') {
-                        $filters['profile_type'] = 'OSY';
-                    } elseif ($target_group === 'Non-OSY') {
-                        $filters['profile_type'] = 'Regular';
-                    } elseif ($target_group === 'Unemployed') {
-                        $filters['status'] = 'Unemployed';
-                    } elseif ($target_group === 'In Training') {
-                        $filters['status'] = 'In Training';
-                    } elseif ($target_group === 'Employed') {
-                        $filters['status'] = 'Employed';
-                    }
-                    $recipients = $osyProfile->getAll($filters);
-                }
-
-                require_once __DIR__ . '/../Classes/SmsService.php';
-                require_once __DIR__ . '/../Classes/EmailService.php';
-                $sms = new SmsService($database);
-                $email = new EmailService($database);
-
-                $sentCount = 0;
-                foreach ($recipients as $r) {
-                    $personalMsg = str_replace(['{{name}}', '{{opportunity}}'], [$r['first_name'], $opp['title']], $message_text);
-
-                    if ($send_sms && !empty($r['phone'])) {
-                        $sms->send($r['phone'], $personalMsg, 'New Vocational Opportunity: ' . $opp['title']);
-                    }
-                    if ($send_email && !empty($r['email'])) {
-                        $email->send($r['email'], 'New Vocational Opportunity: ' . $opp['title'], "<p>" . nl2br(htmlspecialchars($personalMsg)) . "</p>");
-                    }
-                    $sentCount++;
-                }
-
-                if ($target_group === 'Specific') {
-                    foreach ($recipients as $r) {
-                        if (empty($r['active_linked_user_id'])) {
-                            continue;
+                    $recipients = [];
+                    if ($target_group === 'Specific') {
+                        $specificIds = is_array($_POST['specific_ids']) ? $_POST['specific_ids'] : [];
+                        foreach ($specificIds as $id) {
+                            $profileId = filter_var($id, FILTER_VALIDATE_INT);
+                            if ($profileId !== false && $profileId > 0) {
+                                $profile = $osyProfile->getById($profileId);
+                                if ($profile) {
+                                    $recipients[] = $profile;
+                                }
+                            }
                         }
-                        $notification->create([
-                            'title' => 'Training Broadcast: ' . $opp['title'],
-                            'message' => str_replace(['{{name}}', '{{opportunity}}'], [$r['first_name'], $opp['title']], $message_text),
-                            'type' => 'Opportunity',
-                            'recipient_type' => 'Specific',
-                            'recipient_id' => $r['active_linked_user_id']
-                        ]);
+                    } else {
+                        $filters = [];
+                        if ($target_group === 'OSY') {
+                            $filters['profile_type'] = 'OSY';
+                        } elseif ($target_group === 'Non-OSY') {
+                            $filters['profile_type'] = 'Regular';
+                        } elseif (in_array($target_group, ['Unemployed', 'In Training', 'Employed'], true)) {
+                            $filters['status'] = $target_group;
+                        }
+                        $recipients = $osyProfile->getAll($filters);
                     }
-                } else {
-                    $notification->create([
-                        'title' => 'Training Broadcast: ' . $opp['title'],
-                        'message' => $message_text,
-                        'type' => 'Opportunity',
-                        'recipient_type' => 'OSY'
-                    ]);
-                }
 
-                $message = "Broadcast deployed to $sentCount recipients successfully!";
+                    if (!$recipients) {
+                        $message = 'No youth profiles were found for the selected training broadcast audience.';
+                    } else {
+                        require_once __DIR__ . '/../Classes/TrainingBroadcastService.php';
+                        $result = (new TrainingBroadcastService($database))->send(
+                            $recipients,
+                            (string) $opp['title'],
+                            $message_text,
+                            $send_sms,
+                            $send_email,
+                            (int) $_SESSION['user_id']
+                        );
+                        $message = $result['message'];
+                    }
+                }
             }
         } elseif (isset($_POST['create_opportunity'])) {
             $result = $opportunity->create([

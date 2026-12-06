@@ -12,8 +12,33 @@
     window.__swrMemory = window.__swrMemory || new Map();
     window.__swrInFlight = window.__swrInFlight || new Map();
 
-    const STORAGE_PREFIX = 'swr_v1:';
+    const CACHE_SCOPE = (typeof window.PANAON_CACHE_SCOPE === 'string' && window.PANAON_CACHE_SCOPE)
+        ? window.PANAON_CACHE_SCOPE
+        : 'anonymous';
+    const MEMORY_SCOPE_PREFIX = CACHE_SCOPE + ':';
+    const STORAGE_PREFIX = 'swr_v1:' + MEMORY_SCOPE_PREFIX;
     const DEFAULT_TTL = 5 * 60 * 1000; // 5 minutes
+
+    for (const key of window.__swrMemory.keys()) {
+        if (!key.startsWith(MEMORY_SCOPE_PREFIX)) {
+            window.__swrMemory.delete(key);
+        }
+    }
+
+    try {
+        const staleKeys = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+            const key = sessionStorage.key(i);
+            if (key && key.startsWith('swr_v1:') && !key.startsWith(STORAGE_PREFIX)) {
+                staleKeys.push(key);
+            }
+        }
+        staleKeys.forEach(key => sessionStorage.removeItem(key));
+    } catch (e) {}
+
+    function scopedKey(key) {
+        return MEMORY_SCOPE_PREFIX + key;
+    }
 
     function getStorage(key) {
         try {
@@ -90,16 +115,17 @@
 
     const swr = {
         get: function(key) {
-            if (window.__swrMemory.has(key)) {
-                const item = window.__swrMemory.get(key);
+            const cacheKey = scopedKey(key);
+            if (window.__swrMemory.has(cacheKey)) {
+                const item = window.__swrMemory.get(cacheKey);
                 if (Date.now() < item.exp) {
                     return item.val;
                 }
-                window.__swrMemory.delete(key);
+                window.__swrMemory.delete(cacheKey);
             }
             const fromStorage = getStorage(key);
             if (fromStorage !== null) {
-                window.__swrMemory.set(key, { val: fromStorage, exp: Date.now() + DEFAULT_TTL });
+                window.__swrMemory.set(cacheKey, { val: fromStorage, exp: Date.now() + DEFAULT_TTL });
                 return fromStorage;
             }
             return null;
@@ -107,19 +133,19 @@
 
         set: function(key, val, ttl) {
             const duration = ttl || DEFAULT_TTL;
-            window.__swrMemory.set(key, { val: val, exp: Date.now() + duration });
+            window.__swrMemory.set(scopedKey(key), { val: val, exp: Date.now() + duration });
             setStorage(key, val, duration);
         },
 
         delete: function(key) {
-            window.__swrMemory.delete(key);
+            window.__swrMemory.delete(scopedKey(key));
             removeStorage(key);
         },
 
         clear: function(prefix) {
             const p = prefix || '';
             for (const k of window.__swrMemory.keys()) {
-                if (!p || k.includes(p)) {
+                if (k.startsWith(MEMORY_SCOPE_PREFIX) && (!p || k.slice(MEMORY_SCOPE_PREFIX.length).includes(p))) {
                     window.__swrMemory.delete(k);
                 }
             }
@@ -131,12 +157,13 @@
          */
         warm: async function(url, options = {}) {
             const cacheKey = options.cacheKey || url;
+            const requestKey = scopedKey(cacheKey);
             const ttl = options.ttl || DEFAULT_TTL;
             if (swr.get(cacheKey) !== null) {
                 return swr.get(cacheKey);
             }
             try {
-                const data = await fetchJsonOnce(url, cacheKey, Object.assign({ priority: 'low' }, options.fetchOptions || {}));
+                const data = await fetchJsonOnce(url, requestKey, Object.assign({ priority: 'low' }, options.fetchOptions || {}));
                 if (data && typeof data === 'object' && data.success !== false) {
                     swr.set(cacheKey, data, ttl);
                 }
@@ -155,6 +182,7 @@
          */
         fetch: async function(url, options = {}) {
             const cacheKey = options.cacheKey || url;
+            const requestKey = scopedKey(cacheKey);
             const ttl = options.ttl || DEFAULT_TTL;
             const onData = typeof options.onData === 'function' ? options.onData : null;
             const onCacheHit = typeof options.onCacheHit === 'function' ? options.onCacheHit : null;
@@ -199,7 +227,7 @@
 
             // Silent network fetch in background (deduped with any active warm-up)
             try {
-                const freshData = await fetchJsonOnce(url, cacheKey, options.fetchOptions || {});
+                const freshData = await fetchJsonOnce(url, requestKey, options.fetchOptions || {});
 
                 const isDifferent = (cachedData === null) || !compare(cachedData, freshData);
 

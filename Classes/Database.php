@@ -22,6 +22,10 @@ class Database
     private ?string $sslCert;
     private ?string $sslKey;
     private ?bool $sslVerifyServerCert;
+    private bool $performanceDiagnosticsEnabled = false;
+    private float $connectionTimeMs = 0.0;
+    private float $queryTimeMs = 0.0;
+    private int $queryCount = 0;
 
     public function __construct($host = null, $user = null, $pass = null, $dbname = null, $port = null, $charset = 'utf8mb4', $socket = null, $sslMode = null, $sslCa = null, $sslCert = null, $sslKey = null, $sslVerifyServerCert = null)
     {
@@ -37,6 +41,10 @@ class Database
         $this->sslCert = $sslCert ?? DB_SSL_CERT;
         $this->sslKey = $sslKey ?? DB_SSL_KEY;
         $this->sslVerifyServerCert = $sslVerifyServerCert ?? DB_SSL_VERIFY_SERVER_CERT;
+        $this->performanceDiagnosticsEnabled = filter_var(
+            getenv('PERF_DIAGNOSTICS') ?: 'false',
+            FILTER_VALIDATE_BOOLEAN
+        );
         $this->connect();
     }
 
@@ -45,6 +53,7 @@ class Database
      */
     private function connect()
     {
+        $connectStartedAt = $this->performanceDiagnosticsEnabled ? microtime(true) : null;
         $mysqli = mysqli_init();
 
         if (!$mysqli) {
@@ -139,6 +148,10 @@ class Database
         if (!$this->conn->set_charset($this->charset)) {
             throw new Exception("Error loading character set: " . $this->conn->error);
         }
+
+        if ($connectStartedAt !== null) {
+            $this->connectionTimeMs = round((microtime(true) - $connectStartedAt) * 1000, 2);
+        }
     }
 
     /**
@@ -164,11 +177,21 @@ class Database
         return $this->conn;
     }
 
+    public function getPerformanceMetrics(): array
+    {
+        return [
+            'connection_ms' => $this->connectionTimeMs,
+            'query_ms' => $this->queryTimeMs,
+            'query_count' => $this->queryCount,
+        ];
+    }
+
     /**
      * Execute a prepared statement
      */
     public function executeQuery(string $query, array $params = [], string $types = ''): mysqli_stmt
     {
+        $queryStartedAt = $this->performanceDiagnosticsEnabled ? microtime(true) : null;
         try {
             $stmt = $this->conn->prepare($query);
 
@@ -203,6 +226,11 @@ class Database
             }
         } catch (Exception $e) {
             throw new Exception("Query Error: " . $e->getMessage());
+        } finally {
+            if ($queryStartedAt !== null) {
+                $this->queryCount++;
+                $this->queryTimeMs += round((microtime(true) - $queryStartedAt) * 1000, 2);
+            }
         }
     }
 

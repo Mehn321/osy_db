@@ -6,6 +6,7 @@ class NotificationAudienceTestDatabase extends Database
 {
     public string $role = 'youth';
     public ?array $notification = null;
+    public ?int $lydoUserId = 99;
     public array $queries = [];
     public bool $roleRecipientMatch = false;
     public array $executed = [];
@@ -17,6 +18,9 @@ class NotificationAudienceTestDatabase extends Database
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
         $this->queries[] = $query;
+        if (str_contains($query, "role = 'lydo'")) {
+            return $this->lydoUserId !== null ? ['id' => $this->lydoUserId] : null;
+        }
         if (str_contains($query, 'SELECT role FROM users')) {
             return ['role' => $this->role];
         }
@@ -159,6 +163,92 @@ assertNotificationAudience(
     'All and specific notifications should use the same push audience dispatcher as role notifications.'
 );
 
+$database->executed = [];
+$pushService->dispatched = [];
+foreach (Notification::supportedTypes() as $type) {
+    $result = $notification->create([
+        'title' => $type . ' notification',
+        'message' => 'Type coverage',
+        'type' => $type,
+        'recipient_type' => 'Specific',
+        'recipient_id' => 12,
+        'created_by' => 1,
+    ]);
+    assertNotificationAudience($result['success'], "The {$type} notification type should be accepted.");
+}
+$storedTypes = array_values(array_map(
+    static fn(array $call): string => (string) ($call[1][2] ?? ''),
+    array_filter(
+        $database->executed,
+        static fn(array $call): bool => str_contains($call[0], 'INSERT INTO notifications')
+    )
+));
+assertNotificationAudience(
+    $storedTypes === Notification::supportedTypes(),
+    'Every supported notification type should be stored using the canonical schema value.'
+);
+$aiCreditInsert = array_values(array_filter(
+    $database->executed,
+    static fn(array $call): bool => str_contains($call[0], 'INSERT INTO notifications') && ($call[1][2] ?? '') === 'AI_Credit'
+))[0] ?? null;
+assertNotificationAudience(
+    is_array($aiCreditInsert) && ($aiCreditInsert[1][4] ?? null) === 99,
+    'AI credit notifications should always be addressed only to the LYDO account.'
+);
+$aiCreditLookup = array_values(array_filter(
+    $database->queries,
+    static fn(string $query): bool => str_contains($query, "role = 'lydo'")
+))[0] ?? '';
+assertNotificationAudience(
+    str_contains($aiCreditLookup, "status = 'Active'")
+        && str_contains($aiCreditLookup, 'COALESCE(is_active, 1) = 1'),
+    'AI credit notifications should only target an active LYDO account.'
+);
+
+$database->executed = [];
+$dispatchesBeforeInvalidType = count($pushService->dispatched);
+$invalidType = $notification->create([
+    'title' => 'Unsupported',
+    'message' => 'Should not be saved',
+    'type' => 'Unsupported',
+    'recipient_type' => 'All',
+]);
+assertNotificationAudience(
+    !$invalidType['success']
+        && $database->executed === []
+        && count($pushService->dispatched) === $dispatchesBeforeInvalidType,
+    'Unsupported notification types should fail before being stored or pushed.'
+);
+$invalidAudience = $notification->create([
+    'title' => 'Unsupported audience',
+    'message' => 'Should not be saved',
+    'type' => 'System',
+    'recipient_type' => 'Unknown',
+]);
+$missingRecipient = $notification->create([
+    'title' => 'Missing recipient',
+    'message' => 'Should not be saved',
+    'type' => 'System',
+    'recipient_type' => 'Specific',
+]);
+assertNotificationAudience(
+    !$invalidAudience['success'] && !$missingRecipient['success'] && $database->executed === [],
+    'Invalid audiences and missing specific recipients should fail before being stored.'
+);
+
+$database->lydoUserId = null;
+$missingLydo = $notification->create([
+    'title' => 'AI credit notice',
+    'message' => 'Should not be broadcast',
+    'type' => 'AI_Credit',
+    'recipient_type' => 'All',
+]);
+assertNotificationAudience(
+    !$missingLydo['success'] && $database->executed === [],
+    'AI credit notifications must not fall back to another audience when the LYDO account is missing.'
+);
+$database->lydoUserId = 99;
+
 $database->queries = [];
 $matchBroadcast = $notification->broadcastToMatches(42, 'Matched opportunity', 'You may be interested.');
 $matchQueries = array_values(array_filter(
@@ -191,6 +281,17 @@ assertNotificationAudience(
         && str_contains(end($database->queries), "n.recipient_type = 'Role'"),
     'Training provider inboxes should include All and matching role notifications.'
 );
+
+foreach (Notification::supportedRecipientRoles() as $role) {
+    $database->queries = [];
+    $database->role = $role;
+    $notification->getUserNotifications(13);
+    assertNotificationAudience(
+        str_contains(end($database->queries), "n.recipient_type = 'Role'")
+            && in_array($role, Notification::supportedRecipientRoles(), true),
+        "The {$role} inbox should query its role-targeted notifications."
+    );
+}
 
 $database->queries = [];
 $database->notification = ['id' => 43, 'recipient_type' => 'Role', 'recipient_id' => null];

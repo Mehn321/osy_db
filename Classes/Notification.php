@@ -27,17 +27,46 @@ class Notification
     {
         $transactionStarted = false;
         try {
-            // Enforce LYDO-only for AI credit alerts
-            if (isset($data['type']) && strtolower($data['type']) === 'ai_credit') {
-                // Find LYDO user id
-                $lydoUser = $this->db->fetchOne("SELECT id FROM users WHERE role = 'lydo' LIMIT 1");
-                $lydoId = $lydoUser['id'] ?? null;
-                if ($lydoId) {
-                    $data['recipient_type'] = 'Specific';
-                    $data['recipient_id'] = $lydoId;
+            $type = $data['type'] ?? 'System';
+            $normalizedType = null;
+            if (is_string($type)) {
+                foreach (self::supportedTypes() as $supportedType) {
+                    if (strcasecmp($type, $supportedType) === 0) {
+                        $normalizedType = $supportedType;
+                        break;
+                    }
                 }
             }
+            if ($normalizedType === null) {
+                throw new InvalidArgumentException('Choose a valid notification type.');
+            }
+            $data['type'] = $normalizedType;
+
+            // Enforce LYDO-only for AI credit alerts
+            if ($normalizedType === 'AI_Credit') {
+                $lydoUser = $this->db->fetchOne(
+                    "SELECT id FROM users
+                     WHERE role = 'lydo' AND status = 'Active' AND COALESCE(is_active, 1) = 1
+                     LIMIT 1"
+                );
+                $lydoId = $lydoUser['id'] ?? null;
+                if (!$lydoId) {
+                    throw new InvalidArgumentException('The LYDO account could not be found for this notification.');
+                }
+                $data['recipient_type'] = 'Specific';
+                $data['recipient_id'] = (int) $lydoId;
+            }
             $recipientType = (string) ($data['recipient_type'] ?? 'All');
+            if (!in_array($recipientType, ['All', 'OSY', 'Specific', 'Role'], true)) {
+                throw new InvalidArgumentException('Choose a valid notification audience.');
+            }
+            $recipientId = isset($data['recipient_id']) ? filter_var($data['recipient_id'], FILTER_VALIDATE_INT) : null;
+            if ($recipientType === 'Specific' && ($recipientId === false || $recipientId === null || $recipientId < 1)) {
+                throw new InvalidArgumentException('Choose a valid notification recipient.');
+            }
+            if ($recipientType !== 'Specific') {
+                $recipientId = null;
+            }
             $recipientRoles = array_values(array_unique(array_filter(
                 is_array($data['recipient_roles'] ?? null) ? $data['recipient_roles'] : [],
                 static fn($role): bool => in_array($role, self::supportedRecipientRoles(), true)
@@ -49,7 +78,6 @@ class Notification
                      (title, message, type, recipient_type, recipient_id, status, created_by, created_at)
                      VALUES (?, ?, ?, ?, ?, 'Sent', ?, NOW())";
 
-            $recipientId = isset($data['recipient_id']) ? $data['recipient_id'] : null;
             $createdBy = $data['created_by'] ?? $_SESSION['user_id'] ?? null;
 
             $this->db->beginTransaction();
@@ -320,6 +348,11 @@ class Notification
     public static function supportedRecipientRoles(): array
     {
         return ['youth', 'employer', 'training_provider', 'sk_chairman', 'lydo', 'admin'];
+    }
+
+    public static function supportedTypes(): array
+    {
+        return ['Opportunity', 'Match', 'System', 'Reminder', 'AI_Credit'];
     }
 
     private function createForUsers(

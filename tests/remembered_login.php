@@ -8,6 +8,7 @@ class RememberedLoginTestDatabase extends Database
     public array $users = [];
     public array $tokens = [];
     public array $queries = [];
+    public ?array $otpCode = null;
     private int $nextTokenId = 1;
 
     public function __construct()
@@ -26,6 +27,10 @@ class RememberedLoginTestDatabase extends Database
             $user = $this->users[$token['user_id']] ?? [];
             unset($user['id']);
             return array_merge($token, $user);
+        }
+
+        if (strpos($query, 'FROM user_2fa_codes') !== false) {
+            return $this->otpCode;
         }
 
         if (strpos($query, 'FROM users WHERE username =') !== false) {
@@ -268,6 +273,39 @@ assertRememberedLogin(($_SESSION['user_id'] ?? null) === 17, 'OTP completion sho
 assertRememberedLogin(
     count($database->tokens) === $existingTokenCount + 1,
     'OTP completion should issue a persistent-login token when the login preference was selected.'
+);
+
+$_SESSION = [
+    'pending_auth' => [
+        'user' => [
+            'id' => 17,
+            'username' => 'remember-test',
+            'fullname' => 'Remember Test',
+            'email' => 'remember-test@example.test',
+            'role' => 'youth',
+            'status' => 'Active',
+            'barangay' => 'Poblacion',
+            'image_path' => 'uploads/profiles/remember-test.jpg',
+            'temp_password_required' => 0,
+        ],
+        'remember_login' => false,
+    ],
+];
+$_POST = [];
+$database->otpCode = [
+    'id' => 91,
+    'otp_hash' => password_hash('654321', PASSWORD_DEFAULT),
+    'expires_at' => date('Y-m-d H:i:s', time() + 600),
+    'attempts' => 0,
+];
+$verifiedOtpLogin = $user->verifyEmailOtpForPendingLogin('654321');
+assertRememberedLogin(
+    !empty($verifiedOtpLogin['success'])
+        && $user->isLoggedIn()
+        && ($_SESSION['role'] ?? '') === 'youth'
+        && isset($_SESSION['_status_checked_at'])
+        && !isset($_SESSION['pending_auth']),
+    'A valid login OTP should establish a complete authenticated session and clear pending auth.'
 );
 
 $_SESSION = [];

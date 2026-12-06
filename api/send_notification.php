@@ -72,7 +72,12 @@ $message_text = trim($_POST['message']      ?? '');
 $type         = $_POST['type']              ?? 'System';
 
 // Trim target group to ensure consistent comparison
-$target_group = trim($_POST['target_group'] ?? 'All');
+$rawTargetGroup = $_POST['target_group'] ?? 'All';
+if (!is_string($rawTargetGroup)) {
+  echo json_encode(['success' => false, 'message' => 'Choose a valid notification audience.']);
+  exit;
+}
+$target_group = trim($rawTargetGroup);
 
 $smsEnabled   = !empty($_POST['send_sms']);
 $emailEnabled = !empty($_POST['send_email']);
@@ -94,6 +99,14 @@ $target_barangay = trim($_POST['target_barangay'] ?? '');
 
 require_once __DIR__ . '/../Classes/Notification.php';
 $notification = new Notification($database);
+if (!is_string($type) || !in_array($type, Notification::supportedTypes(), true)) {
+  echo json_encode(['success' => false, 'message' => 'Choose a valid notification type.']);
+  exit;
+}
+if (!in_array($target_group, ['All', 'OSY', 'Non-OSY', 'Matched', 'Unemployed', 'Employed', 'In Training', 'Specific', 'Role'], true)) {
+  echo json_encode(['success' => false, 'message' => 'Choose a valid notification audience.']);
+  exit;
+}
 if ($templateId > 0) {
   $template = $notification->getTemplateById($templateId);
   if (!$template) {
@@ -151,7 +164,9 @@ $fetchSelectedUsers = static function (array $ids) use ($database, $mapRegistere
   $placeholders = implode(',', array_fill(0, count($ids), '?'));
   $query = "SELECT id, fullname, email, phone, barangay, role
             FROM users
-            WHERE id IN ({$placeholders})";
+            WHERE id IN ({$placeholders})
+              AND status = 'Active'
+              AND COALESCE(is_active, 1) = 1";
   return $mapRegisteredUsers($database->fetchAll(
     $query,
     $ids,
@@ -198,8 +213,21 @@ $fetchSelectedProfiles = static function (array $profileIds) use ($database): ar
 $recipients        = [];
 $recipient_type_db = 'Specific';
 $recipient_roles = [];
+$aiCreditRecipientId = null;
 
-switch ($target_group) {
+if ($type === 'AI_Credit') {
+  $lydoUser = $database->fetchOne(
+    "SELECT id FROM users WHERE role = 'lydo' AND status = 'Active' AND COALESCE(is_active, 1) = 1 LIMIT 1"
+  );
+  if (!$lydoUser) {
+    echo json_encode(['success' => false, 'message' => 'No active LYDO account was found for this notification.']);
+    exit;
+  }
+  $aiCreditRecipientId = (int) $lydoUser['id'];
+  $recipients = $fetchActiveUsers([$aiCreditRecipientId], ['lydo']);
+  $recipient_type_db = 'Specific';
+  $target_barangay = '';
+} else switch ($target_group) {
   case 'All':
     $recipients = $fetchActiveUsers();
     $recipient_type_db = 'All';
@@ -497,10 +525,8 @@ if ($smsEnabled || $emailEnabled) {
 $result = ['success' => true, 'message' => 'Notification created successfully', 'id' => null];
 
 // If this is an AI credit notification, limit to LYDO only
-if (isset($type) && strtolower($type) === 'ai_credit') {
-  // Find LYDO user id
-  $lydoUser = $database->fetchOne("SELECT id FROM users WHERE role = 'lydo' LIMIT 1");
-  $lydoId = $lydoUser['id'] ?? null;
+if ($type === 'AI_Credit') {
+  $lydoId = $aiCreditRecipientId;
   if (!$lydoId) {
     echo json_encode(['success' => false, 'message' => 'LYDO user not found']);
     exit;
@@ -628,6 +654,11 @@ if (isset($type) && strtolower($type) === 'ai_credit') {
         : "In-app notification created for {$created} recipient(s).";
     }
   }
+}
+
+$result['success'] = $in_app_sent > 0 || $sms_sent > 0 || $email_sent > 0;
+if (!$result['success']) {
+  $result['message'] = 'No selected delivery channel successfully delivered the notification.';
 }
 
 $summary = 'Notification broadcast successfully to ' . count($recipients) . ' recipient(s).';

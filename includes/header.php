@@ -56,6 +56,7 @@ session_write_close();
         window.PANAON_BASE_PATH = <?php echo json_encode($basePath); ?>;
         window.PANAON_USER_ROLE = <?php echo json_encode($_SESSION['role'] ?? ''); ?>;
         window.PANAON_USER_STATUS = <?php echo json_encode($_SESSION['status'] ?? ''); ?>;
+        window.PANAON_CACHE_SCOPE = <?php echo json_encode(hash('sha256', session_id())); ?>;
         window.__spaTrackedCharts = window.__spaTrackedCharts || new Set();
         window.ensureApexCharts = function () {
             function wrapApex(Lib) {
@@ -87,7 +88,7 @@ session_write_close();
             return window.__apexPromise;
         };
     </script>
-    <script src="<?php echo $basePath; ?>/assets/js/swr-engine.js?v=4"></script>
+    <script src="<?php echo $basePath; ?>/assets/js/swr-engine.js?v=5"></script>
     <script defer src="<?php echo $basePath; ?>/assets/js/async-actions.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script defer src="<?php echo $basePath; ?>/assets/js/auto-filter.js"></script>
