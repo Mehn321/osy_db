@@ -478,7 +478,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                             </div>
                             <div>
                                 <label class="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">LYDO Contact Support Email</label>
-                                <input type="email" value="aclonhemday@gmail.com" readonly aria-readonly="true" class="w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-3 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300" />
+                                <input type="email" value="dummyseeker22@gmail.com" readonly aria-readonly="true" class="w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-3 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300" />
                                 <p class="mt-2 text-xs text-slate-500">Fixed address for LYDO support requests; it cannot be edited.</p>
                             </div>
                         </div>

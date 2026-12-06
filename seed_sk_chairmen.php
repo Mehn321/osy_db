@@ -27,7 +27,7 @@ echo "Cleaned up old dummy accounts.\n\n";
 // ── Step 2: Create LYDO account ─────────────────────────────────────────────
 $lydoData = [
     'username'  => 'lydo_admin',
-    'email'     => 'lydo@civichorizon.ph',
+    'email'     => 'dummyseeker22@gmail.com',
     'fullname'  => 'Maria Teresa Lim',
     'role'      => 'lydo',
     'password'  => 'LYDO@123',
