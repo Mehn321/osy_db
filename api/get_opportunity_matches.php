@@ -46,7 +46,7 @@ try {
     }
 
     // Get matches and opportunity details
-    $matches = $matching->getMatchesForOpportunity($opportunity_id, 0);
+    $matches = $matching->getMatchesForOpportunity($opportunity_id, 0, null, null, true);
     $requiredSkills = $database->fetchAll(
         "SELECT skill FROM opportunity_required_skills WHERE opportunity_id = ?",
         [$opportunity_id],
@@ -72,6 +72,11 @@ try {
             }
 
             if ($storedBreakdown !== null) {
+                if (in_array('Employment Type', array_column($storedBreakdown, 'label'), true)) {
+                    $storedBreakdown = $matching->recalculateStoredBreakdown($storedBreakdown);
+                    $match['match_score'] = $storedBreakdown['score'];
+                    $storedBreakdown = $storedBreakdown['factors'];
+                }
                 $match['match_factors'] = $storedBreakdown;
                 $match['semantic_matching'] = (($match['semantic_status'] ?? '') === 'ai_scored');
             } else {
@@ -93,6 +98,105 @@ try {
                 $match['match_factors'] = $breakdown['factors'];
                 $match['semantic_matching'] = (($match['semantic_status'] ?? '') === 'ai_scored') || !empty($breakdown['semantic_available']);
             }
+        }
+        unset($match);
+    }
+
+    if ($role !== 'lydo') {
+        $profileFields = [
+            'profile_type',
+            'first_name',
+            'middle_name',
+            'last_name',
+            'suffix',
+            'email',
+            'phone',
+            'age',
+            'gender',
+            'civil_status',
+            'education_level',
+            'course',
+            'experience_years',
+            'preferred_employment_type',
+            'certificates',
+            'barangay',
+            'municipality',
+            'province',
+            'region',
+            'barangay_id',
+            'purok',
+            'address',
+            'primary_skill',
+            'skills',
+            'interests',
+            'occupation',
+            'work_status',
+            'engagement_status',
+            'eligibility_status',
+            'deactivation_reason',
+            'date_of_birth',
+            'image_path',
+            'registration_status',
+            'verification_status',
+            'verification_remark',
+            'consent_accepted',
+            'identity_document_path',
+            'certificate_document_path',
+            'govt_id_type',
+            'govt_id_number',
+            'govt_id_image',
+            'approved_by',
+            'approved_at',
+            'created_by',
+            'youth_age_group',
+            'youth_classification',
+            'specific_needs',
+            'is_sk_voter',
+            'is_national_voter',
+            'attended_kk_assembly',
+            'kk_assembly_attendance_count',
+            'kk_assembly_absence_reason',
+            'voted_last_sk_election',
+        ];
+        $visibleProfileFields = [
+            'first_name',
+            'last_name',
+            'age',
+            'gender',
+            'education_level',
+            'course',
+            'experience_years',
+            'certificates',
+            'barangay',
+            'municipality',
+            'province',
+            'primary_skill',
+            'skills',
+            'interests',
+            'occupation',
+            'work_status',
+            'engagement_status',
+            'image_path',
+        ];
+
+        foreach ($matches as &$match) {
+            $profileData = array_intersect_key($match, array_flip($profileFields));
+            if (in_array($role, ['employer', 'lydo'], true) && !empty($match['is_application']) && $opportunity['type'] === 'Job Opening') {
+                $storedDocuments = trim((string) ($match['identity_document_path'] ?? ''));
+                $decodedDocuments = json_decode($storedDocuments, true);
+                $documentPaths = is_array($decodedDocuments)
+                    ? array_values(array_filter(
+                        $decodedDocuments,
+                        static fn($path): bool => is_string($path) && trim($path) !== ''
+                    ))
+                    : ($storedDocuments !== '' ? [$storedDocuments] : []);
+                $match['supporting_document_count'] = count($documentPaths);
+                $match['certificate_document_available'] = trim((string) ($match['certificate_document_path'] ?? '')) !== '';
+            }
+
+            $match = array_diff_key($match, array_flip($profileFields));
+            $match = array_merge($match, array_intersect_key($profileData, array_flip($visibleProfileFields)));
+            unset($match['profile_status'], $match['active_linked_user_id']);
         }
         unset($match);
     }

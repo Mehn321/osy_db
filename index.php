@@ -268,7 +268,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
             <!-- Desktop Navigation Links -->
             <nav class="hidden lg:flex items-center gap-8 text-sm font-semibold text-slate-700 dark:text-slate-300">
                 <a href="#how-it-works" class="hover:text-primary transition-colors">How It Works</a>
-                <a href="#matching-system" class="hover:text-primary transition-colors">8-Factor AI Matching</a>
+                <a href="#matching-system" class="hover:text-primary transition-colors">7-Factor AI Matching</a>
                 <a href="#opportunity-tracks" class="hover:text-primary transition-colors">PESO &amp; TESDA Tracks</a>
                 <a href="#opportunity-tracks" class="hover:text-primary transition-colors">Opportunity Pathways</a>
                 <a href="#faq" class="hover:text-primary transition-colors">FAQ</a>
@@ -299,7 +299,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
         <div x-show="mobileNavOpen" x-transition.origin.top class="lg:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-5 space-y-4">
             <nav class="flex flex-col gap-3 font-semibold text-slate-800 dark:text-slate-200">
                 <a href="#how-it-works" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">How It Works</a>
-                <a href="#matching-system" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">8-Factor AI Matching</a>
+                <a href="#matching-system" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">7-Factor AI Matching</a>
                 <a href="#opportunity-tracks" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">PESO &amp; TESDA Tracks</a>
                 <a href="#opportunity-tracks" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">Opportunity Pathways</a>
                 <a href="#faq" @click="mobileNavOpen = false" class="py-2 border-b border-slate-100 dark:border-slate-800">Frequently Asked Questions</a>
@@ -367,7 +367,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         <p class="text-xs font-medium text-blue-200 uppercase tracking-wider mt-0.5">Barangays Connected</p>
                     </div>
                     <div class="p-3 bg-white/5 backdrop-blur-sm rounded-xl border border-white/10 text-center">
-                        <p class="text-xl sm:text-2xl font-black text-white">8-Factor</p>
+                        <p class="text-xl sm:text-2xl font-black text-white">7-Factor</p>
                         <p class="text-xs font-medium text-blue-200 uppercase tracking-wider mt-0.5">Objective AI Matching</p>
                     </div>
                     <div class="p-3 bg-white/5 backdrop-blur-sm rounded-xl border border-white/10 text-center">
@@ -437,7 +437,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                 steps: [
                     { id: 1, title: 'Profile Registration', icon: 'person_add', subtitle: 'Digital Profiling & Skill Cataloging' },
                     { id: 2, title: 'SK Verification', icon: 'verified_user', subtitle: 'Barangay Residency Validation' },
-                    { id: 3, title: '8-Factor Matching', icon: 'psychology', subtitle: 'Deterministic & Semantic Engine' },
+                    { id: 3, title: '7-Factor Matching', icon: 'psychology', subtitle: 'Deterministic & Semantic Engine' },
                     { id: 4, title: 'Review & Apply', icon: 'touch_app', subtitle: 'One-Click Slot Reservation' },
                     { id: 5, title: 'Updates & Placement', icon: 'sms', subtitle: 'Semaphore Alerts & Direct Tracking' }
                 ]
@@ -540,15 +540,15 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                                 <span>Step 03</span> • <span>Intelligent Scoring</span>
                             </div>
                             <h3 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                                Automated 8-Factor Deterministic &amp; AI Matching
+                                Automated 7-Factor Deterministic &amp; AI Matching
                             </h3>
                             <p class="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed">
-                                Our platform evaluates your verified profile against every open opportunity using an objective 8-factor formula weighted equally at 12.5% per factor. The system incorporates Gemini AI semantic equivalence and a smart learned vocational dictionary to recognize skill synonyms. If AI is temporarily unavailable, our smart fallback operates seamlessly and automatically re-evaluates matches once AI connectivity is restored.
+                                Our platform evaluates your verified profile against every open opportunity using an objective 7-factor formula weighted equally at about 14.3% per factor. The system incorporates Gemini AI semantic equivalence and a smart learned vocational dictionary to recognize skill synonyms. If AI is temporarily unavailable, our smart fallback operates seamlessly and automatically re-evaluates matches once AI connectivity is restored.
                             </p>
                             <ul class="space-y-2.5 text-sm text-slate-700 dark:text-slate-300 pt-2">
                                 <li class="flex items-start gap-2.5">
                                     <span class="material-symbols-outlined text-indigo-600 text-base mt-0.5">analytics</span>
-                                    <span>Scores Required Skills, Profile Relevance, Education, Course, Experience, Verified Certificates, Employment Schedule, and Age.</span>
+                                    <span>Scores Required Skills, Profile Relevance, Education, Course, Experience, Verified Certificates, and Age.</span>
                                 </li>
                                 <li class="flex items-start gap-2.5">
                                     <span class="material-symbols-outlined text-indigo-600 text-base mt-0.5">psychology</span>
@@ -706,7 +706,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                             <div class="space-y-2 text-xs">
                                 <div>
                                     <div class="flex justify-between text-slate-600 dark:text-slate-400 mb-1">
-                                        <span>Required Skills (12.5%)</span>
+                                        <span>Required Skills (14.3%)</span>
                                         <span class="font-bold text-emerald-600">100% Match</span>
                                     </div>
                                     <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
@@ -715,7 +715,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                                 </div>
                                 <div>
                                     <div class="flex justify-between text-slate-600 dark:text-slate-400 mb-1">
-                                        <span>Profile Relevance (12.5%)</span>
+                                        <span>Profile Relevance (14.3%)</span>
                                         <span class="font-bold text-blue-600">80% Match</span>
                                     </div>
                                     <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
@@ -724,7 +724,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                                 </div>
                                 <div>
                                     <div class="flex justify-between text-slate-600 dark:text-slate-400 mb-1">
-                                        <span>Education Level (12.5%)</span>
+                                        <span>Education Level (14.3%)</span>
                                         <span class="font-bold text-emerald-600">100% Meets</span>
                                     </div>
                                     <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
@@ -733,7 +733,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                                 </div>
                                 <div>
                                     <div class="flex justify-between text-slate-600 dark:text-slate-400 mb-1">
-                                        <span>Age Range 18–25 (12.5%)</span>
+                                        <span>Age Range 18–25 (14.3%)</span>
                                         <span class="font-bold text-emerald-600">100% Qualified</span>
                                     </div>
                                     <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
@@ -741,7 +741,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                                     </div>
                                 </div>
                             </div>
-                            <p class="text-[10px] text-slate-400 text-center pt-1">Equal weighting across all 8 fixed parameters.</p>
+                            <p class="text-[10px] text-slate-400 text-center pt-1">Equal weighting across all 7 fixed parameters.</p>
                         </div>
 
                         <!-- Visual Preview for Step 4 -->
@@ -795,7 +795,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
             </div>
         </section>
 
-        <!-- 8-FACTOR MATCHING ENGINE EXPLAINER -->
+        <!-- 7-FACTOR MATCHING ENGINE EXPLAINER -->
         <section id="matching-system" class="w-full py-20 bg-surface border-y border-slate-200/80 dark:border-slate-800">
             <div class="max-w-7xl mx-auto px-6 lg:px-12">
                 <div class="text-center max-w-3xl mx-auto mb-16" data-aos="fade-up">
@@ -803,10 +803,10 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         Transparent Compatibility
                     </span>
                     <h2 class="font-headline font-extrabold text-3xl sm:text-4xl text-slate-900 dark:text-white mt-3 tracking-tight">
-                        The 8-Factor Objective Matching Engine
+                        The 7-Factor Objective Matching Engine
                     </h2>
                     <p class="text-slate-600 dark:text-slate-300 text-base mt-4 leading-relaxed">
-                        Every job opportunity is evaluated objectively across 8 standardized qualification areas (12.5% each). Powered by Gemini AI with a smart learned vocational dictionary fallback and automatic re-scoring.
+                        Every job opportunity is evaluated objectively across 7 standardized qualification areas (about 14.3% each). Employment type remains listing information but does not affect the match score. Powered by Gemini AI with a smart learned vocational dictionary fallback and automatic re-scoring.
                     </p>
                 </div>
 
@@ -815,7 +815,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                     <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm tilt-card">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-blue-700 dark:text-blue-400">build</span>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300">12.5%</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300">14.3%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Required Skills</h4>
                         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Direct comparison between your profile skills and employer requirements, supported by AI semantic matching and learned vocational synonyms.</p>
@@ -825,7 +825,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                     <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm tilt-card">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-purple-700 dark:text-purple-400">psychology</span>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-purple-300">12.5%</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-purple-300">14.3%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Profile Relevance</h4>
                         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">AI semantic analysis checking how your skills and interests relate to the job description without penalizing multi-skilled youth.</p>
@@ -835,7 +835,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                     <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm tilt-card">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-indigo-700 dark:text-indigo-400">school</span>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-300">12.5%</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-300">14.3%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Education Level</h4>
                         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Verifies whether your educational attainment meets or exceeds the minimum educational threshold.</p>
@@ -845,7 +845,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                     <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm tilt-card">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-emerald-700 dark:text-emerald-400">menu_book</span>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300">12.5%</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300">14.3%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Course / Field of Study</h4>
                         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Checks field alignment with specific vocational tracks, certifications, or degree requirements.</p>
@@ -855,7 +855,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                     <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm tilt-card">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-amber-700 dark:text-amber-400">badge</span>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">12.5%</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">14.3%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Certificates &amp; Licenses</h4>
                         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Awards match score for verified occupational qualifications and certificates (TESDA NC-II, driver's licenses, or professional credentials).</p>
@@ -865,7 +865,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                     <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm tilt-card">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-teal-700 dark:text-teal-400">history</span>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/50 text-teal-800 dark:text-teal-300">12.5%</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/50 text-teal-800 dark:text-teal-300">14.3%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Years of Experience</h4>
                         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Evaluates past work experience proportionally against employer expectations (entry-level listings require 0 years).</p>
@@ -874,18 +874,8 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                     <!-- Factor 7 -->
                     <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm tilt-card">
                         <div class="flex items-center justify-between mb-4">
-                            <span class="material-symbols-outlined text-3xl text-sky-700 dark:text-sky-400">schedule</span>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-300">12.5%</span>
-                        </div>
-                        <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Employment Type</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Matches full-time, part-time, seasonal, or internship preferences with the listing schedule.</p>
-                    </div>
-
-                    <!-- Factor 8 -->
-                    <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm tilt-card">
-                        <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-rose-700 dark:text-rose-400">cake</span>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-300">12.5%</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-300">14.3%</span>
                         </div>
                         <h4 class="font-bold text-base text-slate-900 dark:text-white mb-1.5">Age Range</h4>
                         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Dynamic calculation from your birthdate against statutory Katipunan ng Kabataan boundaries (15–30), with automatic alerts and penalties for underage applicants.</p>
@@ -1303,12 +1293,12 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                     <div class="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-slate-800/60">
                         <button type="button" @click="activeFaq = activeFaq === 5 ? null : 5"
                             class="w-full p-5 text-left font-bold text-sm sm:text-base text-slate-900 dark:text-white flex items-center justify-between gap-4">
-                            <span>How does the 8-Factor Match Score work?</span>
+                            <span>How does the 7-Factor Match Score work?</span>
                             <span class="material-symbols-outlined transition-transform duration-200 text-slate-500"
                                 :class="activeFaq === 5 ? 'rotate-180' : ''">expand_more</span>
                         </button>
                         <div x-show="activeFaq === 5" x-collapse class="px-5 pb-5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-200/60 dark:border-slate-700/60 pt-3">
-                            For every open job opportunity, the system calculates a score from 0% to 100% by evaluating eight fixed parameters equally (12.5% each): employer required skills, profile relevance (with AI semantic &amp; learned vocational dictionary support), educational level, field of study, verified certificates/licenses, experience, preferred employment type, and age qualification. If AI is temporarily unavailable, a smart learned dictionary matches synonyms, and profiles are automatically queued to re-evaluate once AI is reconnected. You can view the full transparent factor breakdown on any job card.
+                            For every open job opportunity, the system calculates a score from 0% to 100% by evaluating seven fixed parameters equally (about 14.3% each): employer required skills, profile relevance (with AI semantic &amp; learned vocational dictionary support), educational level, field of study, verified certificates/licenses, experience, and age qualification. Employment type is shown as listing information but does not affect the match score. If AI is temporarily unavailable, a smart learned dictionary matches synonyms, and profiles are automatically queued to re-evaluate once AI is reconnected. You can view the full transparent factor breakdown on any job card.
                         </div>
                     </div>
                 </div>
@@ -1418,7 +1408,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                     <nav class="flex flex-col gap-2 text-xs">
                         <a href="#hero" class="hover:text-blue-400 transition-colors">Home</a>
                         <a href="#how-it-works" class="hover:text-blue-400 transition-colors">How It Works</a>
-                        <a href="#matching-system" class="hover:text-blue-400 transition-colors">8-Factor AI Matching</a>
+                        <a href="#matching-system" class="hover:text-blue-400 transition-colors">7-Factor AI Matching</a>
                         <a href="#opportunity-tracks" class="hover:text-blue-400 transition-colors">PESO &amp; TESDA Tracks</a>
                         <a href="#opportunity-tracks" class="hover:text-blue-400 transition-colors">Opportunity Pathways</a>
                         <a href="#faq" class="hover:text-blue-400 transition-colors">FAQ</a>

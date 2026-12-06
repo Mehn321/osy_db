@@ -138,20 +138,21 @@ Understanding the separation of concepts is essential for academic research:
 
 The matching engine establishes alignment between a youth's qualifications and an opportunity's criteria.
 
-### 4.1 Objective 8-Factor Mathematical Scoring Engine
-Implemented in `Classes/Matching.php`, the system computes a transparent score evaluated equally across 8 standardized qualification areas (12.5% each = 100% total):
+### 4.1 Objective 7-Factor Mathematical Scoring Engine
+Implemented in `Classes/Matching.php`, the system computes a transparent score evaluated equally across 7 standardized qualification areas (100% / 7, approximately 14.3% each = 100% total):
 
-$$\text{Total Score} = \sum_{i=1}^{8} 12.5\% \times \text{FactorScore}_i$$
+$$\text{Total Score} = \sum_{i=1}^{7} \frac{100\%}{7} \times \text{FactorScore}_i$$
 
-The 8 standardized evaluation factors are:
-1. **Required Skills (12.5%)**: Compares youth competencies against mandatory skills set by the employer, supported by Gemini AI semantic equivalence and a smart learned vocational dictionary.
-2. **Profile Relevance (12.5%)**: Measures semantic alignment between the youth's skills/interests and the job description text without penalizing candidates with diverse multi-skill profiles.
-3. **Education Level (12.5%)**: Ordinal evaluation against educational thresholds (Elementary $\rightarrow$ High School $\rightarrow$ Senior High $\rightarrow$ Vocational $\rightarrow$ College Undergraduate $\rightarrow$ College Graduate $\rightarrow$ Bachelor $\rightarrow$ Master $\rightarrow$ Doctorate).
-4. **Course / Field of Study (12.5%)**: Alignment between applicant's course/degree and opportunity field.
-5. **Certifications & Licensures (12.5%)**: Verifies presence of authentic TESDA National Certificates (NC-II), driver's licenses, or professional credentials (`certificate_document_path`), avoiding false-positive matches from general identity documents.
-6. **Years of Experience (12.5%)**: Evaluates accumulated work/vocational experience proportionally against opportunity prerequisites (entry-level listings default to full score).
-7. **Work Schedule / Employment Type (12.5%)**: Matches preferred engagement status (full-time, part-time, seasonal, shift) with opportunity schedule.
-8. **Age Range Compatibility (12.5%)**: Dynamically calculated from birthdate against statutory Katipunan ng Kabataan boundaries (15–30), with automatic warning banners and score penalties applied for underage applicants.
+The 7 standardized evaluation factors are:
+1. **Required Skills (approximately 14.3%)**: Compares youth competencies against mandatory skills set by the employer, supported by Gemini AI semantic equivalence and a smart learned vocational dictionary.
+2. **Profile Relevance (approximately 14.3%)**: Measures semantic alignment between the youth's skills/interests and the job description text without penalizing candidates with diverse multi-skill profiles.
+3. **Education Level (approximately 14.3%)**: Ordinal evaluation against educational thresholds (Elementary $\rightarrow$ High School $\rightarrow$ Senior High $\rightarrow$ Vocational $\rightarrow$ College Undergraduate $\rightarrow$ College Graduate $\rightarrow$ Bachelor $\rightarrow$ Master $\rightarrow$ Doctorate).
+4. **Course / Field of Study (approximately 14.3%)**: Alignment between applicant's course/degree and opportunity field.
+5. **Certifications & Licensures (approximately 14.3%)**: Verifies presence of authentic TESDA National Certificates (NC-II), driver's licenses, or professional credentials (`certificate_document_path`), avoiding false-positive matches from general identity documents.
+6. **Years of Experience (approximately 14.3%)**: Evaluates accumulated work/vocational experience proportionally against opportunity prerequisites (entry-level listings default to full score).
+7. **Age Range Compatibility (approximately 14.3%)**: Dynamically calculated from birthdate against statutory Katipunan ng Kabataan boundaries (15–30), with automatic warning banners and score penalties applied for underage applicants.
+
+Employment type remains part of opportunity listing information but is not scored as a youth-profile match factor.
 
 ### 4.2 Google Gemini AI & Continuous Semantic Learning Architecture
 The AI integration (`Classes/GeminiService.php`) operates without replacing deterministic human authority:

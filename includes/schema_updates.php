@@ -352,6 +352,19 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
             $database->execute("ALTER TABLE `osy_profiles` MODIFY COLUMN `certificate_document_path` TEXT DEFAULT NULL");
         }
 
+        $profileOpportunityColumns = [
+            'course' => 'VARCHAR(255) DEFAULT NULL',
+            'experience_years' => 'INT DEFAULT NULL',
+            'preferred_employment_type' => 'VARCHAR(50) DEFAULT NULL',
+            'certificates' => 'TEXT DEFAULT NULL',
+        ];
+        foreach ($profileOpportunityColumns as $column => $definition) {
+            $profileColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE '{$column}'");
+            if (!$profileColumn) {
+                $database->execute("ALTER TABLE `osy_profiles` ADD COLUMN `{$column}` {$definition}");
+            }
+        }
+
         // Deactivation schema: ensure status is VARCHAR (not ENUM) and deactivation_reason exists
         $statusColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'status'");
         if ($statusColumn && stripos((string) ($statusColumn['Type'] ?? ''), 'enum(') === 0

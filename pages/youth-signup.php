@@ -58,6 +58,8 @@ $age = '';
 $civilStatus = '';
 $youthAgeGroup = '';
 $educationLevel = '';
+$course = '';
+$experienceYears = '';
 $youthClassification = '';
 $specificNeeds = [];
 $workStatus = '';
@@ -108,6 +110,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
     $civilStatus = $_POST['civil_status'] ?? '';
     $youthAgeGroup = trim($_POST['youth_age_group'] ?? '');
     $educationLevel = trim($_POST['education_level'] ?? '');
+    $course = trim($_POST['course'] ?? '');
+    $experienceYears = trim((string) ($_POST['experience_years'] ?? ''));
+    $normalizedExperienceYears = ltrim($experienceYears, '0');
+    $normalizedExperienceYears = $normalizedExperienceYears !== '' ? $normalizedExperienceYears : '0';
     $youthClassification = trim($_POST['youth_classification'] ?? '');
     $specificNeeds = isset($_POST['specific_needs']) && is_array($_POST['specific_needs']) ? array_values(array_filter($_POST['specific_needs'])) : [];
     $workStatus = trim($_POST['work_status'] ?? '');
@@ -271,6 +277,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         } elseif (!in_array($educationLevel, $ref->getByCategory('education_level'), true)) {
             $errors[] = 'Please choose a valid educational attainment.';
             $fieldErrors['education_level'][] = end($errors);
+        }
+
+        if ($course !== '' && mb_strlen($course) > 255) {
+            $errors[] = 'Course or field of study must be 255 characters or fewer.';
+            $fieldErrors['course'][] = end($errors);
+        }
+        if (
+            $experienceYears !== ''
+            && (
+                preg_match('/^\d+$/D', $experienceYears) !== 1
+                || filter_var($normalizedExperienceYears, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 2147483647]]) === false
+            )
+        ) {
+            $errors[] = 'Years of experience must be a whole number between 0 and 2,147,483,647.';
+            $fieldErrors['experience_years'][] = end($errors);
         }
 
         $validClassifications = ['In school Youth', 'Out of School Youth', 'Working Youth', 'Youth w/ Specific needs'];
@@ -457,6 +478,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'gender' => $gender,
                     'date_of_birth' => $dateOfBirth,
                     'education_level' => $educationLevel,
+                    'course' => $course !== '' ? $course : null,
+                    'experience_years' => $experienceYears !== '' ? (int) $normalizedExperienceYears : null,
                     'civil_status' => $civilStatus,
                     'region' => $region,
                     'province' => $province,
@@ -557,7 +580,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                 // Clear form
                 $username = $email = $password = $confirmPassword = $firstName = $middleName = $lastName = $suffix = '';
-                $gender = $dateOfBirth = $purok = $phone = $educationLevel = $civilStatus = $occupation = '';
+                $gender = $dateOfBirth = $purok = $phone = $educationLevel = $course = $experienceYears = $civilStatus = $occupation = '';
                 $region = Location::DEFAULT_REGION;
                 $province = Location::DEFAULT_PROVINCE;
                 $municipality = Location::DEFAULT_MUNICIPALITY;
@@ -937,6 +960,20 @@ if ($isAjaxRequest && !empty($errors)) {
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Course / field of study (if applicable)</label>
+                                            <input type="text" name="course" maxlength="255" value="<?php echo htmlspecialchars($course); ?>"
+                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                placeholder="e.g., Information Technology">
+                                        </div>
+                                        <div>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Years of experience (if any)</label>
+                                            <input type="number" name="experience_years" min="0" max="2147483647" step="1" value="<?php echo htmlspecialchars($experienceYears); ?>"
+                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                placeholder="Enter 0 if you have no work experience">
+                                        </div>
                                     </div>
 
                                     <!-- Youth classification -->

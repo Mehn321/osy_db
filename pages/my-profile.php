@@ -83,6 +83,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
         $email = trim((string) ($_POST['email'] ?? ''));
         $phone = trim((string) ($_POST['phone'] ?? ''));
         $submittedDateOfBirth = trim($_POST['date_of_birth'] ?? $profile['date_of_birth'] ?? '');
+        $submittedCourse = trim((string) ($_POST['course'] ?? ''));
+        $submittedExperienceYears = trim((string) ($_POST['experience_years'] ?? ''));
+        $normalizedExperienceYears = ltrim($submittedExperienceYears, '0');
+        $normalizedExperienceYears = $normalizedExperienceYears !== '' ? $normalizedExperienceYears : '0';
         $calculatedAge = $profile['age'];
 
         if ($firstName === '' || $lastName === '') {
@@ -100,6 +104,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                     $messageType = 'error';
                     $isEditing = true;
                 }
+            }
+
+            if ($submittedCourse !== '' && mb_strlen($submittedCourse) > 255) {
+                $message = 'Course or field of study must be 255 characters or fewer.';
+                $messageType = 'error';
+                $isEditing = true;
+            } elseif (
+                $submittedExperienceYears !== ''
+                && (
+                    preg_match('/^\d+$/D', $submittedExperienceYears) !== 1
+                    || filter_var($normalizedExperienceYears, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 2147483647]]) === false
+                )
+            ) {
+                $message = 'Years of experience must be a whole number between 0 and 2,147,483,647.';
+                $messageType = 'error';
+                $isEditing = true;
             }
 
             if ($messageType !== 'error') {
@@ -120,6 +140,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                     'municipality' => Location::isValidMunicipality(trim($_POST['province'] ?? Location::DEFAULT_PROVINCE), trim($_POST['municipality'] ?? '')) ? trim($_POST['municipality']) : ($profile['municipality'] ?? Location::DEFAULT_MUNICIPALITY),
                     'barangay' => $profile['barangay'],
                     'education_level' => $_POST['education_level'] ?? $profile['education_level'],
+                    'course' => $submittedCourse !== '' ? $submittedCourse : null,
+                    'experience_years' => $submittedExperienceYears !== '' ? (int) $normalizedExperienceYears : null,
                     'occupation' => trim((string) ($_POST['occupation'] ?? '')),
                     'reason_for_not_in_school' => trim((string) ($_POST['reason_for_not_in_school'] ?? '')),
                     'engagement_status' => trim((string) ($_POST['work_status'] ?? $profile['engagement_status'] ?? '')),
@@ -555,6 +577,14 @@ if ($isVerified) {
                                 <option value="<?php echo htmlspecialchars($eduOption); ?>" <?php echo (($profile['education_level'] ?? '') === $eduOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($eduOption); ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </div>
+                    <div>
+                        <label class="<?php echo $labelClass; ?>">Course / field of study</label>
+                        <input type="text" name="course" maxlength="255" value="<?php echo htmlspecialchars($profile['course'] ?? ''); ?>" placeholder="e.g., Information Technology" class="<?php echo $inputClass; ?>">
+                    </div>
+                    <div>
+                        <label class="<?php echo $labelClass; ?>">Years of experience</label>
+                        <input type="number" name="experience_years" min="0" max="2147483647" step="1" value="<?php echo htmlspecialchars((string) ($profile['experience_years'] ?? '')); ?>" placeholder="Enter 0 if you have no work experience" class="<?php echo $inputClass; ?>">
                     </div>
                     <div>
                         <label class="<?php echo $labelClass; ?>">Occupation</label>

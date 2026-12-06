@@ -59,7 +59,7 @@ $matching = new Matching($database);
 
 if (($_SESSION['role'] ?? '') !== 'lydo') {
     $ownedMatch = $database->fetchOne(
-        "SELECT m.id FROM osy_matches m JOIN opportunities o ON o.id = m.opportunity_id WHERE m.id = ? AND o.provider_id = ? LIMIT 1",
+        "SELECT m.id FROM osy_matches m JOIN opportunities o ON o.id = m.opportunity_id WHERE m.id = ? AND o.provider_id = ? AND m.is_application = 1 LIMIT 1",
         [intval($match_id), (int)$_SESSION['user_id']],
         'ii'
     );

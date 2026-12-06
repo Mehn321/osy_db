@@ -5,6 +5,7 @@ require_once __DIR__ . '/../Classes/Matching.php';
 class MatchingApplicationListTestDatabase extends Database
 {
     public array $queries = [];
+    public array $singleQueries = [];
 
     public function __construct()
     {
@@ -14,6 +15,12 @@ class MatchingApplicationListTestDatabase extends Database
     {
         $this->queries[] = [$query, $params, $types];
         return [];
+    }
+
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        $this->singleQueries[] = [$query, $params, $types];
+        return null;
     }
 }
 
@@ -47,6 +54,24 @@ $matching->getMatchesForOSY(24);
 assertMatchingApplicationList(
     strpos($matchesQuery, "o.status = 'Open'") !== false,
     'The existing opportunity-match query must continue to include open recommendations.'
+);
+
+$matching->getMatchesForOpportunity(91, 0, null, null, true);
+[$applicantPipelineQuery, $applicantPipelineParams, $applicantPipelineTypes] = $database->queries[2];
+assertMatchingApplicationList(
+    strpos($applicantPipelineQuery, 'AND m.is_application = 1') !== false,
+    'The employer applicant pipeline must exclude youth who did not apply.'
+);
+assertMatchingApplicationList(
+    $applicantPipelineParams === [91, 0] && $applicantPipelineTypes === 'ii',
+    'The applicant pipeline query must stay scoped to the selected opportunity.'
+);
+
+$matching->updateMatchStatus(91, 'Accepted');
+[$statusQuery] = $database->singleQueries[0];
+assertMatchingApplicationList(
+    strpos($statusQuery, 'AND m.is_application = 1') !== false,
+    'A recommendation without an application must not be changed through applicant status actions.'
 );
 
 echo "Matching application list checks passed.\n";

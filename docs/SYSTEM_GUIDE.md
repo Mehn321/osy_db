@@ -73,6 +73,7 @@ Profile records can contain:
 - Age or date of birth, gender, and civil status.
 - Barangay/location.
 - Education level and reason for not being in school, when applicable.
+- Course or field of study and years of experience, when provided.
 - Engagement or work/study status.
 - Primary skill, other skills, and interests.
 - Government-ID type/details and identity-document path.
@@ -141,18 +142,7 @@ These are permissions on particular operations, not a claim that every role sees
 
 The matching feature compares a youth profile with an opportunity and stores a match score and explanatory factors. The scoring implementation is deterministic PHP logic; it is not an AI model deciding the final score.
 
-Depending on which requirements are present in the opportunity, factor comparisons can include:
-
-- Required skills.
-- Education level.
-- Course or field of study.
-- Certificates, licenses, or supporting documents.
-- Years of experience.
-- Location.
-- Employment type or preference.
-- Age range.
-
-Only specified/available requirements become factors. The implemented behavior equally weights the applicable factors and rebalances those weights to total 100%. If no specific restrictions are present, the matcher can return a 100% general-eligibility score. Missing profile data can produce an unmet or unspecified factor; it should not be interpreted as proof that the youth does not have the qualification.
+Job-opening scores use seven equally weighted factors: required skills, profile relevance, education level, course or field of study, certificates or licenses, years of experience, and age range. Requirements omitted by the provider are treated as matched within their factor; missing youth information for a stated requirement can lower the score and is not proof that the youth lacks the qualification. Employment type and location remain listing/profile information, not score factors.
 
 The matching interface and related endpoints support retrieving match/profile/opportunity data, generating or recalculating matches/scores, viewing match factors, and updating match/application status. Automatic matching synchronization is enabled when no setting has been saved and can be turned off in LYDO Settings > Match Youth. When enabled, profile and opportunity changes are collected for up to 30 seconds and processed in grouped work; the worker submits at most 10 profile–opportunity comparisons per Gemini request. Persisted recommendation matches are generated for verified, eligible youth. The youth opportunity list also calculates a local rule-based percentage preview for each open job before application, so a new youth can see an estimate while background synchronization is pending; this page does not make a Gemini request for each job. A manual or scheduled recovery synchronization can also queue all profiles.
 
@@ -163,6 +153,8 @@ A youth can apply to an opportunity. The matching layer can create a profile-opp
 The portal includes opportunity application lists, applicant details, export paths, and status updates. Match/application statuses can include `Pending`, `Accepted`, `Rejected`, `Cancelled`, `Training Started`, `Training Completed`, `Did Not Pass`, `In Progress`, `Completed`, `Hired`, and `Fired`. Which statuses are valid depends on the opportunity and action; for example, job openings must not use training lifecycle statuses. For training, `Training Completed` and `Did Not Pass` are recorded together with the program completion workflow.
 
 The portal records workflow state; it does not independently confirm that a hiring or training outcome happened in the real world.
+
+The employer employment pipeline lists application records for the selected opportunity, not recommendation-only matches. For job applicants to an employer's own listing, the applicant detail view includes job-relevant profile information and offers certificate documents through an authorization-checked document route; government-ID data and unrelated youth survey information are not exposed in that view.
 
 ### 4.7 Gemini AI functions
 

@@ -642,31 +642,7 @@ class Matching
             );
         }
 
-        // 7. EMPLOYMENT TYPE
-        $reqEmpType = trim((string) ($opportunity['employment_type'] ?? ''));
-        if ($this->isNoRequirement($reqEmpType)) {
-            $this->appendScoreFactor(
-                $factors,
-                'Employment Type',
-                100,
-                'No employment type requirement specified by provider; considered matched.'
-            );
-        } else {
-            $profileEmpType = trim((string) ($profile['preferred_employment_type'] ?? $profile['engagement_status'] ?? ''));
-            $matched = $profileEmpType !== '' && (stripos($profileEmpType, $reqEmpType) !== false || stripos($reqEmpType, $profileEmpType) !== false);
-            $this->appendScoreFactor(
-                $factors,
-                'Employment Type',
-                $matched ? 100 : 0,
-                $profileEmpType !== ''
-                    ? ($matched ? 'Preferred employment type matches: ' . $reqEmpType : 'Profile preference (' . $profileEmpType . ') differs from: ' . $reqEmpType)
-                    : 'Employment type preference not specified; required: ' . $reqEmpType,
-                false,
-                $profileEmpType === '' ? 'not_specified' : null
-            );
-        }
-
-        // 8. AGE RANGE
+        // 7. AGE RANGE
         $minimumAge = (int) ($opportunity['age_min'] ?? 0);
         $maximumAge = (int) ($opportunity['age_max'] ?? 0);
         $ageWarning = false;
@@ -706,9 +682,41 @@ class Matching
             );
         }
 
-        // Equal weighting across the complete fixed factor set.
-        $factorCount = count($factors);
-        $weight = 100 / $factorCount;
+        $weightedBreakdown = $this->finalizeFactors($factors, $ageWarning);
+
+        return [
+            'score' => $weightedBreakdown['score'],
+            'factors' => $weightedBreakdown['factors'],
+            'semantic_available' => !empty($semanticMatches['available']),
+            'semantic_status' => !empty($semanticMatches['available']) ? 'ai_scored' : 'fallback',
+            'has_age_warning' => $ageWarning,
+        ];
+    }
+
+    public function recalculateStoredBreakdown(array $factors): array
+    {
+        $factors = array_values(array_filter(
+            $factors,
+            static fn($factor): bool => is_array($factor) && ($factor['label'] ?? null) !== 'Employment Type'
+        ));
+        $ageWarning = false;
+        foreach ($factors as $factor) {
+            if (($factor['label'] ?? null) === 'Age Range' && ($factor['status'] ?? null) === 'warning') {
+                $ageWarning = true;
+                break;
+            }
+        }
+
+        return $this->finalizeFactors($factors, $ageWarning);
+    }
+
+    private function finalizeFactors(array $factors, bool $ageWarning): array
+    {
+        if ($factors === []) {
+            return ['score' => 0, 'factors' => []];
+        }
+
+        $weight = 100 / count($factors);
         $total = 0;
         foreach ($factors as &$factor) {
             $factor['weight'] = round($weight, 1);
@@ -717,19 +725,12 @@ class Matching
         }
         unset($factor);
 
-        $finalScore = (int) round($total);
+        $score = (int) round($total);
         if ($ageWarning) {
-            // Apply penalized score for underage candidates (25% penalty, capped at 50%)
-            $finalScore = max(0, min(50, (int) round($finalScore * 0.75)));
+            $score = max(0, min(50, (int) round($score * 0.75)));
         }
 
-        return [
-            'score' => $finalScore,
-            'factors' => $factors,
-            'semantic_available' => !empty($semanticMatches['available']),
-            'semantic_status' => !empty($semanticMatches['available']) ? 'ai_scored' : 'fallback',
-            'has_age_warning' => $ageWarning,
-        ];
+        return ['score' => $score, 'factors' => $factors];
     }
 
     private function educationLevelValue(?string $level): int
@@ -1228,10 +1229,10 @@ class Matching
             }
 
             $match = $this->db->fetchOne(
-                "SELECT m.id, m.status, o.provider_id, o.type AS opportunity_type
+                "SELECT m.id, m.status, m.is_application, o.provider_id, o.type AS opportunity_type
                  FROM {$this->table} m
                  JOIN opportunities o ON o.id = m.opportunity_id
-                 WHERE m.id = ? LIMIT 1",
+                 WHERE m.id = ? AND m.is_application = 1 LIMIT 1",
                 [$match_id],
                 'i'
             );
@@ -1280,7 +1281,7 @@ class Matching
                 throw new Exception('Training lifecycle statuses are only valid for training applications.');
             }
 
-            $query = "UPDATE {$this->table} SET status = ?, updated_at = NOW() WHERE id = ?";
+            $query = "UPDATE {$this->table} SET status = ?, updated_at = NOW() WHERE id = ? AND is_application = 1";
             $this->db->execute($query, [$status, $match_id], "si");
 
             return [

@@ -40,7 +40,7 @@ if ($role === 'lydo') {
     $authorized = true;
 } elseif ($role === 'youth' && (int) ($profile['linked_user_id'] ?? 0) === (int) ($_SESSION['user_id'] ?? 0)) {
     $authorized = true;
-} elseif ($role === 'employer' && $type === 'certification') {
+} elseif ($role === 'employer' && in_array($type, ['certification', 'certificate'], true)) {
     $opportunityId = isset($_GET['opportunity_id']) && ctype_digit((string) $_GET['opportunity_id'])
         ? (int) $_GET['opportunity_id']
         : 0;

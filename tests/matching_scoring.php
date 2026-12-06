@@ -172,6 +172,7 @@ $opportunity = [
     'title' => 'Kitchen Assistant',
     'description' => 'College graduate required',
     'certification' => 'Food safety certification',
+    'employment_type' => 'Part-time',
     'age_min' => 18,
     'age_max' => 25,
     'location' => 'Remote',
@@ -183,13 +184,36 @@ $breakdown = $matching->calculateBreakdown(
     ['required_skill_indices' => [], 'profile_skill_indices' => [], 'interest_indices' => [0], 'available' => true]
 );
 // Required Skills (100%), Profile Relevance (20%), Education (100%), Course (100%),
-// Certificates (0%), Experience (100%), Employment Type (100%), Age (100%) = 620 / 8 = 77.5%
-assertMatching($breakdown['score'] === 78, 'Expected the equally weighted eight-factor average to be 78%.');
-assertMatching(count($breakdown['factors']) === 8, 'Expected all eight job matching factors to be present.');
+// Certificates (0%), Experience (100%), Age (100%) = 520 / 7 = 74.3%
+assertMatching($breakdown['score'] === 74, 'Expected the equally weighted seven-factor average to be 74%.');
+assertMatching(count($breakdown['factors']) === 7, 'Expected all seven job matching factors to be present.');
+assertMatching(
+    !in_array('Employment Type', array_column($breakdown['factors'], 'label'), true),
+    'Expected employment type to remain outside the match score even when the listing specifies one.'
+);
+$legacyBreakdown = $breakdown['factors'];
+$legacyBreakdown[] = [
+    'label' => 'Employment Type',
+    'score' => 0,
+    'status' => 'not_specified',
+    'detail' => 'Employment type preference not specified; required: Part-time',
+    'weight' => 12.5,
+    'contribution' => 0.0,
+];
+$updatedLegacyBreakdown = $matching->recalculateStoredBreakdown($legacyBreakdown);
+assertMatching(
+    $updatedLegacyBreakdown['score'] === $breakdown['score']
+        && count($updatedLegacyBreakdown['factors']) === 7
+        && !in_array('Employment Type', array_column($updatedLegacyBreakdown['factors'], 'label'), true),
+    'Expected stored breakdowns to drop employment type and recalculate the score.'
+);
+foreach ($updatedLegacyBreakdown['factors'] as $factor) {
+    assertMatching(abs($factor['weight'] - (100 / 7)) < 0.2, 'Expected stored factors to receive the new equal weight.');
+}
 assertMatching($breakdown['factors'][0]['label'] === 'Required Skills', 'Expected employer-required skills factor to be present.');
 assertMatching(abs($breakdown['factors'][0]['score'] - 100) < 0.01, 'Expected a required skill in the youth other-skills list to match.');
 foreach ($breakdown['factors'] as $factor) {
-    assertMatching(abs($factor['weight'] - (100 / 8)) < 0.2, 'Expected every factor to receive equal weight.');
+    assertMatching(abs($factor['weight'] - (100 / 7)) < 0.2, 'Expected every factor to receive equal weight.');
 }
 
 // Optional factors remain visible and receive 100% when omitted by the provider.
@@ -197,9 +221,9 @@ $noAgeOpportunity = $opportunity;
 $noAgeOpportunity['age_min'] = 0;
 $noAgeOpportunity['age_max'] = 0;
 $noAgeBreakdown = $matching->calculateBreakdown($profile, $noAgeOpportunity, [['skill' => 'Food preparation']], []);
-assertMatching(count($noAgeBreakdown['factors']) === 8, 'Expected optional factors to remain visible.');
+assertMatching(count($noAgeBreakdown['factors']) === 7, 'Expected optional factors to remain visible.');
 foreach ($noAgeBreakdown['factors'] as $factor) {
-    assertMatching(abs($factor['weight'] - (100 / 8)) < 0.2, 'Expected fixed factors to retain equal weights.');
+    assertMatching(abs($factor['weight'] - (100 / 7)) < 0.2, 'Expected fixed factors to retain equal weights.');
 }
 assertMatching(
     (array_values(array_filter($noAgeBreakdown['factors'], static fn($factor) => $factor['label'] === 'Age Range'))[0]['score'] ?? null) === 100,

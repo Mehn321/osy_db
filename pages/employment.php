@@ -102,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     fn($id) => $id > 0
                 )));
 
-                $matched = $matching->getMatchesForOpportunity($opp_id, 0);
+                $matched = $matching->getMatchesForOpportunity($opp_id, 0, null, null, true);
 
                 require_once __DIR__ . '/../Classes/SmsService.php';
                 require_once __DIR__ . '/../Classes/EmailService.php';
@@ -381,7 +381,7 @@ $minScore = $filters['min_score'];
         <div class="pt-4 border-t border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div class="flex items-center gap-2 text-slate-600 dark:text-slate-400 font-medium">
                 <span class="material-symbols-outlined text-blue-900 dark:text-blue-400 text-base">people</span>
-                <span id="heroMatchCount"><strong id="totalMatchesCount">0</strong> candidates found</span>
+                <span id="heroMatchCount"><strong id="totalMatchesCount">0</strong> applicants found</span>
             </div>
             <div class="flex flex-wrap items-center gap-2 font-bold">
                 <span class="px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
@@ -710,7 +710,7 @@ $minScore = $filters['min_score'];
             </div>
         </div>
         <span class="text-sm font-bold text-slate-500 bg-slate-100 py-1 px-3 rounded-full"><span
-                id="totalMatchesCount">0</span> total matches</span>
+        id="totalMatchesCount">0</span> total applicants</span>
     </div>
 
     <div class="mb-5">
@@ -857,14 +857,27 @@ $minScore = $filters['min_score'];
                         class="font-bold text-slate-900 dark:text-white"></span></div>
                 <div><span class="block text-slate-500 text-xs">Barangay</span> <span id="mdlBarangay"
                         class="font-bold text-slate-900 dark:text-white"></span></div>
+                <div class="col-span-2"><span class="block text-slate-500 text-xs">Location</span> <span id="mdlLocation"
+                        class="font-bold text-slate-900 dark:text-white"></span></div>
                 <div class="col-span-2"><span class="block text-slate-500 text-xs">Educational Attainment</span> <span
                         id="mdlEdu" class="font-bold text-slate-900 dark:text-white"></span></div>
+                <div class="col-span-2"><span class="block text-slate-500 text-xs">Course / Field of Study</span> <span
+                        id="mdlCourse" class="font-bold text-slate-900 dark:text-white"></span></div>
+                <div><span class="block text-slate-500 text-xs">Experience</span> <span id="mdlExperience"
+                        class="font-bold text-slate-900 dark:text-white"></span></div>
+                <div><span class="block text-slate-500 text-xs">Occupation</span> <span id="mdlOccupation"
+                        class="font-bold text-slate-900 dark:text-white"></span></div>
+                <div class="col-span-2"><span class="block text-slate-500 text-xs">Current Work Status</span> <span
+                        id="mdlWorkStatus" class="font-bold text-slate-900 dark:text-white"></span></div>
                 <div class="col-span-2"><span class="block text-slate-500 text-xs">Primary Skill</span> <span
                         id="mdlPrimarySkill" class="font-bold text-slate-900 dark:text-white"></span></div>
-                <div class="col-span-2"><span class="block text-slate-500 text-xs">Other Skills</span> <span
+                <div class="col-span-2"><span class="block text-slate-500 text-xs">Skills / Certifications</span> <span
                         id="mdlSkills" class="font-bold text-slate-900 dark:text-white"></span></div>
                 <div class="col-span-2"><span class="block text-slate-500 text-xs">Interests</span> <span
                         id="mdlInterests" class="font-bold text-slate-900 dark:text-white"></span></div>
+                <div class="col-span-2"><span class="block text-slate-500 text-xs">Uploaded Certificate Documents</span>
+                    <div id="mdlCertificateDocuments" class="mt-1 flex flex-col items-start gap-1"></div>
+                </div>
             </div>
         </div>
     </div>
@@ -915,10 +928,51 @@ $minScore = $filters['min_score'];
             document.getElementById('mdlAge').textContent = match.age || 'N/A';
             document.getElementById('mdlGender').textContent = match.gender || 'N/A';
             document.getElementById('mdlBarangay').textContent = match.barangay || 'N/A';
+            document.getElementById('mdlLocation').textContent = [match.municipality, match.province].filter(Boolean).join(', ') || 'N/A';
             document.getElementById('mdlEdu').textContent = match.education_level || 'N/A';
+            document.getElementById('mdlCourse').textContent = match.course || 'N/A';
+            document.getElementById('mdlExperience').textContent = match.experience_years === null || match.experience_years === undefined || match.experience_years === ''
+                ? 'N/A'
+                : `${match.experience_years} year(s)`;
+            document.getElementById('mdlOccupation').textContent = match.occupation || 'N/A';
+            document.getElementById('mdlWorkStatus').textContent = match.work_status || match.engagement_status || 'N/A';
             document.getElementById('mdlPrimarySkill').textContent = match.primary_skill || 'N/A';
-            document.getElementById('mdlSkills').textContent = match.skills || 'N/A';
+            const skillsAndCertificates = [match.skills, match.certificates]
+                .map((value) => String(value || '').trim())
+                .filter((value, index, values) => value !== '' && values.indexOf(value) === index);
+            document.getElementById('mdlSkills').textContent = skillsAndCertificates.join('; ') || 'N/A';
             document.getElementById('mdlInterests').textContent = match.interests || 'N/A';
+
+            const certificateDocuments = document.getElementById('mdlCertificateDocuments');
+            certificateDocuments.replaceChildren();
+            const documentCount = Math.max(0, Number(match.supporting_document_count) || 0);
+            const profileId = Number(match.osy_id);
+            const opportunityId = Number(window.currentOpportunityId);
+            const addDocumentLink = (type, index, label) => {
+                const params = new URLSearchParams({
+                    type,
+                    profile_id: String(profileId),
+                    opportunity_id: String(opportunityId),
+                });
+                if (index !== null) params.set('index', String(index));
+                const link = document.createElement('a');
+                link.href = `youth-document.php?${params.toString()}`;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.className = 'text-sm font-semibold text-blue-700 hover:underline dark:text-blue-400';
+                link.textContent = label;
+                certificateDocuments.appendChild(link);
+            };
+
+            for (let index = 0; index < documentCount; index++) {
+                addDocumentLink('certification', index, `View certificate document ${index + 1}`);
+            }
+            if (match.certificate_document_available) {
+                addDocumentLink('certificate', null, 'View certificate file');
+            }
+            if (!certificateDocuments.childElementCount) {
+                certificateDocuments.textContent = 'No uploaded certificate documents.';
+            }
             document.getElementById('detailsModal').classList.remove('hidden');
         }
 
@@ -1351,7 +1405,7 @@ $minScore = $filters['min_score'];
                     const firedCount = result.data.filter(m => m.status === 'Fired').length;
                     const totalMatches = result.data.length;
 
-                    document.getElementById('heroMatchCount').innerHTML = `<strong id="totalMatchesCount">${totalMatches}</strong> candidates found`;
+                    document.getElementById('heroMatchCount').innerHTML = `<strong id="totalMatchesCount">${totalMatches}</strong> applicants found`;
                     document.getElementById('totalMatchesCount').textContent = totalMatches;
                     document.getElementById('heroPendingCount').textContent = pendingCount;
                     document.getElementById('heroAcceptedCount').textContent = acceptedCount;
@@ -1383,7 +1437,7 @@ $minScore = $filters['min_score'];
 
                 // Clear columns
                 colPending.innerHTML = result.data.filter(m => m.status === 'Pending').length ? '' :
-                    '<p id="pendingEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No shortlisted candidates.</p>';
+                    '<p id="pendingEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No applicants are pending review.</p>';
                 if (colRejected) colRejected.innerHTML = result.data.filter(m => m.status === 'Rejected')
                     .length ? '' :
                     '<p id="rejectedEmptyMsg" class="text-xs text-center text-slate-400 mt-10">No rejected candidates.</p>';
