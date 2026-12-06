@@ -9,6 +9,7 @@
 class Report
 {
     private Database $db;
+    private ?bool $hasApplicationMarkerColumn = null;
 
     public function __construct(Database $database)
     {
@@ -189,6 +190,7 @@ class Report
     public function generateMatchingStats(array $filters = []): array
     {
         $profileWhere = $this->buildProfileFilterSql($filters, 'p');
+        $applicationFilter = $this->getApplicationFilterSql();
         $opportunityDateWhere = '';
         if (!empty($filters['start_date'])) {
             $opportunityDateWhere .= " AND o.created_at >= '" . $this->db->escape($filters['start_date']) . " 00:00:00'";
@@ -218,23 +220,23 @@ class Report
             ),
             'total_applied' => $this->getQueryResult(
                 "SELECT COUNT(*) AS count FROM osy_matches m
-                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1"
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND {$applicationFilter}"
             ),
             'accepted_matches' => $this->getQueryResult(
                 "SELECT COUNT(*) AS count FROM osy_matches m
-                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1 AND m.status = 'Accepted'"
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND {$applicationFilter} AND m.status = 'Accepted'"
             ),
             'rejected_matches' => $this->getQueryResult(
                 "SELECT COUNT(*) AS count FROM osy_matches m
-                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1 AND m.status = 'Rejected'"
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND {$applicationFilter} AND m.status = 'Rejected'"
             ),
             'hired_matches' => $this->getQueryResult(
                 "SELECT COUNT(*) AS count FROM osy_matches m
-                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1 AND m.status = 'Hired'"
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND {$applicationFilter} AND m.status = 'Hired'"
             ),
             'fired_matches' => $this->getQueryResult(
                 "SELECT COUNT(*) AS count FROM osy_matches m
-                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND m.is_application = 1 AND m.status = 'Fired'"
+                 JOIN osy_profiles p ON p.id = m.osy_id " . $profileWhere . $matchDateWhere . " AND {$applicationFilter} AND m.status = 'Fired'"
             ),
             'average_match_score' => $this->getQueryResult(
                 "SELECT AVG(m.match_score) as avg
@@ -252,6 +254,21 @@ class Report
             ),
             'employment_success_rate' => $this->calculateSuccessRate($filters)
         ];
+    }
+
+    private function getApplicationFilterSql(): string
+    {
+        if ($this->hasApplicationMarkerColumn === null) {
+            $matchColumns = array_column(
+                $this->db->fetchAll("SHOW COLUMNS FROM `osy_matches`"),
+                'Field'
+            );
+            $this->hasApplicationMarkerColumn = in_array('is_application', $matchColumns, true);
+        }
+
+        return $this->hasApplicationMarkerColumn
+            ? 'm.is_application = 1'
+            : "m.status IN ('Accepted', 'Rejected', 'In Progress', 'Completed')";
     }
 
     public function generateMatchingReport(array $filters = []): array

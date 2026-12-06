@@ -59,6 +59,7 @@ foreach ($filterColumns as $filter => $definition) {
 }
 
 try {
+    $reportPhase = 'profile_types';
     // 1. Profile Types
     $queryTypes = "SELECT COALESCE(NULLIF(TRIM(profile_type), ''), 'Unspecified') as type, COUNT(*) as count FROM osy_profiles {$where} GROUP BY type";
     if (!empty($params)) {
@@ -67,6 +68,7 @@ try {
         $profileTypes = $database->fetchAll($queryTypes);
     }
 
+    $reportPhase = 'employment_status';
     // 2. Engagement / employment status
     $statusExpression = "CASE
         WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working student%' OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working and studying%' THEN 'Working Student'
@@ -87,6 +89,7 @@ try {
         $employmentStatus = $database->fetchAll($queryStatus);
     }
 
+    $reportPhase = 'monthly_registrations';
     // 3. Monthly registrations (last 12 months, or filtered range)
     $queryMonthly = "SELECT DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as count FROM osy_profiles {$where} GROUP BY month ORDER BY month ASC";
     if (!empty($params)) {
@@ -96,7 +99,9 @@ try {
     }
     
     $report = new Report($database);
+    $reportPhase = 'matching_stats';
     $stats = $report->generateMatchingStats($filters);
+    $reportPhase = 'profiling_count';
     $profilingCount = count($report->getYouthProfilingProfiles($filters));
 
     echo json_encode([
@@ -108,7 +113,7 @@ try {
         'profilingCount' => $profilingCount
     ]);
 } catch (Throwable $e) {
-    error_log('Report statistics API error: ' . $e->getMessage());
+    error_log('Report statistics API error during ' . ($reportPhase ?? 'initialization') . ': ' . $e->getMessage());
     echo json_encode([
         'success' => false,
         'message' => 'Unable to generate report statistics.'
