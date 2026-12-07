@@ -167,6 +167,13 @@ class Opportunity
                 }
                 if (
                     $opportunityType !== 'Job Opening'
+                    && $data['status'] === 'Closed'
+                    && in_array($opportunity['status'] ?? '', ['Training Started', 'Training Completed'], true)
+                ) {
+                    throw new Exception('A training program cannot be closed after training has started.');
+                }
+                if (
+                    $opportunityType !== 'Job Opening'
                     && $data['status'] === 'Training Completed'
                     && !in_array($opportunity['status'] ?? '', ['Training Started', 'Training Completed'], true)
                 ) {
@@ -316,13 +323,23 @@ class Opportunity
      */
     public function delete(int $id): array
     {
+        $transactionStarted = false;
         try {
-            $opportunity = $this->getById($id);
-            if (!$opportunity) {
-                throw new Exception("Opportunity not found");
-            }
             if (!isset($_SESSION['role'])) {
                 throw new Exception("Authentication required");
+            }
+            if (!$this->db->beginTransaction()) {
+                throw new Exception('Unable to begin opportunity deletion.');
+            }
+            $transactionStarted = true;
+
+            $opportunity = $this->db->fetchOne(
+                "SELECT * FROM {$this->table} WHERE id = ? FOR UPDATE",
+                [$id],
+                'i'
+            );
+            if (!$opportunity) {
+                throw new Exception("Opportunity not found");
             }
             if ($_SESSION['role'] !== 'lydo' && $opportunity['provider_id'] != $_SESSION['user_id']) {
                 throw new Exception("You can only delete your own opportunities");
@@ -330,13 +347,30 @@ class Opportunity
             if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)) {
                 (new User($this->db))->assertOfficialProvider((int) $_SESSION['user_id'], (string) $_SESSION['role']);
             }
+
+            $linkedMatch = $this->db->fetchOne(
+                "SELECT id FROM osy_matches WHERE opportunity_id = ? LIMIT 1 FOR UPDATE",
+                [$id],
+                'i'
+            );
+            if ($linkedMatch) {
+                throw new Exception('This opportunity has youth applications or matches linked to it. Close it instead to preserve their history.');
+            }
+
             $query = "DELETE FROM {$this->table} WHERE id = ?";
             $this->db->execute($query, [$id], "i");
+            if (!$this->db->commit()) {
+                throw new Exception('Unable to complete opportunity deletion.');
+            }
+            $transactionStarted = false;
             require_once __DIR__ . '/Cache.php';
             (new Cache())->forgetPrefix('opportunities_');
             (new Cache())->forget('landing_open_opportunities');
             return ['success' => true, 'message' => 'Opportunity deleted successfully'];
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
+            if ($transactionStarted) {
+                $this->db->rollback();
+            }
             return ['success' => false, 'message' => $e->getMessage()];
         }
     }

@@ -80,6 +80,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: job-openings.php?success=updated');
                 exit;
             }
+        } elseif (isset($_POST['close_opportunity'])) {
+            $result = $opportunity->update((int) ($_POST['opportunity_id'] ?? 0), ['status' => 'Closed']);
+            $message = $result['message'];
+            if ($result['success']) {
+                header('Location: job-openings.php?success=closed');
+                exit;
+            }
         } elseif (isset($_POST['delete_opportunity'])) {
             $result = $opportunity->delete($_POST['opportunity_id']);
             $message = $result['message'];
@@ -92,7 +99,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if (isset($_GET['success'])) {
-    $actions = ['created' => 'Opportunity created successfully!', 'updated' => 'Opportunity updated successfully!', 'deleted' => 'Opportunity deleted successfully!'];
+    $actions = [
+        'created' => 'Opportunity created successfully!',
+        'updated' => 'Opportunity updated successfully!',
+        'closed' => 'Job opening closed successfully!',
+        'deleted' => 'Opportunity deleted successfully!'
+    ];
     $message = $actions[$_GET['success']] ?? 'Action completed!';
 }
 
@@ -350,6 +362,21 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<div id="closeOpportunityModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 overflow-y-auto p-3 sm:p-4 md:p-6 flex items-center justify-center" onclick="if(event.target === this) closeCloseModal()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full my-auto shadow-2xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6">
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Close Job Opening</h3>
+        <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">This stops new applications while keeping the listing and its history.</p>
+        <form method="POST" class="flex flex-col-reverse sm:flex-row gap-3">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+            <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
+            <input type="hidden" id="closeOpportunityId" name="opportunity_id">
+            <input type="hidden" name="close_opportunity" value="1">
+            <button type="button" onclick="closeCloseModal()" class="w-full sm:flex-1 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm">Cancel</button>
+            <button type="submit" class="w-full sm:flex-1 px-4 py-2.5 bg-slate-700 text-white rounded-xl font-bold text-sm hover:bg-slate-800">Close Job</button>
+        </form>
+    </div>
+</div>
+
 <div id="expiredDeadlineModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-[60] flex items-center justify-center p-4" onclick="if(event.target === this) closeExpiredDeadlineModal()">
     <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 p-6">
         <div class="flex items-center justify-center w-12 h-12 mx-auto bg-amber-100 dark:bg-amber-900/30 rounded-full mb-4">
@@ -440,8 +467,11 @@ require_once __DIR__ . '/../includes/header.php';
         if (userRole !== 'lydo') {
             html += `<button onclick="openEditModal(${opp.id})" class="py-2 px-3 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors"><span class="material-symbols-outlined">edit</span></button>`;
         }
+        if (opp.status === 'Open') {
+            html += `<button type="button" onclick="closeOpportunity(${opp.id})" title="Close job opening" class="py-2 px-3 hover:bg-amber-100 dark:hover:bg-amber-900/20 rounded-lg text-amber-700 dark:text-amber-300 transition-colors"><span class="material-symbols-outlined">do_not_disturb_on</span></button>`;
+        }
         html += `
-                    <button onclick="deleteOpportunity(${opp.id})" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>
+                    <button onclick="deleteOpportunity(${opp.id})" title="Delete job opening" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>
                 </div>
             </div>`;
         return html;
@@ -746,6 +776,15 @@ require_once __DIR__ . '/../includes/header.php';
 
     function closeDeleteModal() {
         document.getElementById('deleteModal').classList.add('hidden');
+    }
+
+    function closeOpportunity(id) {
+        document.getElementById('closeOpportunityId').value = id;
+        document.getElementById('closeOpportunityModal').classList.remove('hidden');
+    }
+
+    function closeCloseModal() {
+        document.getElementById('closeOpportunityModal').classList.add('hidden');
     }
 
 </script>

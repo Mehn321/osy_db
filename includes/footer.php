@@ -149,7 +149,17 @@
                         return;
                     }
 
-                    window.location.assign(link.href);
+                    const target = new URL(link.href, window.location.href);
+                    const isAppPage = target.pathname.endsWith('.php') || target.pathname.includes('/pages/');
+                    if (typeof window.navigateTo === 'function'
+                        && target.origin === window.location.origin
+                        && isAppPage
+                        && !target.pathname.toLowerCase().includes('/api/')
+                        && !target.pathname.toLowerCase().includes('logout')) {
+                        window.navigateTo(target.href);
+                    } else {
+                        window.location.assign(link.href);
+                    }
                 }, link.dataset.confirmTitle || 'Confirm Action', 'warning', 'bg-red-600 hover:bg-red-700', link.dataset.confirmOk || 'Confirm');
             });
         });

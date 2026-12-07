@@ -24,7 +24,7 @@ foreach ($options as $option) {
     }
     if ($option === '--help') {
         echo "Usage: php seed_tesda_programs.php [--config=PATH] [--apply --confirm-db=defaultdb]\n";
-        echo "Open listings require four exact future dates and --confirm-deadlines=confirmed-by-tesda.\n";
+        echo "Open listings require four exact future dates and --confirm-deadlines=operator-approved.\n";
         echo "Preview is the default; no database rows are written unless --apply is provided.\n";
         exit(0);
     }
@@ -67,11 +67,11 @@ $requiredDeadlineKeys = array_values($deadlineOptions);
 if ($apply) {
     $missingDeadlines = array_values(array_diff($requiredDeadlineKeys, array_keys($deadlines)));
     if ($missingDeadlines !== []) {
-        fwrite(STDERR, "Refusing to publish Open listings without exact TESDA-confirmed deadlines for all four programs.\n");
+        fwrite(STDERR, "Refusing to publish Open listings without exact deadlines for all four programs.\n");
         exit(3);
     }
-    if ($confirmedDeadlines !== 'confirmed-by-tesda') {
-        fwrite(STDERR, "Refusing to apply: pass --confirm-deadlines=confirmed-by-tesda only after verifying the dates with TESDA.\n");
+    if ($confirmedDeadlines !== 'operator-approved') {
+        fwrite(STDERR, "Refusing to apply: pass --confirm-deadlines=operator-approved to confirm the supplied dates.\n");
         exit(3);
     }
 }

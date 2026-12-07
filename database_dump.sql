@@ -814,7 +814,8 @@ ALTER TABLE `audit_logs`
 ALTER TABLE `notifications`
   ADD PRIMARY KEY (`id`),
   ADD KEY `created_by` (`created_by`),
-  ADD KEY `idx_notification_type` (`type`);
+  ADD KEY `idx_notification_type` (`type`),
+  ADD KEY `idx_notification_created_id` (`created_at`,`id`);
 
 --
 -- Indexes for table `notification_reads`

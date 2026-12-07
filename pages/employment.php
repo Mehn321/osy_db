@@ -1421,7 +1421,7 @@ $minScore = $filters['min_score'];
                         <div class="flex flex-col items-center justify-center py-12 px-4 text-center gap-3">
                             <span class="material-symbols-outlined text-5xl text-red-400">cloud_off</span>
                             <p class="font-semibold text-slate-700 dark:text-slate-200">Could not load applicants</p>
-                            <p class="text-sm text-slate-500 dark:text-slate-400 max-w-xs">${message.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 max-w-xs">${escapeMatchHtml(message)}</p>
                             <button
                                 onclick="if(window.currentOpportunityId){loadMatchesAJAX(window.currentOpportunityId);}"
                                 class="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition">
@@ -1439,13 +1439,13 @@ $minScore = $filters['min_score'];
                 const res = await fetch(`../api/get_opportunity_matches.php?opportunity_id=${encodeURIComponent(id)}`, {
                     signal: controller.signal
                 });
-                if (!res.ok) {
-                    throw new Error(`Request failed (HTTP ${res.status}).`);
-                }
                 const result = await res.json();
 
                 if (!result.success || !Array.isArray(result.data)) {
-                    throw new Error(result.message || 'The server returned an invalid applicant list.');
+                    throw new Error(result.message || `Request failed (HTTP ${res.status}).`);
+                }
+                if (!res.ok) {
+                    throw new Error(`Request failed (HTTP ${res.status}).`);
                 }
 
                 // Update Hero information if present
@@ -1594,9 +1594,18 @@ $minScore = $filters['min_score'];
                 }
             } catch (e) {
                 console.error('Failed to load matches:', e);
-                showLoadError(e.name === 'AbortError'
+                const safeApiMessages = {
+                    'Unauthorized': 'Your session may have expired. Refresh the page and sign in again.',
+                    'Access denied': 'This account is not authorized to view applicants.',
+                    'Only the official PESO or TESDA account may perform this action.': 'This account is not recognized as the active official PESO or TESDA account. Contact LYDO to verify the provider account setup.',
+                    'Opportunity not found or not owned by this provider': 'This opportunity is not assigned to the signed-in provider account. Contact LYDO to verify its owner.',
+                };
+                const message = e.name === 'AbortError'
                     ? 'The request took too long. Please check your connection and retry.'
-                    : 'The applicant list could not be loaded. Please retry or refresh the page.');
+                    : (Object.prototype.hasOwnProperty.call(safeApiMessages, e.message)
+                        ? safeApiMessages[e.message]
+                        : 'The applicant list could not be loaded. Please retry or refresh the page.');
+                showLoadError(message);
             } finally {
                 clearTimeout(timeoutId);
                 colPending.style.opacity = '1';

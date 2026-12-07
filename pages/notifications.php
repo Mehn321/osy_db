@@ -7,25 +7,6 @@ requireLogin();
 requireRole('lydo');
 
 $notification = new Notification($database);
-$accounts = $database->fetchAll(
-    "SELECT p.id AS profile_id,
-            p.created_by,
-            CONCAT_WS(' ', p.first_name, p.middle_name, p.last_name) AS fullname,
-            p.profile_type,
-            p.status AS profile_status,
-            p.barangay,
-            u.role,
-            u.status AS account_status,
-            u.is_active,
-            CASE
-                WHEN u.status = 'Active' AND COALESCE(u.is_active, 1) = 1 THEN u.id
-                ELSE NULL
-            END AS linked_user_id
-     FROM osy_profiles p
-     LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
-     WHERE COALESCE(p.status, 'Active') NOT IN ('Deactivated', 'Inactive')
-     ORDER BY fullname ASC"
-);
 $templates = $notification->getAllTemplates();
 
 $savedGroups = $database->fetchAll("SELECT * FROM notification_groups WHERE created_by = ? ORDER BY name ASC", [$user->getCurrentUserId()], 'i');
@@ -135,6 +116,11 @@ if (isset($_GET['deleted'])) {
         </div>
     <?php endfor; ?>
 </div>
+</div>
+<div class="mt-4 flex justify-center">
+    <button id="loadOlderNotifications" type="button" class="hidden px-5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50">
+        Load older notifications
+    </button>
 </div>
 
 <!-- Send Notification Modal -->
@@ -250,20 +236,7 @@ if (isset($_GET['deleted'])) {
                         <span id="specificSelectedCount" class="text-xs font-bold text-blue-900 dark:text-blue-300">0 selected</span>
                     </div>
                     <div id="specific_recipients_list" class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl p-4 h-48 overflow-y-auto border border-slate-200 dark:border-slate-600 grid grid-cols-1 md:grid-cols-2 gap-2">
-                        <?php foreach ($accounts as $account): ?>
-                            <label class="flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors" data-role="<?php echo htmlspecialchars($account['role'] ?: 'youth'); ?>" data-user-id="<?php echo (int) ($account['linked_user_id'] ?? 0); ?>">
-                                <input type="checkbox" name="specific_ids[]" value="p:<?php echo (int) $account['profile_id']; ?>" class="w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900" onchange="syncSpecificRecipientsCount()">
-                                <span class="text-sm text-slate-800 dark:text-slate-200 font-medium">
-                                    <?php echo htmlspecialchars($account['fullname']); ?>
-                                    <span class="text-xs text-slate-500">(<?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $account['role'] ?: 'Youth Profile'))); ?><?php echo $account['profile_type'] ? ' · ' . htmlspecialchars($account['profile_type']) : ''; ?>)</span>
-                                    <?php if (!empty($account['created_by']) && ($account['account_status'] ?? 'Active') !== 'Active'): ?>
-                                        <span class="ml-1 inline-flex rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
-                                            <?php echo htmlspecialchars($account['account_status']); ?>
-                                        </span>
-                                    <?php endif; ?>
-                                </span>
-                            </label>
-                        <?php endforeach; ?>
+                        <p id="specificRecipientsLoading" class="col-span-full text-sm text-slate-500">Recipients load when you choose this option.</p>
                     </div>
                 </div>
 
@@ -307,6 +280,91 @@ if (isset($_GET['deleted'])) {
 
             <script>
 (function(){
+                let specificRecipientsLoaded = false;
+                let specificRecipientsLoading = false;
+
+                window.loadSpecificRecipients = function() {
+                    if (specificRecipientsLoaded || specificRecipientsLoading) return;
+
+                    const list = document.getElementById('specific_recipients_list');
+                    if (!list) return;
+
+                    specificRecipientsLoading = true;
+                    list.textContent = 'Loading recipients...';
+
+                    fetch('../api/get_notification_recipients.php', {
+                        credentials: 'same-origin',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    })
+                        .then(response => {
+                            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                            return response.json();
+                        })
+                        .then(data => {
+                            if (!data.success || !Array.isArray(data.accounts)) {
+                                throw new Error(data.message || 'Invalid recipients response');
+                            }
+
+                            const fragment = document.createDocumentFragment();
+                            data.accounts.forEach(account => {
+                                const label = document.createElement('label');
+                                label.className = 'flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors';
+                                label.dataset.role = account.role || 'youth';
+                                label.dataset.userId = String(Number(account.linked_user_id) || 0);
+
+                                const checkbox = document.createElement('input');
+                                checkbox.type = 'checkbox';
+                                checkbox.name = 'specific_ids[]';
+                                checkbox.value = `p:${Number(account.profile_id)}`;
+                                checkbox.className = 'w-4 h-4 text-blue-900 border-slate-300 rounded focus:ring-blue-900';
+                                checkbox.addEventListener('change', window.syncSpecificRecipientsCount);
+
+                                const details = document.createElement('span');
+                                details.className = 'text-sm text-slate-800 dark:text-slate-200 font-medium';
+                                details.appendChild(document.createTextNode(account.fullname || 'Unnamed profile'));
+
+                                const metadata = document.createElement('span');
+                                metadata.className = 'text-xs text-slate-500';
+                                const displayRole = account.role
+                                    ? account.role.replace(/_/g, ' ').replace(/\b\w/g, character => character.toUpperCase())
+                                    : 'Youth Profile';
+                                metadata.textContent = ` (${displayRole}${account.profile_type ? ` · ${account.profile_type}` : ''})`;
+                                details.appendChild(metadata);
+
+                                if (account.created_by && (account.account_status || 'Active') !== 'Active') {
+                                    const status = document.createElement('span');
+                                    status.className = 'ml-1 inline-flex rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700';
+                                    status.textContent = account.account_status;
+                                    details.appendChild(status);
+                                }
+
+                                label.append(checkbox, details);
+                                fragment.appendChild(label);
+                            });
+
+                            list.replaceChildren(fragment);
+                            specificRecipientsLoaded = true;
+                            window.filterSpecificRecipients();
+                        })
+                        .catch(error => {
+                            console.error('Unable to load specific notification recipients:', error);
+                            list.replaceChildren();
+                            const message = document.createElement('p');
+                            message.className = 'col-span-full text-sm text-red-600';
+                            message.textContent = 'Could not load recipients. ';
+                            const retry = document.createElement('button');
+                            retry.type = 'button';
+                            retry.className = 'font-semibold underline';
+                            retry.textContent = 'Retry';
+                            retry.addEventListener('click', window.loadSpecificRecipients);
+                            message.appendChild(retry);
+                            list.appendChild(message);
+                        })
+                        .finally(() => {
+                            specificRecipientsLoading = false;
+                        });
+                };
+
                 // Live Preview JS
                 window.applyTemplate = function() {
                     const sel = document.getElementById('templateSelect');
@@ -355,6 +413,9 @@ if (isset($_GET['deleted'])) {
                     const group = document.getElementById('target_group_select').value;
                     document.getElementById('specific_recipients_container').style.display = (group === 'Specific') ? 'block' : 'none';
                     document.getElementById('role_recipients_container').style.display = (group === 'Role') ? 'block' : 'none';
+                    if (group === 'Specific') {
+                        window.loadSpecificRecipients();
+                    }
                 }
 
                 window.syncSpecificRecipientsCount = function() {
@@ -819,101 +880,144 @@ if (isset($_GET['deleted'])) {
         
 <script>
 (function() {
-    function renderSentNotifications(res) {
+    let nextOffset = 0;
+    let loading = false;
+
+    function renderSentNotifications(res, append) {
         const list = document.getElementById('notificationsList');
         if (!list) return;
         try {
-            if (!res || !res.success || !res.notifications || res.notifications.length === 0) {
-                list.innerHTML = `<div class="p-12 text-center"><span class="material-symbols-outlined text-4xl text-slate-300 mb-2">notifications_off</span><p class="text-slate-500 font-medium">No notifications yet</p><p class="text-sm text-slate-400 mt-1">Click "Send New Notification" to create one.</p></div>`;
-                return;
+            if (!res || !res.success || !Array.isArray(res.notifications)) {
+                throw new Error('Invalid notifications response');
             }
-            
-            const nonce = document.querySelector('input[name="form_nonce"]')?.value || '<?php echo htmlspecialchars(getFormNonce()); ?>';
-            window.notificationsData = {};
-            
-            list.innerHTML = res.notifications.map(notif => {
-                window.notificationsData[notif.id] = notif;
-                
-                let typeBadge = 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400';
-                if (notif.type === 'Opportunity') typeBadge = 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400';
-                else if (notif.type === 'Match') typeBadge = 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-                else if (notif.type === 'Reminder') typeBadge = 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400';
-                
-                const searchData = `${notif.title || ''} ${String(notif.message || '').replace(/[\r\n]+/g, ' ')}`.toLowerCase().replace(/"/g, '&quot;');
-                
-                const dt = new Date(notif.created_at);
-                const formattedDate = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-                
-                return `
-                <div class="notif-item p-6 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors relative group" data-search="${searchData}">
-                    <div class="flex items-start justify-between mb-3">
-                        <div>
-                            <div class="flex items-center gap-2 mb-2">
-                                <span class="inline-flex px-3 py-1 text-xs font-bold rounded-full ${typeBadge}">${escapeHtml(notif.type || 'General')}</span>
-                                <span class="px-3 py-1 text-xs font-bold rounded-full bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-300">${escapeHtml(notif.status || 'Sent')}</span>
-                                <span class="px-3 py-1 text-xs font-bold rounded-full bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-400">${escapeHtml(notif.recipient_type || 'All')}</span>
+
+            if (!append && res.notifications.length === 0) {
+                list.innerHTML = `<div class="p-12 text-center"><span class="material-symbols-outlined text-4xl text-slate-300 mb-2">notifications_off</span><p class="text-slate-500 font-medium">No notifications yet</p><p class="text-sm text-slate-400 mt-1">Click "Send New Notification" to create one.</p></div>`;
+            } else {
+                const nonce = document.querySelector('input[name="form_nonce"]')?.value || '<?php echo htmlspecialchars(getFormNonce()); ?>';
+                window.notificationsData = append ? (window.notificationsData || {}) : {};
+                const newNotifications = res.notifications.filter(notif => !append || !window.notificationsData[notif.id]);
+
+                const html = newNotifications.map(notif => {
+                    window.notificationsData[notif.id] = notif;
+
+                    let typeBadge = 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400';
+                    if (notif.type === 'Opportunity') typeBadge = 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400';
+                    else if (notif.type === 'Match') typeBadge = 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
+                    else if (notif.type === 'Reminder') typeBadge = 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400';
+
+                    const searchData = escapeHtml(`${notif.title || ''} ${String(notif.message || '').replace(/[\r\n]+/g, ' ')}`.toLowerCase());
+                    const dt = new Date(notif.created_at);
+                    const formattedDate = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+                    return `
+                    <div class="notif-item p-6 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors relative group" data-search="${searchData}">
+                        <div class="flex items-start justify-between mb-3">
+                            <div>
+                                <div class="flex items-center gap-2 mb-2">
+                                    <span class="inline-flex px-3 py-1 text-xs font-bold rounded-full ${typeBadge}">${escapeHtml(notif.type || 'General')}</span>
+                                    <span class="px-3 py-1 text-xs font-bold rounded-full bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-300">${escapeHtml(notif.status || 'Sent')}</span>
+                                    <span class="px-3 py-1 text-xs font-bold rounded-full bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-400">${escapeHtml(notif.recipient_type || 'All')}</span>
+                                </div>
+                                <h3 class="font-bold text-slate-900 dark:text-white text-lg">${escapeHtml(notif.title || '')}</h3>
                             </div>
-                            <h3 class="font-bold text-slate-900 dark:text-white text-lg">${escapeHtml(notif.title || '')}</h3>
-                        </div>
-                        <div class="relative">
-                            <button onclick="toggleDropdown(${notif.id})" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700">
-                                <span class="material-symbols-outlined">more_vert</span>
-                            </button>
-                            <div id="dropdown-${notif.id}" class="hidden absolute right-0 top-10 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl py-1 w-44 z-10">
-                                <button onclick="viewNotification(${notif.id})" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2">
-                                    <span class="material-symbols-outlined text-base">visibility</span>
-                                    View Full
+                            <div class="relative">
+                                <button onclick="toggleDropdown(${Number(notif.id)})" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700">
+                                    <span class="material-symbols-outlined">more_vert</span>
                                 </button>
-                                <form method="POST" data-confirm="Delete this notification?">
-                                    <input type="hidden" name="notification_id" value="${notif.id}">
-                                    <input type="hidden" name="form_nonce" value="${nonce}">
-                                    <button type="submit" name="delete_notification" value="1" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
-                                        <span class="material-symbols-outlined text-base">delete</span>
-                                        Delete
+                                <div id="dropdown-${Number(notif.id)}" class="hidden absolute right-0 top-10 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl py-1 w-44 z-10">
+                                    <button onclick="viewNotification(${Number(notif.id)})" class="w-full text-left px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2">
+                                        <span class="material-symbols-outlined text-base">visibility</span>
+                                        View Full
                                     </button>
-                                </form>
+                                    <form method="POST" data-confirm="Delete this notification?">
+                                        <input type="hidden" name="notification_id" value="${Number(notif.id)}">
+                                        <input type="hidden" name="form_nonce" value="${nonce}">
+                                        <button type="submit" name="delete_notification" value="1" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-base">delete</span>
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                    <p class="text-slate-600 dark:text-slate-300 text-sm mb-4">${escapeHtml(notif.message || '')}</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">${formattedDate}</p>
-                </div>`;
-            }).join('');
+                        <p class="text-slate-600 dark:text-slate-300 text-sm mb-4">${escapeHtml(notif.message || '')}</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">${formattedDate}</p>
+                    </div>`;
+                }).join('');
+
+                if (!append) {
+                    list.innerHTML = html;
+                } else if (html) {
+                    list.insertAdjacentHTML('beforeend', html);
+                }
+            }
+
+            nextOffset = Number(res.next_offset) || 0;
+            const loadOlderButton = document.getElementById('loadOlderNotifications');
+            if (loadOlderButton) {
+                loadOlderButton.classList.toggle('hidden', !res.has_more);
+                loadOlderButton.disabled = loading;
+                loadOlderButton.textContent = loading ? 'Loading...' : 'Load older notifications';
+            }
+            window.filterNotifications();
         } catch (err) {
             console.error('Error rendering sent notifications:', err);
-            list.innerHTML = `<div class="p-8 text-center text-red-500">Failed to render notifications.</div>`;
+            if (!append) list.innerHTML = `<div class="p-8 text-center text-red-500">Failed to render notifications.</div>`;
         }
     }
 
-    function loadNotifications() {
-        const url = `../api/get_notifications_data.php?view=sent`;
+    function loadNotifications(offset = 0, append = false) {
+        if (loading) return;
+        loading = true;
+        const url = `../api/get_notifications_data.php?view=sent&offset=${offset}`;
+        const loadOlderButton = document.getElementById('loadOlderNotifications');
+        if (loadOlderButton) {
+            loadOlderButton.disabled = true;
+            loadOlderButton.textContent = 'Loading...';
+        }
         if (window.swr) {
             window.swr.fetch(url, {
-                onData: (res) => {
-                    renderSentNotifications(res);
+                ttl: 20000,
+                onData: res => {
+                    renderSentNotifications(res, append);
                 },
                 onError: (err) => {
                     console.error('Error loading notifications:', err);
                     const list = document.getElementById('notificationsList');
                     if (list) {
-                        list.innerHTML = `<div class="p-8 text-center text-red-500">Failed to load notifications. Please refresh or try again.</div>`;
+                        if (!append) list.innerHTML = `<div class="p-8 text-center text-red-500">Failed to load notifications. Please refresh or try again.</div>`;
                     }
+                }
+            }).finally(() => {
+                loading = false;
+                if (loadOlderButton && !loadOlderButton.classList.contains('hidden')) {
+                    loadOlderButton.disabled = false;
+                    loadOlderButton.textContent = 'Load older notifications';
                 }
             });
         } else {
             fetch(url)
                 .then(r => r.json())
-                .then(res => renderSentNotifications(res))
+                .then(res => renderSentNotifications(res, append))
                 .catch(err => {
                     console.error('Error loading notifications:', err);
                     const list = document.getElementById('notificationsList');
                     if (list) {
-                        list.innerHTML = `<div class="p-8 text-center text-red-500">Failed to load notifications. Please refresh or try again.</div>`;
+                        if (!append) list.innerHTML = `<div class="p-8 text-center text-red-500">Failed to load notifications. Please refresh or try again.</div>`;
+                    }
+                })
+                .finally(() => {
+                    loading = false;
+                    if (loadOlderButton && !loadOlderButton.classList.contains('hidden')) {
+                        loadOlderButton.disabled = false;
+                        loadOlderButton.textContent = 'Load older notifications';
                     }
                 });
         }
     }
     
+    document.getElementById('loadOlderNotifications')?.addEventListener('click', () => loadNotifications(nextOffset, true));
     loadNotifications();
 })();
 </script>

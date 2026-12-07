@@ -27,7 +27,7 @@ function ensureApplicationMarkerColumn(Database $database): void
 function ensureApplicationSchemaUpdated(Database $database, bool $force = false): void
 {
     $schemaLockFile = dirname(__DIR__) . '/.schema_upgraded';
-    $schemaVersion = '2';
+    $schemaVersion = '3';
     if (
         !$force
         && file_exists($schemaLockFile)
@@ -60,6 +60,29 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
         if (!$hasProviderCreatedIndex) {
             $database->execute(
                 "ALTER TABLE `opportunities` ADD INDEX `idx_opportunity_provider_created` (`provider_id`, `created_at`)"
+            );
+        }
+
+        $notificationIndexRows = $database->fetchAll("SHOW INDEX FROM `notifications`");
+        $notificationIndexes = [];
+        foreach ($notificationIndexRows as $indexRow) {
+            $indexName = (string) ($indexRow['Key_name'] ?? '');
+            $sequence = (int) ($indexRow['Seq_in_index'] ?? 0);
+            if ($indexName !== '' && $sequence > 0) {
+                $notificationIndexes[$indexName][$sequence] = (string) ($indexRow['Column_name'] ?? '');
+            }
+        }
+        $hasNotificationCreatedIndex = false;
+        foreach ($notificationIndexes as $columns) {
+            ksort($columns);
+            if (array_slice(array_values($columns), 0, 2) === ['created_at', 'id']) {
+                $hasNotificationCreatedIndex = true;
+                break;
+            }
+        }
+        if (!$hasNotificationCreatedIndex) {
+            $database->execute(
+                "ALTER TABLE `notifications` ADD INDEX `idx_notification_created_id` (`created_at`, `id`)"
             );
         }
 

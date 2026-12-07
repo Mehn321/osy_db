@@ -95,6 +95,14 @@ $database->opportunity = [
     'status' => 'Open',
 ];
 
+$closedBeforeStart = $opportunity->update(30, ['status' => 'Closed']);
+assertTrainingOpportunityStatus($closedBeforeStart['success'], 'A training program should be closable before training starts.');
+assertTrainingOpportunityStatus(
+    count(array_filter($database->updates, static fn(array $update): bool => strpos($update[0], 'status = ?') !== false && in_array('Closed', $update[1], true))) === 1,
+    'Closing a training program should persist the Closed status.'
+);
+
+$database->updates = [];
 $prematureCompletion = $opportunity->update(30, [
     'status' => 'Training Completed',
     'completed_student_ids' => [],
@@ -109,6 +117,17 @@ assertTrainingOpportunityStatus(
     'Starting a training program should move accepted students to Training Started.'
 );
 assertTrainingOpportunityStatus(end($database->transactions) === 'commit', 'Program and student start statuses should commit together.');
+
+$database->opportunity['status'] = 'Training Started';
+$database->updates = [];
+$cannotCloseStartedTraining = $opportunity->update(30, ['status' => 'Closed']);
+assertTrainingOpportunityStatus(!$cannotCloseStartedTraining['success'], 'A training program cannot be closed after training starts.');
+assertTrainingOpportunityStatus(!$database->updates, 'Closing a started training program must not change its lifecycle status.');
+
+$database->opportunity['status'] = 'Training Completed';
+$cannotCloseCompletedTraining = $opportunity->update(30, ['status' => 'Closed']);
+assertTrainingOpportunityStatus(!$cannotCloseCompletedTraining['success'], 'A completed training program cannot be closed.');
+assertTrainingOpportunityStatus(!$database->updates, 'Closing a completed training program must not change its lifecycle status.');
 
 $database->updates = [];
 $database->transactions = [];

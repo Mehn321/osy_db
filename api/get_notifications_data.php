@@ -84,19 +84,32 @@ try {
     }
 
     if ($view === 'sent' && $role === 'lydo') {
-        // LYDO sent notifications — cached briefly
-        $cacheKey = 'notifications_sent';
-        $data = $cache->remember($cacheKey, function () use ($database) {
+        $limit = 25;
+        $offset = max(0, (int) ($_GET['offset'] ?? 0));
+        $cacheKey = 'notifications_sent_' . $offset;
+        $data = $cache->remember($cacheKey, function () use ($database, $limit, $offset) {
             return $database->fetchAll(
-                "SELECT n.*, u.fullname as recipient_name
+                "SELECT n.*
                  FROM notifications n
-                 LEFT JOIN users u ON u.id = n.recipient_id
-                 ORDER BY n.created_at DESC
-                 LIMIT 200"
+                 ORDER BY n.created_at DESC, n.id DESC
+                 LIMIT ? OFFSET ?",
+                [$limit + 1, $offset],
+                'ii'
             );
         }, 20);
 
-        echo json_encode(['success' => true, 'notifications' => $data, 'total' => count($data)]);
+        $hasMore = count($data) > $limit;
+        if ($hasMore) {
+            array_pop($data);
+        }
+
+        echo json_encode([
+            'success' => true,
+            'notifications' => $data,
+            'total' => count($data),
+            'has_more' => $hasMore,
+            'next_offset' => $offset + count($data),
+        ]);
         exit;
     }
 

@@ -157,7 +157,7 @@
                 { page: 'dashboard', api: 'get_dashboard_data.php', key: 'dashboard_lydo', ttl: 60000 },
                 { page: 'profiles', api: 'get_profiles_data.php?' + profilesDefaultParams, key: 'profiles_list_' + profilesDefaultParams },
                 { page: 'my-notifications', api: 'get_notifications_data.php?view=inbox', key: '../api/get_notifications_data.php?view=inbox' },
-                { page: 'notifications', api: 'get_notifications_data.php?view=sent', key: '../api/get_notifications_data.php?view=sent' },
+                { page: 'notifications', api: 'get_notifications_data.php?view=sent&offset=0', key: '../api/get_notifications_data.php?view=sent&offset=0', ttl: 20000 },
                 { page: 'notification-templates', api: 'get_notifications_data.php?view=templates', key: '../api/get_notifications_data.php?view=templates' },
                 { page: 'manage-sk-chairmen', api: 'get_system_data.php?view=sk_chairmen', key: 'sk_chairmen_list' },
                 { page: 'settings', api: 'get_settings_data.php', key: 'settings_data', ttl: 30000 }

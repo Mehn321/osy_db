@@ -616,14 +616,20 @@ session_write_close();
                         form.dataset.submitGuard = '1';
 
                         form.addEventListener('submit', (e) => {
+                            if (e.defaultPrevented) return;
                             // If already submitted, block
                             if (form.dataset.submitted === '1') {
                                 e.preventDefault();
                                 return;
                             }
                             form.dataset.submitted = '1';
+                            const submitButtons = Array.from(form.querySelectorAll('button[type="submit"], input[type="submit"]'));
+                            form.__spaSubmitButtonStates = submitButtons.map(button => ({
+                                button,
+                                disabled: button.disabled
+                            }));
                             // Disable all submit buttons
-                            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(btn => {
+                            submitButtons.forEach(btn => {
                                 btn.disabled = true;
                                 btn.classList.add('opacity-50', 'cursor-not-allowed');
                             });
@@ -1001,6 +1007,7 @@ session_write_close();
                         }
                     }
                 }
+                window.navigateTo = navigateTo;
 
                 // Script Execution Engine: Runs page scripts cleanly and auto-binds them to the page AbortSignal
                 function executeScripts(container) {
@@ -1257,98 +1264,194 @@ session_write_close();
                 // Intercept Form Submissions
                 document.addEventListener('submit', async (e) => {
                     const form = e.target;
-                    const url = new URL(form.action || window.location.href, window.location.origin);
+                    if (!(form instanceof HTMLFormElement)
+                        || e.defaultPrevented
+                        || form.dataset.noAjax === 'true'
+                        || form.dataset.spaSubmitting === 'true') return;
 
-                    if (url.origin === window.location.origin && (url.pathname.includes('.php') || url.pathname.includes('/pages/')) && !url.pathname.includes('logout')) {
-                        e.preventDefault();
+                    const submitter = e.submitter;
+                    const method = (submitter && submitter.formMethod || form.method || 'get').toUpperCase();
+                    const target = submitter && submitter.formTarget || form.target;
+                    if (!['GET', 'POST'].includes(method) || (target && target.toLowerCase() !== '_self')) return;
 
-                        if (window.__pageHtmlCache) {
-                            window.__pageHtmlCache.clear();
+                    const url = new URL(
+                        submitter && submitter.formAction || form.action || window.location.href,
+                        window.location.href
+                    );
+                    const isAppPage = url.pathname.endsWith('.php') || url.pathname.includes('/pages/');
+                    if (url.origin !== window.location.origin || !isAppPage
+                        || url.pathname.toLowerCase().includes('/api/')
+                        || url.pathname.toLowerCase().includes('logout')) return;
+
+                    e.preventDefault();
+                    form.dataset.spaSubmitting = 'true';
+                    const formData = new FormData(form);
+                    if (submitter && submitter.name) {
+                        formData.append(submitter.name, submitter.value);
+                    }
+
+                    const requestUrl = new URL(url.href);
+                    const options = {
+                        method,
+                        credentials: 'same-origin',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-SPA-Nav': '1',
+                            'Accept': 'text/html'
                         }
-                        if (window.__parsedPageCache) {
-                            window.__parsedPageCache.clear();
+                    };
+                    if (method === 'GET') {
+                        const params = new URLSearchParams(requestUrl.search);
+                        formData.forEach((value, name) => {
+                            params.append(name, typeof File !== 'undefined' && value instanceof File ? value.name : value);
+                        });
+                        requestUrl.search = params.toString();
+                    } else {
+                        options.body = formData;
+                    }
+
+                    if (window.__pageHtmlCache) window.__pageHtmlCache.clear();
+                    if (window.__parsedPageCache) window.__parsedPageCache.clear();
+
+                    const progressBar = document.getElementById('spa-progress');
+                    if (progressBar) {
+                        progressBar.style.display = 'block';
+                        progressBar.style.width = '30%';
+                    }
+
+                    if (currentSpaController) currentSpaController.abort();
+                    currentSpaController = new AbortController();
+                    const signal = currentSpaController.signal;
+                    window.__spaNavigating = true;
+                    options.signal = signal;
+                    const submitButtons = Array.from(form.querySelectorAll('button[type="submit"], input[type="submit"], button:not([type])'));
+                    const guardedStates = form.__spaSubmitButtonStates;
+                    const previousDisabledState = submitButtons.map((button, index) => {
+                        const guardedButton = guardedStates && guardedStates.find(state => state.button === button);
+                        return guardedButton ? guardedButton.disabled : button.disabled;
+                    });
+                    submitButtons.forEach(button => {
+                        button.disabled = true;
+                        button.setAttribute('aria-busy', 'true');
+                    });
+
+                    try {
+                        const response = await fetch(requestUrl.href, options);
+                        const contentDisposition = response.headers.get('content-disposition') || '';
+                        const contentType = response.headers.get('content-type') || '';
+                        if (contentDisposition.toLowerCase().includes('attachment')) {
+                            if (!response.ok) throw new Error('The requested download could not be created.');
+                            const blob = await response.blob();
+                            const downloadUrl = URL.createObjectURL(blob);
+                            const downloadLink = document.createElement('a');
+                            const filenameMatch = contentDisposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+                            downloadLink.href = downloadUrl;
+                            downloadLink.download = filenameMatch
+                                ? decodeURIComponent(filenameMatch[1].replace(/"/g, ''))
+                                : 'download';
+                            downloadLink.hidden = true;
+                            document.body.appendChild(downloadLink);
+                            downloadLink.click();
+                            downloadLink.remove();
+                            setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+                            return;
                         }
 
-                        const progressBar = document.getElementById('spa-progress');
-                        if (progressBar) {
-                            progressBar.style.display = 'block';
-                            progressBar.style.width = '30%';
-                        }
-
-                        // Cancel any ongoing navigation
-                        if (currentSpaController) {
-                            currentSpaController.abort();
-                        }
-                        currentSpaController = new AbortController();
-                        const signal = currentSpaController.signal;
-
-                        try {
-                            const formData = new FormData(form);
-                            if (e.submitter && e.submitter.name) {
-                                formData.append(e.submitter.name, e.submitter.value);
+                        if (contentType.includes('application/json')) {
+                            const result = await response.json();
+                            if (!response.ok || result.success === false) {
+                                throw new Error(result.message || 'The form could not be submitted. Please try again.');
                             }
+                            if (result.redirect) {
+                                await navigateTo(new URL(result.redirect, response.url).href);
+                            } else if (result.message && typeof window.customAlert === 'function') {
+                                window.customAlert(result.message, 'Done', 'check_circle');
+                            }
+                            return;
+                        }
 
-                            const response = await fetch(url.href, {
-                                method: form.method || 'POST',
-                                body: formData,
-                                signal
-                            });
+                        if (!response.ok) throw new Error('The form could not be submitted. Please try again.');
+                        if (progressBar) progressBar.style.width = '70%';
 
-                            if (!response.ok) throw new Error('Submission failed');
+                        const html = await response.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const newMain = doc.querySelector('main');
+                        const currentMain = document.querySelector('main');
+                        if (!newMain || !currentMain) {
+                            throw new Error('The server response could not be displayed. Please try again.');
+                        }
 
-                            if (progressBar) progressBar.style.width = '70%';
-                            const html = await response.text();
-                            const parser = new DOMParser();
-                            const doc = parser.parseFromString(html, 'text/html');
+                        cleanupSpaPageLifecycle();
+                        window.__spaPauseTableObserver = true;
+                        currentMain.innerHTML = newMain.innerHTML;
+                        window.__spaPauseTableObserver = false;
+                        document.title = doc.title;
 
-                            const newMain = doc.querySelector('main');
-                            const currentMain = document.querySelector('main');
+                        const newTitleEl = doc.querySelector('.app-topbar h2') || doc.querySelector('header h2') || doc.querySelector('h2');
+                        const currentTitleEl = document.querySelector('.app-topbar h2') || document.querySelector('div.fixed.top-0 h2');
+                        if (newTitleEl && currentTitleEl) currentTitleEl.textContent = newTitleEl.textContent;
 
-                            if (newMain && currentMain) {
-                                cleanupSpaPageLifecycle();
-                                window.__spaPauseTableObserver = true;
-                                currentMain.innerHTML = newMain.innerHTML;
-                                window.__spaPauseTableObserver = false;
-                                document.title = doc.title;
-
-                                // Handle potential redirect after POST
-                                const finalUrl = response.url;
-                                if (finalUrl !== window.location.href) {
-                                    history.pushState({
-                                        url: finalUrl
-                                    }, doc.title, finalUrl);
+                        const titleWrap = currentTitleEl ? currentTitleEl.parentElement : null;
+                        if (titleWrap) {
+                            const oldBreadcrumb = titleWrap.querySelector('nav[aria-label="Breadcrumb"]');
+                            const newBreadcrumb = doc.querySelector('.app-topbar nav[aria-label="Breadcrumb"]');
+                            if (newBreadcrumb) {
+                                if (oldBreadcrumb) {
+                                    oldBreadcrumb.replaceWith(newBreadcrumb.cloneNode(true));
+                                } else {
+                                    titleWrap.appendChild(newBreadcrumb.cloneNode(true));
                                 }
+                            } else if (oldBreadcrumb) {
+                                oldBreadcrumb.remove();
+                            }
+                        }
 
-                                updateSidebarHighlight(finalUrl);
-                                executeScripts(currentMain);
-                                reinitializeState();
-                                window.scrollTo(0, 0);
-                            } else {
-                                // If the response does not contain valid main content,
-                                // fall back to a normal navigation to render the page completely.
-                                window.location.href = response.url;
-                                return;
-                            }
-                        } catch (error) {
-                            if (error.name === 'AbortError') {
-                                console.log('Form submission aborted');
-                                return;
-                            }
+                        const finalUrl = response.url;
+                        if (finalUrl !== window.location.href) {
+                            history.pushState({ url: finalUrl }, doc.title, finalUrl);
+                        }
+
+                        updateSidebarHighlight(finalUrl);
+                        executeScripts(currentMain);
+                        reinitializeState();
+                        const finalPath = new URL(finalUrl, window.location.href).pathname;
+                        if (finalPath !== window.location.pathname) window.scrollTo(0, 0);
+                    } catch (error) {
+                        window.__spaPauseTableObserver = false;
+                        if (error.name !== 'AbortError') {
                             console.error('SPA Form Error:', error);
-                            form.submit();
-                        } finally {
-                            if (currentSpaController && currentSpaController.signal === signal) {
-                                if (progressBar) {
-                                    progressBar.style.width = '100%';
-                                    setTimeout(() => {
-                                        if (!currentSpaController || currentSpaController.signal === signal) {
-                                            progressBar.style.display = 'none';
-                                            progressBar.style.width = '0';
-                                        }
-                                    }, 500);
-                                }
-                                currentSpaController = null;
+                            if (typeof window.customAlert === 'function') {
+                                window.customAlert(error.message || 'Unable to submit the form. Please try again.', 'Action failed', 'error');
+                            } else {
+                                window.alert(error.message || 'Unable to submit the form. Please try again.');
                             }
+                            delete form.dataset.submitted;
+                        }
+                    } finally {
+                        delete form.dataset.spaSubmitting;
+                        if (form.isConnected) {
+                            delete form.dataset.submitted;
+                            submitButtons.forEach((button, index) => {
+                                button.disabled = previousDisabledState[index];
+                                button.removeAttribute('aria-busy');
+                                if (!previousDisabledState[index]) {
+                                    button.classList.remove('opacity-50', 'cursor-not-allowed');
+                                }
+                            });
+                            delete form.__spaSubmitButtonStates;
+                        }
+                        if (currentSpaController && currentSpaController.signal === signal) {
+                            window.__spaNavigating = false;
+                            if (progressBar) {
+                                progressBar.style.width = '100%';
+                                setTimeout(() => {
+                                    if (!currentSpaController || currentSpaController.signal === signal) {
+                                        progressBar.style.display = 'none';
+                                        progressBar.style.width = '0';
+                                    }
+                                }, 500);
+                            }
+                            currentSpaController = null;
                         }
                     }
                 });
