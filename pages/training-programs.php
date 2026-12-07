@@ -11,7 +11,6 @@ requireRole(['lydo', 'training_provider']);
 $opportunity = new Opportunity($database);
 $osyProfile = new OSYProfile($database);
 $notification = new Notification($database);
-$templates = $notification->getAllTemplates();
 $message = '';
 
 // Handle form submissions
@@ -152,34 +151,6 @@ if (isset($_GET['success'])) {
     $message = $actions[$_GET['success']] ?? 'Action completed!';
 }
 
-$filters = [
-    'search' => $_GET['search'] ?? '',
-    'category' => 'training',
-    'type' => $_GET['type'] ?? 'All',
-    'status' => $_GET['status'] ?? 'All'
-];
-
-if ($_SESSION['role'] === 'lydo') {
-    $opportunities = $opportunity->getAll($filters);
-} else {
-    $opportunities = array_filter($opportunity->getByProvider($_SESSION['user_id']), function ($opp) use ($filters) {
-        if ($opp['type'] === 'Job Opening') {
-            return false;
-        }
-        if ($filters['type'] !== 'All' && $opp['type'] !== $filters['type']) {
-            return false;
-        }
-        if ($filters['status'] !== 'All' && $opp['status'] !== $filters['status']) {
-            return false;
-        }
-        if (!empty($filters['search'])) {
-            $search = strtolower($filters['search']);
-            return strpos(strtolower($opp['title'] . ' ' . $opp['location']), $search) !== false;
-        }
-        return true;
-    });
-}
-$allProfiles = $osyProfile->getAll(); // For the recipient selection
 $templates = $notification->getAllTemplates();
 
 require_once __DIR__ . '/../includes/header.php';

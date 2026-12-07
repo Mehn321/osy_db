@@ -47,7 +47,7 @@ $providerLabelClasses = $isEmployer
 if ($isTrainingProvider) {
     $opportunityObj = new Opportunity($database);
     $providerPrograms = array_values(array_filter(
-        $opportunityObj->getByProvider((int) $_SESSION['user_id']),
+        $opportunityObj->getOpportunityOptions((int) $_SESSION['user_id']),
         static fn(array $program): bool => $program['type'] !== 'Job Opening'
     ));
     $trainingProgramStatusPriority = [
@@ -71,7 +71,7 @@ if ($isTrainingProvider) {
 } elseif ($isEmployer) {
     $opportunityObj = new Opportunity($database);
     $providerPrograms = array_values(array_filter(
-        $opportunityObj->getByProvider((int) $_SESSION['user_id']),
+        $opportunityObj->getOpportunityOptions((int) $_SESSION['user_id']),
         static fn(array $program): bool => $program['type'] === 'Job Opening'
     ));
     if ($opportunityId <= 0) {

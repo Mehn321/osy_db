@@ -24,10 +24,26 @@ function ensureApplicationMarkerColumn(Database $database): void
     );
 }
 
+function ensureProfileContactColumns(Database $database): void
+{
+    $profileColumns = array_column($database->fetchAll("SHOW COLUMNS FROM `osy_profiles`"), 'Field');
+    $contactColumns = [
+        'email' => "VARCHAR(255) DEFAULT NULL AFTER `last_name`",
+        'phone' => "VARCHAR(50) DEFAULT NULL AFTER `email`",
+    ];
+
+    foreach ($contactColumns as $column => $definition) {
+        if (!in_array($column, $profileColumns, true)) {
+            $database->execute("ALTER TABLE `osy_profiles` ADD COLUMN `{$column}` {$definition}");
+            $profileColumns[] = $column;
+        }
+    }
+}
+
 function ensureApplicationSchemaUpdated(Database $database, bool $force = false): void
 {
     $schemaLockFile = dirname(__DIR__) . '/.schema_upgraded';
-    $schemaVersion = '3';
+    $schemaVersion = '4';
     if (
         !$force
         && file_exists($schemaLockFile)
@@ -39,6 +55,7 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
     try {
         $database->disablePrimaryKeyRequirement();
         $database->initializeSchema(dirname(__DIR__) . '/database_dump.sql');
+        ensureProfileContactColumns($database);
 
         $opportunityIndexRows = $database->fetchAll("SHOW INDEX FROM `opportunities`");
         $opportunityIndexes = [];

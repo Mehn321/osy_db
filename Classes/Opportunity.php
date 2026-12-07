@@ -132,6 +132,26 @@ class Opportunity
     }
 
     /**
+     * Get only the fields needed to populate opportunity selectors.
+     */
+    public function getOpportunityOptions(?int $providerId = null): array
+    {
+        $this->autoCloseExpired();
+        $query = "SELECT id, title, type, status FROM {$this->table}";
+        $params = [];
+        $types = '';
+
+        if ($providerId !== null) {
+            $query .= " WHERE provider_id = ?";
+            $params[] = $providerId;
+            $types = 'i';
+        }
+
+        $query .= " ORDER BY created_at DESC";
+        return $this->db->fetchAll($query, $params, $types);
+    }
+
+    /**
      * Update opportunity
      */
     public function update(int $id, array $data): array

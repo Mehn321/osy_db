@@ -228,8 +228,8 @@ $filters = [
     'min_score' => isset($_GET['min_score']) ? intval($_GET['min_score']) : 75,
 ];
 $allOpportunities = $_SESSION['role'] === 'lydo'
-    ? $opportunityObj->getAll()
-    : $opportunityObj->getByProvider((int) $_SESSION['user_id']);
+    ? $opportunityObj->getOpportunityOptions()
+    : $opportunityObj->getOpportunityOptions((int) $_SESSION['user_id']);
 
 $openOpportunities = array_values(array_filter($allOpportunities, fn($opp) => ($opp['status'] ?? '') === 'Open'));
 $closedOpportunities = array_values(array_filter($allOpportunities, fn($opp) => ($opp['status'] ?? '') === 'Closed'));
