@@ -182,3 +182,4 @@
 2026-11-22 07:20:53 | Brevo API | HTTP 201 | To: dummyseeker22+testyouth@gmail.com | Subject: Security Alert: New Login Activity
 2026-11-22 07:49:07 | Brevo API | HTTP 201 | To: dummyseeker22+peso@gmail.com | Subject: Your Login Verification Code
 2026-11-22 07:49:39 | Brevo API | HTTP 201 | To: dummyseeker22+peso@gmail.com | Subject: Security Alert: New Login Activity
+2026-12-08 15:35:38 | Brevo API | HTTP 201 | To: admin1@civichorizon.ph | Subject: Your Login Verification Code

@@ -1,0 +1,3 @@
+[  593556ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ http://localhost/osy_db/pages/lydo-login:1
+[  616377ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost/assets/css/tailwind.min.css?v=1:1
+[  635628ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost/assets/css/tailwind.min.css?v=1:1
