@@ -230,6 +230,7 @@ $filters = [
 $allOpportunities = $_SESSION['role'] === 'lydo'
     ? $opportunityObj->getOpportunityOptions()
     : $opportunityObj->getOpportunityOptions((int) $_SESSION['user_id']);
+$showOpportunityType = count(array_unique(array_column($allOpportunities, 'type'))) > 1;
 
 $openOpportunities = array_values(array_filter($allOpportunities, fn($opp) => ($opp['status'] ?? '') === 'Open'));
 $closedOpportunities = array_values(array_filter($allOpportunities, fn($opp) => ($opp['status'] ?? '') === 'Closed'));
@@ -452,7 +453,7 @@ $minScore = $filters['min_score'];
                                 <?php foreach ($openOpportunities as $opportunityList): ?>
                                     <option value="<?php echo $opportunityList['id']; ?>"
                                         <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
-                                        <?php echo htmlspecialchars($opportunityList['title']); ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)
+                                        <?php echo htmlspecialchars($opportunityList['title']); ?><?php if ($showOpportunityType): ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)<?php endif; ?>
                                     </option>
                                 <?php endforeach; ?>
                             </optgroup>
@@ -462,7 +463,7 @@ $minScore = $filters['min_score'];
                                 <?php foreach ($closedOpportunities as $opportunityList): ?>
                                     <option value="<?php echo $opportunityList['id']; ?>"
                                         <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
-                                        [Closed] <?php echo htmlspecialchars($opportunityList['title']); ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)
+                                        [Closed] <?php echo htmlspecialchars($opportunityList['title']); ?><?php if ($showOpportunityType): ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)<?php endif; ?>
                                     </option>
                                 <?php endforeach; ?>
                             </optgroup>
@@ -472,7 +473,7 @@ $minScore = $filters['min_score'];
                                 <?php foreach ($otherOpportunities as $opportunityList): ?>
                                     <option value="<?php echo $opportunityList['id']; ?>"
                                         <?php echo $selectedOpportunityId == $opportunityList['id'] ? ' selected' : ''; ?>>
-                                        [<?php echo htmlspecialchars($opportunityList['status']); ?>] <?php echo htmlspecialchars($opportunityList['title']); ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)
+                                        [<?php echo htmlspecialchars($opportunityList['status']); ?>] <?php echo htmlspecialchars($opportunityList['title']); ?><?php if ($showOpportunityType): ?> (<?php echo htmlspecialchars($opportunityList['type']); ?>)<?php endif; ?>
                                     </option>
                                 <?php endforeach; ?>
                             </optgroup>
