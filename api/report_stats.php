@@ -21,6 +21,10 @@ $filters = [
     'status' => $_GET['status'] ?? '',
     'verification_status' => $_GET['verification_status'] ?? '',
 ];
+if (($_GET['date_mode'] ?? '') === 'all_time') {
+    $filters['start_date'] = '';
+    $filters['end_date'] = '';
+}
 if ($role === 'sk_chairman') {
     $filters['barangay'] = $_SESSION['barangay'] ?? '';
 }
@@ -78,7 +82,8 @@ foreach ($filterColumns as $filter => $definition) {
 try {
     $reportPhase = 'profile_types';
     // 1. Profile Types
-    $queryTypes = "SELECT COALESCE(NULLIF(TRIM(profile_type), ''), 'Unspecified') as type, COUNT(*) as count FROM osy_profiles {$where} GROUP BY type";
+    $profileTypeExpression = "COALESCE(NULLIF(TRIM(profile_type), ''), 'Unspecified')";
+    $queryTypes = "SELECT type_label AS type, COUNT(*) AS count FROM (SELECT {$profileTypeExpression} AS type_label FROM osy_profiles {$where}) AS profile_type_summary GROUP BY type_label";
     if (!empty($params)) {
         $profileTypes = $database->fetchAll($queryTypes, $params, $types);
     } else {
@@ -99,7 +104,8 @@ try {
         WHEN status = 'In Training' THEN 'In Training'
         ELSE 'Unspecified'
     END";
-    $queryStatus = "SELECT {$statusExpression} AS status, COUNT(*) AS count FROM osy_profiles {$where} GROUP BY status";
+    // Group in a derived table so GROUP BY never collides with the osy_profiles.status column under ONLY_FULL_GROUP_BY.
+    $queryStatus = "SELECT status_label AS status, COUNT(*) AS count FROM (SELECT {$statusExpression} AS status_label FROM osy_profiles {$where}) AS engagement_summary GROUP BY status_label";
     if (!empty($params)) {
         $employmentStatus = $database->fetchAll($queryStatus, $params, $types);
     } else {
@@ -108,7 +114,7 @@ try {
 
     $reportPhase = 'monthly_registrations';
     // 3. Monthly registrations (last 12 months, or filtered range)
-    $queryMonthly = "SELECT DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as count FROM osy_profiles {$where} GROUP BY month ORDER BY month ASC";
+    $queryMonthly = "SELECT month_label AS month, COUNT(*) AS count FROM (SELECT DATE_FORMAT(created_at, '%Y-%m') AS month_label FROM osy_profiles {$where}) AS monthly_summary GROUP BY month_label ORDER BY month_label ASC";
     if (!empty($params)) {
         $monthlyRegistrations = $database->fetchAll($queryMonthly, $params, $types);
     } else {

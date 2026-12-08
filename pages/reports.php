@@ -490,12 +490,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             if (input?.value) params.append(name, input.value);
         });
 
+        const pageSignal = window.__spaPageSignal || null;
         const statsRequest = new XMLHttpRequest();
         statsRequest.open('GET', `../api/report_stats.php?${params.toString()}`, true);
         statsRequest.setRequestHeader('Accept', 'application/json');
         statsRequest.timeout = 20000;
+        if (pageSignal) {
+            if (pageSignal.aborted) {
+                return;
+            }
+            pageSignal.addEventListener('abort', () => {
+                if (statsRequest.readyState !== XMLHttpRequest.DONE) {
+                    statsRequest.abort();
+                }
+            }, { once: true });
+        }
 
         function showReportLoadError(message) {
+            if (pageSignal && pageSignal.aborted) return;
             ['stat_total_youth', 'stat_total_job_opportunities', 'stat_total_training_opportunities']
                 .forEach(id => {
                     const element = document.getElementById(id);
@@ -517,6 +529,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         }
 
         statsRequest.onload = function() {
+            if (pageSignal && pageSignal.aborted) return;
             if (statsRequest.status < 200 || statsRequest.status >= 300) {
                 console.error(`Report statistics request failed: HTTP ${statsRequest.status}`);
                 showReportLoadError('Report statistics could not be loaded.');
@@ -540,7 +553,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                     document.getElementById('profilingCountPlural').textContent = data.profilingCount === 1 ? '' : 's';
                 }
                 const loadCharts = window.ensureApexCharts ? window.ensureApexCharts() : Promise.resolve();
-                loadCharts.then(() => renderCharts(data)).catch(err => {
+                loadCharts.then(() => {
+                    if (pageSignal && pageSignal.aborted) return;
+                    renderCharts(data);
+                }).catch(err => {
+                    if (pageSignal && pageSignal.aborted) return;
                     console.warn('ApexCharts load failed:', err);
                     ['chart-profile-types', 'chart-application-outcomes', 'chart-employment-status', 'chart-monthly-registrations']
                         .forEach(id => {
@@ -562,6 +579,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             showReportLoadError('Loading report statistics took too long.');
         };
         statsRequest.onabort = function() {
+            if (pageSignal && pageSignal.aborted) return;
             showReportLoadError('Report statistics loading was interrupted.');
         };
         statsRequest.send();

@@ -118,15 +118,21 @@ class Report
      */
     public function generateOSYReport(array $filters = []): array
     {
-        $query = "SELECT p.*, 
-                 COUNT(DISTINCT m.id) as match_count,
-                 AVG(CASE WHEN o.type = 'Job Opening' THEN m.match_score END) as avg_match_score
+        $query = "SELECT p.*,
+                 COALESCE(ms.match_count, 0) AS match_count,
+                 ms.avg_match_score
                  FROM osy_profiles p
-                 LEFT JOIN osy_matches m ON p.id = m.osy_id
-                 LEFT JOIN opportunities o ON o.id = m.opportunity_id
+                 LEFT JOIN (
+                     SELECT m.osy_id,
+                            COUNT(DISTINCT m.id) AS match_count,
+                            AVG(CASE WHEN o.type = 'Job Opening' THEN m.match_score END) AS avg_match_score
+                     FROM osy_matches m
+                     LEFT JOIN opportunities o ON o.id = m.opportunity_id
+                     GROUP BY m.osy_id
+                 ) ms ON ms.osy_id = p.id
                  " . $this->buildProfileFilterSql($filters, 'p');
 
-        $query .= " GROUP BY p.id ORDER BY p.created_at DESC";
+        $query .= " ORDER BY p.created_at DESC";
 
         return $this->db->fetchAll($query);
     }
@@ -178,12 +184,17 @@ class Report
             ? implode(' AND ', $matchedProfileConditions)
             : '1=1';
 
-        $query = "SELECT o.*, 
-                 COUNT(DISTINCT CASE WHEN {$matchedProfileFilter} THEN m.id END) as matched_count,
-                 (o.total_slots - COUNT(DISTINCT CASE WHEN {$matchedProfileFilter} THEN m.id END)) as slots_available
+        $query = "SELECT o.*,
+                 COALESCE(ms.matched_count, 0) AS matched_count,
+                 (o.total_slots - COALESCE(ms.matched_count, 0)) AS slots_available
                  FROM opportunities o
-                 LEFT JOIN osy_matches m ON o.id = m.opportunity_id
-                 LEFT JOIN osy_profiles p ON p.id = m.osy_id
+                 LEFT JOIN (
+                     SELECT m.opportunity_id,
+                            COUNT(DISTINCT CASE WHEN {$matchedProfileFilter} THEN m.id END) AS matched_count
+                     FROM osy_matches m
+                     LEFT JOIN osy_profiles p ON p.id = m.osy_id
+                     GROUP BY m.opportunity_id
+                 ) ms ON ms.opportunity_id = o.id
                  WHERE 1=1";
 
         if (!empty($filters['start_date'])) {
@@ -196,7 +207,7 @@ class Report
             $query .= " AND o.status = '" . $this->db->escape($filters['status']) . "'";
         }
 
-        $query .= " GROUP BY o.id ORDER BY o.created_at DESC";
+        $query .= " ORDER BY o.created_at DESC";
 
         return $this->db->fetchAll($query);
     }
@@ -338,8 +349,10 @@ class Report
             "SELECT COUNT(*) as count FROM osy_profiles p" . $where
         );
 
-        $total_count = $total['count'] > 0 ? $total['count'] : 1;
-        return round(($employed['count'] / $total_count) * 100, 2);
+        $employedCount = (int) ($employed['count'] ?? 0);
+        $totalCount = (int) ($total['count'] ?? 0);
+        $total_count = $totalCount > 0 ? $totalCount : 1;
+        return round(($employedCount / $total_count) * 100, 2);
     }
 
     private function buildProfileFilterSql(array $filters, string $alias = ''): string
@@ -401,7 +414,7 @@ class Report
     private function getQueryResult(string $query): mixed
     {
         $result = $this->db->fetchOne($query);
-        return array_values($result)[0] ?? 0;
+        return $result ? (array_values($result)[0] ?? 0) : 0;
     }
 
     /**
