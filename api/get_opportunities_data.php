@@ -42,9 +42,9 @@ try {
         exit;
     }
 
-    $cacheKey = 'opportunities_' . md5($role . $userId . serialize($filters));
+    $cacheKey = 'opportunities_v2_' . md5($role . $userId . serialize($filters));
 
-    $enrichOpportunities = function (array $opps) use ($database): array {
+    $enrichOpportunities = function (array $opps) use ($database, $opportunity): array {
         if (empty($opps)) {
             return [];
         }
@@ -54,6 +54,7 @@ try {
         ));
         $requiredSkillsByOpportunity = [];
         $applicationCountsByOpportunity = [];
+        $deleteEligibilityByOpportunity = $opportunity->getDeleteEligibility($opportunityIds);
         if ($opportunityIds) {
             $placeholders = implode(',', array_fill(0, count($opportunityIds), '?'));
             $requiredSkills = $database->fetchAll(
@@ -90,6 +91,7 @@ try {
         foreach ($opps as &$opp) {
             $oppId = (int) $opp['id'];
             $opp['required_skills'] = $requiredSkillsByOpportunity[$oppId] ?? [];
+            $opp['can_delete'] = $deleteEligibilityByOpportunity[$oppId] ?? false;
             $opp['accepted_count'] = $applicationCountsByOpportunity[$oppId] ?? 0;
             $opp['slots_remaining'] = max(
                 0,

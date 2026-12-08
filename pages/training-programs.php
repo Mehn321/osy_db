@@ -502,9 +502,10 @@ require_once __DIR__ . '/../includes/header.php';
         if (['Open', 'Pending'].includes(opp.status)) {
             html += `<button type="button" onclick="closeOpportunity(${opp.id})" title="Close training program" class="py-2 px-3 hover:bg-amber-100 dark:hover:bg-amber-900/20 rounded-lg text-amber-700 dark:text-amber-300 transition-colors"><span class="material-symbols-outlined">do_not_disturb_on</span></button>`;
         }
-        html += `
-                    <button type="button" onclick="deleteOpportunity(${opp.id})" title="Delete training program" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>
-                </div>
+        if (opp.can_delete) {
+            html += `<button type="button" onclick="deleteOpportunity(${opp.id})" title="Delete training program" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>`;
+        }
+        html += `</div>
             </div>`;
         return html;
     }

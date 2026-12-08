@@ -470,9 +470,10 @@ require_once __DIR__ . '/../includes/header.php';
         if (opp.status === 'Open') {
             html += `<button type="button" onclick="closeOpportunity(${opp.id})" title="Close job opening" class="py-2 px-3 hover:bg-amber-100 dark:hover:bg-amber-900/20 rounded-lg text-amber-700 dark:text-amber-300 transition-colors"><span class="material-symbols-outlined">do_not_disturb_on</span></button>`;
         }
-        html += `
-                    <button onclick="deleteOpportunity(${opp.id})" title="Delete job opening" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>
-                </div>
+        if (opp.can_delete) {
+            html += `<button onclick="deleteOpportunity(${opp.id})" title="Delete job opening" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>`;
+        }
+        html += `</div>
             </div>`;
         return html;
     }

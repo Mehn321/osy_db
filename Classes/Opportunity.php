@@ -90,6 +90,33 @@ class Opportunity
     }
 
     /**
+     * Return whether each opportunity has no linked youth matches.
+     */
+    public function getDeleteEligibility(array $opportunityIds): array
+    {
+        $opportunityIds = array_values(array_unique(array_filter(
+            array_map('intval', $opportunityIds),
+            static fn(int $id): bool => $id > 0
+        )));
+        if (!$opportunityIds) {
+            return [];
+        }
+
+        $eligibility = array_fill_keys($opportunityIds, true);
+        $placeholders = implode(',', array_fill(0, count($opportunityIds), '?'));
+        $linkedOpportunities = $this->db->fetchAll(
+            "SELECT DISTINCT opportunity_id FROM osy_matches WHERE opportunity_id IN ({$placeholders})",
+            $opportunityIds,
+            str_repeat('i', count($opportunityIds))
+        );
+        foreach ($linkedOpportunities as $linkedOpportunity) {
+            $eligibility[(int) $linkedOpportunity['opportunity_id']] = false;
+        }
+
+        return $eligibility;
+    }
+
+    /**
      * Get all opportunities
      */
     public function getAll(array $filters = []): array
@@ -384,8 +411,12 @@ class Opportunity
             }
             $transactionStarted = false;
             require_once __DIR__ . '/Cache.php';
-            (new Cache())->forgetPrefix('opportunities_');
-            (new Cache())->forget('landing_open_opportunities');
+            $cache = new Cache();
+            $cache->forgetPrefix('opportunities_');
+            $cache->forgetPrefix('dashboard_');
+            $cache->forgetPrefix('reports_');
+            $cache->forgetPrefix('provider_reports_');
+            $cache->forget('landing_open_opportunities');
             return ['success' => true, 'message' => 'Opportunity deleted successfully'];
         } catch (Throwable $e) {
             if ($transactionStarted) {

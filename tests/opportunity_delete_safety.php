@@ -6,7 +6,7 @@ class OpportunityDeleteSafetyTestDatabase extends Database
 {
     public array $opportunity = [];
     public array $executed = [];
-    public bool $hasLinkedMatch = false;
+    public array $linkedOpportunityIds = [];
     public array $transactions = [];
 
     public function __construct()
@@ -24,7 +24,9 @@ class OpportunityDeleteSafetyTestDatabase extends Database
             ];
         }
         if (strpos($query, 'FROM osy_matches') !== false) {
-            return $this->hasLinkedMatch ? ['id' => 101] : null;
+            return in_array((int) ($params[0] ?? 0), $this->linkedOpportunityIds, true)
+                ? ['id' => 101]
+                : null;
         }
         return $this->opportunity ?: null;
     }
@@ -33,6 +35,17 @@ class OpportunityDeleteSafetyTestDatabase extends Database
     {
         $this->executed[] = [$query, $params];
         return 1;
+    }
+
+    public function fetchAll(string $query, array $params = [], string $types = ''): array
+    {
+        if (strpos($query, 'FROM osy_matches') === false) {
+            return [];
+        }
+        return array_map(
+            static fn(int $id): array => ['opportunity_id' => $id],
+            array_values(array_intersect($params, $this->linkedOpportunityIds))
+        );
     }
 
     public function beginTransaction()
@@ -71,7 +84,17 @@ $database->opportunity = [
     'provider_id' => 8,
 ];
 
-$database->hasLinkedMatch = true;
+$database->linkedOpportunityIds = [30];
+$eligibility = $opportunity->getDeleteEligibility([30, 31]);
+assertOpportunityDeleteSafety(
+    $eligibility === [30 => false, 31 => true],
+    'Delete eligibility should match the existence of linked matches for each opportunity.'
+);
+assertOpportunityDeleteSafety(
+    $opportunity->getDeleteEligibility([]) === [],
+    'An empty opportunity list should return no eligibility results.'
+);
+
 $blockedDelete = $opportunity->delete(30);
 assertOpportunityDeleteSafety(!$blockedDelete['success'], 'An opportunity with linked youth matches must not be deleted.');
 assertOpportunityDeleteSafety(
@@ -84,7 +107,7 @@ assertOpportunityDeleteSafety(
 );
 assertOpportunityDeleteSafety(end($database->transactions) === 'rollback', 'A blocked delete should roll back its transaction.');
 
-$database->hasLinkedMatch = false;
+$database->linkedOpportunityIds = [];
 $database->executed = [];
 $deleted = $opportunity->delete(30);
 assertOpportunityDeleteSafety($deleted['success'], 'An opportunity without linked youth matches should remain deletable.');
