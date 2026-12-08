@@ -52,9 +52,26 @@ $filterColumns = [
 ];
 foreach ($filterColumns as $filter => $definition) {
     if (!in_array($filters[$filter], $definition['ignored'], true)) {
-        $where .= " AND {$definition['column']} = ?";
-        $params[] = $filters[$filter];
-        $types .= 's';
+        if ($filter === 'status') {
+            $normalizedStatus = strtolower(trim((string) $filters[$filter]));
+            if ($normalizedStatus === 'pending') {
+                $where .= " AND LOWER(TRIM(COALESCE(verification_status, ''))) = 'pending'"
+                    . " AND status IN ('Active', 'Employed', 'In Training')";
+            } elseif ($normalizedStatus === 'active') {
+                $where .= " AND status = 'Active'"
+                    . " AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending'";
+            } elseif ($normalizedStatus === 'deactivated') {
+                $where .= " AND status IN ('Deactivated', 'Inactive')";
+            } else {
+                $where .= " AND {$definition['column']} = ?";
+                $params[] = $filters[$filter];
+                $types .= 's';
+            }
+        } else {
+            $where .= " AND {$definition['column']} = ?";
+            $params[] = $filters[$filter];
+            $types .= 's';
+        }
     }
 }
 

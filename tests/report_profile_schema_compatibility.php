@@ -62,4 +62,19 @@ foreach ([
     }
 }
 
+$report->getYouthProfilingProfiles(['status' => 'Deactivated']);
+if (strpos($database->profileQuery, "status IN ('Deactivated', 'Inactive')") === false) {
+    throw new RuntimeException('Deactivated reports must include legacy Inactive profiles.');
+}
+
+$report->getYouthProfilingProfiles(['status' => 'Pending']);
+if (strpos($database->profileQuery, "LOWER(TRIM(COALESCE(verification_status, ''))) = 'pending'") === false) {
+    throw new RuntimeException('Pending reports must filter by pending verification status.');
+}
+
+$report->generateOpportunityReport(['status' => 'Deactivated']);
+if (strpos($database->profileQuery, "p.status IN ('Deactivated', 'Inactive')") === false) {
+    throw new RuntimeException('Opportunity reports must include legacy Inactive profiles.');
+}
+
 echo "Report profile schema compatibility checks passed.\n";

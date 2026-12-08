@@ -81,6 +81,8 @@ class Report
                 $query .= " AND status = ? AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending'";
                 $params[] = $filters['status'];
                 $types .= 's';
+            } elseif (strtolower(trim((string) $filters['status'])) === 'deactivated') {
+                $query .= " AND status IN ('Deactivated', 'Inactive')";
             } else {
                 $query .= " AND status = ?";
                 $params[] = $filters['status'];
@@ -154,7 +156,22 @@ class Report
         foreach ($profileColumns as $filter => $column) {
             $value = $filters[$filter] ?? '';
             if (!in_array($value, $ignoredValues[$filter], true)) {
-                $matchedProfileConditions[] = $column . " = '" . $this->db->escape($value) . "'";
+                if ($filter === 'status') {
+                    $normalizedStatus = strtolower(trim((string) $value));
+                    if ($normalizedStatus === 'pending') {
+                        $matchedProfileConditions[] = "LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'"
+                            . " AND p.status IN ('Active', 'Employed', 'In Training')";
+                    } elseif ($normalizedStatus === 'active') {
+                        $matchedProfileConditions[] = "p.status = 'Active'"
+                            . " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) <> 'pending'";
+                    } elseif ($normalizedStatus === 'deactivated') {
+                        $matchedProfileConditions[] = "p.status IN ('Deactivated', 'Inactive')";
+                    } else {
+                        $matchedProfileConditions[] = $column . " = '" . $this->db->escape($value) . "'";
+                    }
+                } else {
+                    $matchedProfileConditions[] = $column . " = '" . $this->db->escape($value) . "'";
+                }
             }
         }
         $matchedProfileFilter = $matchedProfileConditions
@@ -356,7 +373,22 @@ class Report
                 'verification_status' => ['', 'All', 'All Verification'],
             ][$filter];
             if (!in_array($value, $ignored, true)) {
-                $where .= " AND {$prefix}{$column} = '" . $this->db->escape($value) . "'";
+                if ($filter === 'status') {
+                    $normalizedStatus = strtolower(trim((string) $value));
+                    if ($normalizedStatus === 'pending') {
+                        $where .= " AND LOWER(TRIM(COALESCE({$prefix}verification_status, ''))) = 'pending'"
+                            . " AND {$prefix}status IN ('Active', 'Employed', 'In Training')";
+                    } elseif ($normalizedStatus === 'active') {
+                        $where .= " AND {$prefix}status = 'Active'"
+                            . " AND LOWER(TRIM(COALESCE({$prefix}verification_status, ''))) <> 'pending'";
+                    } elseif ($normalizedStatus === 'deactivated') {
+                        $where .= " AND {$prefix}status IN ('Deactivated', 'Inactive')";
+                    } else {
+                        $where .= " AND {$prefix}{$column} = '" . $this->db->escape($value) . "'";
+                    }
+                } else {
+                    $where .= " AND {$prefix}{$column} = '" . $this->db->escape($value) . "'";
+                }
             }
         }
 
