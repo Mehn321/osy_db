@@ -83,6 +83,18 @@ try {
                             ))
                             : ($storedDocuments !== '' ? [$storedDocuments] : []);
                         $match['supporting_document_count'] = count($documentPaths);
+                        $match['certificate_document_available'] = trim((string) ($match['certificate_document_path'] ?? '')) !== '';
+                    } elseif ($role === 'lydo') {
+                        $storedDocuments = trim((string) ($match['identity_document_path'] ?? ''));
+                        $decodedDocuments = json_decode($storedDocuments, true);
+                        $documentPaths = is_array($decodedDocuments)
+                            ? array_values(array_filter(
+                                $decodedDocuments,
+                                static fn($path): bool => is_string($path) && trim($path) !== ''
+                            ))
+                            : ($storedDocuments !== '' ? [$storedDocuments] : []);
+                        $match['supporting_document_count'] = count($documentPaths);
+                        $match['certificate_document_available'] = trim((string) ($match['certificate_document_path'] ?? '')) !== '';
                     }
                     unset(
                         $match['identity_document_path'],

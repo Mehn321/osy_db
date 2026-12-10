@@ -573,7 +573,7 @@ require_once __DIR__ . '/../includes/header.php';
                     if (appliedDate !== dateVal) return false;
                 }
                 if (search) {
-                    const haystack = `${app.first_name || ''} ${app.last_name || ''} ${app.email || ''} ${app.phone || ''} ${app.primary_skill || ''} ${app.barangay || ''}`.toLowerCase();
+                    const haystack = `${app.first_name || ''} ${app.middle_name || ''} ${app.last_name || ''} ${app.suffix || ''} ${app.email || ''} ${app.phone || ''} ${app.primary_skill || ''} ${app.skills || ''} ${app.certificates || ''} ${app.course || ''} ${app.barangay || ''}`.toLowerCase();
                     if (!haystack.includes(search)) return false;
                 }
                 return true;
@@ -593,6 +593,9 @@ require_once __DIR__ . '/../includes/header.php';
             let html = '';
             filtered.forEach(app => {
                 const isApplication = Number(app.is_application) === 1;
+                const fullName = [app.first_name, app.middle_name, app.last_name, app.suffix]
+                    .filter(v => v !== null && v !== undefined && String(v).trim() !== '')
+                    .join(' ');
                 const hasJobMatchScore = app.type === 'Job Opening'
                     && app.match_score !== null
                     && app.match_score !== undefined
@@ -606,20 +609,30 @@ require_once __DIR__ . '/../includes/header.php';
                     ? `<img src="../api/thumb.php?w=96&src=${encodeURIComponent(String(app.image_path).replace(/^\/+/, ''))}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
                     : '';
                 const notifySelector = canSendProviderNotifications ?
-                    `<td data-label="Select" class="table-checkbox px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" data-is-application="${isApplication ? '1' : '0'}" data-match-score="${Number(app.match_score || 0)}" data-verification-status="${escapeHtml(app.verification_status || '')}" aria-label="Select ${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}"></td>` :
+                    `<td data-label="Select" class="table-checkbox px-4 py-3 text-center"><input type="checkbox" class="provider-recipient h-4 w-4 rounded text-blue-900 cursor-pointer" value="${app.id}" data-is-application="${isApplication ? '1' : '0'}" data-match-score="${Number(app.match_score || 0)}" data-verification-status="${escapeHtml(app.verification_status || '')}" aria-label="Select ${escapeHtml(fullName)}"></td>` :
                     '';
 
                 const statusControl = renderStatusControl(app);
                 const supportingDocumentCount = Number(app.supporting_document_count || 0);
-                const supportingDocuments = canViewYouthDocuments && isApplication
-                    ? supportingDocumentCount
-                        ? `<div class="space-y-1">${Array.from({ length: supportingDocumentCount }, (_, index) =>
-                            `<a href="youth-document.php?type=certification&profile_id=${Number(app.osy_id)}&opportunity_id=${oppId}&index=${index}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"><span class="material-symbols-outlined text-sm">description</span>View document ${index + 1}</a>`
-                        ).join('')}</div>`
-                        : '<span class="text-xs text-slate-400">None uploaded</span>'
-                    : '';
+                let docLinksHtml = '';
+                if (canViewYouthDocuments && isApplication) {
+                    const parts = [];
+                    for (let index = 0; index < supportingDocumentCount; index++) {
+                        parts.push(`<a href="youth-document.php?type=certification&profile_id=${Number(app.osy_id)}&opportunity_id=${oppId}&index=${index}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"><span class="material-symbols-outlined text-sm">description</span>View document ${index + 1}</a>`);
+                    }
+                    if (app.certificate_document_available) {
+                        parts.push(`<a href="youth-document.php?type=certificate&profile_id=${Number(app.osy_id)}&opportunity_id=${oppId}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"><span class="material-symbols-outlined text-sm">verified</span>View certificate file</a>`);
+                    }
+                    docLinksHtml = parts.length
+                        ? `<div class="space-y-1">${parts.join('')}</div>`
+                        : '<span class="text-xs text-slate-400">None uploaded</span>';
+                }
 
                 const appliedStr = (app.applied_at || app.created_at || '').substring(0, 10);
+                const expText = (app.experience_years !== null && app.experience_years !== undefined && app.experience_years !== '')
+                    ? `${escapeHtml(String(app.experience_years))} yr(s)`
+                    : '—';
+                const locationText = [app.barangay, app.municipality, app.province].filter(Boolean).join(', ') || '—';
 
                 html += `
             <tr class="border-b border-gray-100 dark:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
@@ -630,7 +643,7 @@ require_once __DIR__ . '/../includes/header.php';
                             ${applicantPhoto}<span class="${applicantPhoto ? 'hidden' : ''}">${escapeHtml(applicantInitial)}</span>
                         </div>
                         <div>
-                            <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(app.first_name)} ${escapeHtml(app.last_name)}</div>
+                            <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(fullName)}</div>
                     <div class="mt-0.5">
                         ${isApplication
                             ? '<span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 rounded">Applicant</span>'
@@ -641,13 +654,19 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </td>
                 <td data-label="Details" class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
-                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Age:</span> ${escapeHtml(String(app.age || '—'))}</div>
-                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Barangay:</span> ${escapeHtml(app.barangay || '—')}</div>
-                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Education:</span> ${escapeHtml(app.education_level || '—')}</div>
+                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Age / Sex:</span> ${escapeHtml(String(app.age || '—'))} · ${escapeHtml(app.gender || '—')}</div>
+                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Location:</span> ${escapeHtml(locationText)}</div>
+                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Education:</span> ${escapeHtml(app.education_level || '—')}${app.course ? ' · ' + escapeHtml(app.course) : ''}</div>
+                    <div><span class="font-semibold text-slate-700 dark:text-slate-200">Experience / Work:</span> ${expText} · ${escapeHtml(app.work_status || app.engagement_status || '—')}</div>
                     ${appliedStr ? `<div class="text-slate-400 text-[11px] pt-0.5">Applied: ${escapeHtml(appliedStr)}</div>` : ''}
                 </td>
-                <td data-label="Primary Skill" class="px-4 py-3 text-sm font-medium text-slate-800 dark:text-slate-200">${escapeHtml(app.primary_skill || '—')}</td>
-                ${canViewYouthDocuments ? `<td data-label="Supporting Documents" class="px-4 py-3">${supportingDocuments || '<span class="text-xs text-slate-400">—</span>'}</td>` : ''}
+                <td data-label="Primary Skill" class="px-4 py-3 text-xs text-slate-800 dark:text-slate-200 space-y-1">
+                    <div class="text-sm font-semibold">${escapeHtml(app.primary_skill || '—')}</div>
+                    ${app.skills ? `<div><span class="text-slate-500">Skills:</span> ${escapeHtml(app.skills)}</div>` : ''}
+                    ${app.certificates ? `<div><span class="text-slate-500">Certs:</span> ${escapeHtml(app.certificates)}</div>` : ''}
+                    ${app.interests ? `<div><span class="text-slate-500">Interests:</span> ${escapeHtml(app.interests)}</div>` : ''}
+                </td>
+                ${canViewYouthDocuments ? `<td data-label="Supporting Documents" class="px-4 py-3">${docLinksHtml || '<span class="text-xs text-slate-400">—</span>'}</td>` : ''}
                 <td data-label="Status" class="px-4 py-3">${statusControl}</td>
             </tr>`;
             });

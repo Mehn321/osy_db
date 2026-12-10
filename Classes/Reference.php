@@ -57,4 +57,56 @@ class Reference
         
         return $flattened;
     }
+
+    /**
+     * Merge reference values with fallback defaults and preserve a legacy selected value.
+     */
+    public function getOptionsWithFallback(string $category, array $fallback, ?string $current = null): array
+    {
+        $items = $this->getByCategory($category);
+        if (empty($items)) {
+            $items = $fallback;
+        }
+
+        $out = [];
+        foreach ($items as $item) {
+            $val = trim((string) $item);
+            if ($val !== '' && !in_array($val, $out, true)) {
+                $out[] = $val;
+            }
+        }
+
+        $current = trim((string) ($current ?? ''));
+        if ($current !== '' && !in_array($current, $out, true)) {
+            array_unshift($out, $current);
+        }
+
+        return $out;
+    }
+
+    public function getEducationLevels(?string $current = null): array
+    {
+        require_once __DIR__ . '/Location.php';
+        return $this->getOptionsWithFallback('education_level', Location::defaultEducationLevels(), $current);
+    }
+
+    public function getGovtIdTypes(?string $current = null): array
+    {
+        require_once __DIR__ . '/Location.php';
+        $items = $this->getByCategory('govt_id_type');
+        $merged = [];
+        foreach (array_merge($items, Location::defaultGovtIdTypes()) as $item) {
+            $val = trim((string) $item);
+            if ($val !== '' && !in_array($val, $merged, true)) {
+                $merged[] = $val;
+            }
+        }
+
+        $current = trim((string) ($current ?? ''));
+        if ($current !== '' && !in_array($current, $merged, true)) {
+            array_unshift($merged, $current);
+        }
+
+        return $merged;
+    }
 }

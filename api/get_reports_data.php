@@ -29,6 +29,9 @@ try {
         'education'           => $_GET['education']           ?? '',
         'status'              => $_GET['status']              ?? '',
         'verification_status' => $_GET['verification_status'] ?? '',
+        'youth_classification' => $_GET['youth_classification'] ?? '',
+        'work_status'         => $_GET['work_status']         ?? '',
+        'youth_age_group'     => $_GET['youth_age_group']     ?? '',
         'start_date'          => $_GET['start_date']          ?? '',
         'end_date'            => $_GET['end_date']            ?? '',
     ];

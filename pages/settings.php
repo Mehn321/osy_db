@@ -47,6 +47,20 @@ $brevoConfigured = (!empty($sys_settings['brevo_api_key']) || $brevoEnvironmentA
    && (!empty($sys_settings['brevo_sender_email']) || $brevoEnvironmentSenderEmail !== '');
 
 
+// Load LYDO account & role profile details so Settings stays in sync with account.php
+try {
+    $user->ensureAccountProfileSchema();
+} catch (Throwable $e) {}
+$lydoAccount = $database->fetchOne(
+    'SELECT u.username, u.email, u.fullname, u.phone,
+            p.job_title, p.department, p.office_location, p.bio
+     FROM users u
+     LEFT JOIN user_role_profiles p ON p.user_id = u.id
+     WHERE u.id = ? LIMIT 1',
+    [(int) ($_SESSION['user_id'] ?? 0)],
+    'i'
+) ?: [];
+
 // Handle form submissions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Prevent duplicate submissions using server-side form nonce
@@ -55,17 +69,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $messageType = 'error';
     } else {
         if (isset($_POST['update_profile'])) {
+            $fullname = trim((string) ($_POST['fullname'] ?? ''));
+            $email = trim((string) ($_POST['email'] ?? ''));
+            $phone = trim((string) ($_POST['phone'] ?? ''));
+            $roleProfileData = [
+                'job_title' => trim((string) ($_POST['job_title'] ?? '')),
+                'department' => trim((string) ($_POST['department'] ?? '')),
+                'office_location' => trim((string) ($_POST['office_location'] ?? '')),
+                'bio' => trim((string) ($_POST['bio'] ?? '')),
+            ];
             $result = $user->updateProfile(
                 $_SESSION['user_id'],
-                $_POST['fullname'],
-                $_POST['email']
+                $fullname,
+                $email,
+                $phone
             );
-            $message = $result['message'];
-            $messageType = $result['success'] ? 'success' : 'error';
             if ($result['success']) {
-                // Update session variables
-                $_SESSION['fullname'] = $_POST['fullname'];
-                $_SESSION['email'] = $_POST['email'];
+                $roleResult = $user->updateRoleProfile((int) $_SESSION['user_id'], 'lydo', $roleProfileData);
+                $_SESSION['fullname'] = $fullname;
+                $_SESSION['email'] = $email;
+                $_SESSION['phone'] = $phone;
+                $lydoAccount = array_merge($lydoAccount, ['fullname' => $fullname, 'email' => $email, 'phone' => $phone], $roleProfileData);
+                $message = $roleResult['success'] ? $result['message'] : $roleResult['message'];
+                $messageType = $roleResult['success'] ? 'success' : 'error';
+            } else {
+                $message = $result['message'];
+                $messageType = 'error';
             }
             $activeTab = 'profile';
         } elseif (isset($_POST['change_password'])) {
@@ -317,22 +346,50 @@ $scoringPct = $syncStats['total_possible'] > 0
                     <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
                         <div>
                             <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Username</label>
-                            <input type="text" value="<?php echo htmlspecialchars($_SESSION['username'] ?? 'N/A'); ?>" disabled class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-lg disabled:opacity-60" />
+                            <input type="text" value="<?php echo htmlspecialchars($lydoAccount['username'] ?? $_SESSION['username'] ?? 'N/A'); ?>" disabled class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-lg disabled:opacity-60" />
                         </div>
                         <div>
                             <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Full Name</label>
-                            <input type="text" name="fullname" value="<?php echo htmlspecialchars($_SESSION['fullname'] ?? 'N/A'); ?>" required class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                            <input type="text" name="fullname" value="<?php echo htmlspecialchars($lydoAccount['fullname'] ?? $_SESSION['fullname'] ?? 'N/A'); ?>" required maxlength="100" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Email Address</label>
+                            <input type="email" name="email" value="<?php echo htmlspecialchars($lydoAccount['email'] ?? $_SESSION['email'] ?? ''); ?>" required maxlength="100" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Phone Number</label>
+                            <input type="tel" name="phone" value="<?php echo htmlspecialchars($lydoAccount['phone'] ?? $_SESSION['phone'] ?? ''); ?>" maxlength="20" placeholder="09XXXXXXXXX" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Job Title</label>
+                            <input type="text" name="job_title" value="<?php echo htmlspecialchars($lydoAccount['job_title'] ?? ''); ?>" maxlength="150" placeholder="e.g. Local Youth Development Officer" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Department or Office</label>
+                            <input type="text" name="department" value="<?php echo htmlspecialchars($lydoAccount['department'] ?? ''); ?>" maxlength="150" placeholder="e.g. LYDO Panaon" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Office Location</label>
+                            <input type="text" name="office_location" value="<?php echo htmlspecialchars($lydoAccount['office_location'] ?? ''); ?>" maxlength="255" placeholder="Municipal Hall, Panaon" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Account Role</label>
+                            <input type="text" value="<?php echo ucfirst(htmlspecialchars($_SESSION['role'] ?? 'N/A')); ?>" disabled class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-lg disabled:opacity-60" />
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Email Address</label>
-                        <input type="email" name="email" value="<?php echo htmlspecialchars($_SESSION['email'] ?? 'N/A'); ?>" required class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Account Role</label>
-                        <input type="text" value="<?php echo ucfirst(htmlspecialchars($_SESSION['role'] ?? 'N/A')); ?>" disabled class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-lg disabled:opacity-60" />
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Professional Background</label>
+                        <textarea name="bio" rows="3" maxlength="1000" placeholder="Brief summary of responsibilities and background" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900"><?php echo htmlspecialchars($lydoAccount['bio'] ?? ''); ?></textarea>
                     </div>
 
                     <button type="submit" name="update_profile" value="1" class="px-8 py-3 bg-blue-900 text-white rounded-lg font-semibold hover:bg-blue-800 transition-colors">

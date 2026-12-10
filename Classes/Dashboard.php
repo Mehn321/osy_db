@@ -264,31 +264,30 @@ class Dashboard
      */
     public function getStatusDistribution()
     {
-        $query = "SELECT
-                    CASE
-                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working student%' OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working and studying%' THEN 'Working Student'
-                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('studying', 'student', 'in school') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%studying%' THEN 'Student'
-                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('working', 'employed', 'full-time work', 'part-time work', 'self-employed') THEN 'Employed'
-                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('unemployed', 'seeking employment', 'currently looking for a job') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%looking for a job%' THEN 'Unemployed'
-                        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) = 'in training' THEN 'In Training'
-                        WHEN NULLIF(TRIM(engagement_status), '') IS NOT NULL THEN TRIM(engagement_status)
-                        WHEN status = 'Employed' THEN 'Employed'
-                        WHEN status = 'In Training' THEN 'In Training'
-                        ELSE 'Unspecified'
-                    END AS status,
-                    COUNT(*) AS count
-                  FROM osy_profiles
-                  GROUP BY CASE
-                    WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working student%' OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working and studying%' THEN 'Working Student'
-                    WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('studying', 'student', 'in school') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%studying%' THEN 'Student'
-                    WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('working', 'employed', 'full-time work', 'part-time work', 'self-employed') THEN 'Employed'
-                    WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('unemployed', 'seeking employment', 'currently looking for a job') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%looking for a job%' THEN 'Unemployed'
-                    WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) = 'in training' THEN 'In Training'
-                    WHEN NULLIF(TRIM(engagement_status), '') IS NOT NULL THEN TRIM(engagement_status)
+        $statusSource = "COALESCE(NULLIF(TRIM(engagement_status), ''), NULLIF(TRIM(work_status), ''))";
+        $collegeGraduateStatus = "CASE
+                    WHEN LOWER({$statusSource}) IN ('working', 'employed', 'full-time work', 'part-time work', 'self-employed')
+                        OR LOWER({$statusSource}) LIKE '%working student%'
+                        OR LOWER({$statusSource}) LIKE '%working and studying%' THEN 'Employed'
+                    WHEN {$statusSource} IS NULL AND LOWER(TRIM(COALESCE(status, ''))) = 'employed' THEN 'Employed'
+                    ELSE 'Unemployed'
+                  END";
+        $statusExpression = "CASE
+                    WHEN LOWER(TRIM(COALESCE(education_level, ''))) = 'college graduate' THEN {$collegeGraduateStatus}
+                    WHEN LOWER({$statusSource}) LIKE '%working student%' OR LOWER({$statusSource}) LIKE '%working and studying%' THEN 'Working Student'
+                    WHEN LOWER({$statusSource}) IN ('studying', 'student', 'in school') OR LOWER({$statusSource}) LIKE '%studying%' THEN 'Student'
+                    WHEN LOWER({$statusSource}) IN ('working', 'employed', 'full-time work', 'part-time work', 'self-employed') THEN 'Employed'
+                    WHEN LOWER({$statusSource}) IN ('unemployed', 'seeking employment', 'currently looking for a job', 'not interested looking for a job') OR LOWER({$statusSource}) LIKE '%looking for a job%' THEN 'Unemployed'
+                    WHEN LOWER({$statusSource}) = 'in training' THEN 'In Training'
+                    WHEN LOWER({$statusSource}) = 'homemaker' THEN 'Homemaker'
+                    WHEN {$statusSource} IS NOT NULL THEN {$statusSource}
                     WHEN status = 'Employed' THEN 'Employed'
                     WHEN status = 'In Training' THEN 'In Training'
                     ELSE 'Unspecified'
                   END";
+        $query = "SELECT {$statusExpression} AS status, COUNT(*) AS count
+                  FROM osy_profiles
+                  GROUP BY {$statusExpression}";
         return $this->db->fetchAll($query);
     }
 
@@ -297,7 +296,13 @@ class Dashboard
      */
     public function getRecentRegistrations($limit = 5)
     {
-        $query = "SELECT p.id, p.first_name, p.last_name, u.email, p.age, p.primary_skill, p.status, p.created_at
+        $query = "SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
+                         COALESCE(NULLIF(p.email, ''), u.email) AS email,
+                         p.age, p.primary_skill, p.status, p.verification_status,
+                         CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
+                              AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                              ELSE p.status END AS display_status,
+                         p.created_at
              FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
              ORDER BY p.created_at DESC LIMIT ?";
         return $this->db->fetchAll($query, [$limit], "i");
@@ -308,7 +313,13 @@ class Dashboard
      */
     public function getRecentRegistrationsByBarangay($barangay, $limit = 5)
     {
-        $query = "SELECT p.id, p.first_name, p.last_name, u.email, p.age, p.primary_skill, p.status, p.created_at
+        $query = "SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
+                         COALESCE(NULLIF(p.email, ''), u.email) AS email,
+                         p.age, p.primary_skill, p.status, p.verification_status,
+                         CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
+                              AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                              ELSE p.status END AS display_status,
+                         p.created_at
              FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
              WHERE p.barangay = ? ORDER BY p.created_at DESC LIMIT ?";
         return $this->db->fetchAll($query, [$barangay, $limit], "si");
@@ -329,8 +340,13 @@ class Dashboard
      */
     public function getRecentOpportunitiesByProvider($userId, $limit = 5)
     {
-        $query = "SELECT id, title, type, location, deadline, status, created_at 
-                 FROM opportunities WHERE provider_id = ? ORDER BY created_at DESC LIMIT ?";
+        $query = "SELECT o.id, o.title, o.type, o.location, o.deadline, o.status, o.created_at,
+                         COUNT(CASE WHEN m.is_application = 1 THEN m.id END) AS applicant_count
+                 FROM opportunities o
+                 LEFT JOIN osy_matches m ON m.opportunity_id = o.id
+                 WHERE o.provider_id = ?
+                 GROUP BY o.id
+                 ORDER BY o.created_at DESC LIMIT ?";
         return $this->db->fetchAll($query, [$userId, $limit], "ii");
     }
 

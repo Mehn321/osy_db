@@ -66,21 +66,38 @@ async function main() {
     window.swr.set('dashboard_employer', { owner: 'second-session' }, 60000);
     assert.deepEqual(window.swr.get('dashboard_employer'), { owner: 'second-session' });
 
-    let fetchCount = 0;
+    const prefetchedUrls = [];
     const prefetchWindow = {
         location: { origin: 'https://portal.example.test', href: 'https://portal.example.test/pages/dashboard.php' },
         PANAON_BASE_PATH: '',
         PANAON_USER_ROLE: 'youth',
         requestIdleCallback(callback) {
-            callback();
+            callback({ timeRemaining: () => 10 });
         },
         addEventListener() {}
     };
     const prefetchDocument = {
         readyState: 'complete',
+        visibilityState: 'visible',
         addEventListener() {},
         querySelector() {
             return null;
+        },
+        querySelectorAll() {
+            return [
+                {
+                    href: 'https://portal.example.test/pages/my-profile.php',
+                    target: '',
+                    hasAttribute: () => false,
+                    getAttribute: () => null
+                },
+                {
+                    href: 'https://portal.example.test/pages/notifications.php',
+                    target: '',
+                    hasAttribute: () => false,
+                    getAttribute: () => null
+                }
+            ];
         }
     };
     const prefetchNavigator = {
@@ -95,9 +112,9 @@ async function main() {
         window: prefetchWindow,
         document: prefetchDocument,
         navigator: prefetchNavigator,
-        fetch: async () => {
-            fetchCount++;
-            throw new Error('Unexpected speculative request');
+        fetch: async url => {
+            prefetchedUrls.push(url);
+            return { ok: true, text: async () => '<main></main>' };
         },
         URL,
         Set,
@@ -110,8 +127,15 @@ async function main() {
         clearTimeout() {},
         console
     });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(fetchCount, 0, 'Idle startup must not fetch speculative page HTML or API data.');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(
+        prefetchedUrls.sort(),
+        [
+            'https://portal.example.test/pages/my-profile.php',
+            'https://portal.example.test/pages/notifications.php'
+        ],
+        'Idle startup should prefetch eligible sidebar pages without fetching page API data.'
+    );
 
     console.log('SWR session-isolation and prefetch regression checks passed.');
 }

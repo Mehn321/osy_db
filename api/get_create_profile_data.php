@@ -5,8 +5,8 @@ requireLogin();
 require_once __DIR__ . '/../Classes/Reference.php';
 $ref = new Reference($database);
 $barangays = $ref->getByCategory('barangay');
-$eduLevels = $ref->getByCategory('education_level');
-$govtIdTypes = $ref->getByCategory('govt_id_type');
+$eduLevels = $ref->getEducationLevels();
+$govtIdTypes = $ref->getGovtIdTypes();
 
 header('Content-Type: application/json');
 echo json_encode([

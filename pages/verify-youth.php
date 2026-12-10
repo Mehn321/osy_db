@@ -412,36 +412,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                                 </div>
                                </form>`;
 
+                        const fullName = [profile.first_name, profile.middle_name, profile.last_name, profile.suffix]
+                            .filter(v => v !== null && v !== undefined && String(v).trim() !== '')
+                            .join(' ');
+                        let assemblySummary = escapeHtml(profile.attended_kk_assembly || 'N/A');
+                        if (profile.attended_kk_assembly === 'Yes' && profile.kk_assembly_attendance_count) {
+                            assemblySummary += ` (${escapeHtml(profile.kk_assembly_attendance_count)})`;
+                        } else if (profile.attended_kk_assembly === 'No' && profile.kk_assembly_absence_reason) {
+                            assemblySummary += ` (${escapeHtml(profile.kk_assembly_absence_reason)})`;
+                        }
+                        const experienceText = (profile.experience_years !== null && profile.experience_years !== undefined && profile.experience_years !== '')
+                            ? `${escapeHtml(profile.experience_years)} yr(s)`
+                            : 'N/A';
+
                         return sectionHeading + `
                     <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border ${isTransfer ? 'border-violet-300 dark:border-violet-700' : 'border-slate-200 dark:border-slate-700'} p-8">
                         ${transferBanner}
                         <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
                             <div>
-                                <h2 class="text-xl font-bold text-slate-900 dark:text-white">${profile.first_name} ${profile.last_name}</h2>
-                                <p class="text-sm text-slate-500 mt-2">Barangay: ${profile.barangay}</p>
-                                <p class="text-sm text-slate-500">Profile Type: ${profile.profile_type || 'OSY'}</p>
-                                <p class="text-sm text-slate-500">Registered: ${profile.created_at || 'N/A'}</p>
+                                <h2 class="text-xl font-bold text-slate-900 dark:text-white">${escapeHtml(fullName)}</h2>
+                                <p class="text-sm text-slate-500 mt-2">Barangay: ${escapeHtml(profile.barangay)}</p>
+                                <p class="text-sm text-slate-500">Profile Type: ${escapeHtml(profile.profile_type || 'OSY')}</p>
+                                <p class="text-sm text-slate-500">Registered: ${escapeHtml(profile.created_at || 'N/A')}</p>
                             </div>
                             ${statusBadge}
                         </div>
                         <div class="grid gap-4 mt-6 sm:grid-cols-2 lg:grid-cols-3">
-                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Age</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${profile.age || '-'}</p></div>
-                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Educational Attainment</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${profile.education_level || '-'}</p></div>
-                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Phone</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${profile.phone || '-'}</p></div>
+                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Age</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${escapeHtml(profile.age || '-')}</p></div>
+                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Educational Attainment</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${escapeHtml(profile.education_level || '-')}</p></div>
+                            <div class="rounded-3xl bg-slate-50 dark:bg-slate-900 p-4"><p class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Phone</p><p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">${escapeHtml(profile.phone || '-')}</p></div>
                         </div>
                         <div class="mt-6 grid gap-6 lg:grid-cols-2">
-                            <div class="rounded-3xl border border-slate-200 bg-slate-50 dark:bg-slate-900 p-4">
-                                <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Submitted information</p>
-                                <dl class="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Email</dt><dd class="text-right">${profile.email || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Sex</dt><dd class="text-right">${profile.gender || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Birthdate</dt><dd class="text-right">${profile.date_of_birth || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Civil Status</dt><dd class="text-right">${profile.civil_status || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Purok</dt><dd class="text-right">${profile.purok || profile.address || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Barangay</dt><dd class="text-right">${profile.barangay || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Occupation</dt><dd class="text-right">${profile.occupation || 'N/A'}</dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Primary Skill</dt><dd class="text-right">${profile.primary_skill || 'N/A'}</dd></div>
-                                </dl>
+                            <div class="space-y-6">
+                                <div class="rounded-3xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4">
+                                    <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Submitted information</p>
+                                    <dl class="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Email</dt><dd class="text-right break-all">${escapeHtml(profile.email || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Sex</dt><dd class="text-right">${escapeHtml(profile.gender || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Birthdate</dt><dd class="text-right">${escapeHtml(profile.date_of_birth || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Civil Status</dt><dd class="text-right">${escapeHtml(profile.civil_status || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Region</dt><dd class="text-right">${escapeHtml(profile.region || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Province / Municipality</dt><dd class="text-right">${escapeHtml([profile.municipality, profile.province].filter(Boolean).join(', ') || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Purok / Barangay</dt><dd class="text-right">${escapeHtml([profile.purok || profile.address, profile.barangay].filter(Boolean).join(', ') || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Course / Field</dt><dd class="text-right">${escapeHtml(profile.course || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Experience</dt><dd class="text-right">${experienceText}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Occupation</dt><dd class="text-right">${escapeHtml(profile.occupation || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Work Status</dt><dd class="text-right">${escapeHtml(profile.work_status || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Engagement Status</dt><dd class="text-right">${escapeHtml(profile.engagement_status || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Primary Skill</dt><dd class="text-right font-semibold text-blue-700 dark:text-blue-400">${escapeHtml(profile.primary_skill || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Additional Skills</dt><dd class="text-right">${escapeHtml(profile.skills || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Certifications</dt><dd class="text-right">${escapeHtml(profile.certificates || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Interests</dt><dd class="text-right">${escapeHtml(profile.interests || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Reason Not in School</dt><dd class="text-right">${escapeHtml(profile.reason_for_not_in_school || 'N/A')}</dd></div>
+                                    </dl>
+                                </div>
+                                <div class="rounded-3xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4">
+                                    <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">KK Survey Demographics (Annex 3)</p>
+                                    <dl class="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Youth Age Group</dt><dd class="text-right">${escapeHtml(profile.youth_age_group || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Youth Classification</dt><dd class="text-right">${escapeHtml(profile.youth_classification || 'N/A')}</dd></div>
+                                        ${profile.specific_needs ? `<div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Specific Needs</dt><dd class="text-right text-amber-700 dark:text-amber-300 font-semibold">${escapeHtml(profile.specific_needs)}</dd></div>` : ''}
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Registered SK Voter</dt><dd class="text-right">${escapeHtml(profile.is_sk_voter || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Registered National Voter</dt><dd class="text-right">${escapeHtml(profile.is_national_voter || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Voted in Last SK Election</dt><dd class="text-right">${escapeHtml(profile.voted_last_sk_election || 'N/A')}</dd></div>
+                                        <div class="flex justify-between gap-4"><dt class="font-medium text-slate-500">Attended KK Assembly</dt><dd class="text-right">${assemblySummary}</dd></div>
+                                    </dl>
+                                </div>
                             </div>
                             ${docsHtml}
                         </div>

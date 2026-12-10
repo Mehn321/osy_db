@@ -2,9 +2,8 @@
  * Instant Background Page & Data Pre-Warmer
  * 
  * Makes even never-opened pages open near-instantaneously:
- * 1. Queued Background Warming (concurrency = 2): Silently preloads role-specific
- *    HTML pages AND their corresponding SWR API JSON payloads while the browser is idle,
- *    without flooding the backend with simultaneous requests.
+ * 1. Queued Background Warming (concurrency = 1): Silently preloads sidebar HTML
+ *    while the browser is idle, without flooding the backend with requests.
  * 2. Hover / Touch Priority Boost: Immediately prioritizes any link the user hovers/touches
  *    (~100-200ms head start before click).
  * 3. Service Worker Auto-Registration: Ensures static CSS/JS/fonts/images stay cached locally.
@@ -26,7 +25,7 @@
     const queuedKeys = new Set();
     const taskQueue = [];
     let activeWorkers = 0;
-    const MAX_CONCURRENT = 2;
+    const MAX_CONCURRENT = 1;
 
     function normalizeKey(rawUrl) {
         if (typeof window.__normalizeSpaCacheKey === 'function') {
@@ -205,6 +204,16 @@
         } catch (e) {}
     }
 
+    function preloadSidebarPages() {
+        if (!userRole || document.visibilityState === 'hidden') return;
+
+        document.querySelectorAll('aside nav a').forEach(anchor => {
+            if (isPrefetchable(anchor)) {
+                warmPageHtml(anchor.href);
+            }
+        });
+    }
+
     // 1. Hover / Touch Priority Boost
     let hoverTimer = null;
     document.addEventListener('mouseover', (e) => {
@@ -253,9 +262,15 @@
     const startBackgroundTasks = () => {
         initServiceWorker();
         if (window.requestIdleCallback) {
-            window.requestIdleCallback(startOptionalPreloads);
+            window.requestIdleCallback(() => {
+                startOptionalPreloads();
+                preloadSidebarPages();
+            }, { timeout: 5000 });
         } else {
-            setTimeout(startOptionalPreloads, 500);
+            setTimeout(() => {
+                startOptionalPreloads();
+                preloadSidebarPages();
+            }, 1000);
         }
     };
 

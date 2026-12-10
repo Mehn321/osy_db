@@ -286,6 +286,27 @@ Remove-Item Env:\DEMO_SEED_CONFIRM_DATABASE, Env:\DEMO_SEED_PASSWORD
 
 The script is CLI-only, requires explicit database confirmation to write, and can be rerun to refresh its `demo_` accounts and related records. Demo accounts use reserved `.test` email addresses and share the password supplied in `DEMO_SEED_PASSWORD`. The pending employer remains pending, no real provider documents are supplied, and the seeder does not send email, SMS, push notifications, or AI requests. Use the existing signup pages separately when testing contact verification.
 
+## Automated Checks
+
+Run the automated checks from the project root:
+
+```powershell
+npm test
+```
+
+The runner checks PHP syntax throughout the application (excluding dependencies,
+uploads, and runtime cache files), then runs the focused PHP and JavaScript
+regression tests in `tests/`. It does not initialize the application or connect
+to a database, and the regression tests use mock data or temporary files.
+
+These checks cover important regressions in account and provider workflows,
+profiles, opportunities and training, matching, notifications, uploads,
+reporting, and browser-side behavior. They are not a full end-to-end certification:
+real database migrations, role-specific browser journeys, and configured email,
+SMS, push, or Gemini delivery still need to be tested in a separate, disposable
+development environment. Passing tests cannot guarantee that the system has no
+bugs.
+
 **Created**: April 2024  
 **Version**: 1.0  
 **License**: MIT

@@ -94,6 +94,21 @@ class Report
             $params[] = $filters['verification_status'];
             $types .= 's';
         }
+        if (!empty($filters['youth_classification']) && !in_array($filters['youth_classification'], ['All Classifications', 'All'], true)) {
+            $query .= " AND youth_classification = ?";
+            $params[] = $filters['youth_classification'];
+            $types .= 's';
+        }
+        if (!empty($filters['work_status']) && !in_array($filters['work_status'], ['All Work Status', 'All'], true)) {
+            $query .= " AND work_status = ?";
+            $params[] = $filters['work_status'];
+            $types .= 's';
+        }
+        if (!empty($filters['youth_age_group']) && !in_array($filters['youth_age_group'], ['All Age Groups', 'All'], true)) {
+            $query .= " AND youth_age_group = ?";
+            $params[] = $filters['youth_age_group'];
+            $types .= 's';
+        }
 
         $query .= " ORDER BY barangay ASC, last_name ASC, first_name ASC";
 
@@ -119,9 +134,15 @@ class Report
     public function generateOSYReport(array $filters = []): array
     {
         $query = "SELECT p.*,
+                 COALESCE(NULLIF(p.email, ''), u.email) AS email,
+                 COALESCE(NULLIF(p.phone, ''), u.phone) AS phone,
+                 CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
+                      AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                      ELSE p.status END AS display_status,
                  COALESCE(ms.match_count, 0) AS match_count,
                  ms.avg_match_score
                  FROM osy_profiles p
+                 LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
                  LEFT JOIN (
                      SELECT m.osy_id,
                             COUNT(DISTINCT m.id) AS match_count,
@@ -134,7 +155,12 @@ class Report
 
         $query .= " ORDER BY p.created_at DESC";
 
-        return $this->db->fetchAll($query);
+        $rows = $this->db->fetchAll($query);
+        foreach ($rows as &$row) {
+            unset($row['govt_id_image'], $row['identity_document_path'], $row['certificate_document_path'], $row['image_path']);
+        }
+        unset($row);
+        return $rows;
     }
 
     /**
@@ -366,6 +392,9 @@ class Report
             'education' => 'education_level',
             'status' => 'status',
             'verification_status' => 'verification_status',
+            'youth_classification' => 'youth_classification',
+            'work_status' => 'work_status',
+            'youth_age_group' => 'youth_age_group',
         ];
 
         if (!empty($filters['start_date'])) {
@@ -384,6 +413,9 @@ class Report
                 'education' => ['', 'All', 'Any Level'],
                 'status' => ['', 'All', 'All Status'],
                 'verification_status' => ['', 'All', 'All Verification'],
+                'youth_classification' => ['', 'All', 'All Classifications'],
+                'work_status' => ['', 'All', 'All Work Status'],
+                'youth_age_group' => ['', 'All', 'All Age Groups'],
             ][$filter];
             if (!in_array($value, $ignored, true)) {
                 if ($filter === 'status') {

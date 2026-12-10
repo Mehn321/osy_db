@@ -43,7 +43,7 @@ function ensureProfileContactColumns(Database $database): void
 function ensureApplicationSchemaUpdated(Database $database, bool $force = false): void
 {
     $schemaLockFile = dirname(__DIR__) . '/.schema_upgraded';
-    $schemaVersion = '4';
+    $schemaVersion = '5';
     if (
         !$force
         && file_exists($schemaLockFile)
@@ -352,6 +352,8 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
                 `engagement_status` varchar(50) DEFAULT NULL,
                 `eligibility_status` varchar(50) DEFAULT NULL,
                 `profile_type` varchar(50) DEFAULT 'OSY',
+                `consent_accepted` tinyint(1) DEFAULT 0,
+                `data_privacy_accepted` tinyint(1) DEFAULT 0,
                 `identity_document_path` TEXT DEFAULT NULL,
                 `certificate_document_path` TEXT DEFAULT NULL,
                 `govt_id_type` varchar(100) DEFAULT NULL,
@@ -455,6 +457,8 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
             'kk_assembly_attendance_count'=> "VARCHAR(50) DEFAULT NULL",
             'kk_assembly_absence_reason'  => "VARCHAR(150) DEFAULT NULL",
             'voted_last_sk_election'      => "VARCHAR(10) DEFAULT NULL",
+            'consent_accepted'            => "TINYINT(1) DEFAULT 0",
+            'data_privacy_accepted'       => "TINYINT(1) DEFAULT 0",
         ];
         foreach ($kkNewCols as $col => $def) {
             $colExists = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE '{$col}'");

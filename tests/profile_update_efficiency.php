@@ -50,6 +50,11 @@ class ProfileUpdateEfficiencyDatabase extends Database
         $this->executed[] = [$query, $params, $types];
         return 1;
     }
+
+    public function lastInsertId()
+    {
+        return 301;
+    }
 }
 
 class ProfileUpdateEfficiencyProfile extends OSYProfile
@@ -142,6 +147,42 @@ $profile->update(24, ['primary_skill' => 'Welding']);
 assertProfileUpdateEfficiency(
     MatchingSyncQueue::$requestedProfileIds === [24],
     'A matching-relevant profile change should still request recalculation.'
+);
+
+$database = new ProfileUpdateEfficiencyDatabase();
+$profile = $profileReflection->newInstanceWithoutConstructor();
+$databaseProperty->setValue($profile, $database);
+$currentProfileProperty->setValue($profile, [
+    'id' => 25,
+    'education_level' => 'College Graduate',
+    'profile_type' => 'OSY',
+]);
+$result = $profile->update(25, ['first_name' => 'Alex']);
+$profileUpdate = array_values(array_filter(
+    $database->executed,
+    static fn(array $call): bool => str_starts_with($call[0], 'UPDATE osy_profiles SET')
+))[0] ?? null;
+assertProfileUpdateEfficiency($result['success'], 'Updating a College Graduate profile should complete.');
+assertProfileUpdateEfficiency(
+    $profileUpdate !== null && strpos($profileUpdate[0], 'profile_type = ?') !== false
+        && in_array('Regular', $profileUpdate[1], true),
+    'College Graduate updates should persist profile_type as Regular.'
+);
+
+$database = new ProfileUpdateEfficiencyDatabase();
+$profile = $profileReflection->newInstanceWithoutConstructor();
+$databaseProperty->setValue($profile, $database);
+$result = $profile->create([
+    'first_name' => 'Jordan',
+    'education_level' => 'cOlLeGe GrAdUaTe',
+    'profile_type' => 'OSY',
+]);
+$createCall = $database->executed[0] ?? null;
+assertProfileUpdateEfficiency($result['success'], 'Creating a College Graduate profile should complete.');
+assertProfileUpdateEfficiency(
+    $createCall !== null && strpos($createCall[0], 'profile_type') !== false
+        && in_array('Regular', $createCall[1], true),
+    'College Graduate creation should persist profile_type as Regular regardless of submitted profile type.'
 );
 
 echo "Profile update efficiency checks passed.\n";

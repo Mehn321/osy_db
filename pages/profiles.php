@@ -8,6 +8,9 @@ if (!$user->isLoggedIn()) {
     exit;
 }
 requireRole('lydo');
+require_once __DIR__ . '/../Classes/Reference.php';
+require_once __DIR__ . '/../Classes/Cache.php';
+require_once __DIR__ . '/../includes/staff-profile-helpers.php';
 
 $message = '';
 
@@ -21,64 +24,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $osyProfile = new OSYProfile($database);
 
         if (isset($_POST['create_profile'])) {
-            $result = $osyProfile->create([
-                'profile_type' => $_POST['profile_type'] ?? 'OSY',
-                'first_name' => $_POST['first_name'],
-                'middle_name' => $_POST['middle_name'] ?? null,
-                'last_name' => $_POST['last_name'],
-                'suffix' => trim($_POST['suffix'] ?? ''),
-                'email' => $_POST['email'] ?? null,
-                'phone' => $_POST['phone'] ?? null,
-                'age' => $_POST['age'],
-                'gender' => $_POST['gender'],
-                'civil_status' => $_POST['civil_status'] ?? 'Single',
-                'education_level' => $_POST['education_level'],
-                'barangay' => $_POST['barangay'],
-                'province' => Location::DEFAULT_PROVINCE,
-                'municipality' => Location::DEFAULT_MUNICIPALITY,
-                'purok' => trim($_POST['purok'] ?? ''),
-                'occupation' => trim($_POST['occupation'] ?? ''),
-                'primary_skill' => $_POST['primary_skill'],
-                'skills' => $_POST['primary_skill'],
-                'interests' => null,
-                'govt_id_type' => null,
-                'govt_id_number' => null,
-                'reason_for_not_in_school' => null,
-                'engagement_status' => null,
-                'status' => $_POST['status'] ?? 'Active',
-                'registration_status' => 'Submitted',
-                'date_of_birth' => $_POST['date_of_birth'] ?? null
-            ]);
+            $data = osy_collect_profile_post_data($_POST, [], false);
+            $data['profile_type'] = $data['profile_type'] ?? 'OSY';
+            $data['status'] = $_POST['status'] ?? 'Active';
+            $data['registration_status'] = 'Submitted';
+            $data['consent_accepted'] = 1;
+            $data['data_privacy_accepted'] = 1;
+            $result = $osyProfile->create($data);
             $message = $result['message'];
             if ($result['success']) {
                 header('Location: profiles.php');
                 exit;
             }
         } elseif (isset($_POST['update_profile'])) {
-            $result = $osyProfile->update($_POST['profile_id'], [
-                'first_name' => $_POST['first_name'],
-                'middle_name' => $_POST['middle_name'] ?? null,
-                'last_name' => $_POST['last_name'],
-                'suffix' => trim($_POST['suffix'] ?? ''),
-                'email' => $_POST['email'] ?? null,
-                'phone' => $_POST['phone'] ?? null,
-                'age' => $_POST['age'],
-                'gender' => $_POST['gender'],
-                'civil_status' => $_POST['civil_status'] ?? 'Single',
-                'education_level' => $_POST['education_level'],
-                'barangay' => $_POST['barangay'],
-                'province' => Location::DEFAULT_PROVINCE,
-                'municipality' => Location::DEFAULT_MUNICIPALITY,
-                'purok' => trim($_POST['purok'] ?? ''),
-                'occupation' => trim($_POST['occupation'] ?? ''),
-                'primary_skill' => $_POST['primary_skill'],
-                'skills' => $_POST['skills'] ?? '',
-                'interests' => $_POST['interests'] ?? '',
-                'govt_id_type' => $_POST['govt_id_type'] ?? null,
-                'govt_id_number' => $_POST['govt_id_number'] ?? null,
-                'engagement_status' => $_POST['engagement_status'] ?? null,
-                'date_of_birth' => $_POST['date_of_birth'] ?? null
-            ]);
+            $profileId = (int) ($_POST['profile_id'] ?? 0);
+            $existingProfile = $profileId > 0 ? ($osyProfile->getById($profileId) ?? []) : [];
+            $data = osy_collect_profile_post_data($_POST, $existingProfile, true);
+            $result = $osyProfile->update($profileId, $data);
             $message = $result['message'];
             if ($result['success']) {
                 header('Location: profiles.php');
@@ -97,6 +59,9 @@ $filterDefaults = [
     'gender' => 'All Genders',
     'education' => 'Any Level',
     'status' => 'All Status',
+    'youth_classification' => 'All Classifications',
+    'work_status' => 'All Work Status',
+    'youth_age_group' => 'All Age Groups',
     'profile_visibility' => 'active',
     'search' => '',
 ];
@@ -119,14 +84,12 @@ if (!in_array($filters['profile_visibility'], ['active', 'deactivated', 'both'],
 $_SESSION['lydo_profiles_filters'] = $filters;
 
 // Reference data for filter dropdowns (fast, cached separately)
-require_once __DIR__ . '/../Classes/Reference.php';
-require_once __DIR__ . '/../Classes/Cache.php';
 $reference = new Reference($database);
 $cache = new Cache(300); // Reference data cached 5 min
 
-$govtIdTypes = $cache->remember('ref_govt_id_types', fn() => $reference->getByCategory('govt_id_type'), 300);
+$govtIdTypes = $cache->remember('ref_govt_id_types_v2', fn() => $reference->getGovtIdTypes(), 300);
 $barangays   = $cache->remember('ref_barangays',     fn() => $reference->getByCategory('barangay'),     300);
-$eduLevels   = $cache->remember('ref_edu_levels',    fn() => $reference->getByCategory('education_level'), 300);
+$eduLevels   = $cache->remember('ref_edu_levels_v2',    fn() => $reference->getEducationLevels(), 300);
 $reasons     = $cache->remember('ref_reasons',       fn() => $reference->getByCategory('reason'),       300);
 
 // NOTE: Heavy $profiles and $totalFiltered queries removed — now fetched via AJAX
@@ -181,8 +144,9 @@ require_once __DIR__ . '/../includes/header.php';
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Sex</label>
             <select name="gender" id="filter_gender" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
                 <option value="All Genders" <?php echo $filters['gender'] === 'All Genders' ? 'selected' : ''; ?>>All Sex</option>
-                <option value="Male" <?php echo $filters['gender'] === 'Male' ? 'selected' : ''; ?>>Male</option>
-                <option value="Female" <?php echo $filters['gender'] === 'Female' ? 'selected' : ''; ?>>Female</option>
+                <?php foreach (Location::genders() as $gOpt): ?>
+                    <option value="<?php echo htmlspecialchars($gOpt); ?>" <?php echo $filters['gender'] === $gOpt ? 'selected' : ''; ?>><?php echo htmlspecialchars($gOpt); ?></option>
+                <?php endforeach; ?>
             </select>
         </div>
         <div>
@@ -210,6 +174,35 @@ require_once __DIR__ . '/../includes/header.php';
                 <option value="active" <?php echo $filters['profile_visibility'] === 'active' ? 'selected' : ''; ?>>Active</option>
                 <option value="deactivated" <?php echo $filters['profile_visibility'] === 'deactivated' ? 'selected' : ''; ?>>Deactivated</option>
                 <option value="both" <?php echo $filters['profile_visibility'] === 'both' ? 'selected' : ''; ?>>Both</option>
+            </select>
+        </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-700">
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Youth Classification</label>
+            <select name="youth_classification" id="filter_classification" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
+                <option value="All Classifications" <?php echo $filters['youth_classification'] === 'All Classifications' ? 'selected' : ''; ?>>All Classifications</option>
+                <?php foreach (Location::youthClassifications() as $ycOpt): ?>
+                    <option value="<?php echo htmlspecialchars($ycOpt); ?>" <?php echo $filters['youth_classification'] === $ycOpt ? 'selected' : ''; ?>><?php echo htmlspecialchars($ycOpt); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Work Status</label>
+            <select name="work_status" id="filter_work_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
+                <option value="All Work Status" <?php echo $filters['work_status'] === 'All Work Status' ? 'selected' : ''; ?>>All Work Status</option>
+                <?php foreach (Location::workStatuses() as $wsOpt): ?>
+                    <option value="<?php echo htmlspecialchars($wsOpt); ?>" <?php echo $filters['work_status'] === $wsOpt ? 'selected' : ''; ?>><?php echo htmlspecialchars($wsOpt); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Youth Age Group</label>
+            <select name="youth_age_group" id="filter_age_group" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
+                <option value="All Age Groups" <?php echo $filters['youth_age_group'] === 'All Age Groups' ? 'selected' : ''; ?>>All Age Groups</option>
+                <option value="Child Youth (15-17 yrs old)" <?php echo $filters['youth_age_group'] === 'Child Youth (15-17 yrs old)' ? 'selected' : ''; ?>>Child Youth (15-17 yrs old)</option>
+                <option value="Core Youth (18-24 yrs old)" <?php echo $filters['youth_age_group'] === 'Core Youth (18-24 yrs old)' ? 'selected' : ''; ?>>Core Youth (18-24 yrs old)</option>
+                <option value="Young Adult (25-30 yrs old)" <?php echo $filters['youth_age_group'] === 'Young Adult (25-30 yrs old)' ? 'selected' : ''; ?>>Young Adult (25-30 yrs old)</option>
             </select>
         </div>
     </div>
@@ -276,9 +269,14 @@ require_once __DIR__ . '/../includes/header.php';
                     <p id="lydoProfileModalSubtitle" class="text-xs text-slate-500 dark:text-slate-400"></p>
                 </div>
             </div>
-            <button type="button" onclick="closeLydoProfileModal()" class="rounded-lg p-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700" aria-label="Close profile details">
-                <span class="material-symbols-outlined">close</span>
-            </button>
+            <div class="flex items-center gap-2">
+                <a id="lydoProfileFullLink" href="#" class="hidden rounded-lg bg-blue-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-800 transition-colors sm:inline-flex items-center gap-1">
+                    <span class="material-symbols-outlined text-xs">open_in_new</span> Full Profile
+                </a>
+                <button type="button" onclick="closeLydoProfileModal()" class="rounded-lg p-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700" aria-label="Close profile details">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
         </div>
 
         <div id="lydoProfileModalLoading" class="flex flex-col items-center justify-center gap-4 p-10">
@@ -314,6 +312,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </section>
                 <section class="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Address</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Region:</span> <span id="lydoProfileRegion" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Purok:</span> <span id="lydoProfilePurok" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Barangay:</span> <span id="lydoProfileBarangay" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Municipality:</span> <span id="lydoProfileMunicipality" class="font-semibold text-slate-900 dark:text-white"></span></div>
@@ -322,7 +321,10 @@ require_once __DIR__ . '/../includes/header.php';
                 <section class="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Education and Employment</p>
                     <div><span class="text-slate-500 dark:text-slate-400">Education:</span> <span id="lydoProfileEducation" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Course:</span> <span id="lydoProfileCourse" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Experience:</span> <span id="lydoProfileExperience" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Occupation:</span> <span id="lydoProfileOccupation" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Work Status:</span> <span id="lydoProfileWorkStatus" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Engagement:</span> <span id="lydoProfileEngagement" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Primary Skill:</span> <span id="lydoProfileSkill" class="font-semibold text-blue-700 dark:text-blue-400"></span></div>
                 </section>
@@ -336,6 +338,19 @@ require_once __DIR__ . '/../includes/header.php';
                 </section>
             </div>
 
+            <section class="space-y-3 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-700/40">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">KK Survey Demographics (Annex 3)</p>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div><span class="text-slate-500 dark:text-slate-400">Youth Age Group:</span> <span id="lydoProfileAgeGroup" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Youth Classification:</span> <span id="lydoProfileClassification" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div id="lydoProfileNeedsWrap" class="hidden sm:col-span-2"><span class="text-slate-500 dark:text-slate-400">Specific Needs:</span> <span id="lydoProfileNeeds" class="font-semibold text-amber-700 dark:text-amber-300"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Registered SK Voter:</span> <span id="lydoProfileSkVoter" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Registered National Voter:</span> <span id="lydoProfileNationalVoter" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Voted Last SK Election:</span> <span id="lydoProfileVotedSk" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Attended KK Assembly:</span> <span id="lydoProfileAssembly" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                </div>
+            </section>
+
             <div id="lydoProfileDeactivationWrap" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/30">
                 <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">Deactivation Reason</p>
                 <p id="lydoProfileDeactivation" class="text-sm text-slate-900 dark:text-white"></p>
@@ -345,12 +360,20 @@ require_once __DIR__ . '/../includes/header.php';
                 <p id="lydoProfileReason" class="text-sm text-slate-900 dark:text-white"></p>
             </div>
             <div id="lydoProfileSkillsWrap" class="hidden rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
-                <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">All Skills</p>
+                <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">Additional Skills</p>
                 <p id="lydoProfileSkills" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+            <div id="lydoProfileCertificatesWrap" class="hidden rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
+                <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">Certifications</p>
+                <p id="lydoProfileCertificates" class="text-sm text-slate-900 dark:text-white"></p>
             </div>
             <div id="lydoProfileInterestsWrap" class="hidden rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
                 <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">Interests</p>
                 <p id="lydoProfileInterests" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-700/40">
+                <p class="mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">Uploaded Documents</p>
+                <div id="lydoProfileDocs" class="flex flex-wrap gap-2 text-xs"></div>
             </div>
         </div>
     </div>
@@ -423,18 +446,29 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
 
-                <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Civil Status</label>
-                    <select name="civil_status" id="civil_status" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                        <option value="Single">Single</option>
-                        <option value="Married">Married</option>
-                        <option value="Widowed">Widowed</option>
-                        <option value="Solo Parent">Solo Parent</option>
-                    </select>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Civil Status</label>
+                        <select name="civil_status" id="civil_status" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                            <?php foreach (Location::civilStatuses() as $csOpt): ?>
+                                <option value="<?php echo htmlspecialchars($csOpt); ?>"><?php echo htmlspecialchars($csOpt); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Work Status (KK Survey)</label>
+                        <select name="work_status" id="work_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                            <option value="">Select work status</option>
+                            <?php foreach (Location::workStatuses() as $wsOpt): ?>
+                                <option value="<?php echo htmlspecialchars($wsOpt); ?>"><?php echo htmlspecialchars($wsOpt); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 gap-4">
                     <?php
+                    $selectedRegion = Location::DEFAULT_REGION;
                     $selectedProvince = Location::DEFAULT_PROVINCE;
                     $selectedMunicipality = Location::DEFAULT_MUNICIPALITY;
                     $selectedBarangay = '';
@@ -464,7 +498,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Educational Attainment</label>
                         <select name="education_level" id="education_level" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
@@ -475,6 +509,14 @@ require_once __DIR__ . '/../includes/header.php';
                         </select>
                     </div>
                     <div>
+                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Course / Field of Study</label>
+                        <input type="text" name="course" id="course" maxlength="255" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white" placeholder="e.g., Information Technology">
+                    </div>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Years of Experience</label>
+                        <input type="number" name="experience_years" id="experience_years" min="0" step="1" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Occupation</label>
                         <input type="text" name="occupation" id="occupation" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white" placeholder="e.g., Farmer, Student, Vendor">
                     </div>
@@ -482,11 +524,26 @@ require_once __DIR__ . '/../includes/header.php';
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Primary Skill</label>
                         <input type="text" name="primary_skill" id="primary_skill" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                     </div>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Youth Classification</label>
+                        <select name="youth_classification" id="youth_classification" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                            <option value="">Select classification</option>
+                            <?php foreach (Location::youthClassifications() as $ycOpt): ?>
+                                <option value="<?php echo htmlspecialchars($ycOpt); ?>"><?php echo htmlspecialchars($ycOpt); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                 </div>
 
-                <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Complete Skills</label>
-                    <textarea name="skills" id="skills" rows="2" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Additional Skills</label>
+                        <textarea name="skills" id="skills" rows="2" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
+                    </div>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Certifications</label>
+                        <textarea name="certificates" id="certificates" rows="2" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
+                    </div>
                 </div>
 
                 <div>
@@ -494,17 +551,19 @@ require_once __DIR__ . '/../includes/header.php';
                     <textarea name="interests" id="interests" rows="2" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white"></textarea>
                 </div>
 
-                <div id="statusContainer" class="hidden grid-cols-1 gap-4">
+                <div>
+                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Reason Not in School</label>
+                    <input type="text" name="reason_for_not_in_school" id="reason_for_not_in_school" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                </div>
+
+                <div id="statusContainer" class="grid grid-cols-1 gap-4">
                     <div>
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Engagement Status</label>
                         <select name="engagement_status" id="engagement_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                             <option value="">Select Status</option>
-                            <option value="Studying">Studying (School/College)</option>
-                            <option value="Working">Working (Employed)</option>
-                            <option value="Self-Employed">Self-Employed</option>
-                            <option value="Seeking Employment">Seeking Employment</option>
-                            <option value="Unemployed">Unemployed</option>
-                            <option value="Homemaker">Homemaker</option>
+                            <?php foreach (Location::engagementStatuses() as $engOpt): ?>
+                                <option value="<?php echo htmlspecialchars($engOpt); ?>"><?php echo htmlspecialchars($engOpt); ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                 </div>
@@ -550,15 +609,19 @@ require_once __DIR__ . '/../includes/header.php';
                 }
 
                 const p = data.profile;
-                const value = value => value && String(value).trim() ? String(value).trim() : '—';
-                const dateValue = value => {
-                    if (!value) return '—';
-                    const date = new Date(value);
-                    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                const value = val => val !== null && val !== undefined && String(val).trim() ? String(val).trim() : '—';
+                const dateValue = val => {
+                    if (!val) return '—';
+                    const date = new Date(val);
+                    return Number.isNaN(date.getTime()) ? String(val) : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
                 };
-                let fullName = [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' ').trim();
-                if (p.suffix) fullName += ' ' + p.suffix;
+                let fullName = [p.first_name, p.middle_name, p.last_name, p.suffix].filter(v => v && String(v).trim()).join(' ').trim();
 
+                const fullLink = document.getElementById('lydoProfileFullLink');
+                if (fullLink) {
+                    fullLink.href = 'profile-detail.php?id=' + encodeURIComponent(p.id);
+                    fullLink.classList.remove('hidden');
+                }
                 document.getElementById('lydoProfileModalTitle').textContent = fullName;
                 document.getElementById('lydoProfileModalSubtitle').textContent = value(p.profile_type) + ' · ' + value(p.barangay);
                 document.getElementById('lydoProfileName').textContent = fullName;
@@ -578,12 +641,19 @@ require_once __DIR__ . '/../includes/header.php';
                 document.getElementById('lydoProfileCivil').textContent = value(p.civil_status);
                 document.getElementById('lydoProfileEmail').textContent = value(p.email);
                 document.getElementById('lydoProfilePhone').textContent = value(p.phone);
+                document.getElementById('lydoProfileRegion').textContent = value(p.region);
                 document.getElementById('lydoProfilePurok').textContent = value(p.purok || p.address);
                 document.getElementById('lydoProfileBarangay').textContent = value(p.barangay);
                 document.getElementById('lydoProfileMunicipality').textContent = value(p.municipality);
                 document.getElementById('lydoProfileProvince').textContent = value(p.province);
                 document.getElementById('lydoProfileEducation').textContent = value(p.education_level);
+                document.getElementById('lydoProfileCourse').textContent = value(p.course);
+                document.getElementById('lydoProfileExperience').textContent =
+                    (p.experience_years !== null && p.experience_years !== undefined && p.experience_years !== '')
+                        ? p.experience_years + ' yr(s)'
+                        : '—';
                 document.getElementById('lydoProfileOccupation').textContent = value(p.occupation);
+                document.getElementById('lydoProfileWorkStatus').textContent = value(p.work_status);
                 document.getElementById('lydoProfileEngagement').textContent = value(p.engagement_status);
                 document.getElementById('lydoProfileSkill').textContent = value(p.primary_skill);
                 document.getElementById('lydoProfileStatus').textContent = value(p.display_status || p.status);
@@ -591,6 +661,21 @@ require_once __DIR__ . '/../includes/header.php';
                 document.getElementById('lydoProfileVerif').textContent = value(p.verification_status);
                 document.getElementById('lydoProfileGovtId').textContent = value(p.govt_id_type);
                 document.getElementById('lydoProfileRegistered').textContent = dateValue(p.created_at);
+
+                document.getElementById('lydoProfileAgeGroup').textContent = value(p.youth_age_group);
+                document.getElementById('lydoProfileClassification').textContent = value(p.youth_classification);
+                document.getElementById('lydoProfileNeedsWrap').classList.toggle('hidden', !p.specific_needs);
+                document.getElementById('lydoProfileNeeds').textContent = value(p.specific_needs);
+                document.getElementById('lydoProfileSkVoter').textContent = value(p.is_sk_voter);
+                document.getElementById('lydoProfileNationalVoter').textContent = value(p.is_national_voter);
+                document.getElementById('lydoProfileVotedSk').textContent = value(p.voted_last_sk_election);
+                let assemblyText = value(p.attended_kk_assembly);
+                if (p.attended_kk_assembly === 'Yes' && p.kk_assembly_attendance_count) {
+                    assemblyText += ' (' + p.kk_assembly_attendance_count + ')';
+                } else if (p.attended_kk_assembly === 'No' && p.kk_assembly_absence_reason) {
+                    assemblyText += ' (' + p.kk_assembly_absence_reason + ')';
+                }
+                document.getElementById('lydoProfileAssembly').textContent = assemblyText;
 
                 const photo = document.getElementById('lydoProfilePhoto');
                 if (p.image_path) {
@@ -606,8 +691,24 @@ require_once __DIR__ . '/../includes/header.php';
                 document.getElementById('lydoProfileReason').textContent = value(p.reason_for_not_in_school);
                 document.getElementById('lydoProfileSkillsWrap').classList.toggle('hidden', !p.skills);
                 document.getElementById('lydoProfileSkills').textContent = value(p.skills);
+                document.getElementById('lydoProfileCertificatesWrap').classList.toggle('hidden', !p.certificates);
+                document.getElementById('lydoProfileCertificates').textContent = value(p.certificates);
                 document.getElementById('lydoProfileInterestsWrap').classList.toggle('hidden', !p.interests);
                 document.getElementById('lydoProfileInterests').textContent = value(p.interests);
+
+                const docsEl = document.getElementById('lydoProfileDocs');
+                const docBtns = [];
+                if (p.has_govt_id_document) {
+                    docBtns.push('<a href="youth-document.php?type=govt_id&profile_id=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-blue-100 px-3 py-1.5 font-semibold text-blue-900 hover:bg-blue-200">Government ID</a>');
+                }
+                if (p.has_certificate_document) {
+                    docBtns.push('<a href="youth-document.php?type=certificate&profile_id=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-emerald-100 px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-200">Certificate of Residency</a>');
+                }
+                const supCount = parseInt(p.supporting_document_count || 0, 10);
+                for (let i = 0; i < supCount; i++) {
+                    docBtns.push('<a href="youth-document.php?type=certification&profile_id=' + encodeURIComponent(p.id) + '&index=' + i + '" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-slate-200 px-3 py-1.5 font-semibold text-slate-800 hover:bg-slate-300">Supporting Doc ' + (i + 1) + '</a>');
+                }
+                docsEl.innerHTML = docBtns.length ? docBtns.join('') : '<span class="text-slate-400">No documents uploaded.</span>';
 
                 document.getElementById('lydoProfileModalContent').classList.remove('hidden');
             })
@@ -620,6 +721,18 @@ require_once __DIR__ . '/../includes/header.php';
     document.addEventListener('keydown', function(event) {
         if (event.key === 'Escape') closeLydoProfileModal();
     });
+
+    function ensureSelectValue(selectEl, val, fallback = '') {
+        if (!selectEl) return;
+        const targetVal = (val !== null && val !== undefined && String(val).trim() !== '') ? String(val).trim() : fallback;
+        if (targetVal && !Array.from(selectEl.options).some(opt => opt.value === targetVal)) {
+            const opt = document.createElement('option');
+            opt.value = targetVal;
+            opt.textContent = targetVal;
+            selectEl.appendChild(opt);
+        }
+        selectEl.value = targetVal;
+    }
 
     function openCreateModal(type) {
         document.getElementById('modalTitle').textContent = 'Add New Profile (' + type + ')';
@@ -638,10 +751,12 @@ require_once __DIR__ . '/../includes/header.php';
         document.getElementById("profileForm").appendChild(input);
 
         document.getElementById('submitBtn').textContent = 'Save Profile';
-        document.getElementById('statusContainer').classList.add('hidden');
+        document.getElementById('statusContainer').classList.remove('hidden');
         document.getElementById('profileForm').reset();
+        const regEl = document.getElementById('modal_region');
         const provEl = document.getElementById('modal_province');
         const munEl = document.getElementById('modal_municipality');
+        if (regEl) regEl.value = 'Region X (Northern Mindanao)';
         if (provEl) provEl.value = 'Misamis Occidental';
         if (munEl) munEl.value = 'Panaon';
         document.getElementById('profileModal').classList.remove('hidden');
@@ -660,31 +775,38 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('first_name').value = profile.first_name || '';
             document.getElementById('middle_name').value = profile.middle_name || '';
             document.getElementById('last_name').value = profile.last_name || '';
-            const suffixEl = document.getElementById('suffix');
-            if (suffixEl) suffixEl.value = profile.suffix || '';
+            ensureSelectValue(document.getElementById('suffix'), profile.suffix, '');
             document.getElementById('email').value = profile.email || '';
             document.getElementById('phone').value = profile.phone || '';
             document.getElementById('age').value = profile.age || '';
             document.getElementById('date_of_birth').value = profile.date_of_birth || '';
-            document.getElementById('gender').value = profile.gender || '';
-            document.getElementById('civil_status').value = profile.civil_status || 'Single';
+            ensureSelectValue(document.getElementById('gender'), profile.gender, '');
+            ensureSelectValue(document.getElementById('civil_status'), profile.civil_status, 'Single');
+            ensureSelectValue(document.getElementById('work_status'), profile.work_status, '');
+            const regionEl = document.getElementById('modal_region');
             const provinceEl = document.getElementById('modal_province');
             const municipalityEl = document.getElementById('modal_municipality');
             const barangayEl = document.getElementById('modal_barangay');
             const purokEl = document.getElementById('modal_purok');
+            if (regionEl) regionEl.value = profile.region || 'Region X (Northern Mindanao)';
             if (provinceEl) provinceEl.value = profile.province || 'Misamis Occidental';
             if (municipalityEl) municipalityEl.value = profile.municipality || 'Panaon';
-            if (barangayEl) barangayEl.value = profile.barangay || '';
+            if (barangayEl) ensureSelectValue(barangayEl, profile.barangay, '');
             if (purokEl) purokEl.value = profile.purok || profile.address || '';
-            document.getElementById('govt_id_type').value = profile.govt_id_type || '';
+            ensureSelectValue(document.getElementById('govt_id_type'), profile.govt_id_type, '');
             document.getElementById('govt_id_number').value = profile.govt_id_number || '';
-            document.getElementById('education_level').value = profile.education_level || '';
+            ensureSelectValue(document.getElementById('education_level'), profile.education_level, '');
+            document.getElementById('course').value = profile.course || '';
+            document.getElementById('experience_years').value = (profile.experience_years ?? '') !== '' ? profile.experience_years : '';
             const occupationEl = document.getElementById('occupation');
             if (occupationEl) occupationEl.value = profile.occupation || '';
             document.getElementById('primary_skill').value = profile.primary_skill || '';
+            ensureSelectValue(document.getElementById('youth_classification'), profile.youth_classification, '');
             document.getElementById('skills').value = profile.skills || '';
+            document.getElementById('certificates').value = profile.certificates || '';
             document.getElementById('interests').value = profile.interests || '';
-            document.getElementById('engagement_status').value = profile.engagement_status || '';
+            document.getElementById('reason_for_not_in_school').value = profile.reason_for_not_in_school || '';
+            ensureSelectValue(document.getElementById('engagement_status'), profile.engagement_status, '');
 
             document.getElementById('profileModal').classList.remove('hidden');
         }
@@ -727,6 +849,9 @@ require_once __DIR__ . '/../includes/header.php';
             gender:       document.getElementById('filter_gender')?.value      || 'All Genders',
             education:    document.getElementById('filter_education')?.value   || 'Any Level',
             status:       document.getElementById('filter_status')?.value      || 'All Status',
+            youth_classification: document.getElementById('filter_classification')?.value || 'All Classifications',
+            work_status:  document.getElementById('filter_work_status')?.value || 'All Work Status',
+            youth_age_group: document.getElementById('filter_age_group')?.value || 'All Age Groups',
             profile_visibility: document.getElementById('filter_visibility')?.value || 'active',
             search:       document.getElementById('filter_search')?.value      || '',
         };
@@ -781,18 +906,21 @@ require_once __DIR__ . '/../includes/header.php';
         const profilePhoto = p.image_path
             ? `<img src="../api/thumb.php?w=96&src=${encodeURIComponent(String(p.image_path).replace(/^\/+/, ''))}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')">`
             : '';
+        const fullName = [p.first_name, p.middle_name, p.last_name, p.suffix]
+            .filter(v => v !== null && v !== undefined && String(v).trim() !== '')
+            .join(' ');
         return `<tr class="profile-row hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
             <td data-label="Profile" class="px-6 py-4"><div class="w-10 h-10 shrink-0 overflow-hidden rounded-full bg-blue-200 flex items-center justify-center text-blue-900 font-bold">${profilePhoto}<span class="${profilePhoto ? 'hidden' : ''}">${escapeHtml((p.first_name||'?')[0].toUpperCase())}</span></div></td>
-            <td data-label="Full name" class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white break-words">${escapeHtml(`${p.first_name || ''} ${p.last_name || ''}`)}</p><p class="text-xs text-slate-500 break-all">${escapeHtml(p.email || '')}</p></td>
+            <td data-label="Full name" class="px-6 py-4"><p class="font-bold text-slate-900 dark:text-white break-words">${escapeHtml(fullName)}</p><p class="text-xs text-slate-500 break-all">${escapeHtml(p.email || '')}</p></td>
             <td data-label="Type" class="px-6 py-4">${typeBadge(p.profile_type)}</td>
-            <td data-label="Age" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${p.age}</td>
-            <td data-label="Barangay" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300 break-words">${p.barangay||''}</td>
-            <td data-label="Skill" class="px-6 py-4"><span class="text-xs font-semibold px-2 py-1 bg-blue-100 text-blue-900 rounded-md break-words">${p.primary_skill||''}</span></td>
+            <td data-label="Age" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${escapeHtml(p.age ?? '')}</td>
+            <td data-label="Barangay" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300 break-words">${escapeHtml(p.barangay || '')}</td>
+            <td data-label="Skill" class="px-6 py-4"><span class="text-xs font-semibold px-2 py-1 bg-blue-100 text-blue-900 rounded-md break-words">${escapeHtml(p.primary_skill || '')}</span></td>
             <td data-label="Status" class="px-6 py-4">${statusBadge(p.display_status || p.status)}</td>
             <td data-label="Actions" class="table-actions px-6 py-4">
                 <div class="flex flex-wrap gap-1 justify-end">
-                    <button type="button" onclick="openLydoProfileModal(${p.id})" class="p-2 text-blue-900 hover:bg-blue-100 rounded-lg transition-all inline-block" title="View"><span class="material-symbols-outlined text-[20px]">visibility</span></button>
-                    <button onclick="openEditModal(${p.id})" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-all inline-block" title="Edit"><span class="material-symbols-outlined text-[20px]">edit</span></button>
+                    <button type="button" onclick="openLydoProfileModal(${Number(p.id)})" class="p-2 text-blue-900 hover:bg-blue-100 rounded-lg transition-all inline-block" title="View"><span class="material-symbols-outlined text-[20px]">visibility</span></button>
+                    <button onclick="openEditModal(${Number(p.id)})" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-all inline-block" title="Edit"><span class="material-symbols-outlined text-[20px]">edit</span></button>
                     ${statusAction(p)}
                 </div>
             </td>
@@ -897,7 +1025,7 @@ require_once __DIR__ . '/../includes/header.php';
     loadProfiles(1, 'replace');
 
     // Filter changes → AJAX instead of page reload
-    ['filter_type','filter_barangay','filter_gender','filter_education','filter_status'].forEach(id => {
+    ['filter_type','filter_barangay','filter_gender','filter_education','filter_status','filter_classification','filter_work_status','filter_age_group'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', () => loadProfiles(1, 'push'));
     });
@@ -937,6 +1065,9 @@ require_once __DIR__ . '/../includes/header.php';
             gender: 'All Genders',
             education: 'Any Level',
             status: 'All Status',
+            youth_classification: 'All Classifications',
+            work_status: 'All Work Status',
+            youth_age_group: 'All Age Groups',
             profile_visibility: 'active',
             search: '',
         };
@@ -946,6 +1077,9 @@ require_once __DIR__ . '/../includes/header.php';
             gender: 'filter_gender',
             education: 'filter_education',
             status: 'filter_status',
+            youth_classification: 'filter_classification',
+            work_status: 'filter_work_status',
+            youth_age_group: 'filter_age_group',
             profile_visibility: 'filter_visibility',
             search: 'filter_search',
         };

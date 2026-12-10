@@ -910,6 +910,8 @@ $minScore = $filters['min_score'];
                         id="mdlSkills" class="font-bold text-slate-900 dark:text-white"></span></div>
                 <div class="col-span-2"><span class="block text-slate-500 text-xs">Interests</span> <span
                         id="mdlInterests" class="font-bold text-slate-900 dark:text-white"></span></div>
+                <div class="col-span-2 hidden" id="mdlContactRow"><span class="block text-slate-500 text-xs">Contact</span> <span
+                        id="mdlContact" class="font-bold text-slate-900 dark:text-white break-all"></span></div>
                 <div class="col-span-2"><span class="block text-slate-500 text-xs">Uploaded Certificate Documents</span>
                     <div id="mdlCertificateDocuments" class="mt-1 flex flex-col items-start gap-1"></div>
                 </div>
@@ -1005,7 +1007,10 @@ $minScore = $filters['min_score'];
         }
 
         window.showDetailsModal = function(match) {
-            document.getElementById('mdlName').textContent = match.first_name + ' ' + match.last_name;
+            const fullName = [match.first_name, match.middle_name, match.last_name, match.suffix]
+                .filter((value) => value !== null && value !== undefined && String(value).trim() !== '')
+                .join(' ');
+            document.getElementById('mdlName').textContent = fullName;
             document.getElementById('mdlAge').textContent = match.age || 'N/A';
             document.getElementById('mdlGender').textContent = match.gender || 'N/A';
             document.getElementById('mdlBarangay').textContent = match.barangay || 'N/A';
@@ -1023,6 +1028,14 @@ $minScore = $filters['min_score'];
                 .filter((value, index, values) => value !== '' && values.indexOf(value) === index);
             document.getElementById('mdlSkills').textContent = skillsAndCertificates.join('; ') || 'N/A';
             document.getElementById('mdlInterests').textContent = match.interests || 'N/A';
+            const contactRow = document.getElementById('mdlContactRow');
+            const contactVal = [match.email, match.phone].map((v) => String(v || '').trim()).filter(Boolean).join(' · ');
+            if (contactRow && contactVal) {
+                document.getElementById('mdlContact').textContent = contactVal;
+                contactRow.classList.remove('hidden');
+            } else if (contactRow) {
+                contactRow.classList.add('hidden');
+            }
 
             const certificateDocuments = document.getElementById('mdlCertificateDocuments');
             certificateDocuments.replaceChildren();
@@ -1681,17 +1694,20 @@ $minScore = $filters['min_score'];
             </div>
         `;
 
+            const fullName = [match.first_name, match.middle_name, match.last_name, match.suffix]
+                .filter(v => v !== null && v !== undefined && String(v).trim() !== '')
+                .join(' ');
             return `
-            <div id="matchCard-${match.id}" class="match-card min-w-0 w-full bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-visible group" data-score="${hasJobMatchScore ? match.match_score : ''}">
+            <div id="matchCard-${Number(match.id)}" class="match-card min-w-0 w-full bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 relative overflow-visible group" data-score="${hasJobMatchScore ? Number(match.match_score) : ''}">
                 <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
                     <div class="flex min-w-0 items-start gap-3 sm:gap-4">
-                        <input type="checkbox" value="${match.id}" data-status="${status}" aria-label="Select ${match.first_name} ${match.last_name}" class="match-select mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 cursor-pointer">
+                        <input type="checkbox" value="${Number(match.id)}" data-status="${escapeMatchHtml(status)}" aria-label="Select ${escapeMatchHtml(fullName)}" class="match-select mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 cursor-pointer">
                         <div class="w-10 h-10 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-base shadow-sm">
                             ${profilePhoto}<span class="${profilePhoto ? 'hidden' : ''}">${escapeMatchHtml(firstLetter)}</span>
                         </div>
                         <div class="min-w-0">
-                            <h3 class="font-bold text-sm text-slate-900 dark:text-white break-words">${match.first_name} ${match.last_name}</h3>
-                            <p class="text-[11px] text-slate-500 font-medium tracking-wide uppercase mt-0.5 break-words">${match.primary_skill}</p>
+                            <h3 class="font-bold text-sm text-slate-900 dark:text-white break-words">${escapeMatchHtml(fullName)}</h3>
+                            <p class="text-[11px] text-slate-500 font-medium tracking-wide uppercase mt-0.5 break-words">${escapeMatchHtml(match.primary_skill || '')}</p>
                         </div>
                     </div>
                     <div class="text-right">

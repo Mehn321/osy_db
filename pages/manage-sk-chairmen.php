@@ -5,6 +5,7 @@ require_once __DIR__ . '/../Classes/User.php';
 require_once __DIR__ . '/../Classes/Reference.php';
 require_once __DIR__ . '/../Classes/AuditLog.php';
 require_once __DIR__ . '/../Classes/Notification.php';
+require_once __DIR__ . '/../Classes/Cache.php';
 
 requireLogin();
 requireRole('lydo');
@@ -13,6 +14,7 @@ $reference = new Reference($database);
 $barangays = $reference->getByCategory('barangay');
 $userModel = new User($database);
 $auditLog = new AuditLog($database);
+$cache = new Cache(60);
 
 $message = '';
 $messageType = 'success';
@@ -26,7 +28,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_chairman'])) {
     } else {
         try {
             $chairmanId = intval($_POST['chairman_id']);
-            $database->execute("DELETE FROM users WHERE id = ? AND role = 'sk_chairman'", [$chairmanId], "i");
+            if ($chairmanId <= 0 || !$database->fetchOne(
+                "SELECT id FROM users WHERE id = ? AND role = 'sk_chairman'",
+                [$chairmanId],
+                'i'
+            )) {
+                throw new Exception('SK Chairman account not found.');
+            }
+
+            $database->beginTransaction();
+            try {
+                $database->execute(
+                    "DELETE FROM user_role_profiles WHERE user_id = ? AND role = 'sk_chairman'",
+                    [$chairmanId],
+                    'i'
+                );
+                $database->execute("DELETE FROM users WHERE id = ? AND role = 'sk_chairman'", [$chairmanId], 'i');
+                $database->commit();
+            } catch (Exception $e) {
+                $database->rollback();
+                throw $e;
+            }
+
+            $cache->forget('sk_chairmen_list_v2');
             $message = 'SK Chairman account deleted successfully.';
             $messageType = 'success';
             $auditLog->logAction(
@@ -56,22 +80,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_chairman'])) {
             $username = trim($_POST['username'] ?? '');
             $email = trim($_POST['email'] ?? '');
             $barangay = trim($_POST['barangay'] ?? '');
+            $phone = trim((string) ($_POST['phone'] ?? ''));
+            $officialPosition = trim((string) ($_POST['official_position'] ?? ''));
+            $termStart = trim((string) ($_POST['term_start'] ?? ''));
+            $termEnd = trim((string) ($_POST['term_end'] ?? ''));
+            $officeContact = trim((string) ($_POST['office_contact'] ?? ''));
+
             if ($fullname === '' || $username === '' || $email === '' || $barangay === '') {
                 throw new Exception('All chairman details are required.');
             }
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                throw new Exception('Enter a valid email address.');
+            }
+            if (strlen($phone) > 20) {
+                throw new Exception('Phone number must be 20 characters or fewer.');
+            }
+            foreach (['Term start' => $termStart, 'Term end' => $termEnd] as $label => $termDate) {
+                if ($termDate === '') {
+                    continue;
+                }
+                $date = DateTimeImmutable::createFromFormat('!Y-m-d', $termDate);
+                $dateErrors = DateTimeImmutable::getLastErrors();
+                if (!$date
+                    || $date->format('Y-m-d') !== $termDate
+                    || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))) {
+                    throw new Exception("Enter a valid {$label} date.");
+                }
+            }
+            if (strlen($officialPosition) > 150 || strlen($officeContact) > 50) {
+                throw new Exception('Position or office contact exceeds the allowed length.');
+            }
+            if ($termStart !== '' && $termEnd !== '' && $termStart > $termEnd) {
+                throw new Exception('The term end date must be on or after the term start date.');
+            }
             $existing = $database->fetchOne(
-                "SELECT id FROM users WHERE role = 'sk_chairman' AND barangay = ? AND id != ? AND status != 'Deleted' LIMIT 1",
+                "SELECT id FROM users WHERE role = 'sk_chairman' AND barangay = ? AND id != ? LIMIT 1",
                 [$barangay, $chairmanId],
                 'si'
             );
             if ($existing) {
                 throw new Exception('Another SK Chairman is already assigned to this barangay.');
             }
-            $database->execute(
-                "UPDATE users SET fullname = ?, username = ?, email = ?, barangay = ? WHERE id = ? AND role = 'sk_chairman'",
-                [$fullname, $username, $email, $barangay, $chairmanId],
-                'ssssi'
-            );
+            $userModel->ensureAccountProfileSchema();
+            $database->beginTransaction();
+            try {
+                $database->execute(
+                    "UPDATE users SET fullname = ?, username = ?, email = ?, barangay = ?, phone = ? WHERE id = ? AND role = 'sk_chairman'",
+                    [$fullname, $username, $email, $barangay, ($phone !== '' ? $phone : null), $chairmanId],
+                    'sssssi'
+                );
+                $profileResult = $userModel->updateRoleProfile($chairmanId, 'sk_chairman', [
+                    'official_position' => $officialPosition,
+                    'term_start' => $termStart,
+                    'term_end' => $termEnd,
+                    'office_contact' => $officeContact,
+                ]);
+                if (!$profileResult['success']) {
+                    throw new Exception($profileResult['message']);
+                }
+                $database->commit();
+            } catch (Exception $e) {
+                $database->rollback();
+                throw $e;
+            }
+
+            $cache->forget('sk_chairmen_list_v2');
             $message = 'SK Chairman details updated successfully.';
             $messageType = 'success';
             $auditLog->logAction(
@@ -83,7 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_chairman'])) {
                 ''
             );
         } catch (Exception $e) {
-            $message = 'Error updating SK Chairman status: ' . $e->getMessage();
+            $message = 'Error updating SK Chairman details: ' . $e->getMessage();
             $messageType = 'error';
         }
     }
@@ -100,10 +173,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
             $email = trim($_POST['email']);
             $fullname = trim($_POST['fullname']);
             $barangay = trim($_POST['barangay']);
+            $phone = trim((string) ($_POST['phone'] ?? ''));
             $officialPosition = trim((string) ($_POST['official_position'] ?? ''));
             $termStart = trim((string) ($_POST['term_start'] ?? ''));
             $termEnd = trim((string) ($_POST['term_end'] ?? ''));
             $officeContact = trim((string) ($_POST['office_contact'] ?? ''));
+
+            if (strlen($phone) > 20) {
+                throw new Exception('Phone number must be 20 characters or fewer.');
+            }
 
             foreach (['Term start' => $termStart, 'Term end' => $termEnd] as $label => $termDate) {
                 if ($termDate === '') {
@@ -126,12 +204,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
 
             // CHECK: Prevent duplicate SK Chairman per barangay
             $existingChairman = $database->fetchOne(
-                "SELECT id FROM users WHERE role = 'sk_chairman' AND barangay = ? AND status != 'Deleted' LIMIT 1",
+                "SELECT id FROM users WHERE role = 'sk_chairman' AND barangay = ? LIMIT 1",
                 [$barangay],
                 "s"
             );
             if ($existingChairman) {
-                throw new Exception("A SK Chairman is already assigned to Barangay " . htmlspecialchars($barangay) . ". Please deactivate or delete the existing chairman first.");
+                throw new Exception("A SK Chairman is already assigned to Barangay " . htmlspecialchars($barangay) . ". Delete the existing account first.");
             }
 
             $userModel->ensureAccountProfileSchema();
@@ -139,6 +217,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
                 'username' => $username,
                 'email' => $email,
                 'fullname' => $fullname,
+                'phone' => $phone !== '' ? $phone : null,
                 'role' => 'sk_chairman',
                 'status' => 'Active',
                 'barangay' => $barangay,
@@ -156,6 +235,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
                 $newChairmanPassword = $result['password'] ?? null;
                 $message = 'SK Chairman account created successfully.';
                 $messageType = 'success';
+                $cache->forget('sk_chairmen_list_v2');
 
                 $createdId = $result['id'] ?? $result['user_id'] ?? null;
 
@@ -254,7 +334,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
     </div>
 <?php endif; ?>
 
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6" aria-label="SK Chairman summary">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6" aria-label="SK Chairman summary">
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 px-5 py-4 shadow-sm">
         <div class="flex items-center justify-between">
             <div>
@@ -262,15 +342,6 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                 <p id="chairmenCount" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">—</p>
             </div>
             <span class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 inline-flex items-center justify-center"><span class="material-symbols-outlined">groups</span></span>
-        </div>
-    </div>
-    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 px-5 py-4 shadow-sm">
-        <div class="flex items-center justify-between">
-            <div>
-                <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Active Accounts</p>
-                <p id="activeChairmenCount" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">—</p>
-            </div>
-            <span class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center"><span class="material-symbols-outlined">verified_user</span></span>
         </div>
     </div>
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 px-5 py-4 shadow-sm">
@@ -317,6 +388,10 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
             <div>
                 <label for="createEmail" class="text-xs font-bold text-slate-600 dark:text-slate-300">Email Address</label>
                 <input id="createEmail" type="email" name="email" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="chairman@example.com">
+            </div>
+            <div>
+                <label for="createPhone" class="text-xs font-bold text-slate-600 dark:text-slate-300">Mobile / Contact Phone</label>
+                <input id="createPhone" type="tel" name="phone" maxlength="20" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Optional phone number">
             </div>
             <div>
                 <label for="createBarangay" class="text-xs font-bold text-slate-600 dark:text-slate-300">Assigned Barangay</label>
@@ -368,11 +443,6 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                         <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
                         <input id="chairmenSearch" type="search" placeholder="Search name or barangay" class="w-full sm:w-56 h-10 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 pl-9 pr-3 text-sm text-slate-900 dark:text-white">
                     </div>
-                    <select id="chairmenStatusFilter" class="h-10 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-700 dark:text-slate-200">
-                        <option value="">All status</option>
-                        <option value="Active">Active</option>
-                        <option value="Inactive">Inactive</option>
-                    </select>
             </div>
         </div>
         <div class="overflow-x-auto">
@@ -381,7 +451,6 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                     <tr>
                         <th class="px-5 py-3 font-bold uppercase">Chairman</th>
                         <th class="px-4 py-3 font-bold uppercase">Barangay</th>
-                        <th class="px-4 py-3 font-bold uppercase">Status</th>
                         <th class="px-4 py-3 font-bold uppercase">Created</th>
                         <th class="px-5 py-3 font-bold uppercase text-right">Actions</th>
                     </tr>
@@ -391,7 +460,6 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                         <tr class="border-t border-slate-200 dark:border-slate-700">
                             <td class="px-5 py-4"><div class="skeleton-pulse h-9 w-44 rounded-xl"></div></td>
                             <td class="px-4 py-4"><div class="skeleton-pulse h-4 w-24 rounded"></div></td>
-                            <td class="px-4 py-4"><div class="skeleton-pulse h-6 w-16 rounded-full"></div></td>
                             <td class="px-4 py-4"><div class="skeleton-pulse h-4 w-20 rounded"></div></td>
                             <td class="px-5 py-4 text-right"><div class="skeleton-pulse h-8 w-20 rounded-lg float-right"></div></td>
                         </tr>
@@ -403,7 +471,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
 </div>
 
 <div id="editChairmanModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="editChairmanTitle">
-    <div class="w-full max-w-2xl rounded-3xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700">
         <div class="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-700 px-6 py-5">
             <div>
                 <h2 id="editChairmanTitle" class="text-xl font-bold text-slate-900 dark:text-white">Edit SK Chairman</h2>
@@ -418,7 +486,13 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editFullname">Full Name</label><input id="editFullname" name="fullname" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editUsername">Username</label><input id="editUsername" name="username" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editEmail">Email Address</label><input id="editEmail" type="email" name="email" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editPhone">Mobile / Contact Phone</label><input id="editPhone" type="tel" name="phone" maxlength="20" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="Optional phone number"></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editPhone">Mobile / Contact Phone</label><input id="editPhone" type="tel" name="phone" maxlength="20" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editBarangay">Assigned Barangay</label><select id="editBarangay" name="barangay" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"><?php foreach ($barangays as $barangay): ?><option value="<?php echo htmlspecialchars($barangay); ?>"><?php echo htmlspecialchars($barangay); ?></option><?php endforeach; ?></select></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editPosition">Official Position</label><input id="editPosition" name="official_position" maxlength="150" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editOfficeContact">SK Office Contact</label><input id="editOfficeContact" type="tel" name="office_contact" maxlength="50" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editTermStart">Term Start</label><input id="editTermStart" type="date" name="term_start" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editTermEnd">Term End</label><input id="editTermEnd" type="date" name="term_end" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div class="md:col-span-2 flex justify-end gap-3 pt-2"><button type="button" id="cancelEditChairman" class="rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 py-3 px-6 text-sm font-semibold">Cancel</button><button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-blue-900 text-white py-3 px-6 text-sm font-semibold hover:bg-blue-800"><span class="material-symbols-outlined text-base">save</span>Save Details</button></div>
         </form>
     </div>
@@ -455,7 +529,12 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
             document.getElementById('editFullname').value = button.dataset.fullname;
             document.getElementById('editUsername').value = button.dataset.username;
             document.getElementById('editEmail').value = button.dataset.email;
+            document.getElementById('editPhone').value = button.dataset.phone || '';
             document.getElementById('editBarangay').value = button.dataset.barangay;
+            document.getElementById('editPosition').value = button.dataset.position || '';
+            document.getElementById('editOfficeContact').value = button.dataset.officeContact || '';
+            document.getElementById('editTermStart').value = button.dataset.termStart || '';
+            document.getElementById('editTermEnd').value = button.dataset.termEnd || '';
             editChairmanModal.classList.replace('hidden', 'flex');
             document.getElementById('editFullname').focus();
         });
@@ -511,16 +590,17 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
     function renderChairmen() {
         const tbody = document.getElementById('chairmenTableBody');
         const search = document.getElementById('chairmenSearch').value.trim().toLowerCase();
-        const status = document.getElementById('chairmenStatusFilter').value;
         const visible = chairmen.filter(chairman => {
             const matchesSearch = !search || [
                 chairman.fullname,
                 chairman.username,
                 chairman.email,
-                chairman.barangay
+                chairman.phone,
+                chairman.barangay,
+                chairman.official_position,
+                chairman.office_contact
             ].some(value => String(value || '').toLowerCase().includes(search));
-            const matchesStatus = !status || String(chairman.status) === status;
-            return matchesSearch && matchesStatus;
+            return matchesSearch;
         });
 
         document.getElementById('chairmenListStatus').textContent =
@@ -531,27 +611,29 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         if (visible.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="5" class="px-6 py-12 text-center">
+                    <td colspan="4" class="px-6 py-12 text-center">
                         <div class="w-12 h-12 mx-auto rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-400 inline-flex items-center justify-center mb-3">
                             <span class="material-symbols-outlined">person_search</span>
                         </div>
                         <p class="font-bold text-slate-700 dark:text-slate-200">No chairmen found</p>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Try changing the search or status filter.</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Try changing the search.</p>
                     </td>
                 </tr>`;
             return;
         }
 
         tbody.innerHTML = visible.map(chairman => {
-            const isActive = chairman.status === 'Active';
-            const statusClass = isActive
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
             const fullname = escapeHtml(chairman.fullname);
             const username = escapeHtml(chairman.username);
-            const email = escapeHtml(chairman.email || 'No email');
+            const phone = escapeHtml(chairman.phone || chairman.office_contact || '');
+            const position = escapeHtml(chairman.official_position || '');
+            const email = escapeHtml(chairman.email || '');
+            const metaLine = [
+                `@${username}`,
+                position,
+                phone || email
+            ].filter(Boolean).join(' · ');
             const barangay = escapeHtml(chairman.barangay || 'Unassigned');
-            const statusLabel = escapeHtml(chairman.status || 'Inactive');
             return `
                 <tr class="border-t border-slate-200 dark:border-slate-700">
                     <td data-label="Chairman" class="px-5 py-4">
@@ -559,7 +641,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                             <span class="w-9 h-9 shrink-0 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 inline-flex items-center justify-center text-xs font-extrabold">${escapeHtml(getInitials(chairman.fullname))}</span>
                             <div class="min-w-0">
                                 <p class="font-bold text-slate-900 dark:text-white truncate">${fullname}</p>
-                                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">@${username}</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${metaLine}</p>
                             </div>
                         </div>
                     </td>
@@ -569,15 +651,10 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                             <span>${barangay}</span>
                         </div>
                     </td>
-                    <td data-label="Status" class="px-4 py-4">
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${statusClass}">
-                            <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${statusLabel}
-                        </span>
-                    </td>
                     <td data-label="Created" class="px-4 py-4 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(formatCreatedDate(chairman.created_at))}</td>
                     <td data-label="Actions" class="table-actions px-5 py-4 text-right">
                         <div class="flex flex-wrap items-center justify-end gap-2">
-                            <button type="button" onclick="openEditChairman(${Number(chairman.id)})" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300 text-xs font-bold transition" title="Edit ${fullname}">
+                            <button type="button" onclick="openEditChairman(${Number(chairman.id)})" data-position="${escapeHtml(chairman.official_position || '')}" data-office-contact="${escapeHtml(chairman.office_contact || '')}" data-term-start="${escapeHtml(chairman.term_start || '')}" data-term-end="${escapeHtml(chairman.term_end || '')}" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300 text-xs font-bold transition" title="Edit ${fullname}">
                                 <span class="material-symbols-outlined text-base">edit</span>Edit
                             </button>
                             <form method="POST" class="inline-block" data-confirm="Permanently delete this SK Chairman account? This cannot be undone." data-confirm-title="Delete Chairman">
@@ -598,9 +675,8 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         const tbody = document.getElementById('chairmenTableBody');
         try {
             if (!res || !res.success || !res.sk_chairmen || res.sk_chairmen.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500">No SK Chairman accounts have been created yet.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-12 text-center text-slate-500">No SK Chairman accounts have been created yet.</td></tr>`;
                 document.getElementById('chairmenCount').textContent = '0';
-                document.getElementById('activeChairmenCount').textContent = '0';
                 document.getElementById('assignedBarangaysCount').textContent = '0';
                 document.getElementById('chairmenListStatus').textContent = '0 accounts';
                 return;
@@ -608,14 +684,12 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
 
             chairmen = res.sk_chairmen;
             document.getElementById('chairmenCount').textContent = chairmen.length;
-            document.getElementById('activeChairmenCount').textContent =
-                chairmen.filter(chairman => chairman.status === 'Active').length;
             document.getElementById('assignedBarangaysCount').textContent =
                 new Set(chairmen.map(chairman => chairman.barangay).filter(Boolean)).size;
             renderChairmen();
         } catch (err) {
             console.error('Error rendering SK chairmen:', err);
-            tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-red-600">Failed to render chairmen accounts. Please refresh.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-12 text-center text-red-600">Failed to render chairmen accounts. Please refresh.</td></tr>`;
         }
     }
 
@@ -623,13 +697,13 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         const url = `../api/get_system_data.php?view=sk_chairmen`;
         if (window.swr) {
             window.swr.fetch(url, {
-                cacheKey: 'sk_chairmen_list',
+                cacheKey: 'sk_chairmen_list_v2',
                 onCacheHit: handleChairmenData,
                 onFreshData: handleChairmenData,
                 onError: () => {
                     if (!chairmen.length) {
                         document.getElementById('chairmenTableBody').innerHTML =
-                            `<tr><td colspan="5" class="px-6 py-12 text-center text-red-600">Unable to load chairman accounts.</td></tr>`;
+                            `<tr><td colspan="4" class="px-6 py-12 text-center text-red-600">Unable to load chairman accounts.</td></tr>`;
                         document.getElementById('chairmenListStatus').textContent = 'Could not load accounts';
                     }
                 }
@@ -640,7 +714,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                 .then(handleChairmenData)
                 .catch(() => {
                     document.getElementById('chairmenTableBody').innerHTML =
-                        `<tr><td colspan="5" class="px-6 py-12 text-center text-red-600">Unable to load chairman accounts.</td></tr>`;
+                        `<tr><td colspan="4" class="px-6 py-12 text-center text-red-600">Unable to load chairman accounts.</td></tr>`;
                     document.getElementById('chairmenListStatus').textContent = 'Could not load accounts';
                 });
         }
@@ -653,13 +727,17 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         document.getElementById('editFullname').value = chairman.fullname || '';
         document.getElementById('editUsername').value = chairman.username || '';
         document.getElementById('editEmail').value = chairman.email || '';
+        document.getElementById('editPhone').value = chairman.phone || '';
         document.getElementById('editBarangay').value = chairman.barangay || '';
+        document.getElementById('editPosition').value = chairman.official_position || '';
+        document.getElementById('editOfficeContact').value = chairman.office_contact || '';
+        document.getElementById('editTermStart').value = chairman.term_start || '';
+        document.getElementById('editTermEnd').value = chairman.term_end || '';
         document.getElementById('editChairmanModal').classList.replace('hidden', 'flex');
         document.getElementById('editFullname').focus();
     };
 
     document.getElementById('chairmenSearch')?.addEventListener('input', renderChairmen);
-    document.getElementById('chairmenStatusFilter')?.addEventListener('change', renderChairmen);
     loadChairmen();
 })();
 </script>

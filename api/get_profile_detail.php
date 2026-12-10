@@ -28,6 +28,16 @@ if ($_SESSION['role'] === 'sk_chairman') {
     }
 }
 
+$storedSupportingDocs = trim((string) ($profile['identity_document_path'] ?? ''));
+$decodedSupportingDocs = $storedSupportingDocs !== '' ? json_decode($storedSupportingDocs, true) : [];
+$supportingDocPaths = is_array($decodedSupportingDocs)
+    ? array_values(array_filter($decodedSupportingDocs, static fn($path): bool => is_string($path) && trim($path) !== ''))
+    : ($storedSupportingDocs !== '' ? [$storedSupportingDocs] : []);
+
+$profile['has_govt_id_document'] = trim((string) ($profile['govt_id_image'] ?? '')) !== '';
+$profile['has_certificate_document'] = trim((string) ($profile['certificate_document_path'] ?? '')) !== '';
+$profile['supporting_document_count'] = count($supportingDocPaths);
+
 // Staff-facing detail views must not expose internal IDs or highly sensitive
 // identity/document fields. ID type and regular profile information remain visible.
 unset(

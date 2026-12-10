@@ -73,6 +73,7 @@ $votedLastSkElection = '';
 // Optional Livelihood & Skills
 $occupation = '';
 $primarySkill = '';
+$skills = '';
 $certifications = '';
 $interests = '';
 $reasonNotInSchool = '';
@@ -127,6 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
     // Optional Livelihood & Skills
     $occupation = trim($_POST['occupation'] ?? '');
     $primarySkill = trim($_POST['primary_skill'] ?? '');
+    $skills = trim($_POST['skills'] ?? '');
     $certifications = trim($_POST['certifications'] ?? '');
     $interests = trim($_POST['interests'] ?? '');
     $reasonNotInSchool = trim($_POST['reason_not_in_school'] ?? '');
@@ -198,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         if (empty($gender)) {
             $errors[] = 'Sex is required.';
             $fieldErrors['gender'][] = end($errors);
-        } elseif (!in_array($gender, ['Male', 'Female', 'Other'], true)) {
+        } elseif (!in_array($gender, Location::genders(), true)) {
             $errors[] = 'Please choose a valid sex.';
             $fieldErrors['gender'][] = end($errors);
         }
@@ -262,7 +264,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         }
 
         // Step 2: Demographic Characteristics Validation (Annex 3)
-        $validCivilStatuses = ['Single', 'Married', 'Widowed', 'Divorced', 'Separated', 'Annulled', 'Unknown', 'Live-in'];
+        $validCivilStatuses = Location::civilStatuses();
         if (empty($civilStatus)) {
             $errors[] = 'Civil status is required.';
             $fieldErrors['civil_status'][] = end($errors);
@@ -274,7 +276,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         if (empty($educationLevel)) {
             $errors[] = 'Educational attainment is required.';
             $fieldErrors['education_level'][] = end($errors);
-        } elseif (!in_array($educationLevel, $ref->getByCategory('education_level'), true)) {
+        } elseif (!in_array($educationLevel, $ref->getEducationLevels(), true)) {
             $errors[] = 'Please choose a valid educational attainment.';
             $fieldErrors['education_level'][] = end($errors);
         }
@@ -294,7 +296,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $fieldErrors['experience_years'][] = end($errors);
         }
 
-        $validClassifications = ['In school Youth', 'Out of School Youth', 'Working Youth', 'Youth w/ Specific needs'];
+        $validClassifications = Location::youthClassifications();
         if (empty($youthClassification)) {
             $errors[] = 'Youth classification is required.';
             $fieldErrors['youth_classification'][] = end($errors);
@@ -303,13 +305,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $fieldErrors['youth_classification'][] = end($errors);
         }
 
-        $validSpecificNeeds = ['Person w/ Disability', 'Children in Conflict w/ Law', 'Indigenous People'];
+        $validSpecificNeeds = Location::specificNeedsOptions();
         if ($youthClassification === 'Youth w/ Specific needs' && empty($specificNeeds)) {
             $errors[] = 'Please select at least one specific need category (Person w/ Disability, Children in Conflict w/ Law, or Indigenous People).';
             $fieldErrors['specific_needs'][] = end($errors);
         }
 
-        $validWorkStatuses = ['Employed', 'Unemployed', 'Self-Employed', 'Currently looking for a Job', 'Not Interested Looking for a Job'];
+        $validWorkStatuses = Location::workStatuses();
         if (empty($workStatus)) {
             $errors[] = 'Work status is required.';
             $fieldErrors['work_status'][] = end($errors);
@@ -337,12 +339,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $errors[] = 'Please indicate whether you have attended a KK Assembly.';
             $fieldErrors['attended_kk_assembly'][] = end($errors);
         } elseif ($attendedKkAssembly === 'Yes') {
-            if (empty($kkAssemblyAttendanceCount) || !in_array($kkAssemblyAttendanceCount, ['1-2 Times', '3-4 Times', '5 and above'], true)) {
+            if (empty($kkAssemblyAttendanceCount) || !in_array($kkAssemblyAttendanceCount, Location::kkAttendanceCounts(), true)) {
                 $errors[] = 'Please indicate how many times you attended a KK Assembly.';
                 $fieldErrors['kk_assembly_attendance_count'][] = end($errors);
             }
         } elseif ($attendedKkAssembly === 'No') {
-            if (empty($kkAssemblyAbsenceReason) || !in_array($kkAssemblyAbsenceReason, ['There was no KK Assembly Meeting', 'Not Interested to Attend'], true)) {
+            if (empty($kkAssemblyAbsenceReason) || !in_array($kkAssemblyAbsenceReason, Location::kkAbsenceReasons(), true)) {
                 $errors[] = 'Please indicate the reason why you have not attended a KK Assembly.';
                 $fieldErrors['kk_assembly_absence_reason'][] = end($errors);
             }
@@ -379,7 +381,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         if ($hasGovtIdUpload) {
             if ($_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK) {
                 $idUploadFile = $_FILES['govt_id_image'];
-                if (empty($govtIdType) || !in_array($govtIdType, ['National ID', 'Passport', "Driver's License", 'Voter ID', 'PRC License', 'Senior Citizen ID'], true)) {
+                $allowedGovtIdTypes = $ref->getGovtIdTypes();
+                if (empty($govtIdType) || !in_array($govtIdType, $allowedGovtIdTypes, true)) {
                     $errors[] = 'Choose a valid government ID type when uploading an ID.';
                     $fieldErrors['govt_id_type'][] = end($errors);
                 }
@@ -467,6 +470,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 );
 
                 // 2. Create osy_profile with verification_status=Pending
+                $computedAgeInt = ($age !== '' && is_numeric($age)) ? (int) $age : null;
+                $computedYouthAgeGroup = Location::ageGroupFromAge($computedAgeInt) ?? ($youthAgeGroup !== '' ? $youthAgeGroup : null);
                 $profileData = [
                     'first_name' => $firstName,
                     'middle_name' => $middleName,
@@ -474,7 +479,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'suffix' => $suffix !== '' ? $suffix : null,
                     'email' => $email,
                     'phone' => $phone,
-                    'age' => !empty($age) ? (int) $age : null,
+                    'age' => $computedAgeInt,
                     'gender' => $gender,
                     'date_of_birth' => $dateOfBirth,
                     'education_level' => $educationLevel,
@@ -486,7 +491,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'municipality' => $municipality,
                     'barangay' => $barangay,
                     'purok' => $purok,
-                    'youth_age_group' => $youthAgeGroup,
+                    'youth_age_group' => $computedYouthAgeGroup,
                     'youth_classification' => $youthClassification,
                     'specific_needs' => !empty($specificNeeds) ? implode(', ', $specificNeeds) : null,
                     'work_status' => $workStatus,
@@ -497,10 +502,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'kk_assembly_absence_reason' => ($attendedKkAssembly === 'No') ? $kkAssemblyAbsenceReason : null,
                     'voted_last_sk_election' => $votedLastSkElection,
                     'primary_skill' => $primarySkill,
-                    'skills' => $certifications,
+                    'skills' => $skills !== '' ? $skills : null,
+                    'certificates' => $certifications !== '' ? $certifications : null,
                     'interests' => $interests,
                     'reason_for_not_in_school' => $reasonNotInSchool,
-                    'engagement_status' => !empty($workStatus) ? $workStatus : $engagementStatus,
+                    'engagement_status' => $engagementStatus !== '' ? $engagementStatus : null,
                     'occupation' => $occupation !== '' ? $occupation : null,
                     'govt_id_type' => $govtIdType,
                     'govt_id_number' => $govtIdNumber,
@@ -509,6 +515,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'registration_status' => 'Submitted',
                     'verification_status' => 'Pending', // Awaits SK Chairman approval
                     'consent_accepted' => $consentAccepted,
+                    'data_privacy_accepted' => $dataPrivacyAccepted,
                     'created_by' => $userId
                 ];
 
@@ -585,7 +592,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 $province = Location::DEFAULT_PROVINCE;
                 $municipality = Location::DEFAULT_MUNICIPALITY;
                 $barangay = '';
-                $primarySkill = $certifications = $interests = $reasonNotInSchool = $engagementStatus = $age = '';
+                $primarySkill = $skills = $certifications = $interests = $reasonNotInSchool = $engagementStatus = $age = '';
                 $youthAgeGroup = $youthClassification = $workStatus = '';
                 $isSkVoter = $isNationalVoter = $attendedKkAssembly = $kkAssemblyAttendanceCount = $kkAssemblyAbsenceReason = $votedLastSkElection = '';
                 $specificNeeds = [];
@@ -828,15 +835,13 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Sex Assigned by Birth <span class="text-red-600">*</span></label>
-                                            <div class="flex items-center gap-6 py-2.5 px-4 border border-slate-200 rounded-2xl bg-white">
-                                                <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
-                                                    <input type="radio" name="gender" value="Male" <?php echo $gender === 'Male' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600">
-                                                    <span>Male</span>
-                                                </label>
-                                                <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
-                                                    <input type="radio" name="gender" value="Female" <?php echo $gender === 'Female' ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600">
-                                                    <span>Female</span>
-                                                </label>
+                                            <div class="flex flex-wrap items-center gap-4 py-2.5 px-4 border border-slate-200 rounded-2xl bg-white">
+                                                <?php foreach (Location::genders() as $genderOpt): ?>
+                                                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                                        <input type="radio" name="gender" value="<?php echo htmlspecialchars($genderOpt); ?>" <?php echo $gender === $genderOpt ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600">
+                                                        <span><?php echo htmlspecialchars($genderOpt); ?></span>
+                                                    </label>
+                                                <?php endforeach; ?>
                                             </div>
                                         </div>
                                         <div>
@@ -906,10 +911,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <div>
                                         <label class="block text-sm font-bold text-slate-800 mb-2">Civil status <span class="text-red-600">*</span></label>
                                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                            <?php
-                                            $civilStatusList = ['Single', 'Married', 'Widowed', 'Divorced', 'Separated', 'Annulled', 'Unknown', 'Live-in'];
-                                            foreach ($civilStatusList as $csOption):
-                                            ?>
+                                            <?php foreach (Location::civilStatuses() as $csOption): ?>
                                                 <label class="flex items-center gap-2.5 p-3 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm font-medium text-slate-700 transition">
                                                     <input type="radio" name="civil_status" value="<?php echo htmlspecialchars($csOption); ?>" <?php echo $civilStatus === $csOption ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600">
                                                     <span><?php echo htmlspecialchars($csOption); ?></span>
@@ -928,21 +930,21 @@ if ($isAjaxRequest && !empty($errors)) {
                                                 <span class="material-symbols-outlined text-base">child_care</span>
                                                 <div>
                                                     <div class="text-sm font-bold">Child Youth</div>
-                                                    <div class="text-xs text-slate-500">15â€“17 years old</div>
+                                                    <div class="text-xs text-slate-500">15–17 years old</div>
                                                 </div>
                                             </div>
                                             <div class="age-group-badge p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 flex items-center gap-2.5 transition" data-group="Core Youth (18-24 yrs old)">
                                                 <span class="material-symbols-outlined text-base">person</span>
                                                 <div>
                                                     <div class="text-sm font-bold">Core Youth</div>
-                                                    <div class="text-xs text-slate-500">18â€“24 years old</div>
+                                                    <div class="text-xs text-slate-500">18–24 years old</div>
                                                 </div>
                                             </div>
                                             <div class="age-group-badge p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 flex items-center gap-2.5 transition" data-group="Young Adult (25-30 yrs old)">
                                                 <span class="material-symbols-outlined text-base">supervisor_account</span>
                                                 <div>
                                                     <div class="text-sm font-bold">Young Adult</div>
-                                                    <div class="text-xs text-slate-500">25â€“30 years old</div>
+                                                    <div class="text-xs text-slate-500">25–30 years old</div>
                                                 </div>
                                             </div>
                                         </div>
@@ -951,7 +953,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <!-- Educational background -->
                                     <div>
                                         <label class="block text-sm font-bold text-slate-800 mb-2">Educational background <span class="text-red-600">*</span></label>
-                                        <?php $educationLevels = $ref->getByCategory('education_level'); ?>
+                                        <?php $educationLevels = $ref->getEducationLevels(); ?>
                                         <select name="education_level" required class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                             <option value="">Select Educational Background</option>
                                             <?php foreach ($educationLevels as $educationOption): ?>
@@ -980,18 +982,10 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <div>
                                         <label class="block text-sm font-bold text-slate-800 mb-2">Youth classification <span class="text-red-600">*</span></label>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                                            <?php
-                                            $youthClassifications = [
-                                                'In school Youth' => 'In school Youth',
-                                                'Out of School Youth' => 'Out of School Youth',
-                                                'Working Youth' => 'Working Youth',
-                                                'Youth w/ Specific needs' => 'Youth w/ Specific needs'
-                                            ];
-                                            foreach ($youthClassifications as $ycVal => $ycLabel):
-                                            ?>
+                                            <?php foreach (Location::youthClassifications() as $ycVal): ?>
                                                 <label class="flex items-center gap-2.5 p-3 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm font-medium text-slate-700 transition">
                                                     <input type="radio" name="youth_classification" value="<?php echo htmlspecialchars($ycVal); ?>" <?php echo $youthClassification === $ycVal ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600 youth-class-radio" onchange="updateClassificationView()">
-                                                    <span><?php echo htmlspecialchars($ycLabel); ?></span>
+                                                    <span><?php echo htmlspecialchars($ycVal); ?></span>
                                                 </label>
                                             <?php endforeach; ?>
                                         </div>
@@ -1000,18 +994,12 @@ if ($isAjaxRequest && !empty($errors)) {
                                         <div id="specific-needs-container" class="<?php echo $youthClassification === 'Youth w/ Specific needs' ? '' : 'hidden'; ?> mt-3 p-4 bg-amber-50/70 border border-amber-200 rounded-2xl">
                                             <span class="block text-xs font-bold uppercase tracking-wider text-amber-900 mb-2">Select Specific Need(s) (Check all that apply): <span class="text-red-600">*</span></span>
                                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                                <?php
-                                                $snOptions = [
-                                                    'Person w/ Disability' => 'Person w/ Disability',
-                                                    'Children in Conflict w/ Law' => 'Children in Conflict w/ Law',
-                                                    'Indigenous People' => 'Indigenous People'
-                                                ];
-                                                foreach ($snOptions as $snVal => $snLabel):
+                                                <?php foreach (Location::specificNeedsOptions() as $snVal):
                                                     $checked = in_array($snVal, $specificNeeds, true);
                                                 ?>
                                                     <label class="flex items-center gap-2 p-2.5 rounded-xl border border-amber-200 bg-white hover:bg-amber-100/50 cursor-pointer text-sm font-medium text-slate-800 transition">
                                                         <input type="checkbox" name="specific_needs[]" value="<?php echo htmlspecialchars($snVal); ?>" <?php echo $checked ? 'checked' : ''; ?> class="w-4 h-4 text-blue-600 rounded">
-                                                        <span><?php echo htmlspecialchars($snLabel); ?></span>
+                                                        <span><?php echo htmlspecialchars($snVal); ?></span>
                                                     </label>
                                                 <?php endforeach; ?>
                                             </div>
@@ -1022,16 +1010,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <div>
                                         <label class="block text-sm font-bold text-slate-800 mb-2">Work status <span class="text-red-600">*</span></label>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                                            <?php
-                                            $workStatuses = [
-                                                'Employed',
-                                                'Unemployed',
-                                                'Self-Employed',
-                                                'Currently looking for a Job',
-                                                'Not Interested Looking for a Job'
-                                            ];
-                                            foreach ($workStatuses as $wsOption):
-                                            ?>
+                                            <?php foreach (Location::workStatuses() as $wsOption): ?>
                                                 <label class="flex items-center gap-2.5 p-3 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm font-medium text-slate-700 transition">
                                                     <input type="radio" name="work_status" value="<?php echo htmlspecialchars($wsOption); ?>" <?php echo $workStatus === $wsOption ? 'checked' : ''; ?> required class="w-4 h-4 text-blue-600">
                                                     <span><?php echo htmlspecialchars($wsOption); ?></span>
@@ -1100,7 +1079,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                             <div id="kk-assembly-yes-box" class="<?php echo $attendedKkAssembly === 'Yes' ? '' : 'hidden'; ?> p-3 rounded-xl bg-blue-50/80 border border-blue-200 mt-2">
                                                 <span class="block text-xs font-bold text-blue-900 mb-2">If Yes, How many times? <span class="text-red-600">*</span></span>
                                                 <div class="flex flex-wrap gap-3">
-                                                    <?php foreach (['1-2 Times', '3-4 Times', '5 and above'] as $countOpt): ?>
+                                                    <?php foreach (Location::kkAttendanceCounts() as $countOpt): ?>
                                                         <label class="inline-flex items-center gap-2 p-2 bg-white rounded-lg border border-blue-200 cursor-pointer text-sm font-medium text-slate-700">
                                                             <input type="radio" name="kk_assembly_attendance_count" value="<?php echo htmlspecialchars($countOpt); ?>" <?php echo $kkAssemblyAttendanceCount === $countOpt ? 'checked' : ''; ?> class="w-4 h-4 text-blue-600">
                                                             <span><?php echo htmlspecialchars($countOpt); ?></span>
@@ -1113,7 +1092,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                             <div id="kk-assembly-no-box" class="<?php echo $attendedKkAssembly === 'No' ? '' : 'hidden'; ?> p-3 rounded-xl bg-slate-100 border border-slate-300 mt-2">
                                                 <span class="block text-xs font-bold text-slate-800 mb-2">If No, Why? <span class="text-red-600">*</span></span>
                                                 <div class="flex flex-wrap gap-3">
-                                                    <?php foreach (['There was no KK Assembly Meeting', 'Not Interested to Attend'] as $reasonOpt): ?>
+                                                    <?php foreach (Location::kkAbsenceReasons() as $reasonOpt): ?>
                                                         <label class="inline-flex items-center gap-2 p-2 bg-white rounded-lg border border-slate-300 cursor-pointer text-sm font-medium text-slate-700">
                                                             <input type="radio" name="kk_assembly_absence_reason" value="<?php echo htmlspecialchars($reasonOpt); ?>" <?php echo $kkAssemblyAbsenceReason === $reasonOpt ? 'checked' : ''; ?> class="w-4 h-4 text-blue-600">
                                                             <span><?php echo htmlspecialchars($reasonOpt); ?></span>
@@ -1130,33 +1109,35 @@ if ($isAjaxRequest && !empty($errors)) {
                             <div class="border-t border-slate-200 pt-6">
                                 <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                                     <span class="material-symbols-outlined text-blue-700">star</span>
-                                    Certifications & Interests (Optional)
+                                    Skills, Certifications &amp; Interests (Optional)
                                 </h3>
                                 <div class="space-y-4">
                                     <div>
-                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Primary
-                                            Skill</label>
+                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Primary Skill</label>
                                         <input type="text" name="primary_skill"
                                             value="<?php echo htmlspecialchars($primarySkill); ?>"
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                             placeholder="e.g., Electrical, Carpentry, Welding">
                                     </div>
-                                    <div class="grid grid-cols-2 gap-4">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
-                                            <label
-                                                class="block text-sm font-semibold text-slate-700 mb-2">Certifications
-                                                (if any)</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Additional Skills (if any)</label>
+                                            <textarea name="skills" rows="2"
+                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                placeholder="e.g., Computer Literacy, Cooking, Driving"><?php echo htmlspecialchars($skills); ?></textarea>
+                                        </div>
+                                        <div>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Certifications (if any)</label>
                                             <textarea name="certifications" rows="2"
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                placeholder="e.g., TESDA NC II, Food Safety, Computer Programming"><?php echo htmlspecialchars($certifications); ?></textarea>
+                                                placeholder="e.g., TESDA NC II, Food Safety"><?php echo htmlspecialchars($certifications); ?></textarea>
                                         </div>
-                                        <div>
-                                            <label
-                                                class="block text-sm font-semibold text-slate-700 mb-2">Interests</label>
-                                            <textarea name="interests" rows="2"
-                                                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                placeholder="What are you interested in?"><?php echo htmlspecialchars($interests); ?></textarea>
-                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Interests</label>
+                                        <textarea name="interests" rows="2"
+                                            class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            placeholder="What are you interested in?"><?php echo htmlspecialchars($interests); ?></textarea>
                                     </div>
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Certification
@@ -1181,21 +1162,11 @@ if ($isAjaxRequest && !empty($errors)) {
                                         <select name="engagement_status"
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                             <option value="">Select status</option>
-                                            <option value="Unemployed"
-                                                <?php echo $engagementStatus === 'Unemployed' ? 'selected' : ''; ?>>
-                                                Unemployed</option>
-                                            <option value="Self-Employed"
-                                                <?php echo $engagementStatus === 'Self-Employed' ? 'selected' : ''; ?>>
-                                                Self-Employed</option>
-                                            <option value="Part-Time Work"
-                                                <?php echo $engagementStatus === 'Part-Time Work' ? 'selected' : ''; ?>>
-                                                Part-Time Work</option>
-                                            <option value="Full-Time Work"
-                                                <?php echo $engagementStatus === 'Full-Time Work' ? 'selected' : ''; ?>>
-                                                Full-Time Work</option>
-                                            <option value="In Training"
-                                                <?php echo $engagementStatus === 'In Training' ? 'selected' : ''; ?>>In
-                                                Training</option>
+                                            <?php foreach (Location::engagementStatuses() as $engOption): ?>
+                                                <option value="<?php echo htmlspecialchars($engOption); ?>"
+                                                    <?php echo $engagementStatus === $engOption ? 'selected' : ''; ?>>
+                                                    <?php echo htmlspecialchars($engOption); ?></option>
+                                            <?php endforeach; ?>
                                         </select>
                                     </div>
                                 </div>
@@ -1224,27 +1195,15 @@ if ($isAjaxRequest && !empty($errors)) {
                                             <div>
                                                 <label class="block text-sm font-semibold text-slate-700 mb-2">ID Type
                                                     <span class="text-xs font-normal text-slate-500">(if uploading a government ID)</span></label>
+                                                <?php $govtIdTypes = $ref->getGovtIdTypes($govtIdType); ?>
                                                 <select name="govt_id_type"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                     <option value="">Select ID type</option>
-                                                    <option value="National ID"
-                                                        <?php echo $govtIdType === 'National ID' ? 'selected' : ''; ?>>
-                                                        National ID (PhilID)</option>
-                                                    <option value="Passport"
-                                                        <?php echo $govtIdType === 'Passport' ? 'selected' : ''; ?>>
-                                                        Passport</option>
-                                                    <option value="Driver's License"
-                                                        <?php echo $govtIdType === 'Driver\'s License' ? 'selected' : ''; ?>>
-                                                        Driver's License</option>
-                                                    <option value="Voter ID"
-                                                        <?php echo $govtIdType === 'Voter ID' ? 'selected' : ''; ?>>
-                                                        Voter ID</option>
-                                                    <option value="PRC License"
-                                                        <?php echo $govtIdType === 'PRC License' ? 'selected' : ''; ?>>
-                                                        PRC License</option>
-                                                    <option value="Senior Citizen ID"
-                                                        <?php echo $govtIdType === 'Senior Citizen ID' ? 'selected' : ''; ?>>
-                                                        Senior Citizen ID</option>
+                                                    <?php foreach ($govtIdTypes as $idTypeOption): ?>
+                                                        <option value="<?php echo htmlspecialchars($idTypeOption); ?>"
+                                                            <?php echo $govtIdType === $idTypeOption ? 'selected' : ''; ?>>
+                                                            <?php echo htmlspecialchars($idTypeOption); ?></option>
+                                                    <?php endforeach; ?>
                                                 </select>
                                             </div>
                                             <div>

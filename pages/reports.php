@@ -39,6 +39,9 @@ $filterProfileType = $_GET['profile_type'] ?? ($_POST['profile_type'] ?? 'All Ty
 $filterEducation = $_GET['education'] ?? ($_POST['education'] ?? 'Any Level');
 $filterStatus = $_GET['status'] ?? ($_POST['status'] ?? 'All Status');
 $filterVerification = $_GET['verification_status'] ?? ($_POST['verification_status'] ?? 'All Verification');
+$filterYouthClassification = $_GET['youth_classification'] ?? ($_POST['youth_classification'] ?? 'All Classifications');
+$filterWorkStatus = $_GET['work_status'] ?? ($_POST['work_status'] ?? 'All Work Status');
+$filterYouthAgeGroup = $_GET['youth_age_group'] ?? ($_POST['youth_age_group'] ?? 'All Age Groups');
 if (($_SESSION['role'] ?? '') === 'sk_chairman') {
     $filterBarangay = $_SESSION['barangay'] ?? '';
 }
@@ -53,6 +56,9 @@ $profilingFilters = [
     'education' => $filterEducation,
     'status' => $filterStatus,
     'verification_status' => $filterVerification,
+    'youth_classification' => $filterYouthClassification,
+    'work_status' => $filterWorkStatus,
+    'youth_age_group' => $filterYouthAgeGroup,
 ];
 
 $report = new Report($database);
@@ -211,8 +217,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Sex</label>
                 <select name="gender" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
                     <option value="All Genders" <?php echo $filterGender === 'All Genders' ? 'selected' : ''; ?>>All Sex</option>
-                    <option value="Male" <?php echo $filterGender === 'Male' ? 'selected' : ''; ?>>Male</option>
-                    <option value="Female" <?php echo $filterGender === 'Female' ? 'selected' : ''; ?>>Female</option>
+                    <?php foreach (Location::genders() as $gOpt): ?>
+                        <option value="<?php echo htmlspecialchars($gOpt); ?>" <?php echo $filterGender === $gOpt ? 'selected' : ''; ?>><?php echo htmlspecialchars($gOpt); ?></option>
+                    <?php endforeach; ?>
                 </select>
             </div>
             <div>
@@ -253,9 +260,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
                     <option value="Drafting" <?php echo $filterVerification === 'Drafting' ? 'selected' : ''; ?>>Drafting</option>
                 </select>
             </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">KK Youth Classification</label>
+                <select name="youth_classification" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+                    <option value="All Classifications" <?php echo $filterYouthClassification === 'All Classifications' ? 'selected' : ''; ?>>All Classifications</option>
+                    <?php foreach (Location::youthClassifications() as $ycOpt): ?>
+                        <option value="<?php echo htmlspecialchars($ycOpt); ?>" <?php echo $filterYouthClassification === $ycOpt ? 'selected' : ''; ?>><?php echo htmlspecialchars($ycOpt); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Work Status</label>
+                <select name="work_status" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+                    <option value="All Work Status" <?php echo $filterWorkStatus === 'All Work Status' ? 'selected' : ''; ?>>All Work Status</option>
+                    <?php foreach (Location::workStatuses() as $wsOpt): ?>
+                        <option value="<?php echo htmlspecialchars($wsOpt); ?>" <?php echo $filterWorkStatus === $wsOpt ? 'selected' : ''; ?>><?php echo htmlspecialchars($wsOpt); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Youth Age Group</label>
+                <select name="youth_age_group" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900" onchange="this.form.submit()">
+                    <option value="All Age Groups" <?php echo $filterYouthAgeGroup === 'All Age Groups' ? 'selected' : ''; ?>>All Age Groups</option>
+                    <option value="Child Youth (15-17 yrs old)" <?php echo $filterYouthAgeGroup === 'Child Youth (15-17 yrs old)' ? 'selected' : ''; ?>>Child Youth (15-17 yrs old)</option>
+                    <option value="Core Youth (18-24 yrs old)" <?php echo $filterYouthAgeGroup === 'Core Youth (18-24 yrs old)' ? 'selected' : ''; ?>>Core Youth (18-24 yrs old)</option>
+                    <option value="Young Adult (25-30 yrs old)" <?php echo $filterYouthAgeGroup === 'Young Adult (25-30 yrs old)' ? 'selected' : ''; ?>>Young Adult (25-30 yrs old)</option>
+                </select>
+            </div>
         </div>
         <div class="flex flex-wrap gap-2">
-            <?php if (!empty($startDate) || !empty($endDate) || $filterBarangay !== 'All Barangays' || $filterGender !== 'All Genders' || $filterProfileType !== 'All Types' || $filterEducation !== 'Any Level' || $filterStatus !== 'All Status' || $filterVerification !== 'All Verification'): ?>
+            <?php if (!empty($startDate) || !empty($endDate) || $filterBarangay !== 'All Barangays' || $filterGender !== 'All Genders' || $filterProfileType !== 'All Types' || $filterEducation !== 'Any Level' || $filterStatus !== 'All Status' || $filterVerification !== 'All Verification' || $filterYouthClassification !== 'All Classifications' || $filterWorkStatus !== 'All Work Status' || $filterYouthAgeGroup !== 'All Age Groups'): ?>
                 <a href="reports.php" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-sm font-semibold hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
                     Clear
                 </a>
@@ -287,6 +321,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
             <input type="hidden" name="education" value="<?php echo htmlspecialchars($filterEducation); ?>">
             <input type="hidden" name="status" value="<?php echo htmlspecialchars($filterStatus); ?>">
             <input type="hidden" name="verification_status" value="<?php echo htmlspecialchars($filterVerification); ?>">
+            <input type="hidden" name="youth_classification" value="<?php echo htmlspecialchars($filterYouthClassification); ?>">
+            <input type="hidden" name="work_status" value="<?php echo htmlspecialchars($filterWorkStatus); ?>">
+            <input type="hidden" name="youth_age_group" value="<?php echo htmlspecialchars($filterYouthAgeGroup); ?>">
             <button type="submit" class="w-full lg:w-auto py-3 px-6 bg-amber-700 text-white rounded-lg font-semibold hover:bg-amber-600 transition-colors flex items-center justify-center gap-2">
                 <span class="material-symbols-outlined">download</span>
                 Download Excel Report
@@ -484,7 +521,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
         const params = new URLSearchParams();
         if (startDate) params.append('start_date', startDate);
         if (endDate) params.append('end_date', endDate);
-        const filterNames = ['barangay', 'gender', 'profile_type', 'education', 'status', 'verification_status'];
+        const filterNames = ['barangay', 'gender', 'profile_type', 'education', 'status', 'verification_status', 'youth_classification', 'work_status', 'youth_age_group'];
         filterNames.forEach(name => {
             const input = document.querySelector(`[name="${name}"]`);
             if (input?.value) params.append(name, input.value);

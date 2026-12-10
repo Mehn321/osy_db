@@ -19,7 +19,8 @@ $userClass->ensureYouthVerificationSchema();
 $auditLog   = new AuditLog($database);
 $notif      = new Notification($database);
 $ref        = new Reference($database);
-$eduLevels  = $ref->getByCategory('education_level');
+$eduLevels  = $ref->getEducationLevels();
+$govtIdTypes = $ref->getGovtIdTypes();
 
 $message     = '';
 $messageType = 'success';
@@ -418,8 +419,9 @@ require_once __DIR__ . '/../includes/header.php';
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Sex</label>
             <select id="filter_gender" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
                 <option value="All Genders">All Sex</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
+                <?php foreach (Location::genders() as $gOpt): ?>
+                    <option value="<?= htmlspecialchars($gOpt) ?>"><?= htmlspecialchars($gOpt) ?></option>
+                <?php endforeach; ?>
             </select>
         </div>
         <div>
@@ -437,6 +439,35 @@ require_once __DIR__ . '/../includes/header.php';
                 <option value="active">Active</option>
                 <option value="deactivated">Deactivated</option>
                 <option value="both">Both</option>
+            </select>
+        </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-700">
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Youth Classification</label>
+            <select id="filter_classification" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
+                <option value="All Classifications">All Classifications</option>
+                <?php foreach (Location::youthClassifications() as $ycOpt): ?>
+                    <option value="<?= htmlspecialchars($ycOpt) ?>"><?= htmlspecialchars($ycOpt) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Work Status</label>
+            <select id="filter_work_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
+                <option value="All Work Status">All Work Status</option>
+                <?php foreach (Location::workStatuses() as $wsOpt): ?>
+                    <option value="<?= htmlspecialchars($wsOpt) ?>"><?= htmlspecialchars($wsOpt) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Youth Age Group</label>
+            <select id="filter_age_group" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
+                <option value="All Age Groups">All Age Groups</option>
+                <option value="Child Youth (15-17 yrs old)">Child Youth (15-17 yrs old)</option>
+                <option value="Core Youth (18-24 yrs old)">Core Youth (18-24 yrs old)</option>
+                <option value="Young Adult (25-30 yrs old)">Young Adult (25-30 yrs old)</option>
             </select>
         </div>
     </div>
@@ -548,7 +579,10 @@ require_once __DIR__ . '/../includes/header.php';
         const gender = encodeURIComponent(document.getElementById('filter_gender')?.value || 'All Genders');
         const edu    = encodeURIComponent(document.getElementById('filter_education')?.value || 'Any Level');
         const visibility = encodeURIComponent(document.getElementById('filter_visibility')?.value || 'active');
-        return `&search=${search}&profile_type=${pType}&gender=${gender}&education=${edu}&profile_visibility=${visibility}`;
+        const yClass = encodeURIComponent(document.getElementById('filter_classification')?.value || 'All Classifications');
+        const workStatus = encodeURIComponent(document.getElementById('filter_work_status')?.value || 'All Work Status');
+        const ageGroup = encodeURIComponent(document.getElementById('filter_age_group')?.value || 'All Age Groups');
+        return `&search=${search}&profile_type=${pType}&gender=${gender}&education=${edu}&profile_visibility=${visibility}&youth_classification=${yClass}&work_status=${workStatus}&youth_age_group=${ageGroup}`;
     }
     
     function handleRegistryData(res, page, tbody) {
@@ -590,34 +624,34 @@ require_once __DIR__ . '/../includes/header.php';
                             <span class="material-symbols-outlined text-slate-400 text-sm ${profilePhoto ? 'hidden' : ''}">person</span>
                         </div>
                         <div>
-                            <p class="font-bold text-slate-900 dark:text-white">${escapeHtml(person.last_name || '')}, ${escapeHtml(person.first_name || '')}</p>
+                            <p class="font-bold text-slate-900 dark:text-white">${escapeHtml([person.last_name ? person.last_name + ',' : '', person.first_name, person.middle_name, person.suffix].filter(v => v && String(v).trim()).join(' '))}</p>
                             <p class="text-xs text-slate-400">${escapeHtml(person.age || '-')} yrs · ${escapeHtml(person.gender || '-')}</p>
                         </div>
                     </div>
                 </td>
                 <td data-label="Type" class="px-6 py-4">
-                    <span class="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-widest ${typeClass}">${person.profile_type || 'OSY'}</span>
+                    <span class="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-widest ${typeClass}">${escapeHtml(person.profile_type || 'OSY')}</span>
                 </td>
                 <td data-label="Contact" class="px-6 py-4 text-sm">
-                    <p class="text-slate-700 dark:text-slate-300 break-all">${person.email || '—'}</p>
-                    <p class="text-xs text-slate-400">${person.phone || '—'}</p>
+                    <p class="text-slate-700 dark:text-slate-300 break-all">${escapeHtml(person.email || '—')}</p>
+                    <p class="text-xs text-slate-400">${escapeHtml(person.phone || '—')}</p>
                 </td>
-                <td data-label="Skill" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">${person.primary_skill || '—'}</td>
+                <td data-label="Skill" class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">${escapeHtml(person.primary_skill || '—')}</td>
                 <td data-label="Verification" class="px-6 py-4">
                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">
                         <span class="material-symbols-outlined text-[11px]">${vStatus === 'Verified' ? 'verified' : 'info'}</span>
-                        ${vStatus}
+                        ${escapeHtml(vStatus)}
                     </span>
                 </td>
                 <td data-label="Status & Actions" class="table-actions px-6 py-4 text-right">
                     <div class="flex flex-col sm:items-end gap-2 w-full">
                         <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full">
-                            <span id="status-badge-${person.id}">${statusBadgeHtml(person.display_status || person.status)}</span>
-                            <span id="status-btn-wrap-${person.id}">${statusButtonHtml(person.id, person.display_status || person.status)}</span>
+                            <span id="status-badge-${Number(person.id)}">${statusBadgeHtml(person.display_status || person.status)}</span>
+                            <span id="status-btn-wrap-${Number(person.id)}">${statusButtonHtml(Number(person.id), person.display_status || person.status)}</span>
                         </div>
                         <div class="flex items-center justify-end gap-2 w-full">
-                            <button type="button" onclick="openYouthModal(${person.id}, 'view')" class="text-blue-700 dark:text-blue-400 text-xs font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">visibility</span> View</button>
-                            <button type="button" onclick="openYouthModal(${person.id}, 'edit')" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-[13px]">edit</span> Edit</button>
+                            <button type="button" onclick="openYouthModal(${Number(person.id)}, 'view')" class="text-blue-700 dark:text-blue-400 text-xs font-bold hover:underline inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">visibility</span> View</button>
+                            <button type="button" onclick="openYouthModal(${Number(person.id)}, 'edit')" class="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 text-xs font-bold shadow-sm transition-colors"><span class="material-symbols-outlined text-[13px]">edit</span> Edit</button>
                         </div>
                     </div>
                 </td>
@@ -711,7 +745,7 @@ require_once __DIR__ . '/../includes/header.php';
         });
     }
 
-    ['filter_type', 'filter_gender', 'filter_education', 'filter_visibility'].forEach(id => {
+    ['filter_type', 'filter_gender', 'filter_education', 'filter_visibility', 'filter_classification', 'filter_work_status', 'filter_age_group'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             el.addEventListener('change', () => loadRegistry(1));
@@ -752,6 +786,9 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </div>
             <div class="flex items-center gap-2">
+                <a id="youthModalFullLink" href="#" class="hidden sm:inline-flex px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 hover:bg-blue-200 transition-colors items-center gap-1">
+                    <span class="material-symbols-outlined text-xs">open_in_new</span> Full Profile
+                </a>
                 <button id="youthModalToggleBtn" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 hover:bg-amber-200 transition-colors inline-flex items-center gap-1">
                     <span class="material-symbols-outlined text-xs">edit</span> Edit
                 </button>
@@ -799,15 +836,19 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 space-y-3">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Address</p>
+                    <div><span class="text-slate-500 dark:text-slate-400">Region:</span> <span id="modalViewRegion" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Purok:</span> <span id="modalViewPurok" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Barangay:</span> <span id="modalViewBarangay" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Municipality:</span> <span id="modalViewMunicipality" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Province:</span> <span id="modalViewProvince" class="font-semibold text-slate-900 dark:text-white"></span></div>
                 </div>
                 <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 space-y-3">
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Education & Employment</p>
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Education &amp; Employment</p>
                     <div><span class="text-slate-500 dark:text-slate-400">Education:</span> <span id="modalViewEdu" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Course:</span> <span id="modalViewCourse" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Experience:</span> <span id="modalViewExperience" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Occupation:</span> <span id="modalViewOccupation" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Work Status:</span> <span id="modalViewWorkStatus" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Engagement Status:</span> <span id="modalViewEngagement" class="font-semibold text-slate-900 dark:text-white"></span></div>
                     <div><span class="text-slate-500 dark:text-slate-400">Primary Skill:</span> <span id="modalViewSkill" class="font-semibold text-blue-700 dark:text-blue-400"></span></div>
                 </div>
@@ -820,17 +861,39 @@ require_once __DIR__ . '/../includes/header.php';
                     <div><span class="text-slate-500 dark:text-slate-400">Registered:</span> <span id="modalViewRegistered" class="font-semibold text-slate-900 dark:text-white"></span></div>
                 </div>
             </div>
+
+            <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 text-sm space-y-3">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">KK Survey Demographics (Annex 3)</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div><span class="text-slate-500 dark:text-slate-400">Youth Age Group:</span> <span id="modalViewAgeGroup" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Youth Classification:</span> <span id="modalViewClassification" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div id="modalViewNeedsWrap" class="hidden sm:col-span-2"><span class="text-slate-500 dark:text-slate-400">Specific Needs:</span> <span id="modalViewNeeds" class="font-semibold text-amber-700 dark:text-amber-300"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Registered SK Voter:</span> <span id="modalViewSkVoter" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Registered National Voter:</span> <span id="modalViewNationalVoter" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Voted Last SK Election:</span> <span id="modalViewVotedSk" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                    <div><span class="text-slate-500 dark:text-slate-400">Attended KK Assembly:</span> <span id="modalViewAssembly" class="font-semibold text-slate-900 dark:text-white"></span></div>
+                </div>
+            </div>
+
             <div id="modalViewReasonWrap" class="hidden bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4">
                 <p class="text-[10px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400 mb-1">Reason Not in School</p>
                 <p id="modalViewReason" class="text-sm text-slate-900 dark:text-white"></p>
             </div>
             <div id="modalViewSkillsWrap" class="hidden bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4">
-                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">All Skills</p>
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Additional Skills</p>
                 <p id="modalViewSkills" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+            <div id="modalViewCertificatesWrap" class="hidden bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Certifications</p>
+                <p id="modalViewCertificates" class="text-sm text-slate-900 dark:text-white"></p>
             </div>
             <div id="modalViewInterestsWrap" class="hidden bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4">
                 <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Interests</p>
                 <p id="modalViewInterests" class="text-sm text-slate-900 dark:text-white"></p>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">Uploaded Documents</p>
+                <div id="modalViewDocs" class="flex flex-wrap gap-2 text-xs"></div>
             </div>
         </div>
 
@@ -860,11 +923,9 @@ require_once __DIR__ . '/../includes/header.php';
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Suffix</label>
                         <select name="suffix" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
                             <option value="">None</option>
-                            <option value="Jr.">Jr.</option>
-                            <option value="Sr.">Sr.</option>
-                            <option value="II">II</option>
-                            <option value="III">III</option>
-                            <option value="IV">IV</option>
+                            <?php foreach (Location::suffixes() as $sfx): ?>
+                                <option value="<?= htmlspecialchars($sfx) ?>"><?= htmlspecialchars($sfx) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                 </div>
@@ -892,9 +953,9 @@ require_once __DIR__ . '/../includes/header.php';
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Sex</label>
                         <select name="gender" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                            <option value="Other">Other</option>
+                            <?php foreach (Location::genders() as $gOpt): ?>
+                                <option value="<?= htmlspecialchars($gOpt) ?>"><?= htmlspecialchars($gOpt) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                 </div>
@@ -903,10 +964,9 @@ require_once __DIR__ . '/../includes/header.php';
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Civil Status</label>
                         <select name="civil_status" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
-                            <option value="Single">Single</option>
-                            <option value="Married">Married</option>
-                            <option value="Widowed">Widowed</option>
-                            <option value="Solo Parent">Solo Parent</option>
+                            <?php foreach (Location::civilStatuses() as $csOpt): ?>
+                                <option value="<?= htmlspecialchars($csOpt) ?>"><?= htmlspecialchars($csOpt) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                     <div>
@@ -915,14 +975,18 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Region</label>
+                        <input type="text" name="region" value="<?= htmlspecialchars(Location::DEFAULT_REGION) ?>" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Province</label>
-                        <input type="text" name="province" value="Misamis Occidental" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                        <input type="text" name="province" value="<?= htmlspecialchars(Location::DEFAULT_PROVINCE) ?>" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Municipality</label>
-                        <input type="text" name="municipality" value="Panaon" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                        <input type="text" name="municipality" value="<?= htmlspecialchars(Location::DEFAULT_MUNICIPALITY) ?>" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
                     </div>
                 </div>
 
@@ -942,7 +1006,18 @@ require_once __DIR__ . '/../includes/header.php';
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Educational Attainment</label>
                         <select name="education_level" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white" id="modalEditEduLevel">
                             <option value="">Select level</option>
+                            <?php foreach ($eduLevels as $lvl): ?>
+                                <option value="<?= htmlspecialchars($lvl) ?>"><?= htmlspecialchars($lvl) ?></option>
+                            <?php endforeach; ?>
                         </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Course / Field of Study</label>
+                        <input type="text" name="course" maxlength="255" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Years of Experience</label>
+                        <input type="number" name="experience_years" min="0" step="1" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Primary Skill</label>
@@ -952,17 +1027,64 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Work Status (KK Survey)</label>
+                        <select name="work_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                            <option value="">Select work status</option>
+                            <?php foreach (Location::workStatuses() as $wsOpt): ?>
+                                <option value="<?= htmlspecialchars($wsOpt) ?>"><?= htmlspecialchars($wsOpt) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Engagement Status</label>
                         <select name="engagement_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
                             <option value="">Select status</option>
-                            <option value="Unemployed">Unemployed</option>
-                            <option value="Self-Employed">Self-Employed</option>
-                            <option value="Part-Time Work">Part-Time Work</option>
-                            <option value="Full-Time Work">Full-Time Work</option>
-                            <option value="In Training">In Training</option>
-                            <option value="Studying">Studying</option>
-                            <option value="Working">Working</option>
-                            <option value="Seeking Employment">Seeking Employment</option>
+                            <?php foreach (Location::engagementStatuses() as $engOpt): ?>
+                                <option value="<?= htmlspecialchars($engOpt) ?>"><?= htmlspecialchars($engOpt) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Additional Skills</label>
+                        <textarea name="skills" rows="2" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Certifications</label>
+                        <textarea name="certificates" rows="2" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white"></textarea>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Interests</label>
+                        <textarea name="interests" rows="2" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Reason Not in School</label>
+                        <textarea name="reason_for_not_in_school" rows="2" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white"></textarea>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Youth Classification</label>
+                        <select name="youth_classification" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                            <option value="">Select classification</option>
+                            <?php foreach (Location::youthClassifications() as $ycOpt): ?>
+                                <option value="<?= htmlspecialchars($ycOpt) ?>"><?= htmlspecialchars($ycOpt) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Government ID Type</label>
+                        <select name="govt_id_type" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                            <option value="">None</option>
+                            <?php foreach ($govtIdTypes as $idTypeOpt): ?>
+                                <option value="<?= htmlspecialchars($idTypeOpt) ?>"><?= htmlspecialchars($idTypeOpt) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                 </div>
@@ -982,14 +1104,11 @@ require_once __DIR__ . '/../includes/header.php';
     var currentProfileId = null;
     var currentMode = 'view';
 
-    // Education levels loaded from API
-    var eduLevels = [];
-
     function escHtml(v) {
         return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[c]);
     }
 
-    function fmt(v) { return v && String(v).trim() ? String(v).trim() : '—'; }
+    function fmt(v) { return v !== null && v !== undefined && String(v).trim() ? String(v).trim() : '—'; }
 
     function fmtDate(v) {
         if (!v) return '—';
@@ -1032,10 +1151,10 @@ require_once __DIR__ . '/../includes/header.php';
     };
 
     function populateModal(p) {
-        var fullName = (p.first_name || '') + (p.middle_name ? ' ' + p.middle_name : '') + ' ' + (p.last_name || '');
-        if (p.suffix) fullName += ' ' + p.suffix;
-        fullName = fullName.trim();
+        var fullName = [p.first_name, p.middle_name, p.last_name, p.suffix].filter(v => v && String(v).trim()).join(' ').trim();
 
+        var fullLink = document.getElementById('youthModalFullLink');
+        if (fullLink) fullLink.href = 'profile-detail.php?id=' + encodeURIComponent(p.id);
         document.getElementById('youthModalTitle').textContent = fullName;
         document.getElementById('youthModalSubtitle').textContent = (p.profile_type || 'Youth') + ' · ' + (p.barangay || '');
         document.getElementById('modalEditName').textContent = fullName;
@@ -1070,12 +1189,19 @@ require_once __DIR__ . '/../includes/header.php';
         document.getElementById('modalViewCivil').textContent = fmt(p.civil_status);
         document.getElementById('modalViewEmail').textContent = fmt(p.email);
         document.getElementById('modalViewPhone').textContent = fmt(p.phone);
+        document.getElementById('modalViewRegion').textContent = fmt(p.region);
         document.getElementById('modalViewPurok').textContent = fmt(p.purok || p.address);
         document.getElementById('modalViewBarangay').textContent = fmt(p.barangay);
         document.getElementById('modalViewMunicipality').textContent = fmt(p.municipality);
         document.getElementById('modalViewProvince').textContent = fmt(p.province);
         document.getElementById('modalViewEdu').textContent = fmt(p.education_level);
+        document.getElementById('modalViewCourse').textContent = fmt(p.course);
+        document.getElementById('modalViewExperience').textContent =
+            (p.experience_years !== null && p.experience_years !== undefined && p.experience_years !== '')
+                ? p.experience_years + ' yr(s)'
+                : '—';
         document.getElementById('modalViewOccupation').textContent = fmt(p.occupation);
+        document.getElementById('modalViewWorkStatus').textContent = fmt(p.work_status);
         document.getElementById('modalViewEngagement').textContent = fmt(p.engagement_status);
         document.getElementById('modalViewSkill').textContent = fmt(p.primary_skill);
         document.getElementById('modalViewStatus').textContent = fmt(p.display_status || p.status);
@@ -1090,6 +1216,21 @@ require_once __DIR__ . '/../includes/header.php';
         document.getElementById('modalViewGovtId').textContent = fmt(p.govt_id_type);
         document.getElementById('modalViewRegistered').textContent = fmtDate(p.created_at);
 
+        document.getElementById('modalViewAgeGroup').textContent = fmt(p.youth_age_group);
+        document.getElementById('modalViewClassification').textContent = fmt(p.youth_classification);
+        document.getElementById('modalViewNeedsWrap').classList.toggle('hidden', !p.specific_needs);
+        document.getElementById('modalViewNeeds').textContent = fmt(p.specific_needs);
+        document.getElementById('modalViewSkVoter').textContent = fmt(p.is_sk_voter);
+        document.getElementById('modalViewNationalVoter').textContent = fmt(p.is_national_voter);
+        document.getElementById('modalViewVotedSk').textContent = fmt(p.voted_last_sk_election);
+        let assemblyText = fmt(p.attended_kk_assembly);
+        if (p.attended_kk_assembly === 'Yes' && p.kk_assembly_attendance_count) {
+            assemblyText += ' (' + p.kk_assembly_attendance_count + ')';
+        } else if (p.attended_kk_assembly === 'No' && p.kk_assembly_absence_reason) {
+            assemblyText += ' (' + p.kk_assembly_absence_reason + ')';
+        }
+        document.getElementById('modalViewAssembly').textContent = assemblyText;
+
         if (p.reason_for_not_in_school) {
             document.getElementById('modalViewReasonWrap').classList.remove('hidden');
             document.getElementById('modalViewReason').textContent = p.reason_for_not_in_school;
@@ -1102,12 +1243,32 @@ require_once __DIR__ . '/../includes/header.php';
         } else {
             document.getElementById('modalViewSkillsWrap').classList.add('hidden');
         }
+        if (p.certificates) {
+            document.getElementById('modalViewCertificatesWrap').classList.remove('hidden');
+            document.getElementById('modalViewCertificates').textContent = p.certificates;
+        } else {
+            document.getElementById('modalViewCertificatesWrap').classList.add('hidden');
+        }
         if (p.interests) {
             document.getElementById('modalViewInterestsWrap').classList.remove('hidden');
             document.getElementById('modalViewInterests').textContent = p.interests;
         } else {
             document.getElementById('modalViewInterestsWrap').classList.add('hidden');
         }
+
+        const docsWrap = document.getElementById('modalViewDocs');
+        const docLinks = [];
+        if (p.has_govt_id_document) {
+            docLinks.push('<a href="youth-document.php?type=govt_id&profile_id=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-blue-100 px-3 py-1.5 font-semibold text-blue-900 hover:bg-blue-200">Government ID</a>');
+        }
+        if (p.has_certificate_document) {
+            docLinks.push('<a href="youth-document.php?type=certificate&profile_id=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-emerald-100 px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-200">Certificate of Residency</a>');
+        }
+        const supCount = parseInt(p.supporting_document_count || 0, 10);
+        for (let i = 0; i < supCount; i++) {
+            docLinks.push('<a href="youth-document.php?type=certification&profile_id=' + encodeURIComponent(p.id) + '&index=' + i + '" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-slate-200 px-3 py-1.5 font-semibold text-slate-800 hover:bg-slate-300">Supporting Doc ' + (i + 1) + '</a>');
+        }
+        docsWrap.innerHTML = docLinks.length ? docLinks.join('') : '<span class="text-slate-400">No documents uploaded.</span>';
 
         // Populate edit form
         var form = document.getElementById('youthModalEditForm');
@@ -1116,51 +1277,49 @@ require_once __DIR__ . '/../includes/header.php';
         setVal(form, 'first_name', p.first_name);
         setVal(form, 'middle_name', p.middle_name);
         setVal(form, 'last_name', p.last_name);
-        setVal(form, 'suffix', p.suffix);
+        setSelectVal(form, 'suffix', p.suffix);
         setVal(form, 'email', p.email);
         setVal(form, 'phone', p.phone);
         setVal(form, 'date_of_birth', p.date_of_birth);
         setVal(form, 'age', p.age);
-        setVal(form, 'gender', p.gender);
-        setVal(form, 'civil_status', p.civil_status);
+        setSelectVal(form, 'gender', p.gender);
+        setSelectVal(form, 'civil_status', p.civil_status || 'Single');
         setVal(form, 'occupation', p.occupation);
+        setVal(form, 'region', p.region || 'Region X (Northern Mindanao)');
         setVal(form, 'province', p.province || 'Misamis Occidental');
         setVal(form, 'municipality', p.municipality || 'Panaon');
         setVal(form, 'purok', p.purok || p.address);
         setVal(form, 'barangay', p.barangay);
+        setSelectVal(form, 'education_level', p.education_level);
+        setVal(form, 'course', p.course);
+        setVal(form, 'experience_years', (p.experience_years ?? '') !== '' ? p.experience_years : '');
         setVal(form, 'primary_skill', p.primary_skill);
-        setVal(form, 'engagement_status', p.engagement_status);
-        setVal(form, 'status', p.status);
-
-        // Populate education levels dynamically
-        populateEduLevels(form, p.education_level);
+        setSelectVal(form, 'work_status', p.work_status);
+        setSelectVal(form, 'engagement_status', p.engagement_status);
+        setVal(form, 'skills', p.skills);
+        setVal(form, 'certificates', p.certificates);
+        setVal(form, 'interests', p.interests);
+        setVal(form, 'reason_for_not_in_school', p.reason_for_not_in_school);
+        setSelectVal(form, 'youth_classification', p.youth_classification);
+        setSelectVal(form, 'govt_id_type', p.govt_id_type);
     }
 
     function setVal(form, name, val) {
         var el = form.querySelector('[name="' + name + '"]');
-        if (el) el.value = val || '';
+        if (el) el.value = (val !== null && val !== undefined) ? val : '';
     }
 
-    function populateEduLevels(form, currentLevel) {
-        var sel = document.getElementById('modalEditEduLevel');
-        if (!sel) return;
-        // If already populated, just select
-        if (sel.options.length > 1) {
-            sel.value = currentLevel || '';
-            return;
-        }
-        // Fetch from reference — inline static list matching the system
-        var levels = [
-            'Elementary Graduate','High School Graduate','Alternative Learning System (ALS)',
-            'Junior High School Graduate','Senior High School Graduate','Technical/Vocational Graduate',
-            'College Level','College Graduate','Post Graduate'
-        ];
-        levels.forEach(function(l) {
+    function setSelectVal(form, name, val) {
+        var el = form.querySelector('[name="' + name + '"]');
+        if (!el) return;
+        var target = (val !== null && val !== undefined && String(val).trim() !== '') ? String(val).trim() : '';
+        if (target && !Array.from(el.options).some(opt => opt.value === target)) {
             var opt = document.createElement('option');
-            opt.value = l; opt.textContent = l;
-            sel.appendChild(opt);
-        });
-        sel.value = currentLevel || '';
+            opt.value = target;
+            opt.textContent = target;
+            el.appendChild(opt);
+        }
+        el.value = target;
     }
 
     window.switchModalMode = function(mode) {

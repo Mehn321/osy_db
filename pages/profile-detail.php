@@ -15,7 +15,7 @@ $osyProfile = new OSYProfile($database);
 $message = '';
 $messageType = '';
 
-// Fake data to prevent PHP warnings and bypass checks during initial load
+// Placeholder structure for initial load
 $profile = [
     'id' => $profile_id,
     'first_name' => '',
@@ -32,10 +32,16 @@ $profile = [
     'date_of_birth' => '',
     'govt_id_type' => '',
     'education_level' => '',
+    'course' => '',
+    'experience_years' => '',
     'occupation' => '',
     'primary_skill' => '',
     'skills' => '',
+    'certificates' => '',
     'interests' => '',
+    'region' => '',
+    'province' => '',
+    'municipality' => '',
     'purok' => '',
     'address' => '',
     'barangay' => $_SESSION['role'] === 'sk_chairman' ? $_SESSION['barangay'] : '',
@@ -154,35 +160,63 @@ $matches = [];
         <div class="lg:col-span-2 space-y-6">
             <!-- Education & Skills -->
             <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6 min-w-0">
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">Education & Skills</h3>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">Education, Location &amp; Skills</h3>
                 <div class="space-y-4">
-                    <div>
-                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Educational Attainment</span>
-                        <p id="detail-education" class="text-slate-900 dark:text-white"></p>
-                    </div>
-                    <div>
-                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Occupation</span>
-                        <p id="detail-occupation" class="text-slate-900 dark:text-white"></p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Educational Attainment</span>
+                            <p id="detail-education" class="text-slate-900 dark:text-white"></p>
+                        </div>
+                        <div>
+                            <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Course / Field of Study</span>
+                            <p id="detail-course" class="text-slate-900 dark:text-white"></p>
+                        </div>
+                        <div>
+                            <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Years of Experience</span>
+                            <p id="detail-experience-years" class="text-slate-900 dark:text-white"></p>
+                        </div>
+                        <div>
+                            <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Occupation</span>
+                            <p id="detail-occupation" class="text-slate-900 dark:text-white"></p>
+                        </div>
                     </div>
                     <div>
                         <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Primary Skill</span>
                         <p id="detail-primary-skill" class="text-slate-900 dark:text-white font-semibold text-blue-900 dark:text-blue-400"></p>
                     </div>
                     <div id="container-skills" style="display: none;">
-                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">All Skills</span>
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Additional Skills</span>
                         <p id="detail-skills" class="text-slate-900 dark:text-white break-words"></p>
+                    </div>
+                    <div id="container-certificates" style="display: none;">
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Certifications</span>
+                        <p id="detail-certificates" class="text-slate-900 dark:text-white break-words"></p>
                     </div>
                     <div id="container-interests" style="display: none;">
                         <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Interests</span>
                         <p id="detail-interests" class="text-slate-900 dark:text-white break-words"></p>
                     </div>
-                    <div>
-                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Purok</span>
-                        <p id="detail-purok" class="text-slate-900 dark:text-white"></p>
-                    </div>
-                    <div>
-                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Barangay</span>
-                        <p id="detail-barangay" class="text-slate-900 dark:text-white"></p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-700">
+                        <div>
+                            <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Region</span>
+                            <p id="detail-region" class="text-slate-900 dark:text-white"></p>
+                        </div>
+                        <div>
+                            <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Province</span>
+                            <p id="detail-province" class="text-slate-900 dark:text-white"></p>
+                        </div>
+                        <div>
+                            <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Municipality</span>
+                            <p id="detail-municipality" class="text-slate-900 dark:text-white"></p>
+                        </div>
+                        <div>
+                            <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Barangay</span>
+                            <p id="detail-barangay" class="text-slate-900 dark:text-white"></p>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Purok / Address</span>
+                            <p id="detail-purok" class="text-slate-900 dark:text-white"></p>
+                        </div>
                     </div>
                     <div id="container-reason" style="display: none;">
                         <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Reason for Not in School</span>
@@ -230,6 +264,17 @@ $matches = [];
                         <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">Attended KK Assembly?</span>
                         <p id="detail-attended-assembly" class="text-slate-900 dark:text-white font-medium"></p>
                     </div>
+                </div>
+            </div>
+
+            <!-- Uploaded Documents -->
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6 min-w-0">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-blue-700 dark:text-blue-400">folder_open</span>
+                    Uploaded Verification &amp; Supporting Documents
+                </h3>
+                <div id="documents-container" class="flex flex-wrap gap-3">
+                    <!-- Populated via JS using authorized youth-document.php links -->
                 </div>
             </div>
 
@@ -313,7 +358,9 @@ $matches = [];
                 var profile = data.profile;
                 var matches = data.matches;
 
-                var fullName = profile.first_name + ' ' + (profile.middle_name ? profile.middle_name + ' ' : '') + profile.last_name;
+                var fullName = [profile.first_name, profile.middle_name, profile.last_name, profile.suffix]
+                    .filter(function(part) { return part !== null && part !== undefined && String(part).trim() !== ''; })
+                    .join(' ');
 
                 document.getElementById('breadcrumb-name').innerText = fullName;
                 document.getElementById('profile-full-name').innerText = fullName;
@@ -340,7 +387,7 @@ $matches = [];
                     deactivationReason.classList.remove('hidden');
                 }
 
-                document.getElementById('profile-age-text').innerText = profile.age + ' years old';
+                document.getElementById('profile-age-text').innerText = (profile.age || '0') + ' years old';
                 if (profile.gender) {
                     document.getElementById('profile-gender-text').innerText = '• ' + profile.gender;
                 }
@@ -349,7 +396,7 @@ $matches = [];
                 if (profile.image_path) {
                     imgContainer.innerHTML = '<img src="../api/thumb.php?w=320&src=' + encodeURIComponent(String(profile.image_path).replace(/^\/+/, '')) + '" alt="Profile" decoding="async" class="w-24 h-24 rounded-full object-cover">';
                 } else {
-                    var initials = (profile.first_name.charAt(0) + profile.last_name.charAt(0)).toUpperCase();
+                    var initials = ((profile.first_name || '').charAt(0) + (profile.last_name || '').charAt(0)).toUpperCase();
                     imgContainer.innerHTML = '<div class="w-24 h-24 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-4xl font-bold">' + escapeHtml(initials) + '</div>';
                 }
 
@@ -378,6 +425,11 @@ $matches = [];
                 }
 
                 document.getElementById('detail-education').innerText = profile.education_level || 'N/A';
+                document.getElementById('detail-course').innerText = profile.course || 'N/A';
+                document.getElementById('detail-experience-years').innerText =
+                    (profile.experience_years !== null && profile.experience_years !== undefined && profile.experience_years !== '')
+                        ? profile.experience_years + ' yr(s)'
+                        : 'N/A';
                 document.getElementById('detail-occupation').innerText = profile.occupation || 'N/A';
                 document.getElementById('detail-primary-skill').innerText = profile.primary_skill || 'N/A';
 
@@ -403,12 +455,18 @@ $matches = [];
                     document.getElementById('container-skills').style.display = 'block';
                     document.getElementById('detail-skills').innerText = profile.skills;
                 }
-
+                if (profile.certificates) {
+                    document.getElementById('container-certificates').style.display = 'block';
+                    document.getElementById('detail-certificates').innerText = profile.certificates;
+                }
                 if (profile.interests) {
                     document.getElementById('container-interests').style.display = 'block';
                     document.getElementById('detail-interests').innerText = profile.interests;
                 }
 
+                document.getElementById('detail-region').innerText = profile.region || 'N/A';
+                document.getElementById('detail-province').innerText = profile.province || 'N/A';
+                document.getElementById('detail-municipality').innerText = profile.municipality || 'N/A';
                 document.getElementById('detail-purok').innerText = profile.purok || profile.address || 'N/A';
                 document.getElementById('detail-barangay').innerText = profile.barangay || 'N/A';
 
@@ -416,6 +474,23 @@ $matches = [];
                     document.getElementById('container-reason').style.display = 'block';
                     document.getElementById('detail-reason').innerText = profile.reason_for_not_in_school;
                 }
+
+                // Authorized document links (raw paths are never exposed by API)
+                var docsContainer = document.getElementById('documents-container');
+                var docLinks = [];
+                if (profile.has_govt_id_document) {
+                    docLinks.push('<a href="youth-document.php?type=govt_id&profile_id=' + encodeURIComponent(profile.id) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200 text-sm font-semibold hover:bg-blue-100 transition"><span class="material-symbols-outlined text-base">badge</span> View Government ID</a>');
+                }
+                if (profile.has_certificate_document) {
+                    docLinks.push('<a href="youth-document.php?type=certificate&profile_id=' + encodeURIComponent(profile.id) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 text-sm font-semibold hover:bg-emerald-100 transition"><span class="material-symbols-outlined text-base">verified</span> View Certificate of Residency</a>');
+                }
+                var supCount = parseInt(profile.supporting_document_count || 0, 10);
+                for (var idx = 0; idx < supCount; idx++) {
+                    docLinks.push('<a href="youth-document.php?type=certification&profile_id=' + encodeURIComponent(profile.id) + '&index=' + idx + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm font-semibold hover:bg-slate-200 transition"><span class="material-symbols-outlined text-base">description</span> Supporting Document ' + (idx + 1) + '</a>');
+                }
+                docsContainer.innerHTML = docLinks.length
+                    ? docLinks.join('')
+                    : '<p class="text-sm text-slate-500 dark:text-slate-400">No verification or certification documents attached.</p>';
 
                 document.getElementById('stat-age').innerText = profile.age;
                 document.getElementById('stat-matches').innerText = matches.length;

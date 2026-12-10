@@ -26,10 +26,14 @@ $cache  = new Cache(30); // shorter TTL — profile edits should reflect quickly
 $osyProfile = new OSYProfile($database);
 
 try {
-    // LYDO/SK can fetch any profile by ?profile_id=
-    if (in_array($role, ['lydo', 'sk_chairman']) && isset($_GET['profile_id'])) {
+    // LYDO/SK can fetch any profile by ?profile_id= (SK scoped to their barangay)
+    if (in_array($role, ['lydo', 'sk_chairman'], true) && isset($_GET['profile_id'])) {
         $id      = (int)$_GET['profile_id'];
         $profile = $osyProfile->getById($id);
+        if ($profile && $role === 'sk_chairman' && strcasecmp(trim((string) ($profile['barangay'] ?? '')), trim((string) ($_SESSION['barangay'] ?? ''))) !== 0) {
+            echo json_encode(['success' => false, 'message' => 'Unauthorized barangay', 'profile' => null]);
+            exit;
+        }
     } else {
         // Youth fetches their own
         $cacheKey = 'my_profile_' . $userId;

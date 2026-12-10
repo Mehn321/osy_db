@@ -20,6 +20,9 @@ $filters = [
     'education' => $_GET['education'] ?? '',
     'status' => $_GET['status'] ?? '',
     'verification_status' => $_GET['verification_status'] ?? '',
+    'youth_classification' => $_GET['youth_classification'] ?? '',
+    'work_status' => $_GET['work_status'] ?? '',
+    'youth_age_group' => $_GET['youth_age_group'] ?? '',
 ];
 if (($_GET['date_mode'] ?? '') === 'all_time') {
     $filters['start_date'] = '';
@@ -53,6 +56,9 @@ $filterColumns = [
     'education' => ['column' => 'education_level', 'ignored' => ['', 'All', 'Any Level']],
     'status' => ['column' => 'status', 'ignored' => ['', 'All', 'All Status']],
     'verification_status' => ['column' => 'verification_status', 'ignored' => ['', 'All', 'All Verification']],
+    'youth_classification' => ['column' => 'youth_classification', 'ignored' => ['', 'All', 'All Classifications']],
+    'work_status' => ['column' => 'work_status', 'ignored' => ['', 'All', 'All Work Status']],
+    'youth_age_group' => ['column' => 'youth_age_group', 'ignored' => ['', 'All', 'All Age Groups']],
 ];
 foreach ($filterColumns as $filter => $definition) {
     if (!in_array($filters[$filter], $definition['ignored'], true)) {
@@ -92,17 +98,28 @@ try {
 
     $reportPhase = 'employment_status';
     // 2. Engagement / employment status
+    $engagementSource = "COALESCE(NULLIF(TRIM(engagement_status), ''), NULLIF(TRIM(work_status), ''))";
+    $collegeGraduateStatus = "CASE
+        WHEN LOWER({$engagementSource}) IN ('working', 'employed', 'full-time work', 'part-time work', 'self-employed')
+            OR LOWER({$engagementSource}) LIKE '%working student%'
+            OR LOWER({$engagementSource}) LIKE '%working and studying%' THEN 'Employed'
+        WHEN {$engagementSource} IS NULL AND LOWER(TRIM(COALESCE(status, ''))) = 'employed' THEN 'Employed'
+        ELSE 'Unemployed'
+    END";
     $statusExpression = "CASE
-        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working student%' OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%working and studying%' THEN 'Working Student'
-        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('studying', 'student', 'in school') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%studying%' THEN 'Student'
-        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('working', 'employed', 'full-time work', 'part-time work', 'self-employed') THEN 'Employed'
-        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) IN ('unemployed', 'seeking employment', 'currently looking for a job') OR LOWER(TRIM(COALESCE(engagement_status, ''))) LIKE '%looking for a job%' THEN 'Unemployed'
-        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) = 'in training' THEN 'In Training'
-        WHEN LOWER(TRIM(COALESCE(engagement_status, ''))) = 'homemaker' THEN 'Homemaker'
-        WHEN NULLIF(TRIM(engagement_status), '') IS NOT NULL THEN TRIM(engagement_status)
-        WHEN status = 'Employed' THEN 'Employed'
-        WHEN status = 'In Training' THEN 'In Training'
-        ELSE 'Unspecified'
+        WHEN LOWER(TRIM(COALESCE(education_level, ''))) = 'college graduate' THEN {$collegeGraduateStatus}
+        ELSE CASE
+            WHEN LOWER({$engagementSource}) LIKE '%working student%' OR LOWER({$engagementSource}) LIKE '%working and studying%' THEN 'Working Student'
+            WHEN LOWER({$engagementSource}) IN ('studying', 'student', 'in school') OR LOWER({$engagementSource}) LIKE '%studying%' THEN 'Student'
+            WHEN LOWER({$engagementSource}) IN ('working', 'employed', 'full-time work', 'part-time work', 'self-employed') THEN 'Employed'
+            WHEN LOWER({$engagementSource}) IN ('unemployed', 'seeking employment', 'currently looking for a job', 'not interested looking for a job') OR LOWER({$engagementSource}) LIKE '%looking for a job%' THEN 'Unemployed'
+            WHEN LOWER({$engagementSource}) = 'in training' THEN 'In Training'
+            WHEN LOWER({$engagementSource}) = 'homemaker' THEN 'Homemaker'
+            WHEN {$engagementSource} IS NOT NULL THEN {$engagementSource}
+            WHEN status = 'Employed' THEN 'Employed'
+            WHEN status = 'In Training' THEN 'In Training'
+            ELSE 'Unspecified'
+        END
     END";
     // Group in a derived table so GROUP BY never collides with the osy_profiles.status column under ONLY_FULL_GROUP_BY.
     $queryStatus = "SELECT status_label AS status, COUNT(*) AS count FROM (SELECT {$statusExpression} AS status_label FROM osy_profiles {$where}) AS engagement_summary GROUP BY status_label";

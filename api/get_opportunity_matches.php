@@ -160,7 +160,9 @@ try {
         ];
         $visibleProfileFields = [
             'first_name',
+            'middle_name',
             'last_name',
+            'suffix',
             'age',
             'gender',
             'education_level',

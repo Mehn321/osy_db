@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../Classes/Database.php';
 require_once __DIR__ . '/../Classes/Report.php';
+require_once __DIR__ . '/../Classes/Dashboard.php';
 
 class ReportSqlCompatibilityTestDatabase extends Database
 {
@@ -41,10 +42,24 @@ if (strpos($reportStatsSource, 'GROUP BY status_label') === false) {
     throw new RuntimeException('api/report_stats.php should group engagement status via status_label.');
 }
 
+$graduateEducationRule = "LOWER(TRIM(COALESCE(education_level, ''))) = 'college graduate'";
+if (strpos($reportStatsSource, $graduateEducationRule) === false) {
+    throw new RuntimeException('College Graduate report normalization should override student/unemployed labels.');
+}
+
 $database = new ReportSqlCompatibilityTestDatabase();
 $report = new Report($database);
 $report->generateOSYReport(['barangay' => 'Baga', 'profile_type' => 'OSY', 'education' => 'Vocational']);
 $report->generateOpportunityReport(['status' => 'Deactivated']);
+$dashboard = new Dashboard($database);
+$dashboard->getStatusDistribution();
+$dashboardQuery = end($database->queries);
+if (strpos($dashboardQuery, $graduateEducationRule) === false) {
+    throw new RuntimeException('Dashboard status distribution should normalize College Graduate statuses.');
+}
+if (strpos($dashboardQuery, "ELSE 'Unemployed'") === false) {
+    throw new RuntimeException('Non-employed College Graduates should be reported as Unemployed.');
+}
 
 foreach ($database->queries as $query) {
     if (preg_match('/SELECT\s+[po]\.\*.*GROUP\s+BY\s+[po]\.id\b/is', $query)) {

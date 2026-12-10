@@ -32,6 +32,12 @@ class OSYProfile
     private static ?array $cachedUserColumns = null;
     private static ?array $cachedProfileColumns = null;
 
+    private function isCollegeGraduate($educationLevel): bool
+    {
+        return is_string($educationLevel)
+            && strcasecmp(trim($educationLevel), 'College Graduate') === 0;
+    }
+
     public function __construct(Database $database)
     {
         $this->db = $database;
@@ -147,9 +153,14 @@ class OSYProfile
             'gender',
             'civil_status',
             'education_level',
+            'course',
+            'experience_years',
+            'preferred_employment_type',
+            'certificates',
             'barangay',
             'province',
             'municipality',
+            'region',
             'purok',
             'address',
             'govt_id_type',
@@ -158,13 +169,28 @@ class OSYProfile
             'primary_skill',
             'skills',
             'interests',
+            'reason_for_not_in_school',
             'eligibility_status',
             'status',
             'date_of_birth',
+            'youth_age_group',
+            'youth_classification',
+            'specific_needs',
+            'work_status',
+            'is_sk_voter',
+            'is_national_voter',
+            'attended_kk_assembly',
+            'kk_assembly_attendance_count',
+            'kk_assembly_absence_reason',
+            'voted_last_sk_election',
             'registration_status',
             'verification_status',
             'engagement_status',
             'deactivation_reason',
+            'consent_accepted',
+            'data_privacy_accepted',
+            'created_at',
+            'updated_at',
         ];
         $selectedFields = array_map(
             static fn(string $field): string => 'p.`' . $field . '`',
@@ -394,7 +420,24 @@ class OSYProfile
         $newUploadPaths = [];
         $profileInsertCompleted = false;
         try {
-            unset($data['email'], $data['phone']);
+            if ($this->profileColumns !== []) {
+                foreach (['email', 'phone', 'data_privacy_accepted', 'consent_accepted'] as $optionalCol) {
+                    if (!in_array($optionalCol, $this->profileColumns, true)) {
+                        unset($data[$optionalCol]);
+                    }
+                }
+            } else {
+                unset($data['email'], $data['phone']);
+            }
+            if ($this->isCollegeGraduate($data['education_level'] ?? null)) {
+                $data['profile_type'] = 'Regular';
+            }
+            if (empty($data['youth_age_group']) && !empty($data['age']) && class_exists('Location') && method_exists('Location', 'ageGroupFromAge')) {
+                $computedAgeGroup = Location::ageGroupFromAge((int) $data['age']);
+                if ($computedAgeGroup !== null) {
+                    $data['youth_age_group'] = $computedAgeGroup;
+                }
+            }
             if (isset($data['purok'])) {
                 $data['purok'] = $this->normalizePurok($data['purok'], $data['barangay'] ?? '');
                 $data['address'] = $data['purok'];
@@ -553,9 +596,22 @@ class OSYProfile
             }
         }
 
+        if (!empty($filters['youth_classification']) && !in_array($filters['youth_classification'], ['All Classifications', 'All'], true)) {
+            $query .= " AND TRIM(p.youth_classification) = '" . $this->db->escape(trim((string) $filters['youth_classification'])) . "'";
+        }
+
+        if (!empty($filters['work_status']) && !in_array($filters['work_status'], ['All Work Status', 'All'], true)) {
+            $query .= " AND TRIM(p.work_status) = '" . $this->db->escape(trim((string) $filters['work_status'])) . "'";
+        }
+
+        if (!empty($filters['youth_age_group']) && !in_array($filters['youth_age_group'], ['All Age Groups', 'All'], true)) {
+            $query .= " AND TRIM(p.youth_age_group) = '" . $this->db->escape(trim((string) $filters['youth_age_group'])) . "'";
+        }
+
         if (isset($filters['search']) && !empty($filters['search'])) {
             $search = $this->db->escape($filters['search']);
             $query .= " AND (p.first_name LIKE '%{$search}%' OR p.last_name LIKE '%{$search}%'
+                            OR p.primary_skill LIKE '%{$search}%'
                             OR " . $this->profileEmailExpression() . " LIKE '%{$search}%')";
         }
     }
@@ -614,6 +670,11 @@ class OSYProfile
             $currentProfile = $this->getById($id);
             if (!$currentProfile) {
                 throw new Exception("Profile not found");
+            }
+
+            $educationLevel = $data['education_level'] ?? $currentProfile['education_level'] ?? null;
+            if ($this->isCollegeGraduate($educationLevel)) {
+                $data['profile_type'] = 'Regular';
             }
 
             $updates = [];
@@ -680,8 +741,19 @@ class OSYProfile
                 'attended_kk_assembly',
                 'kk_assembly_attendance_count',
                 'kk_assembly_absence_reason',
-                'voted_last_sk_election'
+                'voted_last_sk_election',
+                'consent_accepted',
+                'data_privacy_accepted',
             ];
+            if (in_array('email', $this->profileColumns, true)) {
+                $allowedFields[] = 'email';
+            }
+            if (in_array('phone', $this->profileColumns, true)) {
+                $allowedFields[] = 'phone';
+            }
+            if ($this->profileColumns !== []) {
+                $allowedFields = array_values(array_intersect($allowedFields, $this->profileColumns));
+            }
 
             if (array_key_exists('purok', $data)) {
                 $data['purok'] = $this->normalizePurok($data['purok'], $data['barangay'] ?? $currentProfile['barangay'] ?? '');

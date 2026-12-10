@@ -31,11 +31,17 @@ try {
     if ($view === 'sk_chairmen') {
         if ($role !== 'lydo') { echo json_encode(['success' => false, 'message' => 'Unauthorized']); exit; }
 
-        $cacheKey = 'sk_chairmen_list';
+        $userModel = new User($database);
+        $userModel->ensureAccountProfileSchema();
+
+        $cacheKey = 'sk_chairmen_list_v2';
         $data = $cache->remember($cacheKey, function () use ($database) {
             return $database->fetchAll(
-                "SELECT u.id, u.username, u.fullname, u.email, u.barangay, u.status, u.created_at
-                 FROM users u WHERE u.role = 'sk_chairman'
+                "SELECT u.id, u.username, u.fullname, u.email, u.phone, u.barangay, u.created_at,
+                        urp.official_position, urp.term_start, urp.term_end, urp.office_contact
+                 FROM users u
+                 LEFT JOIN user_role_profiles urp ON urp.user_id = u.id AND urp.role = 'sk_chairman'
+                 WHERE u.role = 'sk_chairman'
                  ORDER BY u.barangay ASC"
             );
         }, 60);

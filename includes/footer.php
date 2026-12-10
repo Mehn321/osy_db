@@ -164,6 +164,6 @@
             });
         });
     </script>
-    <script src="<?php echo htmlspecialchars($basePath ?? '', ENT_QUOTES, 'UTF-8'); ?>/assets/js/instant-prefetch.js?v=2" defer></script>
+    <script src="<?php echo htmlspecialchars($basePath ?? '', ENT_QUOTES, 'UTF-8'); ?>/assets/js/instant-prefetch.js?v=3" defer></script>
 </body>
 </html>

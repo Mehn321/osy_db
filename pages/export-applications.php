@@ -58,16 +58,27 @@ if ($format === 'excel') {
     header("Content-Type: application/vnd.ms-excel; charset=utf-8");
     header("Content-Disposition: attachment; filename=\"{$filename}.xls\"");
     echo "<table border='1'>";
-    echo "<tr><th>First Name</th><th>Last Name</th><th>Email</th><th>Phone</th><th>Age</th><th>Primary Skill</th><th>Status</th></tr>";
+    echo "<tr><th>First Name</th><th>Middle Name</th><th>Last Name</th><th>Suffix</th><th>Sex</th><th>Barangay</th><th>Education Level</th><th>Course</th><th>Years of Experience</th><th>Primary Skill</th><th>Additional Skills</th><th>Certifications</th><th>Work Status</th><th>Email</th><th>Phone</th><th>Age</th><th>Status</th><th>Date Applied</th></tr>";
     foreach ($applications as $app) {
         echo "<tr>";
-        echo "<td>" . htmlspecialchars($app['first_name']) . "</td>";
-        echo "<td>" . htmlspecialchars($app['last_name']) . "</td>";
-        echo "<td>" . htmlspecialchars($app['email']) . "</td>";
-        echo "<td>" . htmlspecialchars($app['phone']) . "</td>";
-        echo "<td>" . htmlspecialchars($app['age'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['first_name'] ?? '') . "</td>";
+        echo "<td>" . htmlspecialchars($app['middle_name'] ?? '') . "</td>";
+        echo "<td>" . htmlspecialchars($app['last_name'] ?? '') . "</td>";
+        echo "<td>" . htmlspecialchars($app['suffix'] ?? '') . "</td>";
+        echo "<td>" . htmlspecialchars($app['gender'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['barangay'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['education_level'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['course'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars(isset($app['experience_years']) && $app['experience_years'] !== '' ? (string) $app['experience_years'] : '-') . "</td>";
         echo "<td>" . htmlspecialchars($app['primary_skill'] ?? '-') . "</td>";
-        echo "<td>" . htmlspecialchars($app['status']) . "</td>";
+        echo "<td>" . htmlspecialchars($app['skills'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['certificates'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['work_status'] ?? $app['engagement_status'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['email'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['phone'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['age'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars($app['status'] ?? '') . "</td>";
+        echo "<td>" . htmlspecialchars(!empty($app['applied_at']) ? date('Y-m-d', strtotime($app['applied_at'])) : '') . "</td>";
         echo "</tr>";
     }
     echo "</table>";
@@ -78,16 +89,46 @@ if ($format === 'excel') {
 header('Content-Type: text/csv; charset=utf-8');
 header("Content-Disposition: attachment; filename=\"{$filename}.csv\"");
 $out = fopen('php://output', 'w');
-fputcsv($out, ['First Name', 'Last Name', 'Email', 'Phone', 'Age', 'Primary Skill', 'Status']);
+fputcsv($out, [
+    'First Name',
+    'Middle Name',
+    'Last Name',
+    'Suffix',
+    'Sex',
+    'Barangay',
+    'Education Level',
+    'Course',
+    'Years of Experience',
+    'Primary Skill',
+    'Additional Skills',
+    'Certifications',
+    'Work Status',
+    'Email',
+    'Phone',
+    'Age',
+    'Status',
+    'Date Applied',
+]);
 foreach ($applications as $app) {
     fputcsv($out, [
-        $app['first_name'],
-        $app['last_name'],
-        $app['email'],
-        $app['phone'],
-        $app['age'] ?? '-',
+        $app['first_name'] ?? '',
+        $app['middle_name'] ?? '',
+        $app['last_name'] ?? '',
+        $app['suffix'] ?? '',
+        $app['gender'] ?? '-',
+        $app['barangay'] ?? '-',
+        $app['education_level'] ?? '-',
+        $app['course'] ?? '-',
+        isset($app['experience_years']) && $app['experience_years'] !== '' ? (string) $app['experience_years'] : '-',
         $app['primary_skill'] ?? '-',
-        $app['status']
+        $app['skills'] ?? '-',
+        $app['certificates'] ?? '-',
+        $app['work_status'] ?? $app['engagement_status'] ?? '-',
+        $app['email'] ?? '-',
+        $app['phone'] ?? '-',
+        $app['age'] ?? '-',
+        $app['status'] ?? '',
+        !empty($app['applied_at']) ? date('Y-m-d', strtotime($app['applied_at'])) : '',
     ]);
 }
 fclose($out);

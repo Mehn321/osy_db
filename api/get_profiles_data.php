@@ -54,17 +54,19 @@ try {
         exit;
     }
 
-    // ── Filtered list ──────────────────────────────────────────────────────
-    $filters = [
-        'profile_type' => $_GET['profile_type'] ?? 'All Types',
-        'barangay'     => $_GET['barangay']      ?? 'All Barangays',
-        'gender'       => $_GET['gender']        ?? 'All Genders',
-        'education'    => $_GET['education']     ?? 'Any Level',
-        'status'       => $_GET['status']        ?? 'All Status',
-        'profile_visibility' => $_GET['profile_visibility'] ?? 'active',
-        'search'       => $_GET['search']        ?? '',
-        'verification_status' => $_GET['verification_status'] ?? '',
-    ];
+        $filters = [
+            'profile_type' => $_GET['profile_type'] ?? 'All Types',
+            'barangay'     => $_GET['barangay']      ?? 'All Barangays',
+            'gender'       => $_GET['gender']        ?? 'All Genders',
+            'education'    => $_GET['education']     ?? 'Any Level',
+            'status'       => $_GET['status']        ?? 'All Status',
+            'profile_visibility' => $_GET['profile_visibility'] ?? 'active',
+            'search'       => $_GET['search']        ?? '',
+            'verification_status' => $_GET['verification_status'] ?? '',
+            'youth_classification' => $_GET['youth_classification'] ?? 'All Classifications',
+            'work_status'          => $_GET['work_status'] ?? 'All Work Status',
+            'youth_age_group'      => $_GET['youth_age_group'] ?? 'All Age Groups',
+        ];
 
     // SK chairman is always scoped to their barangay
     if ($role === 'sk_chairman') {
@@ -77,6 +79,9 @@ try {
             'education' => true,
             'status' => true,
             'profile_visibility' => true,
+            'youth_classification' => true,
+            'work_status' => true,
+            'youth_age_group' => true,
             'search' => true,
         ]);
     }

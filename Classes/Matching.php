@@ -736,18 +736,30 @@ class Matching
     private function educationLevelValue(?string $level): int
     {
         $map = [
+            'no formal education' => 0,
+            'elementary level' => 1,
             'elementary undergraduate' => 1,
+            'elementary grad' => 2,
             'elementary graduate' => 2,
+            'high school level' => 3,
             'high school undergraduate' => 3,
+            'high school grad' => 4,
             'high school graduate' => 4,
             'junior high school graduate' => 4,
             'senior high school undergraduate' => 5,
             'senior high school graduate' => 6,
+            'vocational grad' => 6,
             'vocational' => 6,
+            'college level' => 7,
             'college undergraduate' => 7,
+            'college grad' => 8,
             'college graduate' => 8,
             'bachelor' => 8,
+            'masters level' => 9,
+            'masters grad' => 9,
             'master' => 9,
+            'doctorate level' => 10,
+            'doctorate graduate' => 10,
             'doctorate' => 10,
         ];
         $norm = strtolower(trim((string)$level));
