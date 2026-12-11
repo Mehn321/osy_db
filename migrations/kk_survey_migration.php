@@ -1,6 +1,7 @@
 <?php
 /**
  * Migration for KK Survey Questionnaire (Annex 3) enhancements
+ * Backfills only youth age groups that can be derived from existing profile data.
  */
 require_once __DIR__ . '/../init.php';
 
@@ -43,7 +44,56 @@ foreach ($newColumns as $col => $def) {
     }
 }
 
-// 3. Update education_level references in system_references
+// 3. Backfill only age groups that can be derived from an existing date of birth or age.
+try {
+    $profilesMissingAgeGroup = $database->fetchAll(
+        "SELECT `id`, `date_of_birth`, `age`
+         FROM `osy_profiles`
+         WHERE `youth_age_group` IS NULL OR TRIM(`youth_age_group`) = ''"
+    );
+    $ageGroupsBackfilled = 0;
+    $today = new DateTime('today');
+
+    foreach ($profilesMissingAgeGroup as $profile) {
+        $age = null;
+        $dateOfBirth = trim((string) ($profile['date_of_birth'] ?? ''));
+
+        if ($dateOfBirth !== '' && $dateOfBirth !== '0000-00-00') {
+            $birthDate = DateTime::createFromFormat('!Y-m-d', $dateOfBirth);
+            $dateErrors = DateTime::getLastErrors();
+            if (
+                $birthDate
+                && ($dateErrors === false || ($dateErrors['warning_count'] === 0 && $dateErrors['error_count'] === 0))
+                && $birthDate <= $today
+            ) {
+                $age = $birthDate->diff($today)->y;
+            }
+        } elseif (isset($profile['age']) && filter_var($profile['age'], FILTER_VALIDATE_INT) !== false) {
+            $age = (int) $profile['age'];
+        }
+
+        $ageGroup = Location::ageGroupFromAge($age);
+        if ($ageGroup === null) {
+            continue;
+        }
+
+        $updatedRows = $database->execute(
+            "UPDATE `osy_profiles`
+             SET `youth_age_group` = ?, `updated_at` = `updated_at`
+             WHERE `id` = ? AND (`youth_age_group` IS NULL OR TRIM(`youth_age_group`) = '')",
+            [$ageGroup, (int) $profile['id']],
+            'si'
+        );
+        $ageGroupsBackfilled += $updatedRows;
+    }
+
+    echo "✓ Backfilled {$ageGroupsBackfilled} missing youth age group(s); unanswered survey and consent fields were left unchanged\n";
+} catch (Exception $e) {
+    fwrite(STDERR, "Youth age group backfill failed: " . $e->getMessage() . PHP_EOL);
+    exit(1);
+}
+
+// 4. Update education_level references in system_references
 $annexEducationLevels = [
     'Elementary Level',
     'Elementary Grad',
