@@ -130,18 +130,40 @@ try {
                     'i'
                 );
                 foreach ($data['matches'] as &$match) {
-                    $breakdownCacheKey = 'match_breakdown_' . hash(
+                    $storedBreakdown = null;
+                    if (!empty($match['score_breakdown'])) {
+                        $decoded = json_decode((string) $match['score_breakdown'], true);
+                        if (is_array($decoded)) {
+                            $storedBreakdown = $decoded;
+                        }
+                    }
+
+                    if ($storedBreakdown !== null) {
+                        if (in_array('Employment Type', array_column($storedBreakdown, 'label'), true)) {
+                            $storedBreakdown = $matching->recalculateStoredBreakdown($storedBreakdown);
+                            $match['match_score'] = $storedBreakdown['score'];
+                            $storedBreakdown = $storedBreakdown['factors'];
+                        }
+                        $match['match_factors'] = $storedBreakdown;
+                        $match['semantic_matching'] = (($match['semantic_status'] ?? '') === 'ai_scored');
+                        continue;
+                    }
+
+                    $breakdownCacheKey = 'match_display_breakdown_' . hash(
                         'sha256',
                         serialize([$match, $opportunityDetails, $requiredSkills])
                     );
                     $breakdown = $cache->remember(
                         $breakdownCacheKey,
-                        fn() => $matching->calculateProfileBreakdown($match, $opportunityDetails, $requiredSkills),
+                        // Gemini analysis belongs in the queued scoring workflow, not a list request.
+                        fn() => $matching->calculateBreakdown($match, $opportunityDetails, $requiredSkills),
                         60
                     );
-                    $match['match_score'] = $breakdown['score'];
+                    if (!isset($match['match_score']) || $match['match_score'] === null) {
+                        $match['match_score'] = $breakdown['score'];
+                    }
                     $match['match_factors'] = $breakdown['factors'];
-                    $match['semantic_matching'] = $breakdown['semantic_available'];
+                    $match['semantic_matching'] = (($match['semantic_status'] ?? '') === 'ai_scored') || !empty($breakdown['semantic_available']);
                 }
                 unset($match);
             }

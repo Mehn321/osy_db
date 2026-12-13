@@ -31,6 +31,14 @@ function assertMatchingApplicationList(bool $condition, string $message): void
     }
 }
 
+$matchingDataEndpoint = file_get_contents(__DIR__ . '/../api/get_matching_data.php');
+assertMatchingApplicationList(
+    is_string($matchingDataEndpoint)
+        && strpos($matchingDataEndpoint, '->calculateProfileBreakdown(') === false
+        && strpos($matchingDataEndpoint, '->calculateBreakdown(') !== false,
+    'The applicant-list endpoint must use deterministic fallback scoring instead of making per-applicant Gemini requests.'
+);
+
 $database = new MatchingApplicationListTestDatabase();
 $matching = new Matching($database);
 $matching->getApplicationsForOSY(24);
