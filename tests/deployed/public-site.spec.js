@@ -16,7 +16,7 @@ function monitorPage(page) {
         }
         if (
             message.type() === 'warning'
-            && /x-collapse.+Collapse plugin/i.test(message.text())
+            && /x-collapse.*collapse["']?\s+plugin/i.test(message.text())
         ) {
             diagnostics.collapseWarnings.push(message.text());
         }
@@ -63,6 +63,18 @@ test('deployed homepage renders its public entry points', async ({ page }) => {
     expectNoRuntimeErrors(diagnostics, '/');
 });
 
+test('deployed cookie notice can be dismissed', async ({ page }) => {
+    const response = await page.goto('/');
+
+    expect(response, 'homepage did not return a response').not.toBeNull();
+    expect(response.status(), 'homepage returned an HTTP error').toBeLessThan(400);
+
+    const cookieNoticeButton = page.getByRole('button', { name: 'Got it' });
+    await expect(cookieNoticeButton).toBeVisible();
+    await cookieNoticeButton.click({ timeout: 5000 });
+    await expect(cookieNoticeButton).toBeHidden();
+});
+
 test('deployed FAQ accordion opens and closes without Alpine collapse warnings', async ({ page }) => {
     const diagnostics = monitorPage(page);
     const response = await page.goto('/');
@@ -70,20 +82,16 @@ test('deployed FAQ accordion opens and closes without Alpine collapse warnings',
     expect(response, 'homepage did not return a response').not.toBeNull();
     expect(response.status(), 'homepage returned an HTTP error').toBeLessThan(400);
 
-    const cookieNoticeButton = page.getByRole('button', { name: 'Got it' });
-    if (await cookieNoticeButton.isVisible()) {
-        await cookieNoticeButton.click();
-    }
-
     const question = page.getByRole('button', {
         name: /Who is eligible to register in the portal/
     });
     const answer = page.locator('[x-show="activeFaq === 1"]');
     await question.scrollIntoViewIfNeeded();
     await expect(answer).toBeHidden();
-    await question.click();
+    await question.focus();
+    await page.keyboard.press('Enter');
     await expect(answer).toBeVisible();
-    await question.click();
+    await page.keyboard.press('Enter');
     await expect(answer).toBeHidden();
 
     await expectNoPhpDiagnostics(page, '/ FAQ accordion');
@@ -91,10 +99,19 @@ test('deployed FAQ accordion opens and closes without Alpine collapse warnings',
     expectNoRuntimeErrors(diagnostics, '/ FAQ accordion');
 });
 
-test('deployed youth login and signup pages render without submitting forms', async ({ page }) => {
+test('deployed public role login and signup pages render without submitting forms', async ({ page }) => {
     const diagnostics = monitorPage(page);
+    const publicLoginRoutes = [
+        '/pages/youth-login.php',
+        '/pages/lydo-login.php',
+        '/pages/sk-login.php',
+        '/pages/peso-login.php',
+        '/pages/tesda-login.php',
+        '/pages/employer-login.php',
+        '/pages/training-provider-login.php'
+    ];
 
-    for (const route of ['/pages/youth-login.php', '/pages/youth-signup.php']) {
+    for (const route of [...publicLoginRoutes, '/pages/youth-signup.php']) {
         diagnostics.consoleErrors.length = 0;
         diagnostics.pageErrors.length = 0;
         diagnostics.responseErrors.length = 0;
@@ -103,14 +120,14 @@ test('deployed youth login and signup pages render without submitting forms', as
         expect(response, `${route} did not return a response`).not.toBeNull();
         expect(response.status(), `${route} returned an HTTP error`).toBeLessThan(400);
 
-        if (route.includes('youth-login')) {
-            await expect(page.locator('input[name="username"]')).toBeVisible();
-            await expect(page.locator('input[name="password"]')).toBeVisible();
-        } else {
+        if (route.endsWith('youth-signup.php')) {
             await expect(page.locator('input[name="username"]')).toBeVisible();
             await expect(page.locator('input[name="email"]')).toBeVisible();
             await expect(page.locator('input[name="password"]')).toBeVisible();
             await expect(page.locator('input[name="confirm_password"]')).toBeVisible();
+        } else {
+            await expect(page.locator('input[name="username"]')).toBeVisible();
+            await expect(page.locator('input[name="password"]')).toBeVisible();
         }
 
         await expectNoPhpDiagnostics(page, route);
