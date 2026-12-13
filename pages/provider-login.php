@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
         } else {
-            $login_error = $result['message'] ?? 'Login failed.';
+            $login_error = 'Wrong username or password.';
         }
     }
 }

@@ -557,16 +557,13 @@ class GeminiService
                 "SELECT COUNT(*) as cnt FROM ai_usage_log WHERE DATE(created_at) = CURDATE() AND success = 0"
             );
 
-            // Rate limit info: Gemini free tier limits
-            $freeTierDailyLimit = 1500; // Gemini Flash free tier ~1500 RPD
-            $freeTierMinuteLimit = 15;  // ~15 RPM
-
             // Calls in the last minute
             $lastMinute = $this->db->fetchOne(
                 "SELECT COUNT(*) as cnt FROM ai_usage_log WHERE created_at >= DATE_SUB(NOW(), INTERVAL 1 MINUTE)"
             );
 
             return [
+                'available' => true,
                 'today' => [
                     'calls' => (int) ($today['calls'] ?? 0),
                     'tokens' => (int) ($today['tokens'] ?? 0),
@@ -585,31 +582,22 @@ class GeminiService
                 ],
                 'hourly' => $hourly,
                 'last_call' => $lastCall,
-                'rate_limits' => [
-                    'daily_limit' => $freeTierDailyLimit,
-                    'daily_used' => (int) ($today['calls'] ?? 0),
-                    'daily_pct' => $freeTierDailyLimit > 0 ? round(((int) ($today['calls'] ?? 0) / $freeTierDailyLimit) * 100, 1) : 0,
-                    'minute_limit' => $freeTierMinuteLimit,
-                    'minute_used' => (int) ($lastMinute['cnt'] ?? 0),
-                    'resets_at' => date('M d, Y', strtotime('+1 day', strtotime('today'))),
+                'recent_activity' => [
+                    'calls_last_minute' => (int) ($lastMinute['cnt'] ?? 0),
                 ],
                 'model' => $this->model,
             ];
         } catch (Exception $e) {
             error_log('AI Usage Stats Error: ' . $e->getMessage());
             return [
+                'available' => false,
                 'today' => ['calls' => 0, 'tokens' => 0, 'success' => 0, 'failed' => 0],
                 'month' => ['calls' => 0, 'tokens' => 0, 'success' => 0],
                 'all_time' => ['calls' => 0, 'tokens' => 0, 'success' => 0],
                 'hourly' => [],
                 'last_call' => null,
-                'rate_limits' => [
-                    'daily_limit' => 1500,
-                    'daily_used' => 0,
-                    'daily_pct' => 0,
-                    'minute_limit' => 15,
-                    'minute_used' => 0,
-                    'resets_at' => date('M d, Y', strtotime('tomorrow')),
+                'recent_activity' => [
+                    'calls_last_minute' => 0,
                 ],
                 'model' => $this->model,
             ];

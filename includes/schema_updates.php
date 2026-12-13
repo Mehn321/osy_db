@@ -459,6 +459,11 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
             'voted_last_sk_election'      => "VARCHAR(10) DEFAULT NULL",
             'consent_accepted'            => "TINYINT(1) DEFAULT 0",
             'data_privacy_accepted'       => "TINYINT(1) DEFAULT 0",
+            'document_consent_accepted'   => "TINYINT(1) DEFAULT 0",
+            'matching_consent_accepted'   => "TINYINT(1) DEFAULT 0",
+            'notification_consent_accepted'=> "TINYINT(1) DEFAULT 0",
+            'minor_consent_accepted'      => "TINYINT(1) DEFAULT 0",
+            'consent_recorded_at'         => "DATETIME DEFAULT NULL",
         ];
         foreach ($kkNewCols as $col => $def) {
             $colExists = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE '{$col}'");

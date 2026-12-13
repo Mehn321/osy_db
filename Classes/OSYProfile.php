@@ -189,6 +189,16 @@ class OSYProfile
             'deactivation_reason',
             'consent_accepted',
             'data_privacy_accepted',
+            'document_consent_accepted',
+            'matching_consent_accepted',
+            'notification_consent_accepted',
+            'minor_consent_accepted',
+            'consent_recorded_at',
+            'document_consent_accepted',
+            'matching_consent_accepted',
+            'notification_consent_accepted',
+            'minor_consent_accepted',
+            'consent_recorded_at',
             'created_at',
             'updated_at',
         ];
@@ -421,7 +431,17 @@ class OSYProfile
         $profileInsertCompleted = false;
         try {
             if ($this->profileColumns !== []) {
-                foreach (['email', 'phone', 'data_privacy_accepted', 'consent_accepted'] as $optionalCol) {
+                foreach ([
+                    'email',
+                    'phone',
+                    'data_privacy_accepted',
+                    'consent_accepted',
+                    'document_consent_accepted',
+                    'matching_consent_accepted',
+                    'notification_consent_accepted',
+                    'minor_consent_accepted',
+                    'consent_recorded_at',
+                ] as $optionalCol) {
                     if (!in_array($optionalCol, $this->profileColumns, true)) {
                         unset($data[$optionalCol]);
                     }

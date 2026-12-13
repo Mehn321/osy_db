@@ -1724,6 +1724,8 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
         </div>
     </div>
     <script src="<?php echo htmlspecialchars($basePath ?? '', ENT_QUOTES, 'UTF-8'); ?>/assets/js/instant-prefetch.js?v=2" defer></script>
+    <script>window.PANAON_BASE_PATH = <?php echo json_encode($basePath ?? ''); ?>;</script>
+    <script src="<?php echo htmlspecialchars($basePath ?? '', ENT_QUOTES, 'UTF-8'); ?>/assets/js/cookie-notice.js" defer></script>
 </body>
 
 </html>

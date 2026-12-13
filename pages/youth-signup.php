@@ -86,6 +86,10 @@ $govtIdImage = '';
 $profileImage = '';
 $consentAccepted = 0;
 $dataPrivacyAccepted = 0;
+$documentConsentAccepted = 0;
+$matchingConsentAccepted = 0;
+$notificationConsentAccepted = 0;
+$minorConsentAccepted = 0;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
     // Unconditionally capture POST data to retain inputs on validation or CSRF failure
@@ -139,6 +143,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
     $govtIdNumber = trim($_POST['govt_id_number'] ?? '');
     $consentAccepted = isset($_POST['consent_accepted']) ? 1 : 0;
     $dataPrivacyAccepted = isset($_POST['data_privacy_accepted']) ? 1 : 0;
+    $documentConsentAccepted = isset($_POST['document_consent_accepted']) ? 1 : 0;
+    $matchingConsentAccepted = isset($_POST['matching_consent_accepted']) ? 1 : 0;
+    $notificationConsentAccepted = isset($_POST['notification_consent_accepted']) ? 1 : 0;
+    $minorConsentAccepted = isset($_POST['minor_consent_accepted']) ? 1 : 0;
 
     // Prevent duplicate submissions using server-side form nonce
     if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {
@@ -446,6 +454,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $fieldErrors['data_privacy_accepted'][] = end($errors);
         }
 
+        if (!$documentConsentAccepted) {
+            $errors[] = 'You must consent to the verification document requirement.';
+            $fieldErrors['document_consent_accepted'][] = end($errors);
+        }
+
+        if (!$matchingConsentAccepted) {
+            $errors[] = 'You must consent to limited opportunity matching.';
+            $fieldErrors['matching_consent_accepted'][] = end($errors);
+        }
+
+        if (($age !== '' && is_numeric($age) && (int) $age < 18) && !$minorConsentAccepted) {
+            $errors[] = 'A parent or guardian must acknowledge registration for applicants under 18.';
+            $fieldErrors['minor_consent_accepted'][] = end($errors);
+        }
+
         // If no validation errors, proceed with registration
         if (empty($errors)) {
             try {
@@ -516,6 +539,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'verification_status' => 'Pending', // Awaits SK Chairman approval
                     'consent_accepted' => $consentAccepted,
                     'data_privacy_accepted' => $dataPrivacyAccepted,
+                    'document_consent_accepted' => $documentConsentAccepted,
+                    'matching_consent_accepted' => $matchingConsentAccepted,
+                    'notification_consent_accepted' => $notificationConsentAccepted,
+                    'minor_consent_accepted' => $minorConsentAccepted,
+                    'consent_recorded_at' => date('Y-m-d H:i:s'),
                     'created_by' => $userId
                 ];
 
@@ -598,6 +626,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 $specificNeeds = [];
                 $govtIdType = $govtIdNumber = '';
                 $consentAccepted = $dataPrivacyAccepted = 0;
+                $documentConsentAccepted = $matchingConsentAccepted = 0;
+                $notificationConsentAccepted = $minorConsentAccepted = 0;
             } catch (Exception $e) {
                 $database->rollback();
                 $errorMessage = $e->getMessage();
@@ -1330,9 +1360,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
                                             <strong>I acknowledge and consent</strong> to the collection, processing,
-                                            and sharing of my personal data as described in the Data Privacy Notice
-                                            above. I understand that my data will be used for youth profiling,
-                                            opportunity matching, and employment services in accordance with RA 10173.
+                                            and lawful sharing of my personal data as described in the
+                                            <a href="privacy-policy.php" target="_blank" class="text-blue-700 underline">Privacy Policy</a>
+                                            and notice above.
                                         </span>
                                     </label>
 
@@ -1344,9 +1374,54 @@ if ($isAjaxRequest && !empty($errors)) {
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
                                             <strong>I understand and accept</strong> the terms and conditions of the
-                                            Youth Profiling System. I confirm that the information I provided is
-                                            accurate and complete. I will not be able to access the system until my SK
-                                            Chairman verifies and approves my registration.
+                                            <a href="terms-of-service.php" target="_blank" class="text-blue-700 underline">Terms of Service</a>.
+                                            I confirm that my submitted information is accurate and complete.
+                                        </span>
+                                    </label>
+
+                                    <label class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
+                                        <input type="checkbox" name="document_consent_accepted"
+                                            <?php echo $documentConsentAccepted ? 'checked' : ''; ?>
+                                            required
+                                            class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
+                                        <span class="text-sm text-slate-700">
+                                            <strong>I consent to verification document processing.</strong>
+                                            I authorize the system to store and show my selected identity or residency
+                                            document only to authorized reviewers needed for verification.
+                                        </span>
+                                    </label>
+
+                                    <label class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
+                                        <input type="checkbox" name="matching_consent_accepted"
+                                            <?php echo $matchingConsentAccepted ? 'checked' : ''; ?>
+                                            required
+                                            class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
+                                        <span class="text-sm text-slate-700">
+                                            <strong>I consent to opportunity matching.</strong>
+                                            Authorized municipal staff and relevant providers may use my profile and
+                                            skills to compare me with eligible opportunities. Matching is not a guarantee of acceptance.
+                                        </span>
+                                    </label>
+
+                                    <label class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
+                                        <input type="checkbox" name="notification_consent_accepted"
+                                            <?php echo $notificationConsentAccepted ? 'checked' : ''; ?>
+                                            class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
+                                        <span class="text-sm text-slate-700">
+                                            <strong>Optional:</strong> I agree to receive service, application, and
+                                            opportunity notifications by in-app, email, SMS, or browser-push channels
+                                            when these channels are available. I can decline or manage them later.
+                                        </span>
+                                    </label>
+
+                                    <label id="minorConsentWrapper"
+                                        class="hidden flex items-start gap-3 cursor-pointer p-3 border border-amber-300 bg-amber-50 rounded-2xl">
+                                        <input type="checkbox" name="minor_consent_accepted"
+                                            <?php echo $minorConsentAccepted ? 'checked' : ''; ?>
+                                            class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
+                                        <span class="text-sm text-slate-700">
+                                            <strong>Applicant under 18:</strong> a parent or guardian has reviewed this
+                                            registration and authorized submission of the applicant's information.
                                         </span>
                                     </label>
                                 </div>
@@ -1433,6 +1508,17 @@ if ($isAjaxRequest && !empty($errors)) {
             const ageGroupInput = document.getElementById('youth_age_group_input');
             if (ageGroupInput) {
                 ageGroupInput.value = ageGroup;
+            }
+
+            const minorWrapper = document.getElementById('minorConsentWrapper');
+            const minorInput = minorWrapper ? minorWrapper.querySelector('[name="minor_consent_accepted"]') : null;
+            if (minorWrapper && minorInput) {
+                const isMinor = age >= 0 && age < 18;
+                minorWrapper.classList.toggle('hidden', !isMinor);
+                minorInput.required = isMinor;
+                if (!isMinor) {
+                    minorInput.checked = false;
+                }
             }
 
             document.querySelectorAll('.age-group-badge').forEach((badge) => {
@@ -1828,6 +1914,8 @@ if ($isAjaxRequest && !empty($errors)) {
             });
         });
     </script>
+    <script>window.PANAON_BASE_PATH = '..';</script>
+    <script src="../assets/js/cookie-notice.js" defer></script>
 </body>
 
 </html>

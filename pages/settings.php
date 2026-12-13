@@ -320,9 +320,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                 <button onclick="switchTab('ai')" id="tab-ai" class="w-full text-left px-4 py-3 <?php echo $activeTab === 'ai' ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-900 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'; ?> rounded-lg font-semibold flex items-center gap-3 transition-colors">
                     <span class="material-symbols-outlined">auto_awesome</span>
                     AI Services
-                    <?php if ($aiStats['rate_limits']['daily_pct'] >= 80): ?>
-                        <span class="ml-auto w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-                    <?php endif; ?>
+                    <span id="aiTabWarning" class="ml-auto w-2 h-2 rounded-full bg-amber-500 <?php echo $gemini->isConfigured() ? 'hidden' : ''; ?>" title="No Gemini API key configured"></span>
                 </button>
                 <button onclick="switchTab('match-youth')" id="tab-match-youth" class="w-full text-left px-4 py-3 <?php echo $activeTab === 'match-youth' ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-900 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'; ?> rounded-lg font-semibold flex items-center gap-3 transition-colors">
                     <span class="material-symbols-outlined">hub</span>
@@ -583,101 +581,61 @@ $scoringPct = $syncStats['total_possible'] > 0
         <!-- AI Services -->
         <div id="section-ai" class="<?php echo $activeTab !== 'ai' ? 'hidden' : ''; ?>">
             <?php
-            $dailyPct = $aiStats['rate_limits']['daily_pct'];
-            $barColor = $dailyPct >= 90 ? 'bg-red-500' : ($dailyPct >= 60 ? 'bg-amber-500' : 'bg-emerald-500');
-            $statusColor = $dailyPct >= 90 ? 'text-red-600' : ($dailyPct >= 60 ? 'text-amber-600' : 'text-emerald-600');
-            $statusBg = $dailyPct >= 90 ? 'bg-red-50 border-red-200' : ($dailyPct >= 60 ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200');
-            $statusLabel = $dailyPct >= 90 ? 'Critical' : ($dailyPct >= 60 ? 'Moderate' : 'Healthy');
+            $usageAvailable = !empty($aiStats['available']);
+            $configuredGeminiKeyCount = $gemini->getConfiguredApiKeyCount();
+            $formatUsage = static function ($value) use ($usageAvailable): string {
+                return $usageAvailable ? number_format((int) $value) : '—';
+            };
             ?>
 
             <!-- AI Status Banner -->
-            <div class="<?php echo $statusBg; ?> border rounded-xl p-5 flex items-center gap-4">
-                <div class="p-3 rounded-lg <?php echo $dailyPct >= 90 ? 'bg-red-100' : ($dailyPct >= 60 ? 'bg-amber-100' : 'bg-emerald-100'); ?>">
-                    <span class="material-symbols-outlined text-2xl <?php echo $statusColor; ?>">monitoring</span>
+            <div id="aiServiceStatusBanner" class="<?php echo $configuredGeminiKeyCount > 0 ? 'bg-blue-50 border-blue-200' : 'bg-amber-50 border-amber-200'; ?> border rounded-xl p-5 flex items-center gap-4">
+                <div id="aiServiceStatusIconWrap" class="p-3 rounded-lg <?php echo $configuredGeminiKeyCount > 0 ? 'bg-blue-100' : 'bg-amber-100'; ?>">
+                    <span id="aiServiceStatusIcon" class="material-symbols-outlined text-2xl <?php echo $configuredGeminiKeyCount > 0 ? 'text-blue-600' : 'text-amber-600'; ?>">monitoring</span>
                 </div>
                 <div class="flex-1">
-                    <h4 class="font-bold <?php echo $statusColor; ?> text-sm">AI Service Status: <?php echo $statusLabel; ?></h4>
-                    <p class="text-xs text-slate-600 mt-0.5">
-                        <?php if ($dailyPct >= 90): ?>
-                            Daily API limit is almost exhausted. Consider reducing AI operations until quota resets.
-                        <?php elseif ($dailyPct >= 60): ?>
-                            API usage is moderate. Monitor usage to avoid hitting limits.
-                        <?php else: ?>
-                            All AI services are operating normally within free tier limits.
-                        <?php endif; ?>
+                    <h4 id="aiServiceStatus" class="font-bold <?php echo $configuredGeminiKeyCount > 0 ? 'text-blue-700' : 'text-amber-700'; ?> text-sm">
+                        <?php echo $configuredGeminiKeyCount > 0 ? 'Gemini API key(s) configured' : 'No Gemini API key configured'; ?>
+                    </h4>
+                    <p id="aiServiceStatusMessage" class="text-xs text-slate-600 mt-0.5">
+                        <?php echo $usageAvailable ? 'Usage below is measured by this application. Google provider quotas are project-specific.' : 'Usage metrics are temporarily unavailable.'; ?>
                     </p>
-                </div>
-                <div class="text-right">
-                    <span class="text-2xl font-black <?php echo $statusColor; ?>"><?php echo $dailyPct; ?>%</span>
-                    <p class="text-[10px] text-slate-500 font-medium">Daily Quota Used</p>
                 </div>
             </div>
 
-            <!-- Daily Usage Progress -->
+            <!-- Usage Overview -->
             <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 mt-6">
                 <div class="flex items-center justify-between mb-6">
                     <h3 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <span class="material-symbols-outlined text-blue-600">auto_awesome</span>
                         Google Gemini AI Usage
                     </h3>
-                    <span class="px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 text-[10px] font-bold rounded-full uppercase tracking-wider">
-                        Free Tier
-                    </span>
+                    <span class="text-xs text-slate-500">Application-observed usage</span>
                 </div>
 
-                <!-- Model & Tier Info -->
+                <!-- Model & Usage Info -->
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                     <div class="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-4 text-center">
                         <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Active Model</p>
-                        <p class="text-sm font-bold text-slate-900 dark:text-white"><?php echo htmlspecialchars($aiStats['model']); ?></p>
+                        <p id="aiUsageModel" class="text-sm font-bold text-slate-900 dark:text-white"><?php echo htmlspecialchars($aiStats['model']); ?></p>
                     </div>
                     <div class="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-4 text-center">
-                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Rate Limit</p>
-                        <p class="text-sm font-bold text-slate-900 dark:text-white"><?php echo $aiStats['rate_limits']['minute_limit']; ?> RPM</p>
+                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Configured Keys</p>
+                        <p id="aiConfiguredKeyCount" class="text-sm font-bold text-slate-900 dark:text-white"><?php echo $configuredGeminiKeyCount; ?></p>
                     </div>
                     <div class="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-4 text-center">
-                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Daily Cap</p>
-                        <p class="text-sm font-bold text-slate-900 dark:text-white"><?php echo number_format($aiStats['rate_limits']['daily_limit']); ?> RPD</p>
+                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Calls Today</p>
+                        <p id="aiTodayCallCount" class="text-sm font-bold text-slate-900 dark:text-white"><?php echo $formatUsage($aiStats['today']['calls']); ?></p>
                     </div>
                     <div class="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-4 text-center">
-                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Resets On</p>
-                        <p class="text-sm font-bold text-emerald-600"><?php echo $aiStats['rate_limits']['resets_at']; ?></p>
+                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Calls Last Minute</p>
+                        <p id="aiLastMinuteCallCount" class="text-sm font-bold text-slate-900 dark:text-white"><?php echo $formatUsage($aiStats['recent_activity']['calls_last_minute']); ?></p>
                     </div>
                 </div>
 
-                <!-- Daily Usage Bar -->
-                <div class="mb-8">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-sm font-bold text-slate-700 dark:text-slate-300">Today's API Calls</span>
-                        <span class="text-sm font-mono font-bold <?php echo $statusColor; ?>">
-                            <?php echo number_format($aiStats['rate_limits']['daily_used']); ?> / <?php echo number_format($aiStats['rate_limits']['daily_limit']); ?>
-                        </span>
-                    </div>
-                    <div class="w-full h-4 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                        <div class="h-full <?php echo $barColor; ?> rounded-full transition-all duration-700 ease-out relative"
-                            style="width: <?php echo min(100, $dailyPct); ?>%">
-                            <?php if ($dailyPct > 15): ?>
-                                <span class="absolute inset-0 flex items-center justify-center text-[9px] font-black text-white">
-                                    <?php echo $dailyPct; ?>%
-                                </span>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                    <p class="text-[10px] text-slate-500 mt-2 italic">Daily quota resets at midnight UTC. Free tier allows ~<?php echo number_format($aiStats['rate_limits']['daily_limit']); ?> requests/day for <?php echo htmlspecialchars($aiStats['model']); ?>.</p>
-                </div>
-
-                <!-- Per-Minute Rate -->
-                <div class="mb-8">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-sm font-bold text-slate-700 dark:text-slate-300">Current Minute Rate</span>
-                        <span class="text-sm font-mono font-bold <?php echo $aiStats['rate_limits']['minute_used'] >= $aiStats['rate_limits']['minute_limit'] ? 'text-red-600' : 'text-emerald-600'; ?>">
-                            <?php echo $aiStats['rate_limits']['minute_used']; ?> / <?php echo $aiStats['rate_limits']['minute_limit']; ?> RPM
-                        </span>
-                    </div>
-                    <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                        <?php $rpmPct = $aiStats['rate_limits']['minute_limit'] > 0 ? min(100, round(($aiStats['rate_limits']['minute_used'] / $aiStats['rate_limits']['minute_limit']) * 100)) : 0; ?>
-                        <div class="h-full <?php echo $rpmPct >= 90 ? 'bg-red-500' : 'bg-blue-500'; ?> rounded-full transition-all" style="width: <?php echo $rpmPct; ?>%"></div>
-                    </div>
+                <div class="mb-8 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+                    These are request counts recorded by this application, not your Google quota. Gemini limits vary by model and Google Cloud project; multiple API keys in the same project do not multiply its quota.
+                    <a href="https://aistudio.google.com/rate-limit?timeRange=last-28-days" target="_blank" rel="noopener noreferrer" class="font-semibold underline">View active limits in Google AI Studio</a>.
                 </div>
 
                 <!-- Stats Cards -->
@@ -688,19 +646,19 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <span class="material-symbols-outlined text-blue-600 text-lg">today</span>
                             <span class="text-xs font-bold text-blue-800 dark:text-blue-400 uppercase tracking-wider">Today</span>
                         </div>
-                        <p class="text-3xl font-black text-blue-900 dark:text-white"><?php echo number_format($aiStats['today']['calls']); ?></p>
+                        <p id="aiUsageTodayCalls" class="text-3xl font-black text-blue-900 dark:text-white"><?php echo $formatUsage($aiStats['today']['calls']); ?></p>
                         <p class="text-[10px] text-blue-700 dark:text-blue-400 font-medium mt-1">API calls made</p>
                         <div class="flex gap-4 mt-3 pt-3 border-t border-blue-200 dark:border-blue-700">
                             <div>
-                                <p class="text-xs font-bold text-emerald-700"><?php echo number_format($aiStats['today']['success']); ?></p>
+                                <p id="aiUsageTodaySuccess" class="text-xs font-bold text-emerald-700"><?php echo $formatUsage($aiStats['today']['success']); ?></p>
                                 <p class="text-[9px] text-slate-500">Success</p>
                             </div>
                             <div>
-                                <p class="text-xs font-bold text-red-600"><?php echo number_format($aiStats['today']['failed']); ?></p>
+                                <p id="aiUsageTodayFailed" class="text-xs font-bold text-red-600"><?php echo $formatUsage($aiStats['today']['failed']); ?></p>
                                 <p class="text-[9px] text-slate-500">Failed</p>
                             </div>
                             <div>
-                                <p class="text-xs font-bold text-slate-700 dark:text-slate-300"><?php echo number_format($aiStats['today']['tokens']); ?></p>
+                                <p id="aiUsageTodayTokens" class="text-xs font-bold text-slate-700 dark:text-slate-300"><?php echo $formatUsage($aiStats['today']['tokens']); ?></p>
                                 <p class="text-[9px] text-slate-500">Tokens</p>
                             </div>
                         </div>
@@ -712,15 +670,15 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <span class="material-symbols-outlined text-purple-600 text-lg">calendar_month</span>
                             <span class="text-xs font-bold text-purple-800 dark:text-purple-400 uppercase tracking-wider">This Month</span>
                         </div>
-                        <p class="text-3xl font-black text-purple-900 dark:text-white"><?php echo number_format($aiStats['month']['calls']); ?></p>
+                        <p id="aiUsageMonthCalls" class="text-3xl font-black text-purple-900 dark:text-white"><?php echo $formatUsage($aiStats['month']['calls']); ?></p>
                         <p class="text-[10px] text-purple-700 dark:text-purple-400 font-medium mt-1">API calls made</p>
                         <div class="flex gap-4 mt-3 pt-3 border-t border-purple-200 dark:border-purple-700">
                             <div>
-                                <p class="text-xs font-bold text-emerald-700"><?php echo number_format($aiStats['month']['success']); ?></p>
+                                <p id="aiUsageMonthSuccess" class="text-xs font-bold text-emerald-700"><?php echo $formatUsage($aiStats['month']['success']); ?></p>
                                 <p class="text-[9px] text-slate-500">Success</p>
                             </div>
                             <div>
-                                <p class="text-xs font-bold text-slate-700 dark:text-slate-300"><?php echo number_format($aiStats['month']['tokens']); ?></p>
+                                <p id="aiUsageMonthTokens" class="text-xs font-bold text-slate-700 dark:text-slate-300"><?php echo $formatUsage($aiStats['month']['tokens']); ?></p>
                                 <p class="text-[9px] text-slate-500">Tokens</p>
                             </div>
                         </div>
@@ -732,15 +690,15 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <span class="material-symbols-outlined text-slate-600 text-lg">database</span>
                             <span class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">All Time</span>
                         </div>
-                        <p class="text-3xl font-black text-slate-900 dark:text-white"><?php echo number_format($aiStats['all_time']['calls']); ?></p>
+                        <p id="aiUsageAllTimeCalls" class="text-3xl font-black text-slate-900 dark:text-white"><?php echo $formatUsage($aiStats['all_time']['calls']); ?></p>
                         <p class="text-[10px] text-slate-600 dark:text-slate-400 font-medium mt-1">Total API calls</p>
                         <div class="flex gap-4 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
                             <div>
-                                <p class="text-xs font-bold text-emerald-700"><?php echo number_format($aiStats['all_time']['success']); ?></p>
+                                <p id="aiUsageAllTimeSuccess" class="text-xs font-bold text-emerald-700"><?php echo $formatUsage($aiStats['all_time']['success']); ?></p>
                                 <p class="text-[9px] text-slate-500">Success</p>
                             </div>
                             <div>
-                                <p class="text-xs font-bold text-slate-700 dark:text-slate-300"><?php echo number_format($aiStats['all_time']['tokens']); ?></p>
+                                <p id="aiUsageAllTimeTokens" class="text-xs font-bold text-slate-700 dark:text-slate-300"><?php echo $formatUsage($aiStats['all_time']['tokens']); ?></p>
                                 <p class="text-[9px] text-slate-500">Tokens</p>
                             </div>
                         </div>
@@ -786,22 +744,17 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <span class="material-symbols-outlined text-sm">schedule</span>
                             Last API Call
                         </h4>
-                        <?php if ($aiStats['last_call']): ?>
-                            <p class="text-sm font-bold text-slate-900 dark:text-white">
-                                <?php echo date('M d, Y \a\t h:i:s A', strtotime($aiStats['last_call']['created_at'])); ?>
-                            </p>
-                            <div class="flex items-center gap-2 mt-2">
-                                <?php if ($aiStats['last_call']['success']): ?>
-                                    <span class="w-2 h-2 rounded-full bg-green-500"></span>
-                                    <span class="text-xs text-green-700 font-medium">Success (HTTP <?php echo $aiStats['last_call']['http_status']; ?>)</span>
-                                <?php else: ?>
-                                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
-                                    <span class="text-xs text-red-700 font-medium">Failed (HTTP <?php echo $aiStats['last_call']['http_status']; ?>)</span>
+                        <p id="aiLastCallTimestamp" class="text-sm font-bold text-slate-900 dark:text-white">
+                            <?php echo $usageAvailable && $aiStats['last_call'] ? date('M d, Y \a\t h:i:s A', strtotime($aiStats['last_call']['created_at'])) : ($usageAvailable ? 'No API calls recorded yet.' : 'Usage metrics unavailable.'); ?>
+                        </p>
+                        <div id="aiLastCallDetails" class="<?php echo $usageAvailable && $aiStats['last_call'] ? 'flex' : 'hidden'; ?> items-center gap-2 mt-2">
+                            <span id="aiLastCallIndicator" class="w-2 h-2 rounded-full <?php echo !empty($aiStats['last_call']['success']) ? 'bg-green-500' : 'bg-red-500'; ?>"></span>
+                            <span id="aiLastCallStatus" class="text-xs <?php echo !empty($aiStats['last_call']['success']) ? 'text-green-700' : 'text-red-700'; ?> font-medium">
+                                <?php if ($usageAvailable && $aiStats['last_call']): ?>
+                                    <?php echo !empty($aiStats['last_call']['success']) ? 'Success' : 'Failed'; ?> (HTTP <?php echo (int) $aiStats['last_call']['http_status']; ?>)
                                 <?php endif; ?>
-                            </div>
-                        <?php else: ?>
-                            <p class="text-sm text-slate-500 italic">No API calls recorded yet.</p>
-                        <?php endif; ?>
+                            </span>
+                        </div>
                     </div>
 
                     <div class="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-5 border border-slate-200 dark:border-slate-700">
@@ -812,15 +765,18 @@ $scoringPct = $syncStats['total_possible'] > 0
                         <ul class="space-y-2 text-xs text-slate-600 dark:text-slate-400">
                             <li class="flex items-start gap-2">
                                 <span class="material-symbols-outlined text-[14px] text-blue-500 mt-0.5">check_circle</span>
-                                Free tier data may be used by Google for improvement
+                                Gemini project quotas and data policies depend on your Google account and project
                             </li>
                             <li class="flex items-start gap-2">
                                 <span class="material-symbols-outlined text-[14px] text-blue-500 mt-0.5">check_circle</span>
-                                Rate-limited to <?php echo $aiStats['rate_limits']['minute_limit']; ?> requests per minute
+                                Adding keys for the same project does not increase its provider quota
                             </li>
                             <li class="flex items-start gap-2">
                                 <span class="material-symbols-outlined text-[14px] text-amber-500 mt-0.5">warning</span>
                                 HTTP 429 errors mean quota is temporarily exhausted
+                            </li>
+                            <li>
+                                <a href="https://aistudio.google.com/rate-limit?timeRange=last-28-days" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-600 hover:underline">Check active limits in Google AI Studio</a>
                             </li>
                         </ul>
                     </div>
@@ -891,8 +847,8 @@ $scoringPct = $syncStats['total_possible'] > 0
                                     <a href="https://ai.google.dev/tutorials/python_quickstart" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">Get a key from Google AI Studio</a>.
                                 </p>
                             </div>
-                            <p class="text-xs <?php echo $gemini->getConfiguredApiKeyCount() > 0 ? 'text-emerald-600' : 'text-amber-600'; ?>">
-                                <?php echo $gemini->getConfiguredApiKeyCount(); ?> Gemini key(s) available, including any environment-configured key.
+                            <p id="aiConfiguredKeySummary" class="text-xs <?php echo $configuredGeminiKeyCount > 0 ? 'text-emerald-600' : 'text-amber-600'; ?>">
+                                <?php echo $configuredGeminiKeyCount; ?> Gemini key(s) available, including any environment-configured key.
                             </p>
                         </div>
 
@@ -909,6 +865,10 @@ $scoringPct = $syncStats['total_possible'] > 0
             <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-8">
                 <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Match Youth</h3>
                 <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">Create and synchronize youth-to-opportunity matches. Employers review and decide on candidates.</p>
+                <p class="mb-4 text-sm text-slate-600 dark:text-slate-400">
+                    <span id="matchGeminiKeyCount"><?php echo $configuredGeminiKeyCount; ?></span> Gemini API key(s) configured. Multiple keys for the same Google project do not increase its provider quota; check actual limits in
+                    <a href="https://aistudio.google.com/rate-limit?timeRange=last-28-days" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-600 hover:underline">Google AI Studio</a>.
+                </p>
                 <div class="p-5 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-200 dark:border-amber-800">
                     <div class="flex flex-col md:flex-row md:items-center gap-4">
                         <span class="material-symbols-outlined text-amber-600 text-3xl">sync</span>
@@ -1084,7 +1044,141 @@ $scoringPct = $syncStats['total_possible'] > 0
 
 <script>
     (function() {
+        const numberFormat = new Intl.NumberFormat();
+
+        function setMetric(id, value) {
+            const element = document.getElementById(id);
+            if (element) element.textContent = numberFormat.format(Number(value) || 0);
+        }
+
+        function updateGeminiMetrics(data) {
+            const stats = data && data.ai_usage_stats;
+            if (!stats) return;
+
+            const keyCount = Number(data.configured_gemini_api_keys) || 0;
+            const hasKeys = keyCount > 0;
+            const status = document.getElementById('aiServiceStatus');
+            const statusMessage = document.getElementById('aiServiceStatusMessage');
+            const banner = document.getElementById('aiServiceStatusBanner');
+            const iconWrap = document.getElementById('aiServiceStatusIconWrap');
+            const icon = document.getElementById('aiServiceStatusIcon');
+            const keySummary = document.getElementById('aiConfiguredKeySummary');
+            const tabWarning = document.getElementById('aiTabWarning');
+            const countElement = document.getElementById('aiConfiguredKeyCount');
+            const matchKeyCount = document.getElementById('matchGeminiKeyCount');
+
+            if (countElement) countElement.textContent = numberFormat.format(keyCount);
+            if (matchKeyCount) matchKeyCount.textContent = numberFormat.format(keyCount);
+            if (keySummary) {
+                keySummary.textContent = `${numberFormat.format(keyCount)} Gemini key(s) available, including any environment-configured key.`;
+                keySummary.classList.toggle('text-emerald-600', hasKeys);
+                keySummary.classList.toggle('text-amber-600', !hasKeys);
+            }
+            if (tabWarning) tabWarning.classList.toggle('hidden', hasKeys);
+            if (status) {
+                status.textContent = hasKeys ? 'Gemini API key(s) configured' : 'No Gemini API key configured';
+                status.classList.toggle('text-blue-700', hasKeys);
+                status.classList.toggle('text-amber-700', !hasKeys);
+            }
+            if (banner) {
+                banner.classList.toggle('bg-blue-50', hasKeys);
+                banner.classList.toggle('border-blue-200', hasKeys);
+                banner.classList.toggle('bg-amber-50', !hasKeys);
+                banner.classList.toggle('border-amber-200', !hasKeys);
+            }
+            if (iconWrap) {
+                iconWrap.classList.toggle('bg-blue-100', hasKeys);
+                iconWrap.classList.toggle('bg-amber-100', !hasKeys);
+            }
+            if (icon) {
+                icon.classList.toggle('text-blue-600', hasKeys);
+                icon.classList.toggle('text-amber-600', !hasKeys);
+            }
+
+            const model = document.getElementById('aiUsageModel');
+            if (model && stats.model) model.textContent = stats.model;
+            if (!stats.available) {
+                if (statusMessage) statusMessage.textContent = 'Usage metrics are temporarily unavailable.';
+                const lastCallTimestamp = document.getElementById('aiLastCallTimestamp');
+                const lastCallDetails = document.getElementById('aiLastCallDetails');
+                if (lastCallTimestamp) lastCallTimestamp.textContent = 'Usage metrics unavailable.';
+                if (lastCallDetails) {
+                    lastCallDetails.classList.add('hidden');
+                    lastCallDetails.classList.remove('flex');
+                }
+                [
+                    'aiTodayCallCount',
+                    'aiLastMinuteCallCount',
+                    'aiUsageTodayCalls',
+                    'aiUsageTodaySuccess',
+                    'aiUsageTodayFailed',
+                    'aiUsageTodayTokens',
+                    'aiUsageMonthCalls',
+                    'aiUsageMonthSuccess',
+                    'aiUsageMonthTokens',
+                    'aiUsageAllTimeCalls',
+                    'aiUsageAllTimeSuccess',
+                    'aiUsageAllTimeTokens'
+                ].forEach((id) => {
+                    const element = document.getElementById(id);
+                    if (element) element.textContent = '—';
+                });
+                return;
+            }
+
+            if (statusMessage) {
+                statusMessage.textContent = 'Usage below is measured by this application. Google provider quotas are project-specific.';
+            }
+            setMetric('aiTodayCallCount', stats.today.calls);
+            setMetric('aiLastMinuteCallCount', stats.recent_activity.calls_last_minute);
+            setMetric('aiUsageTodayCalls', stats.today.calls);
+            setMetric('aiUsageTodaySuccess', stats.today.success);
+            setMetric('aiUsageTodayFailed', stats.today.failed);
+            setMetric('aiUsageTodayTokens', stats.today.tokens);
+            setMetric('aiUsageMonthCalls', stats.month.calls);
+            setMetric('aiUsageMonthSuccess', stats.month.success);
+            setMetric('aiUsageMonthTokens', stats.month.tokens);
+            setMetric('aiUsageAllTimeCalls', stats.all_time.calls);
+            setMetric('aiUsageAllTimeSuccess', stats.all_time.success);
+            setMetric('aiUsageAllTimeTokens', stats.all_time.tokens);
+
+            const lastCallTimestamp = document.getElementById('aiLastCallTimestamp');
+            const lastCallDetails = document.getElementById('aiLastCallDetails');
+            const lastCallStatus = document.getElementById('aiLastCallStatus');
+            const lastCallIndicator = document.getElementById('aiLastCallIndicator');
+            if (stats.last_call) {
+                if (lastCallTimestamp) {
+                    lastCallTimestamp.textContent = new Date(
+                        String(stats.last_call.created_at).replace(' ', 'T')
+                    ).toLocaleString();
+                }
+                if (lastCallDetails) {
+                    lastCallDetails.classList.remove('hidden');
+                    lastCallDetails.classList.add('flex');
+                }
+                const succeeded = Number(stats.last_call.success) === 1;
+                if (lastCallStatus) {
+                    lastCallStatus.textContent = `${succeeded ? 'Success' : 'Failed'} (HTTP ${Number(stats.last_call.http_status) || 0})`;
+                    lastCallStatus.classList.toggle('text-green-700', succeeded);
+                    lastCallStatus.classList.toggle('text-red-700', !succeeded);
+                }
+                if (lastCallIndicator) {
+                    lastCallIndicator.classList.toggle('bg-green-500', succeeded);
+                    lastCallIndicator.classList.toggle('bg-red-500', !succeeded);
+                }
+            } else {
+                if (lastCallTimestamp) lastCallTimestamp.textContent = 'No API calls recorded yet.';
+                if (lastCallDetails) {
+                    lastCallDetails.classList.add('hidden');
+                    lastCallDetails.classList.remove('flex');
+                }
+            }
+        }
+
         function handleSettingsData(res) {
+            if (res && res.success && res.data) {
+                updateGeminiMetrics(res.data);
+            }
             const container = document.getElementById('scoringCoverageContainer');
             if (!container) return;
             try {
@@ -1143,23 +1237,25 @@ $scoringPct = $syncStats['total_possible'] > 0
             }
         }
 
+        let settingsDataRequestInProgress = false;
         function loadSettingsData() {
-            if (window.swr) {
-                window.swr.fetch(`../api/get_settings_data.php`, {
-                    cacheKey: 'settings_data',
-                    ttl: 30000,
-                    onCacheHit: handleSettingsData,
-                    onFreshData: handleSettingsData,
-                    onError: (e) => console.error('Settings data error:', e)
+            if (document.visibilityState === 'hidden' || settingsDataRequestInProgress) return;
+            settingsDataRequestInProgress = true;
+            fetch('../api/get_settings_data.php', { cache: 'no-store' })
+                .then((response) => {
+                    if (!response.ok) throw new Error('Settings data could not be refreshed.');
+                    return response.json();
+                })
+                .then(handleSettingsData)
+                .catch((error) => console.error('Settings data error:', error))
+                .finally(() => {
+                    settingsDataRequestInProgress = false;
                 });
-            } else {
-                fetch(`../api/get_settings_data.php`)
-                    .then(r => r.json())
-                    .then(handleSettingsData);
-            }
         }
 
         loadSettingsData();
+        window.setInterval(loadSettingsData, 30000);
+        document.addEventListener('visibilitychange', loadSettingsData);
     })();
 </script>
 <style>

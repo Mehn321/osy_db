@@ -484,7 +484,8 @@ class User
             );
 
             if (!$user) {
-                throw new Exception("Username not found");
+                password_verify($password, '$2y$10$7vIhJr6vGqvR4w1Q0KxVjO8jE1fL9i3sV2cU8n4b6mA0yZ7tE5kXa');
+                throw new Exception("Wrong username or password.");
             }
 
             if (!password_verify($password, $user['password'])) {
@@ -504,7 +505,7 @@ class User
                     throw new Exception('Too many failed login attempts. Please wait 15 minutes before trying again.');
                 }
 
-                throw new Exception("Invalid password");
+                throw new Exception("Wrong username or password.");
             }
 
             if (isset($user['is_active']) && $user['is_active'] == 0) {

@@ -55,6 +55,37 @@ class MatchingScoringTestDatabase extends Database
     }
 }
 
+class GeminiUsageStatsTestDatabase extends MatchingScoringTestDatabase
+{
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        if (strpos($query, 'COUNT(*) as calls') !== false) {
+            if (strpos($query, 'DATE(created_at) = CURDATE()') !== false) {
+                return ['calls' => 23, 'tokens' => 410, 'success_count' => 20];
+            }
+            if (strpos($query, 'YEAR(created_at) = YEAR(CURDATE())') !== false) {
+                return ['calls' => 45, 'tokens' => 920, 'success_count' => 41];
+            }
+            return ['calls' => 100, 'tokens' => 2400, 'success_count' => 92];
+        }
+        if (strpos($query, 'SELECT created_at, http_status, success') !== false) {
+            return ['created_at' => '2026-12-13 12:00:00', 'http_status' => 200, 'success' => 1];
+        }
+        if (strpos($query, 'COUNT(*) as cnt') !== false) {
+            return ['cnt' => strpos($query, 'DATE_SUB(NOW(), INTERVAL 1 MINUTE)') !== false ? 4 : 3];
+        }
+        return null;
+    }
+}
+
+class GeminiUsageUnavailableTestDatabase extends MatchingScoringTestDatabase
+{
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        throw new RuntimeException('Usage log unavailable.');
+    }
+}
+
 class MatchingScoringTestKeyRotation extends GeminiService
 {
     public array $attemptedKeys = [];
@@ -532,6 +563,26 @@ assertMatching($nonQuotaService->generateContent('test prompt') === false, 'Expe
 assertMatching(
     $nonQuotaService->attemptedKeys === ['first-key'],
     'Expected non-quota failures not to rotate through additional keys.'
+);
+
+$usageDatabase = new GeminiUsageStatsTestDatabase([
+    ['setting_key' => 'gemini_api_keys', 'setting_value' => '["first-key","second-key"]'],
+]);
+$usageStats = (new GeminiService($usageDatabase))->getUsageStats();
+assertMatching(
+    $usageStats['available'] === true
+        && $usageStats['today']['calls'] === 23
+        && $usageStats['recent_activity']['calls_last_minute'] === 4,
+    'Expected Gemini usage statistics to report observed request counts.'
+);
+assertMatching(
+    !array_key_exists('rate_limits', $usageStats),
+    'Expected Gemini usage statistics not to present guessed provider quotas.'
+);
+$unavailableUsageStats = (new GeminiService(new GeminiUsageUnavailableTestDatabase()))->getUsageStats();
+assertMatching(
+    $unavailableUsageStats['available'] === false,
+    'Expected missing usage data to be marked unavailable rather than shown as zero usage.'
 );
 
 $batchProfileOne = $profile;
