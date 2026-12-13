@@ -577,11 +577,17 @@ assertMatching(
 );
 assertMatching(
     !array_key_exists('rate_limits', $usageStats),
-    'Expected Gemini usage statistics not to present guessed provider quotas.'
+    'Expected reference estimates not to be presented as provider-reported rate limits.'
+);
+assertMatching(
+    $usageStats['reference_estimates']['requests_per_day'] === 1500
+        && $usageStats['reference_estimates']['requests_per_minute'] === 15,
+    'Expected free-tier reference estimates to remain independent of the number of configured keys.'
 );
 $unavailableUsageStats = (new GeminiService(new GeminiUsageUnavailableTestDatabase()))->getUsageStats();
 assertMatching(
-    $unavailableUsageStats['available'] === false,
+    $unavailableUsageStats['available'] === false
+        && $unavailableUsageStats['reference_estimates']['requests_per_day'] === 1500,
     'Expected missing usage data to be marked unavailable rather than shown as zero usage.'
 );
 

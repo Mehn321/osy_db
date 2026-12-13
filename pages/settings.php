@@ -583,6 +583,14 @@ $scoringPct = $syncStats['total_possible'] > 0
             <?php
             $usageAvailable = !empty($aiStats['available']);
             $configuredGeminiKeyCount = $gemini->getConfiguredApiKeyCount();
+            $dailyRequestEstimate = (int) $aiStats['reference_estimates']['requests_per_day'];
+            $minuteRequestEstimate = (int) $aiStats['reference_estimates']['requests_per_minute'];
+            $dailyEstimatePct = $usageAvailable && $dailyRequestEstimate > 0
+                ? round(($aiStats['today']['calls'] / $dailyRequestEstimate) * 100, 1)
+                : 0;
+            $minuteEstimatePct = $usageAvailable && $minuteRequestEstimate > 0
+                ? round(($aiStats['recent_activity']['calls_last_minute'] / $minuteRequestEstimate) * 100, 1)
+                : 0;
             $formatUsage = static function ($value) use ($usageAvailable): string {
                 return $usageAvailable ? number_format((int) $value) : '—';
             };
@@ -633,9 +641,38 @@ $scoringPct = $syncStats['total_possible'] > 0
                     </div>
                 </div>
 
-                <div class="mb-8 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
-                    These are request counts recorded by this application, not your Google quota. Gemini limits vary by model and Google Cloud project; multiple API keys in the same project do not multiply its quota.
+                <div class="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+                    The 1,500 RPD and 15 RPM values below are reference estimates, not your provider-reported quota. Actual limits vary by model and Google Cloud project. Google's 1,500 RPD example is for Grounding with Google Search, not a universal Gemini limit; multiple keys in the same project do not multiply its quota.
                     <a href="https://aistudio.google.com/rate-limit?timeRange=last-28-days" target="_blank" rel="noopener noreferrer" class="font-semibold underline">View active limits in Google AI Studio</a>.
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-bold text-slate-700 dark:text-slate-300">Daily requests vs. reference estimate</span>
+                            <span class="text-sm font-bold text-slate-900 dark:text-white"><?php echo number_format($dailyRequestEstimate); ?> RPD est.</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs mb-2">
+                            <span id="aiDailyEstimateUsage" class="font-mono font-semibold text-slate-700 dark:text-slate-300"><?php echo $formatUsage($aiStats['today']['calls']); ?> / <?php echo number_format($dailyRequestEstimate); ?></span>
+                            <span id="aiDailyEstimatePercent" class="text-slate-500"><?php echo $usageAvailable ? $dailyEstimatePct . '% estimated' : 'Usage unavailable'; ?></span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div id="aiDailyEstimateBar" class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width: <?php echo min(100, $dailyEstimatePct); ?>%"></div>
+                        </div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-bold text-slate-700 dark:text-slate-300">Requests in last minute vs. reference estimate</span>
+                            <span class="text-sm font-bold text-slate-900 dark:text-white"><?php echo number_format($minuteRequestEstimate); ?> RPM est.</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs mb-2">
+                            <span id="aiMinuteEstimateUsage" class="font-mono font-semibold text-slate-700 dark:text-slate-300"><?php echo $formatUsage($aiStats['recent_activity']['calls_last_minute']); ?> / <?php echo number_format($minuteRequestEstimate); ?></span>
+                            <span id="aiMinuteEstimatePercent" class="text-slate-500"><?php echo $usageAvailable ? $minuteEstimatePct . '% estimated' : 'Usage unavailable'; ?></span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div id="aiMinuteEstimateBar" class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width: <?php echo min(100, $minuteEstimatePct); ?>%"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Stats Cards -->
@@ -1051,6 +1088,36 @@ $scoringPct = $syncStats['total_possible'] > 0
             if (element) element.textContent = numberFormat.format(Number(value) || 0);
         }
 
+        function updateEstimateUsage(prefix, used, limit) {
+            const count = Number(used) || 0;
+            const cap = Number(limit);
+            const usage = document.getElementById(`ai${prefix}EstimateUsage`);
+            const percent = document.getElementById(`ai${prefix}EstimatePercent`);
+            const bar = document.getElementById(`ai${prefix}EstimateBar`);
+            const safePercent = Number.isFinite(cap) && cap > 0 ? Math.round((count / cap) * 1000) / 10 : 0;
+
+            if (usage) {
+                usage.textContent = Number.isFinite(cap) && cap > 0
+                    ? `${numberFormat.format(count)} / ${numberFormat.format(cap)}`
+                    : `${numberFormat.format(count)} / unavailable`;
+            }
+            if (percent) {
+                percent.textContent = Number.isFinite(cap) && cap > 0
+                    ? `${safePercent}% estimated`
+                    : 'Estimate unavailable';
+            }
+            if (bar) bar.style.width = `${Math.min(100, safePercent)}%`;
+        }
+
+        function markEstimateUsageUnavailable(prefix, limit) {
+            const usage = document.getElementById(`ai${prefix}EstimateUsage`);
+            const percent = document.getElementById(`ai${prefix}EstimatePercent`);
+            const bar = document.getElementById(`ai${prefix}EstimateBar`);
+            if (usage) usage.textContent = `— / ${numberFormat.format(Number(limit) || 0)}`;
+            if (percent) percent.textContent = 'Usage unavailable';
+            if (bar) bar.style.width = '0%';
+        }
+
         function updateGeminiMetrics(data) {
             const stats = data && data.ai_usage_stats;
             if (!stats) return;
@@ -1123,6 +1190,8 @@ $scoringPct = $syncStats['total_possible'] > 0
                     const element = document.getElementById(id);
                     if (element) element.textContent = '—';
                 });
+                markEstimateUsageUnavailable('Daily', stats.reference_estimates.requests_per_day);
+                markEstimateUsageUnavailable('Minute', stats.reference_estimates.requests_per_minute);
                 return;
             }
 
@@ -1141,6 +1210,8 @@ $scoringPct = $syncStats['total_possible'] > 0
             setMetric('aiUsageAllTimeCalls', stats.all_time.calls);
             setMetric('aiUsageAllTimeSuccess', stats.all_time.success);
             setMetric('aiUsageAllTimeTokens', stats.all_time.tokens);
+            updateEstimateUsage('Daily', stats.today.calls, stats.reference_estimates.requests_per_day);
+            updateEstimateUsage('Minute', stats.recent_activity.calls_last_minute, stats.reference_estimates.requests_per_minute);
 
             const lastCallTimestamp = document.getElementById('aiLastCallTimestamp');
             const lastCallDetails = document.getElementById('aiLastCallDetails');

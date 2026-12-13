@@ -8,6 +8,8 @@
 class GeminiService
 {
     private const MAX_BULK_COMPARISONS = 10;
+    private const DAILY_REQUESTS_REFERENCE_ESTIMATE = 1500;
+    private const REQUESTS_PER_MINUTE_REFERENCE_ESTIMATE = 15;
 
     private array $apiKeys = [];
     private int $activeKeyIndex = 0;
@@ -562,10 +564,16 @@ class GeminiService
                 "SELECT COUNT(*) as cnt FROM ai_usage_log WHERE created_at >= DATE_SUB(NOW(), INTERVAL 1 MINUTE)"
             );
 
+            $dailyCalls = (int) ($today['calls'] ?? 0);
+            $minuteCalls = (int) ($lastMinute['cnt'] ?? 0);
             return [
                 'available' => true,
+                'reference_estimates' => [
+                    'requests_per_day' => self::DAILY_REQUESTS_REFERENCE_ESTIMATE,
+                    'requests_per_minute' => self::REQUESTS_PER_MINUTE_REFERENCE_ESTIMATE,
+                ],
                 'today' => [
-                    'calls' => (int) ($today['calls'] ?? 0),
+                    'calls' => $dailyCalls,
                     'tokens' => (int) ($today['tokens'] ?? 0),
                     'success' => (int) ($today['success_count'] ?? 0),
                     'failed' => (int) ($failedToday['cnt'] ?? 0),
@@ -583,7 +591,7 @@ class GeminiService
                 'hourly' => $hourly,
                 'last_call' => $lastCall,
                 'recent_activity' => [
-                    'calls_last_minute' => (int) ($lastMinute['cnt'] ?? 0),
+                    'calls_last_minute' => $minuteCalls,
                 ],
                 'model' => $this->model,
             ];
@@ -591,6 +599,10 @@ class GeminiService
             error_log('AI Usage Stats Error: ' . $e->getMessage());
             return [
                 'available' => false,
+                'reference_estimates' => [
+                    'requests_per_day' => self::DAILY_REQUESTS_REFERENCE_ESTIMATE,
+                    'requests_per_minute' => self::REQUESTS_PER_MINUTE_REFERENCE_ESTIMATE,
+                ],
                 'today' => ['calls' => 0, 'tokens' => 0, 'success' => 0, 'failed' => 0],
                 'month' => ['calls' => 0, 'tokens' => 0, 'success' => 0],
                 'all_time' => ['calls' => 0, 'tokens' => 0, 'success' => 0],

@@ -348,6 +348,26 @@ the project's normal configuration. Do not point it at a deployment or any
 database containing non-test data. Test results are evidence for the exercised
 paths, not proof that every control works or that the system is bug-free.
 
+### Deployed public-site smoke tests
+
+Run the separate browser suite against the deployed public site:
+
+```powershell
+npm run test:deployed
+```
+
+It defaults to `https://osy-db.onrender.com`; set `DEPLOYED_BASE_URL` to
+another HTTPS deployment when needed. This suite checks the public homepage,
+youth login and signup page rendering, same-origin server failures, browser
+exceptions, console errors, the homepage FAQ accordion, and the known Alpine
+`x-collapse` warning. It does not sign in, submit forms, call application data
+APIs, or change server-side data. It requires the Playwright Chromium browser
+(`npx playwright install chromium`).
+
+This is a public-page smoke test, not a full verification of authenticated
+roles or production workflows. Never use it to submit test data to a live
+deployment.
+
 **Created**: April 2024  
 **Version**: 1.0  
 **License**: MIT
