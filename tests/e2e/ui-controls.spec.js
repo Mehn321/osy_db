@@ -62,6 +62,38 @@ test('LYDO can open and dismiss opportunity create forms without saving', async 
     }
 });
 
+test('employer job opening details and edit form display required skill names', async ({ page }) => {
+    await enterRoleSession(page, 'employer');
+    await page.route('**/api/get_opportunities_data.php**', route => route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+            success: true,
+            opportunities: [{
+                id: 42,
+                title: 'Sample job',
+                type: 'Job Opening',
+                status: 'Open',
+                location: 'Panaon',
+                total_slots: 2,
+                deadline: '2099-12-31',
+                required_skills: [
+                    {skill: 'Welding', importance_level: 'Required'},
+                    {skill: 'Communication', importance_level: 'Preferred'}
+                ]
+            }]
+        })
+    }));
+    await page.goto('/pages/job-openings.php');
+
+    await page.locator('#jobCardsGrid button[onclick^="viewOpportunityDetail("]').click();
+    await expect(page.locator('#detailContent')).toContainText('Welding, Communication');
+    await expect(page.locator('#detailContent')).not.toContainText('[object Object]');
+    await page.locator('#detailModal button[onclick*="classList.add"]').click();
+
+    await page.locator('#jobCardsGrid button[onclick^="openEditModal("]').click();
+    await expect(page.locator('#opp_required_skills')).toHaveValue('Welding, Communication');
+});
+
 test('LYDO notification broadcast modal opens and closes without sending', async ({ page }) => {
     await enterRoleSession(page, 'lydo');
     await page.goto('/pages/notifications.php');

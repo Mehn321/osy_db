@@ -408,6 +408,25 @@ require_once __DIR__ . '/../includes/header.php';
         ].join('-');
     }
 
+    function getRequiredSkillNames(requiredSkills) {
+        if (!Array.isArray(requiredSkills)) return [];
+
+        return requiredSkills.map(requiredSkill => {
+            if (typeof requiredSkill === 'string') return requiredSkill;
+            return requiredSkill && typeof requiredSkill.skill === 'string' ? requiredSkill.skill : '';
+        }).filter(skill => skill.trim() !== '');
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        }[character]));
+    }
+
     function deadlineIsPastOrMissing(value) {
         return !value || value < todayForDateInput();
     }
@@ -613,7 +632,7 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('opp_description').value = opp.description || '';
             document.getElementById('opp_age_min').value = opp.age_min || '';
             document.getElementById('opp_age_max').value = opp.age_max || '';
-            document.getElementById('opp_required_skills').value = opp.required_skills || '';
+            document.getElementById('opp_required_skills').value = getRequiredSkillNames(opp.required_skills).join(', ');
             const statusSelect = document.getElementById('opp_status');
             statusSelect.value = opp.status;
             if (deadlineIsPastOrMissing(opp.deadline) && statusSelect.value === 'Open') {
@@ -705,7 +724,8 @@ require_once __DIR__ . '/../includes/header.php';
             if (opp.education_level) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Education Level Required</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.education_level}</p></div>`;
             if (opp.course) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Course / Field of Study Required</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.course}</p></div>`;
             if (opp.certification) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Certificates / Licenses Required</p><p class="text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${opp.certification}</p></div>`;
-            if (opp.required_skills) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Required Skills</p><p class="text-sm font-medium text-blue-900 dark:text-blue-400 mt-0.5 break-words">${opp.required_skills}</p></div>`;
+            const requiredSkills = getRequiredSkillNames(opp.required_skills);
+            if (requiredSkills.length) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Required Skills</p><p class="text-sm font-medium text-blue-900 dark:text-blue-400 mt-0.5 break-words">${requiredSkills.map(escapeHtml).join(', ')}</p></div>`;
             if (opp.description) html += `<div class="pt-2"><p class="text-xs font-bold text-slate-500 uppercase mb-1">Job Description</p><div class="text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-700/30 p-3.5 rounded-xl border border-slate-100 dark:border-slate-700/50 whitespace-pre-wrap break-words leading-relaxed max-h-48 overflow-y-auto">${opp.description}</div></div>`;
             if (opp.compensation) html += `<div class="pt-1"><p class="text-xs font-bold text-slate-500 uppercase">Compensation</p><p class="text-sm font-bold text-slate-900 dark:text-white mt-0.5 break-words">${opp.compensation}</p></div>`;
             if (opp.provider_type) {
