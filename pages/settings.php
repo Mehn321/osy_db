@@ -270,6 +270,7 @@ $aiStats = $gemini->getUsageStats();
 require_once __DIR__ . '/../Classes/Matching.php';
 $matching = new Matching($database);
 $syncStats = $matching->getGlobalSyncStats();
+$missingMatches = (int) $syncStats['missing_matches'];
 
 $scoringPct = $syncStats['total_possible'] > 0
     ? round(($syncStats['existing_matches'] / $syncStats['total_possible']) * 100, 1)
@@ -913,12 +914,12 @@ $scoringPct = $syncStats['total_possible'] > 0
                         <span class="material-symbols-outlined text-amber-600 text-3xl">sync</span>
                         <div class="flex-1">
                             <h4 class="font-bold text-slate-900 dark:text-white">Match score synchronization</h4>
-                            <p class="text-sm text-amber-800 dark:text-amber-300"><strong><?php echo (int)$syncStats['missing_matches']; ?></strong> potential matches need scores.</p>
+                            <p class="text-sm text-amber-800 dark:text-amber-300"><strong id="missingMatchesCount"><?php echo $missingMatches; ?></strong> potential matches need scores.</p>
                         </div>
                         <label class="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-300">
                             <input id="autoSyncToggle" type="checkbox" class="rounded" <?php echo $automaticMatchingSyncEnabled ? 'checked' : ''; ?> /> Automatic
                         </label>
-                        <button type="button" id="syncNowButton" class="px-4 py-2.5 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700">Recalculate match scores</button>
+                        <button type="button" id="syncNowButton" class="px-4 py-2.5 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50" <?php echo $missingMatches === 0 ? 'disabled title="No potential matches are missing scores."' : ''; ?>><?php echo $missingMatches === 0 ? 'No missing scores' : 'Calculate match scores'; ?></button>
                     </div>
                     <p class="mt-3 text-xs text-slate-600 dark:text-slate-400">Automatic synchronization is enabled by default unless turned off. Profile and opportunity changes are collected for up to 30 seconds, then synchronized in batches. Each Gemini request compares up to 10 profile–job pairs; PHP still calculates the score and falls back to text matching if AI is unavailable. A full recovery synchronization runs at most once every 10 minutes.</p>
                     <p id="syncStatus" class="hidden mt-3 text-sm text-blue-800 dark:text-blue-300"></p>
@@ -1001,7 +1002,7 @@ $scoringPct = $syncStats['total_possible'] > 0
             const button = document.getElementById('syncNowButton');
             if (button) button.disabled = true;
             if (status) {
-                status.textContent = 'Starting match-score recalculation...';
+                status.textContent = 'Starting match-score calculation...';
                 status.classList.remove('hidden');
             }
             try {
@@ -1019,14 +1020,14 @@ $scoringPct = $syncStats['total_possible'] > 0
                 });
                 const result = await response.json();
                 if (!response.ok || !result.success) {
-                    throw new Error(result.message || 'Match-score recalculation could not be started.');
+                    throw new Error(result.message || 'Match-score calculation could not be started.');
                 }
                 if (status) {
-                    status.textContent = result.message || 'Match-score recalculation was queued. Completion is recorded in the server logs.';
+                    status.textContent = result.message || 'Match-score calculation was queued. Completion is recorded in the server logs.';
                 }
             } catch (error) {
                 if (status) {
-                    status.textContent = error.message || 'Match-score recalculation could not be started.';
+                    status.textContent = error.message || 'Match-score calculation could not be started.';
                     status.classList.remove('hidden');
                 }
             } finally {
@@ -1035,7 +1036,7 @@ $scoringPct = $syncStats['total_possible'] > 0
         };
 
         if (confirmBeforeStart) {
-            customConfirm('Recalculate scores for all youth matches using Gemini semantic matching? This may take several minutes.', (confirmed) => {
+            customConfirm('Calculate scores for all youth matches using Gemini semantic matching? This may take several minutes.', (confirmed) => {
                 if (confirmed) startSync();
             });
         } else {
@@ -1089,6 +1090,17 @@ $scoringPct = $syncStats['total_possible'] > 0
             try {
                 if (res && res.success && res.data && res.data.sync_stats) {
                     const stats = res.data.sync_stats;
+                    const missingMatches = Number(stats.missing_matches) || 0;
+                    const missingMatchesCount = document.getElementById('missingMatchesCount');
+                    const syncButton = document.getElementById('syncNowButton');
+                    if (missingMatchesCount) {
+                        missingMatchesCount.textContent = missingMatches.toLocaleString();
+                    }
+                    if (syncButton) {
+                        syncButton.disabled = missingMatches === 0;
+                        syncButton.textContent = missingMatches === 0 ? 'No missing scores' : 'Calculate match scores';
+                        syncButton.title = missingMatches === 0 ? 'No potential matches are missing scores.' : '';
+                    }
                     const pct = stats.total_possible > 0 ? Math.round((stats.existing_matches / stats.total_possible) * 100 * 10) / 10 : 0;
 
                     const pctColorClass = pct >= 100 ? 'text-emerald-600' : (pct >= 50 ? 'text-amber-600' : 'text-red-600');

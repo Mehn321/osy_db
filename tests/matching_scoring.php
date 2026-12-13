@@ -517,6 +517,58 @@ assertMatching(
     'Expected semantic_status to be marked as fallback when AI is unavailable.'
 );
 
+$communicatorProfile = $fallbackProfile;
+$communicatorProfile['primary_skill'] = 'I am a good communicator';
+$communicatorProfile['skills'] = '';
+$communicationBreakdown = $smartFallbackMatcher->calculateBreakdown(
+    $communicatorProfile,
+    $fallbackOpportunity,
+    [['skill' => 'Communication']],
+    ['available' => true, 'required_skill_indices' => []]
+);
+$communicationFactor = array_values(array_filter(
+    $communicationBreakdown['factors'],
+    static fn($factor) => $factor['label'] === 'Required Skills'
+))[0] ?? null;
+assertMatching(
+    $communicationFactor !== null
+        && (int) $communicationFactor['score'] === 100
+        && !empty($communicationFactor['semantic_used']),
+    'Expected “I am a good communicator” to match the Communication requirement even when Gemini returns no semantic hit.'
+);
+
+$unrelatedSkillBreakdown = $smartFallbackMatcher->calculateBreakdown(
+    $communicatorProfile,
+    $fallbackOpportunity,
+    [['skill' => 'Carpentry']],
+    ['available' => true, 'required_skill_indices' => []]
+);
+$unrelatedSkillFactor = array_values(array_filter(
+    $unrelatedSkillBreakdown['factors'],
+    static fn($factor) => $factor['label'] === 'Required Skills'
+))[0] ?? null;
+assertMatching(
+    $unrelatedSkillFactor !== null && (int) $unrelatedSkillFactor['score'] === 0,
+    'Expected unrelated skills not to match through phrase or word-family normalization.'
+);
+
+$customerProfile = $communicatorProfile;
+$customerProfile['primary_skill'] = 'Customer';
+$customerBreakdown = $smartFallbackMatcher->calculateBreakdown(
+    $customerProfile,
+    $fallbackOpportunity,
+    [['skill' => 'Custom']],
+    ['available' => true, 'required_skill_indices' => []]
+);
+$customerSkillFactor = array_values(array_filter(
+    $customerBreakdown['factors'],
+    static fn($factor) => $factor['label'] === 'Required Skills'
+))[0] ?? null;
+assertMatching(
+    $customerSkillFactor !== null && (int) $customerSkillFactor['score'] === 0,
+    'Expected suffix normalization not to confuse Customer with Custom.'
+);
+
 // ── New Test: Identity document does NOT grant 100% on Certificates ──────────
 $certFactor = array_values(array_filter($fallbackBreakdown['factors'], static fn($f) => $f['label'] === 'Certificates / Licenses'))[0] ?? null;
 assertMatching(

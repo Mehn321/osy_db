@@ -35,6 +35,15 @@ session_write_close();
 
 try {
     $matching = new Matching($database);
+    $syncStats = $matching->getGlobalSyncStats();
+    if ($syncStats['missing_matches'] === 0) {
+        echo json_encode([
+            'success' => true,
+            'message' => 'No potential matches are missing scores. No calculation was queued.'
+        ]);
+        exit;
+    }
+
     if (!$matching->isAiAvailable()) {
         http_response_code(503);
         echo json_encode([
@@ -51,17 +60,17 @@ try {
         http_response_code(500);
         echo json_encode([
             'success' => false,
-            'message' => 'The recalculation is queued, but its background worker could not be started. Check the server configuration or logs.'
+            'message' => 'The calculation is queued, but its background worker could not be started. Check the server configuration or logs.'
         ]);
         exit;
     }
 
     echo json_encode([
         'success' => true,
-        'message' => 'Match-score recalculation was queued and started in the background. You can leave this page; processing will continue on the server. Gemini API failures are recorded in the server logs.'
+        'message' => 'Match-score calculation was queued and started in the background. You can leave this page; processing will continue on the server. Gemini API failures are recorded in the server logs.'
     ]);
 } catch (Throwable $e) {
     error_log('Unable to start global matching sync: ' . $e);
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Unable to queue match-score recalculation. Check the server logs.']);
+    echo json_encode(['success' => false, 'message' => 'Unable to queue match-score calculation. Check the server logs.']);
 }

@@ -421,8 +421,13 @@ class Matching
             foreach ($requirements as $index => $requirement) {
                 $found = false;
                 foreach ($profileSkills as $profileSkill) {
-                    if (strcasecmp($profileSkill, $requirement) === 0 || stripos($profileSkill, $requirement) !== false || stripos($requirement, $profileSkill) !== false) {
+                    if (strcasecmp($profileSkill, $requirement) === 0) {
                         $found = true;
+                        break;
+                    }
+                    if ($this->areSkillPhrasesRelated($profileSkill, $requirement)) {
+                        $found = true;
+                        $usedSemantic = true;
                         break;
                     }
                 }
@@ -777,6 +782,38 @@ class Matching
             static fn($term) => trim($term),
             preg_split('/[,;]/', $value)
         ), static fn($term) => $term !== '')));
+    }
+
+    private function areSkillPhrasesRelated(string $profileSkill, string $requirement): bool
+    {
+        $profileRoots = $this->skillWordRoots($profileSkill);
+        $requirementRoots = $this->skillWordRoots($requirement);
+        return (bool) array_intersect($profileRoots, $requirementRoots);
+    }
+
+    private function skillWordRoots(string $phrase): array
+    {
+        $words = preg_split('/[^a-z0-9]+/i', strtolower($phrase), -1, PREG_SPLIT_NO_EMPTY);
+        $roots = [];
+        $suffixes = ['ion', 'or', 'er', 'ing', 'ed', 'ive', 'e', 's'];
+
+        foreach ($words ?: [] as $word) {
+            $root = $word;
+            $roots[$root] = true;
+            do {
+                $changed = false;
+                foreach ($suffixes as $suffix) {
+                    if (strlen($root) > strlen($suffix) + 6 && substr($root, -strlen($suffix)) === $suffix) {
+                        $root = substr($root, 0, -strlen($suffix));
+                        $roots[$root] = true;
+                        $changed = true;
+                        break;
+                    }
+                }
+            } while ($changed);
+        }
+
+        return array_keys($roots);
     }
 
     private function isNoRequirement(string $value): bool
@@ -1698,8 +1735,17 @@ class Matching
         )['count'] ?? 0);
         $totalPossible = $profilesCount * $oppsCount;
 
-        // Existing matches
-        $existingCount = (int) ($this->db->fetchOne("SELECT COUNT(*) as count FROM {$this->table}")['count'] ?? 0);
+        // Count only scored pairs that are part of the current eligible profile/job set.
+        $existingCount = (int) ($this->db->fetchOne(
+            "SELECT COUNT(DISTINCT m.osy_id, m.opportunity_id) as count
+             FROM {$this->table} m
+             JOIN osy_profiles p ON p.id = m.osy_id
+             JOIN opportunities o ON o.id = m.opportunity_id
+             WHERE p.verification_status = 'Verified'
+               AND COALESCE(p.eligibility_status, 'Eligible') = 'Eligible'
+               AND o.status = 'Open'
+               AND o.type = 'Job Opening'"
+        )['count'] ?? 0);
 
         return [
             'total_possible' => $totalPossible,

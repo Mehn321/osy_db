@@ -76,6 +76,14 @@ assertFix(
     str_contains($matchingDb->queries[1], "type = 'Job Opening'"),
     'getGlobalSyncStats must filter opportunities by Job Opening.'
 );
+assertFix(
+    str_contains($matchingDb->queries[2], 'COUNT(DISTINCT m.osy_id, m.opportunity_id)')
+    && str_contains($matchingDb->queries[2], "p.verification_status = 'Verified'")
+    && str_contains($matchingDb->queries[2], "o.status = 'Open'")
+    && str_contains($matchingDb->queries[2], "o.type = 'Job Opening'"),
+    'getGlobalSyncStats must count only existing matches for eligible profiles and open jobs.'
+);
 assertFix($stats['total_possible'] === 25, 'Expected 5 * 5 = 25 total possible.');
+assertFix($stats['missing_matches'] === 20, 'Expected only eligible profile/open job pairs to count as missing.');
 
 echo "All enhancement review regression checks passed successfully.\n";
