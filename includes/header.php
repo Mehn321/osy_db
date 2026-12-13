@@ -93,7 +93,7 @@ session_write_close();
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script defer src="<?php echo $basePath; ?>/assets/js/auto-filter.js"></script>
     <script defer src="<?php echo $basePath; ?>/assets/js/profile-modal.js"></script>
-    <script defer src="<?php echo $basePath; ?>/assets/js/cookie-notice.js"></script>
+    <script defer src="<?php echo $basePath; ?>/assets/js/cookie-notice.js?v=2"></script>
     <?php if ($user->isLoggedIn()): ?>
         <script>
             window.PANAON_PUSH_BASE = <?php echo json_encode($basePath); ?>;

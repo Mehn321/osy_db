@@ -124,6 +124,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
     <!-- AOS & AlpineJS -->
     <link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css" />
     <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <style>
@@ -1725,7 +1726,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
     </div>
     <script src="<?php echo htmlspecialchars($basePath ?? '', ENT_QUOTES, 'UTF-8'); ?>/assets/js/instant-prefetch.js?v=2" defer></script>
     <script>window.PANAON_BASE_PATH = <?php echo json_encode($basePath ?? ''); ?>;</script>
-    <script src="<?php echo htmlspecialchars($basePath ?? '', ENT_QUOTES, 'UTF-8'); ?>/assets/js/cookie-notice.js" defer></script>
+    <script src="<?php echo htmlspecialchars($basePath ?? '', ENT_QUOTES, 'UTF-8'); ?>/assets/js/cookie-notice.js?v=2" defer></script>
 </body>
 
 </html>

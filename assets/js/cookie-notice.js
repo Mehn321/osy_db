@@ -8,6 +8,7 @@
     banner.setAttribute('aria-live', 'polite');
     banner.setAttribute('aria-label', 'Cookie notice');
     banner.className = 'fixed bottom-4 left-4 right-4 z-[300] mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-800 sm:flex sm:items-center sm:gap-4';
+    banner.style.zIndex = '300';
 
     const content = document.createElement('div');
     content.className = 'min-w-0 flex-1';
