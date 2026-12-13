@@ -1011,6 +1011,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                 }
                 const response = await fetch('../api/trigger_global_sync.php', {
                     method: 'POST',
+                    keepalive: true,
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-Token': csrfToken

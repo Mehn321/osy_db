@@ -1,5 +1,7 @@
 <?php
 
+ignore_user_abort(true);
+
 require_once __DIR__ . '/../init.php';
 
 header('Content-Type: application/json');
@@ -29,6 +31,8 @@ if (!validateCsrfToken($csrfToken)) {
     exit;
 }
 
+session_write_close();
+
 try {
     $matching = new Matching($database);
     if (!$matching->isAiAvailable()) {
@@ -54,7 +58,7 @@ try {
 
     echo json_encode([
         'success' => true,
-        'message' => 'Match-score recalculation was queued and started. Gemini semantic matching is processed in batches; completion and any API failures are recorded in the server logs.'
+        'message' => 'Match-score recalculation was queued and started in the background. You can leave this page; processing will continue on the server. Gemini API failures are recorded in the server logs.'
     ]);
 } catch (Throwable $e) {
     error_log('Unable to start global matching sync: ' . $e);
