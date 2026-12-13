@@ -157,12 +157,6 @@ class MatchingSyncQueue
                      ORDER BY CASE WHEN work_key = 'all' THEN 0 ELSE 1 END, requested_at"
                 );
                 if (!$workItems) {
-                    // Before exiting, upgrade any pending fallback matches if AI is available
-                    try {
-                        $matching->upgradeFallbackMatches(25);
-                    } catch (Throwable $e) {
-                        // Non-blocking background upgrade error
-                    }
                     return true;
                 }
 

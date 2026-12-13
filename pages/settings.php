@@ -921,7 +921,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                         </label>
                         <button type="button" id="syncNowButton" class="px-4 py-2.5 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50" <?php echo $missingMatches === 0 ? 'disabled title="No potential matches are missing scores."' : ''; ?>><?php echo $missingMatches === 0 ? 'No missing scores' : 'Calculate match scores'; ?></button>
                     </div>
-                    <p class="mt-3 text-xs text-slate-600 dark:text-slate-400">Automatic synchronization is enabled by default unless turned off. Profile and opportunity changes are collected for up to 30 seconds, then synchronized in batches. Each Gemini request compares up to 10 profile–job pairs; PHP still calculates the score and falls back to text matching if AI is unavailable. A full recovery synchronization runs at most once every 10 minutes.</p>
+                    <p class="mt-3 text-xs text-slate-600 dark:text-slate-400">Automatic synchronization is enabled by default unless turned off. Profile and opportunity changes are collected for up to 30 seconds, then synchronized in batches. Each Gemini request compares up to 10 profile–job pairs; PHP still calculates the score and falls back to text matching if AI is unavailable. The background scheduler processes queued changes; use Calculate match scores to run a full recalculation.</p>
                     <p id="syncStatus" class="hidden mt-3 text-sm text-blue-800 dark:text-blue-300"></p>
                 </div>
             </div>
@@ -1060,7 +1060,7 @@ $scoringPct = $syncStats['total_possible'] > 0
             }
             if (status) {
                 status.textContent = enabled
-                    ? (result.message || 'Automatic synchronization is enabled. Changes are collected for up to 30 seconds before grouped processing; recovery synchronization runs every 10 minutes.')
+                    ? (result.message || 'Automatic synchronization is enabled. Profile and opportunity changes are queued for grouped background processing.')
                     : 'Automatic synchronization is disabled.';
                 status.classList.remove('hidden');
             }

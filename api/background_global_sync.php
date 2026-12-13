@@ -22,34 +22,11 @@ try {
     }
 
     if ($automaticRun) {
-        $autoSetting = $database->fetchOne(
-            "SELECT setting_value FROM system_settings WHERE setting_key = 'automatic_matching_sync' LIMIT 1"
-        );
-        if (($autoSetting['setting_value'] ?? '1') !== '1') {
-            exit(0);
-        }
-
-        $lastRun = $database->fetchOne(
-            "SELECT TIMESTAMPDIFF(MINUTE, setting_value, NOW()) AS elapsed_minutes
-             FROM system_settings
-             WHERE setting_key = 'automatic_matching_sync_last_run'
-             LIMIT 1"
-        );
-        if (isset($lastRun['elapsed_minutes']) && (int) $lastRun['elapsed_minutes'] < 10) {
-            exit(0);
-        }
-        error_log('Automatic matching sync: queuing scheduled recovery recalculation.');
-        $queue->enqueueAll();
-        $database->execute(
-            "INSERT INTO system_settings (setting_key, setting_value)
-             VALUES ('automatic_matching_sync_last_run', NOW())
-             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)"
-        );
-    } else {
-        error_log('Global matching sync: queuing manual recalculation.');
-        $queue->enqueueAll();
+        exit(0);
     }
 
+    error_log('Global matching sync: queuing manual recalculation.');
+    $queue->enqueueAll();
     if (!$queue->processPending()) {
         error_log('Global matching sync: queued work will be handled by the active worker.');
     }
