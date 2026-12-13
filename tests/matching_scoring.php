@@ -196,14 +196,63 @@ $breakdown = $matching->calculateBreakdown(
     [['skill' => 'Food preparation']],
     ['required_skill_indices' => [], 'profile_skill_indices' => [], 'interest_indices' => [0], 'available' => true]
 );
-// Required Skills (100%), Profile Relevance (20%), Education (100%), Course (100%),
-// Certificates (0%), Experience (100%), Age (100%) = 520 / 7 = 74.3%
-assertMatching($breakdown['score'] === 74, 'Expected the equally weighted seven-factor average to be 74%.');
+// Required Skills (100%), Profile Relevance (75%), Education (100%), Course (100%),
+// Certificates (0%), Experience (100%), Age (100%) = 575 / 7 = 82.1%
+assertMatching($breakdown['score'] === 82, 'Expected word-level relevance matches to contribute to the seven-factor average.');
 assertMatching(count($breakdown['factors']) === 7, 'Expected all seven job matching factors to be present.');
 assertMatching(
     !in_array('Employment Type', array_column($breakdown['factors'], 'label'), true),
     'Expected employment type to remain outside the match score even when the listing specifies one.'
 );
+
+$semanticQualificationProfile = $profile;
+$semanticQualificationProfile['course'] = 'Information Technology';
+$semanticQualificationProfile['certificates'] = 'BLS Provider';
+$semanticQualificationProfile['certificate_document_path'] = '';
+$semanticQualificationOpportunity = $opportunity;
+$semanticQualificationOpportunity['course'] = 'Computer Science';
+$semanticQualificationOpportunity['certification'] = 'CPR and AED Certification';
+$semanticQualificationBreakdown = $matching->calculateBreakdown(
+    $semanticQualificationProfile,
+    $semanticQualificationOpportunity,
+    [],
+    ['course_match' => true, 'certification_match' => true, 'available' => true]
+);
+foreach (['Course / Field of Study', 'Certificates / Licenses'] as $label) {
+    $factor = array_values(array_filter(
+        $semanticQualificationBreakdown['factors'],
+        static fn($item) => $item['label'] === $label
+    ))[0] ?? null;
+    assertMatching(
+        $factor !== null && $factor['score'] === 100 && !empty($factor['semantic_used']),
+        'Expected Gemini semantic results to count for ' . $label . '.'
+    );
+}
+
+$wordFamilyQualificationProfile = $profile;
+$wordFamilyQualificationProfile['course'] = 'Communicative Arts';
+$wordFamilyQualificationProfile['certificates'] = 'Food Service Certification';
+$wordFamilyQualificationProfile['certificate_document_path'] = '';
+$wordFamilyQualificationOpportunity = $opportunity;
+$wordFamilyQualificationOpportunity['course'] = 'Communication Arts';
+$wordFamilyQualificationOpportunity['certification'] = 'Food Services Certificate';
+$wordFamilyQualificationBreakdown = $matching->calculateBreakdown(
+    $wordFamilyQualificationProfile,
+    $wordFamilyQualificationOpportunity,
+    [],
+    ['course_match' => false, 'certification_match' => false, 'available' => true]
+);
+foreach (['Course / Field of Study', 'Certificates / Licenses'] as $label) {
+    $factor = array_values(array_filter(
+        $wordFamilyQualificationBreakdown['factors'],
+        static fn($item) => $item['label'] === $label
+    ))[0] ?? null;
+    assertMatching(
+        $factor !== null && $factor['score'] === 100 && !empty($factor['semantic_used']),
+        'Expected clear word-family equivalents to match for ' . $label . ' without a Gemini hit.'
+    );
+}
+
 $legacyBreakdown = $breakdown['factors'];
 $legacyBreakdown[] = [
     'label' => 'Employment Type',
@@ -312,26 +361,53 @@ assertMatching(
 );
 
 $gemini = (new ReflectionClass(MatchingScoringTestGemini::class))->newInstanceWithoutConstructor();
-$gemini->response = '{"comparisons":[{"id":"single","required_skill_indices":[0],"profile_skill_indices":[1],"interest_indices":[]}]}';
-$semanticMatches = $gemini->matchProfileItemsSemantically(['Cooking', 'Food preparation'], ['Culinary'], [], 'Kitchen assistant');
-assertMatching($semanticMatches !== false && $semanticMatches['required_skill_indices'] === [0], 'Expected valid semantic match indexes to be accepted.');
+$gemini->response = '{"comparisons":[{"id":"single","required_skill_indices":[0],"profile_skill_indices":[1],"interest_indices":[],"course_match":true,"certification_match":true}]}';
+$semanticMatches = $gemini->matchProfileItemsSemantically(
+    ['Cooking', 'Food preparation'],
+    ['Culinary'],
+    [],
+    'Kitchen assistant',
+    'Hospitality Management',
+    'Tourism Management',
+    ['NC II Food and Beverage Services'],
+    'Food Service NC II'
+);
+assertMatching(
+    $semanticMatches !== false
+        && $semanticMatches['required_skill_indices'] === [0]
+        && $semanticMatches['course_match'] === true
+        && $semanticMatches['certification_match'] === true,
+    'Expected valid semantic skill, course, and certification matches to be accepted.'
+);
 assertMatching(str_contains($gemini->prompt, 'Food preparation'), 'Expected semantic matching to receive the full youth skills list.');
+assertMatching(
+    str_contains($gemini->prompt, 'Hospitality Management')
+        && str_contains($gemini->prompt, 'NC II Food and Beverage Services'),
+    'Expected semantic matching to receive the profile course and certificates.'
+);
 
-$gemini->response = '{"comparisons":[{"id":"single","required_skill_indices":["0"],"profile_skill_indices":[],"interest_indices":[]}]}';
+$gemini->response = '{"comparisons":[{"id":"single","required_skill_indices":["0"],"profile_skill_indices":[],"interest_indices":[],"course_match":false,"certification_match":false}]}';
 assertMatching(
     $gemini->matchProfileItemsSemantically(['Cooking'], ['Culinary'], [], 'Kitchen assistant') === false,
     'Expected malformed semantic indexes to trigger exact-match fallback.'
 );
 
-$gemini->response = '{"comparisons":[{"id":"2:5","required_skill_indices":[0],"profile_skill_indices":[],"interest_indices":[]},{"id":"1:5","required_skill_indices":[],"profile_skill_indices":[1],"interest_indices":[]}]}';
+$gemini->response = '{"comparisons":[{"id":"single","required_skill_indices":[],"profile_skill_indices":[],"interest_indices":[],"course_match":"true","certification_match":false}]}';
+assertMatching(
+    $gemini->matchProfileItemsSemantically(['Cooking'], ['Culinary'], [], 'Kitchen assistant') === false,
+    'Expected non-boolean course and certification semantic results to be rejected.'
+);
+
+$gemini->response = '{"comparisons":[{"id":"2:5","required_skill_indices":[0],"profile_skill_indices":[],"interest_indices":[],"course_match":false,"certification_match":false},{"id":"1:5","required_skill_indices":[],"profile_skill_indices":[1],"interest_indices":[],"course_match":true,"certification_match":false}]}';
 $bulkMatches = $gemini->matchProfileItemsSemanticallyBulk([
-    ['id' => '1:5', 'profile_skills' => ['Cooking', 'Food preparation'], 'required_skills' => ['Culinary'], 'interests' => [], 'listing_text' => 'Kitchen assistant'],
-    ['id' => '2:5', 'profile_skills' => ['Baking'], 'required_skills' => ['Pastry'], 'interests' => ['Cooking'], 'listing_text' => 'Pastry chef'],
+    ['id' => '1:5', 'profile_skills' => ['Cooking', 'Food preparation'], 'required_skills' => ['Culinary'], 'interests' => [], 'listing_text' => 'Kitchen assistant', 'profile_course' => 'Hospitality', 'required_course' => 'Tourism', 'profile_certifications' => [], 'required_certification' => ''],
+    ['id' => '2:5', 'profile_skills' => ['Baking'], 'required_skills' => ['Pastry'], 'interests' => ['Cooking'], 'listing_text' => 'Pastry chef', 'profile_course' => '', 'required_course' => '', 'profile_certifications' => [], 'required_certification' => ''],
 ]);
 assertMatching(
     $bulkMatches !== false
         && $bulkMatches['1:5']['profile_skill_indices'] === [1]
-        && $bulkMatches['2:5']['required_skill_indices'] === [0],
+        && $bulkMatches['2:5']['required_skill_indices'] === [0]
+        && $bulkMatches['1:5']['course_match'] === true,
     'Expected grouped semantic results to be validated and associated by comparison ID.'
 );
 $lastBulkPrompt = $gemini->prompts[count($gemini->prompts) - 1];
@@ -349,6 +425,10 @@ foreach (range(0, 10) as $index) {
         'required_skills' => ['Requirement'],
         'interests' => [],
         'listing_text' => 'Job',
+        'profile_course' => '',
+        'required_course' => '',
+        'profile_certifications' => [],
+        'required_certification' => '',
     ];
 }
 $chunkResponses = [];
@@ -360,6 +440,8 @@ foreach (array_chunk($largeComparisonBatch, 10) as $chunk) {
             'required_skill_indices' => [],
             'profile_skill_indices' => [],
             'interest_indices' => [],
+            'course_match' => false,
+            'certification_match' => false,
         ];
     }
     $chunkResponses[] = json_encode(['comparisons' => $chunkResults]);
@@ -537,6 +619,45 @@ assertMatching(
     'Expected “I am a good communicator” to match the Communication requirement even when Gemini returns no semantic hit.'
 );
 
+$relevanceOpportunity = $fallbackOpportunity;
+$relevanceOpportunity['title'] = 'Office Assistant';
+$relevanceOpportunity['description'] = 'Clear communication is needed';
+$relevanceOpportunity['certification'] = '';
+$relevanceBreakdown = $smartFallbackMatcher->calculateBreakdown(
+    $communicatorProfile,
+    $relevanceOpportunity,
+    [],
+    ['available' => true, 'profile_skill_indices' => [], 'interest_indices' => []]
+);
+$relevanceFactor = array_values(array_filter(
+    $relevanceBreakdown['factors'],
+    static fn($factor) => $factor['label'] === 'Profile Relevance'
+))[0] ?? null;
+assertMatching(
+    $relevanceFactor !== null
+        && (int) $relevanceFactor['score'] === 100
+        && !empty($relevanceFactor['semantic_used']),
+    'Expected communicator to match communication in the listing even when Gemini returns no semantic hit.'
+);
+
+$unrelatedRelevanceOpportunity = $relevanceOpportunity;
+$unrelatedRelevanceOpportunity['title'] = 'Good Warehouse Worker';
+$unrelatedRelevanceOpportunity['description'] = 'Warehouse duties';
+$unrelatedRelevanceBreakdown = $smartFallbackMatcher->calculateBreakdown(
+    $communicatorProfile,
+    $unrelatedRelevanceOpportunity,
+    [],
+    ['available' => true, 'profile_skill_indices' => [], 'interest_indices' => []]
+);
+$unrelatedRelevanceFactor = array_values(array_filter(
+    $unrelatedRelevanceBreakdown['factors'],
+    static fn($factor) => $factor['label'] === 'Profile Relevance'
+))[0] ?? null;
+assertMatching(
+    $unrelatedRelevanceFactor !== null && (int) $unrelatedRelevanceFactor['score'] === 0,
+    'Expected Profile Relevance not to match only on filler words.'
+);
+
 $unrelatedSkillBreakdown = $smartFallbackMatcher->calculateBreakdown(
     $communicatorProfile,
     $fallbackOpportunity,
@@ -639,6 +760,8 @@ class MatchingLearningTestGemini extends GeminiService
                     'required_skill_indices' => [0],
                     'profile_skill_indices' => [0],
                     'interest_indices' => [],
+                    'course_match' => false,
+                    'certification_match' => false,
                 ]
             ]
         ]);
@@ -654,6 +777,10 @@ $learningBulkInput = [
         'required_skills' => ['Barista'],
         'interests' => [],
         'listing_text' => 'Coffee shop barista',
+        'profile_course' => '',
+        'required_course' => '',
+        'profile_certifications' => [],
+        'required_certification' => '',
     ]
 ];
 $learningGemini->matchProfileItemsSemanticallyBulk($learningBulkInput);

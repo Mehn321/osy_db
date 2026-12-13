@@ -488,7 +488,14 @@ class Matching
         $usedRelevanceSmart = false;
         foreach ($relevanceTerms as $index => $term) {
             $termLower = strtolower($term);
-            $foundTerm = (stripos($listingText, $termLower) !== false || in_array($index, $semanticRelevant, true));
+            $wordFamilyMatch = stripos($listingText, $termLower) === false
+                && $this->areSkillPhrasesRelated($termLower, $listingText);
+            $foundTerm = stripos($listingText, $termLower) !== false
+                || $wordFamilyMatch
+                || in_array($index, $semanticRelevant, true);
+            if ($wordFamilyMatch) {
+                $usedRelevanceSmart = true;
+            }
             if (!$foundTerm && empty($semanticMatches['available'])) {
                 if ($this->areTermsSemanticallyRelated($termLower, $listingText)) {
                     $foundTerm = true;
@@ -568,10 +575,17 @@ class Matching
             $profileCourse = trim((string) ($profile['course'] ?? ''));
             $allSkillsText = (string) ($profile['primary_skill'] ?? '') . ' ' . (string) ($profile['skills'] ?? '') . ' ' . (string) ($profile['interests'] ?? '');
             $matched = false;
+            $usedSemantic = false;
             if ($profileCourse !== '' && (stripos($profileCourse, $reqCourse) !== false || stripos($reqCourse, $profileCourse) !== false)) {
                 $matched = true;
+            } elseif ($profileCourse !== '' && $this->areSkillPhrasesRelated($profileCourse, $reqCourse)) {
+                $matched = true;
+                $usedSemantic = true;
             } elseif (stripos($allSkillsText, $reqCourse) !== false) {
                 $matched = true;
+            } elseif ($profileCourse !== '' && !empty($semanticMatches['course_match'])) {
+                $matched = true;
+                $usedSemantic = true;
             }
             $this->appendScoreFactor(
                 $factors,
@@ -580,7 +594,7 @@ class Matching
                 $profileCourse === ''
                     ? 'Field of study not specified in profile; required: ' . $reqCourse
                     : ($matched ? 'Course matches required: ' . $reqCourse : 'Profile course (' . $profileCourse . ') does not match required: ' . $reqCourse),
-                false,
+                $usedSemantic,
                 $profileCourse === '' ? 'not_specified' : null
             );
         }
@@ -596,11 +610,26 @@ class Matching
             );
         } else {
             $profileCerts = trim((string) ($profile['certificates'] ?? ''));
+            $profileCertificateTerms = $this->splitTerms($profileCerts);
+            $profileCertificatePhraseMatch = false;
+            foreach ($profileCertificateTerms as $profileCertificate) {
+                if ($this->areSkillPhrasesRelated($profileCertificate, $reqCert)) {
+                    $profileCertificatePhraseMatch = true;
+                    break;
+                }
+            }
             $certDoc = trim((string) ($profile['certificate_document_path'] ?? ''));
             $profileSkillsText = (string) ($profile['primary_skill'] ?? '') . ' ' . (string) ($profile['skills'] ?? '');
             $matched = false;
+            $usedSemantic = false;
             if ($profileCerts !== '' && (stripos($profileCerts, $reqCert) !== false || stripos($reqCert, $profileCerts) !== false)) {
                 $matched = true;
+            } elseif ($profileCertificatePhraseMatch) {
+                $matched = true;
+                $usedSemantic = true;
+            } elseif ($profileCerts !== '' && !empty($semanticMatches['certification_match'])) {
+                $matched = true;
+                $usedSemantic = true;
             } elseif (stripos($profileSkillsText, $reqCert) !== false || !empty($certDoc)) {
                 $matched = true;
             }
@@ -611,7 +640,7 @@ class Matching
                 $matched
                     ? 'Profile qualifications or documents meet certification requirement: ' . $reqCert
                     : 'Required certificate: ' . $reqCert . '; none listed or attached to profile',
-                false,
+                $usedSemantic,
                 (!$matched && $profileCerts === '' && $certDoc === '') ? 'not_specified' : null
             );
         }
@@ -796,8 +825,15 @@ class Matching
         $words = preg_split('/[^a-z0-9]+/i', strtolower($phrase), -1, PREG_SPLIT_NO_EMPTY);
         $roots = [];
         $suffixes = ['ion', 'or', 'er', 'ing', 'ed', 'ive', 'e', 's'];
+        $stopWords = [
+            'a', 'am', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from',
+            'good', 'have', 'i', 'in', 'is', 'it', 'of', 'on', 'the', 'to', 'with',
+        ];
 
         foreach ($words ?: [] as $word) {
+            if (in_array($word, $stopWords, true)) {
+                continue;
+            }
             $root = $word;
             $roots[$root] = true;
             do {
@@ -891,6 +927,8 @@ class Matching
             'required_skill_indices' => [],
             'profile_skill_indices' => [],
             'interest_indices' => [],
+            'course_match' => false,
+            'certification_match' => false,
             'available' => false,
         ];
         if ($semanticMatchesOverride !== null) {
@@ -905,26 +943,40 @@ class Matching
                     static fn($item) => trim((string) ($item['skill'] ?? '')),
                     $requiredSkills
                 )));
+                $profileCourse = trim((string) ($profile['course'] ?? ''));
+                $requiredCourse = trim((string) ($opportunity['course'] ?? ''));
+                $profileCertifications = $this->splitTerms((string) ($profile['certificates'] ?? ''));
+                $requiredCertification = trim((string) ($opportunity['certification'] ?? ''));
                 $listingText = trim(
                     (string) ($opportunity['title'] ?? '') . "\n"
                         . (string) ($opportunity['description'] ?? '') . "\n"
                         . (string) ($opportunity['certification'] ?? '')
                 );
-                if ($profileSkills || $requiredSkillNames || $interests) {
+                if (
+                    $profileSkills
+                    || $requiredSkillNames
+                    || $interests
+                    || ($profileCourse !== '' && $requiredCourse !== '')
+                    || ($profileCertifications && $requiredCertification !== '')
+                ) {
                     $matches = $gemini->matchProfileItemsSemantically(
                         $profileSkills,
                         $requiredSkillNames,
                         $interests,
-                        $listingText
+                        $listingText,
+                        $profileCourse,
+                        $requiredCourse,
+                        $profileCertifications,
+                        $requiredCertification
                     );
                     if ($matches !== false) {
                         $semanticMatches = $matches;
                     } else {
-                        error_log('Semantic match lookup failed; exact text matches are being used.');
+                        error_log('Semantic match lookup failed; deterministic matching is being used.');
                     }
                 }
             } catch (Throwable $e) {
-                error_log('Semantic match lookup failed; exact text matches are being used: ' . $e->getMessage());
+                error_log('Semantic match lookup failed; deterministic matching is being used: ' . $e->getMessage());
             }
         }
 
@@ -1677,7 +1729,17 @@ class Matching
                     static fn(array $item): string => trim((string) ($item['skill'] ?? '')),
                     $requiredSkillsByOpportunity[$opportunityId] ?? []
                 )));
-                if (!$profileSkills && !$requiredSkills && !$interests) {
+                $profileCourse = trim((string) ($profile['course'] ?? ''));
+                $requiredCourse = trim((string) ($opportunity['course'] ?? ''));
+                $profileCertifications = $this->splitTerms((string) ($profile['certificates'] ?? ''));
+                $requiredCertification = trim((string) ($opportunity['certification'] ?? ''));
+                if (
+                    !$profileSkills
+                    && !$requiredSkills
+                    && !$interests
+                    && !($profileCourse !== '' && $requiredCourse !== '')
+                    && !($profileCertifications && $requiredCertification !== '')
+                ) {
                     continue;
                 }
 
@@ -1686,6 +1748,10 @@ class Matching
                     'profile_skills' => $profileSkills,
                     'required_skills' => $requiredSkills,
                     'interests' => $interests,
+                    'profile_course' => $profileCourse,
+                    'required_course' => $requiredCourse,
+                    'profile_certifications' => $profileCertifications,
+                    'required_certification' => $requiredCertification,
                     'listing_text' => trim(
                         (string) ($opportunity['title'] ?? '') . "\n"
                             . (string) ($opportunity['description'] ?? '') . "\n"
@@ -1705,9 +1771,9 @@ class Matching
             if ($matches !== false) {
                 return $matches;
             }
-            error_log('Semantic batch lookup failed; exact text matches are being used.');
+            error_log('Semantic batch lookup failed; deterministic matching is being used.');
         } catch (Throwable $e) {
-            error_log('Semantic batch lookup failed; exact text matches are being used: ' . $e->getMessage());
+            error_log('Semantic batch lookup failed; deterministic matching is being used: ' . $e->getMessage());
         }
 
         return [];
