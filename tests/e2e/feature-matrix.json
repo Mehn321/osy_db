@@ -1,0 +1,174 @@
+{
+  "roleNavigation": {
+    "lydo": [
+      "dashboard.php",
+      "profiles.php",
+      "notifications.php",
+      "notification-templates.php",
+      "reports.php",
+      "logs.php",
+      "manage-sk-chairmen.php",
+      "account.php",
+      "my-notifications.php",
+      "help.php",
+      "settings?tab=match-youth"
+    ],
+    "sk_chairman": [
+      "dashboard.php",
+      "sk-barangay-youth.php",
+      "verify-youth.php",
+      "reports.php",
+      "account.php",
+      "my-notifications.php",
+      "help.php"
+    ],
+    "employer": [
+      "dashboard.php",
+      "job-openings.php",
+      "employment.php",
+      "provider-reports.php",
+      "account.php",
+      "my-notifications.php",
+      "help.php"
+    ],
+    "training_provider": [
+      "dashboard.php",
+      "training-programs.php",
+      "opportunity-applications.php",
+      "provider-reports.php",
+      "account.php",
+      "my-notifications.php",
+      "help.php"
+    ],
+    "youth": [
+      "dashboard.php",
+      "my-profile.php",
+      "opportunities.php",
+      "my-notifications.php",
+      "help.php"
+    ]
+  },
+  "directFeaturePages": {
+    "lydo": [
+      "matching.php",
+      "opportunities.php",
+      "job-openings.php",
+      "training-programs.php",
+      "opportunity-applications.php",
+      "verify-youth.php",
+      "create-profile.php"
+    ],
+    "sk_chairman": [
+      "create-profile.php",
+      "verify-youth.php"
+    ],
+    "employer": [
+      "my-job-openings.php",
+      "opportunity-applications.php",
+      "export-applications.php",
+      "export-provider-report.php"
+    ],
+    "training_provider": [
+      "my-training-programs.php",
+      "export-provider-report.php"
+    ],
+    "youth": [
+      "account.php"
+    ]
+  },
+  "safeReadApis": [
+    "download_attachment.php",
+    "get_create_profile_data.php",
+    "get_dashboard_data.php",
+    "get_form_nonce.php",
+    "get_matching_data.php",
+    "get_my_profile.php",
+    "get_my_profile_data.php",
+    "get_notification_group_members.php",
+    "get_notification_recipients.php",
+    "get_notifications_data.php",
+    "get_opportunities_data.php",
+    "get_opportunity_matches.php",
+    "get_profile_detail.php",
+    "get_profiles_data.php",
+    "get_provider_reports_data.php",
+    "get_reports_data.php",
+    "get_settings_data.php",
+    "get_system_data.php",
+    "get_training_completion_candidates.php",
+    "push_config.php",
+    "report_stats.php",
+    "thumb.php"
+  ],
+  "notProbedApis": {
+    "API_STRUCTURE.php": "Design documentation, not a live endpoint.",
+    "ai_analyze_match.php": "May call Gemini; external AI calls are intentionally excluded.",
+    "apply_to_opportunity.php": "Changes application and match records.",
+    "background_global_sync.php": "Can enqueue/process matching work.",
+    "background_recalculate_scores.php": "Can recalculate and persist match scores.",
+    "create_notification.php": "Creates notification records.",
+    "delete_notification_group.php": "Deletes persisted notification groups.",
+    "mark_all_notifications_read.php": "Changes notification read state.",
+    "mark_notification_read.php": "Changes notification read state.",
+    "process_matching_sync_queue.php": "Processes persisted matching jobs.",
+    "push_unread_notifications.php": "Can send browser push notifications.",
+    "remove_push_subscription.php": "Deletes a browser push subscription.",
+    "save_notification_group.php": "Creates or updates notification groups.",
+    "save_push_subscription.php": "Creates or updates a browser push subscription.",
+    "send_notification.php": "Broadcasts notifications and may deliver through configured channels.",
+    "send_provider_notification.php": "May deliver provider messages through configured channels.",
+    "test_email.php": "Sends an external email.",
+    "test_push_notification.php": "Sends a browser push notification.",
+    "trigger_global_sync.php": "Queues or triggers global matching work.",
+    "update_match_status.php": "Changes application or match state.",
+    "update_matching_sync_setting.php": "Changes a system setting.",
+    "update_notification_group.php": "Changes persisted notification-group state.",
+    "update_profile_status.php": "Changes a youth profile state.",
+    "update_theme.php": "Changes a persisted user preference.",
+    "youth_signup_verification.php": "Can initiate email or SMS verification delivery."
+  },
+  "authorizedApiChecks": {
+    "lydo": [
+      "get_create_profile_data.php",
+      "get_dashboard_data.php",
+      "get_form_nonce.php",
+      "get_matching_data.php",
+      "get_notification_recipients.php",
+      "get_notifications_data.php",
+      "get_opportunities_data.php",
+      "get_profiles_data.php",
+      "get_reports_data.php",
+      "get_settings_data.php",
+      "get_system_data.php",
+      "report_stats.php"
+    ],
+    "sk_chairman": [
+      "get_dashboard_data.php",
+      "get_notifications_data.php",
+      "get_profiles_data.php",
+      "get_reports_data.php"
+    ],
+    "employer": [
+      "get_dashboard_data.php",
+      "get_notifications_data.php",
+      "get_opportunities_data.php",
+      "get_opportunity_matches.php",
+      "get_provider_reports_data.php"
+    ],
+    "training_provider": [
+      "get_dashboard_data.php",
+      "get_notifications_data.php",
+      "get_opportunities_data.php",
+      "get_opportunity_matches.php",
+      "get_provider_reports_data.php",
+      "get_training_completion_candidates.php"
+    ],
+    "youth": [
+      "get_dashboard_data.php",
+      "get_my_profile.php",
+      "get_my_profile_data.php",
+      "get_notifications_data.php",
+      "get_opportunities_data.php"
+    ]
+  }
+}

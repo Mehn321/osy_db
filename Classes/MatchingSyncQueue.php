@@ -111,7 +111,11 @@ class MatchingSyncQueue
         $escapedScript = escapeshellarg($scriptPath);
 
         if (PHP_OS_FAMILY === 'Windows') {
-            pclose(popen('start /B "" ' . $phpBinary . ' ' . $escapedScript . ' >NUL 2>&1', 'r'));
+            $process = popen('start /B "" ' . $phpBinary . ' ' . $escapedScript . ' >NUL 2>&1', 'r');
+            if (!is_resource($process) || pclose($process) !== 0) {
+                error_log('Matching sync queue: the background worker could not be launched.');
+                return false;
+            }
             return true;
         }
 
@@ -127,7 +131,11 @@ class MatchingSyncQueue
             return true;
         }
 
-        pclose(popen('nohup ' . $phpBinary . ' ' . $escapedScript . ' >/dev/null 2>&1 &', 'r'));
+        $process = popen('nohup ' . $phpBinary . ' ' . $escapedScript . ' >/dev/null 2>&1 &', 'r');
+        if (!is_resource($process) || pclose($process) !== 0) {
+            error_log('Matching sync queue: the fallback background worker could not be launched.');
+            return false;
+        }
         return true;
     }
 
@@ -143,7 +151,6 @@ class MatchingSyncQueue
         try {
             $matching = new Matching($this->db);
             while (true) {
-                $this->waitForCollectionWindow();
                 $workItems = $this->db->fetchAll(
                     "SELECT work_key, generation
                      FROM matching_score_sync_queue
@@ -157,6 +164,25 @@ class MatchingSyncQueue
                         // Non-blocking background upgrade error
                     }
                     return true;
+                }
+
+                $hasGlobalRequest = false;
+                foreach ($workItems as $work) {
+                    if (($work['work_key'] ?? '') === 'all') {
+                        $hasGlobalRequest = true;
+                        break;
+                    }
+                }
+                if (!$hasGlobalRequest) {
+                    $this->waitForCollectionWindow();
+                    $workItems = $this->db->fetchAll(
+                        "SELECT work_key, generation
+                         FROM matching_score_sync_queue
+                         ORDER BY CASE WHEN work_key = 'all' THEN 0 ELSE 1 END, requested_at"
+                    );
+                    if (!$workItems) {
+                        continue;
+                    }
                 }
 
                 $profileIds = [];

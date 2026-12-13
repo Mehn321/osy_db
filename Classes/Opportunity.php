@@ -161,7 +161,7 @@ class Opportunity
     /**
      * Get only the fields needed to populate opportunity selectors.
      */
-    public function getOpportunityOptions(?int $providerId = null): array
+    public function getOpportunityOptions(?int $providerId = null, ?string $type = null): array
     {
         $this->autoCloseExpired();
         $query = "SELECT id, title, type, status FROM {$this->table}";
@@ -172,6 +172,11 @@ class Opportunity
             $query .= " WHERE provider_id = ?";
             $params[] = $providerId;
             $types = 'i';
+        }
+        if ($type !== null && trim($type) !== '') {
+            $query .= ($providerId !== null ? ' AND' : ' WHERE') . " type = ?";
+            $params[] = $type;
+            $types .= 's';
         }
 
         $query .= " ORDER BY created_at DESC";

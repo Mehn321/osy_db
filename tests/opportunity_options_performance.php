@@ -52,4 +52,15 @@ assertOpportunityOptions(
     'Global selectors should select only required fields and preserve newest-first ordering.'
 );
 
+$database->queries = [];
+$opportunity->getOpportunityOptions(null, 'Job Opening');
+assertOpportunityOptions(
+    str_contains($database->queries[1]['query'], "SELECT id, title, type, status FROM opportunities WHERE type = ? ORDER BY created_at DESC"),
+    'Job-only selectors should filter opportunities by the Job Opening type.'
+);
+assertOpportunityOptions(
+    $database->queries[1]['params'] === ['Job Opening'] && $database->queries[1]['types'] === 's',
+    'Job-only selector should bind Job Opening as a string.'
+);
+
 echo "Opportunity selector query regression checks passed.\n";

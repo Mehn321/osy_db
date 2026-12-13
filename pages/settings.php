@@ -918,7 +918,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                         <label class="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-300">
                             <input id="autoSyncToggle" type="checkbox" class="rounded" <?php echo $automaticMatchingSyncEnabled ? 'checked' : ''; ?> /> Automatic
                         </label>
-                        <button type="button" id="syncNowButton" class="px-4 py-2.5 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700">Sync now</button>
+                        <button type="button" id="syncNowButton" class="px-4 py-2.5 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700">Recalculate match scores</button>
                     </div>
                     <p class="mt-3 text-xs text-slate-600 dark:text-slate-400">Automatic synchronization is enabled by default unless turned off. Profile and opportunity changes are collected for up to 30 seconds, then synchronized in batches. Each Gemini request compares up to 10 profile–job pairs; PHP still calculates the score and falls back to text matching if AI is unavailable. A full recovery synchronization runs at most once every 10 minutes.</p>
                     <p id="syncStatus" class="hidden mt-3 text-sm text-blue-800 dark:text-blue-300"></p>
@@ -1001,27 +1001,40 @@ $scoringPct = $syncStats['total_possible'] > 0
             const button = document.getElementById('syncNowButton');
             if (button) button.disabled = true;
             if (status) {
-                status.textContent = 'Starting synchronization. The server will report completion in its logs.';
+                status.textContent = 'Starting match-score recalculation...';
                 status.classList.remove('hidden');
             }
             try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                if (!csrfToken) {
+                    throw new Error('Your session token is missing. Refresh the page and try again.');
+                }
                 const response = await fetch('../api/trigger_global_sync.php', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
                     }
                 });
                 const result = await response.json();
-                if (!result.success && status) status.textContent = result.message || 'Synchronization could not be started.';
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || 'Match-score recalculation could not be started.');
+                }
+                if (status) {
+                    status.textContent = result.message || 'Match-score recalculation was queued. Completion is recorded in the server logs.';
+                }
             } catch (error) {
-                if (status) status.textContent = 'Synchronization could not be started.';
+                if (status) {
+                    status.textContent = error.message || 'Match-score recalculation could not be started.';
+                    status.classList.remove('hidden');
+                }
             } finally {
                 if (button) button.disabled = false;
             }
         };
 
         if (confirmBeforeStart) {
-            customConfirm('Start synchronization for all youth matches? This may take several minutes.', (confirmed) => {
+            customConfirm('Recalculate scores for all youth matches using Gemini semantic matching? This may take several minutes.', (confirmed) => {
                 if (confirmed) startSync();
             });
         } else {

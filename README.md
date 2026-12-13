@@ -307,6 +307,47 @@ SMS, push, or Gemini delivery still need to be tested in a separate, disposable
 development environment. Passing tests cannot guarantee that the system has no
 bugs.
 
+### Local browser and API smoke tests
+
+The opt-in Playwright suite starts its own PHP development server bound to
+`127.0.0.1`, seeds the existing synthetic demo records, checks every PHP page
+route, probes classified read-only APIs, exercises each role's navigation, and
+clicks selected non-destructive UI controls. It does not submit forms that
+change profile/opportunity/application state or trigger email, SMS, push, or
+Gemini delivery. Those mutating flows remain covered only where a focused
+regression test explicitly exercises them.
+
+First create a **disposable local database** whose name ends with `_test`, then
+import `database_dump.sql` into it. Confirm the local database settings in
+`.env` or `config/local.php`. The E2E runner overrides only `DB_NAME`; it refuses
+remote database hosts, names without the `_test` suffix, or a missing exact-name
+confirmation. It never creates or drops a database. Seeding updates the
+synthetic demo rows, so use only a disposable test database.
+
+From PowerShell, set a unique strong demo password locally (do not commit it):
+
+```powershell
+$env:TEST_DATABASE_NAME = "municipal_kk_profiling_test"
+$env:TEST_CONFIRM_DATABASE = $env:TEST_DATABASE_NAME
+$env:TEST_SEED_DEMO = "YES"
+$env:TEST_DEMO_PASSWORD = "Use-A-Unique-Local-Test-Password-123!"
+npm run test:e2e
+Remove-Item Env:\TEST_DATABASE_NAME, Env:\TEST_CONFIRM_DATABASE, Env:\TEST_SEED_DEMO, Env:\TEST_DEMO_PASSWORD
+```
+
+The suite also requires the Playwright Chromium browser to be installed
+(`npx playwright install chromium`). Login-session test setup is served only by
+the local test runner and checks the confirmed test database; it is not an
+application route. Successful OTP/email delivery and external integrations are
+not tested end-to-end. Endpoint safety classifications and the role navigation
+matrix live in `tests/e2e/feature-matrix.json`; mutating, background, or
+externally-delivering endpoints are listed there as intentionally not probed.
+
+The E2E command requires local database credentials already configured through
+the project's normal configuration. Do not point it at a deployment or any
+database containing non-test data. Test results are evidence for the exercised
+paths, not proof that every control works or that the system is bug-free.
+
 **Created**: April 2024  
 **Version**: 1.0  
 **License**: MIT

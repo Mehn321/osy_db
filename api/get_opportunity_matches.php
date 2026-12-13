@@ -44,6 +44,10 @@ try {
         echo json_encode(['success' => false, 'message' => 'Opportunity not found or not owned by this provider']);
         exit;
     }
+    if (($opportunity['type'] ?? '') !== 'Job Opening') {
+        echo json_encode(['success' => false, 'message' => 'Employment matching is available only for Job Openings']);
+        exit;
+    }
 
     // Get matches and opportunity details
     $matches = $matching->getMatchesForOpportunity($opportunity_id, 0, null, null, true);

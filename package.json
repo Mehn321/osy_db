@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "build:css": "tailwindcss -i ./src/input.css -o ./assets/css/tailwind.min.css --minify",
-    "test": "php tests/run.php"
+    "test": "php tests/run.php",
+    "test:e2e": "node tests/e2e/run.js"
   },
   "keywords": [],
   "author": "",
@@ -16,6 +17,7 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/cli": "^4.3.3"
   }
 }

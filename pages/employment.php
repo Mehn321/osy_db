@@ -228,8 +228,8 @@ $filters = [
     'min_score' => isset($_GET['min_score']) ? intval($_GET['min_score']) : 75,
 ];
 $allOpportunities = $_SESSION['role'] === 'lydo'
-    ? $opportunityObj->getOpportunityOptions()
-    : $opportunityObj->getOpportunityOptions((int) $_SESSION['user_id']);
+    ? $opportunityObj->getOpportunityOptions(null, 'Job Opening')
+    : $opportunityObj->getOpportunityOptions((int) $_SESSION['user_id'], 'Job Opening');
 $showOpportunityType = count(array_unique(array_column($allOpportunities, 'type'))) > 1;
 
 $openOpportunities = array_values(array_filter($allOpportunities, fn($opp) => ($opp['status'] ?? '') === 'Open'));

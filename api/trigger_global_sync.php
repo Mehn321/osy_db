@@ -1,55 +1,63 @@
 <?php
 
-/**
- * api/trigger_global_sync.php
- * 
- * AJAX endpoint to trigger a background global sync
- */
 require_once __DIR__ . '/../init.php';
 
 header('Content-Type: application/json');
 
 if (!$user->isLoggedIn()) {
+    http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
 
 if (($_SESSION['role'] ?? '') !== 'lydo') {
+    http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Only LYDO can start global matching sync.']);
     exit;
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'POST required']);
     exit;
 }
 
-$scriptPath = realpath(__DIR__ . '/background_global_sync.php');
+$csrfToken = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+if (!validateCsrfToken($csrfToken)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Your session expired. Refresh the page and try again.']);
+    exit;
+}
 
-if ($scriptPath && function_exists('exec')) {
-    $phpBinary = escapeshellarg(PHP_BINARY);
-    $escapedScript = escapeshellarg($scriptPath);
-    if (PHP_OS_FAMILY === 'Windows') {
-        $command = 'start /B "" ' . $phpBinary . ' ' . $escapedScript . ' >NUL 2>&1';
-    } else {
-        $command = 'nohup ' . $phpBinary . ' ' . $escapedScript . ' >/dev/null 2>&1 </dev/null &';
+try {
+    $matching = new Matching($database);
+    if (!$matching->isAiAvailable()) {
+        http_response_code(503);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Gemini is not configured. Add a Gemini API key in AI Settings before recalculating match scores.'
+        ]);
+        exit;
     }
 
-    $startupOutput = [];
-    $startupStatus = 0;
-    exec($command, $startupOutput, $startupStatus);
-    if ($startupStatus !== 0) {
-        error_log('Unable to launch global matching sync: ' . implode("\n", $startupOutput));
+    $syncQueue = new MatchingSyncQueue($database);
+    $syncQueue->enqueueAll();
+    if (!$syncQueue->startWorker()) {
+        error_log('Unable to start the global matching sync queue worker.');
         http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'The background synchronization process could not be started.']);
+        echo json_encode([
+            'success' => false,
+            'message' => 'The recalculation is queued, but its background worker could not be started. Check the server configuration or logs.'
+        ]);
         exit;
     }
 
     echo json_encode([
         'success' => true,
-        'message' => 'Global matching sync was started. Completion and failures are recorded in the server logs.'
+        'message' => 'Match-score recalculation was queued and started. Gemini semantic matching is processed in batches; completion and any API failures are recorded in the server logs.'
     ]);
-} else {
+} catch (Throwable $e) {
+    error_log('Unable to start global matching sync: ' . $e);
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'The background synchronization process is unavailable on this server.']);
+    echo json_encode(['success' => false, 'message' => 'Unable to queue match-score recalculation. Check the server logs.']);
 }
