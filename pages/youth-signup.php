@@ -84,11 +84,8 @@ $govtIdType = '';
 $govtIdNumber = '';
 $govtIdImage = '';
 $profileImage = '';
-$consentAccepted = 0;
 $dataPrivacyAccepted = 0;
-$documentConsentAccepted = 0;
-$matchingConsentAccepted = 0;
-$notificationConsentAccepted = 0;
+$consentAccepted = 0;
 $minorConsentAccepted = 0;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
@@ -141,11 +138,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
     // Documents & Verification
     $govtIdType = $_POST['govt_id_type'] ?? '';
     $govtIdNumber = trim($_POST['govt_id_number'] ?? '');
-    $consentAccepted = isset($_POST['consent_accepted']) ? 1 : 0;
     $dataPrivacyAccepted = isset($_POST['data_privacy_accepted']) ? 1 : 0;
-    $documentConsentAccepted = isset($_POST['document_consent_accepted']) ? 1 : 0;
-    $matchingConsentAccepted = isset($_POST['matching_consent_accepted']) ? 1 : 0;
-    $notificationConsentAccepted = isset($_POST['notification_consent_accepted']) ? 1 : 0;
+    $consentAccepted = isset($_POST['consent_accepted']) ? 1 : 0;
     $minorConsentAccepted = isset($_POST['minor_consent_accepted']) ? 1 : 0;
 
     // Prevent duplicate submissions using server-side form nonce
@@ -260,10 +254,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $fieldErrors['barangay'][] = end($errors);
         }
 
-        if (empty($phone)) {
-            $errors[] = 'Phone number is required.';
-            $fieldErrors['phone'][] = end($errors);
-        } else {
+        if ($phone !== '') {
             $phoneDigits = preg_replace('/\D+/', '', $phone);
             if ($phoneDigits === null || strlen($phoneDigits) < 10 || strlen($phoneDigits) > 13) {
                 $errors[] = 'Enter a valid phone number with 10 to 13 digits.';
@@ -444,24 +435,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         }
 
         // Consent Validation
-        if (!$consentAccepted) {
-            $errors[] = 'You must accept the terms and conditions.';
-            $fieldErrors['consent_accepted'][] = end($errors);
-        }
-
         if (!$dataPrivacyAccepted) {
-            $errors[] = 'You must accept the data privacy notice.';
+            $errors[] = 'You must acknowledge the data privacy notice.';
             $fieldErrors['data_privacy_accepted'][] = end($errors);
         }
 
-        if (!$documentConsentAccepted) {
-            $errors[] = 'You must consent to the verification document requirement.';
-            $fieldErrors['document_consent_accepted'][] = end($errors);
-        }
-
-        if (!$matchingConsentAccepted) {
-            $errors[] = 'You must consent to limited opportunity matching.';
-            $fieldErrors['matching_consent_accepted'][] = end($errors);
+        if (!$consentAccepted) {
+            $errors[] = 'You must accept the terms and conditions.';
+            $fieldErrors['consent_accepted'][] = end($errors);
         }
 
         if (($age !== '' && is_numeric($age) && (int) $age < 18) && !$minorConsentAccepted) {
@@ -488,7 +469,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 // 1b. Also save the barangay on the users table for SK lookup
                 $database->execute(
                     "UPDATE users SET barangay = ?, phone = ? WHERE id = ?",
-                    [$barangay, $phone, $userId],
+                    [$barangay, $phone !== '' ? $phone : null, $userId],
                     "ssi"
                 );
 
@@ -501,7 +482,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'last_name' => $lastName,
                     'suffix' => $suffix !== '' ? $suffix : null,
                     'email' => $email,
-                    'phone' => $phone,
+                    'phone' => $phone !== '' ? $phone : null,
                     'age' => $computedAgeInt,
                     'gender' => $gender,
                     'date_of_birth' => $dateOfBirth,
@@ -537,11 +518,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'status' => 'Active', // Profile itself is active
                     'registration_status' => 'Submitted',
                     'verification_status' => 'Pending', // Awaits SK Chairman approval
-                    'consent_accepted' => $consentAccepted,
                     'data_privacy_accepted' => $dataPrivacyAccepted,
-                    'document_consent_accepted' => $documentConsentAccepted,
-                    'matching_consent_accepted' => $matchingConsentAccepted,
-                    'notification_consent_accepted' => $notificationConsentAccepted,
+                    'consent_accepted' => $consentAccepted,
                     'minor_consent_accepted' => $minorConsentAccepted,
                     'consent_recorded_at' => date('Y-m-d H:i:s'),
                     'created_by' => $userId
@@ -625,9 +603,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 $isSkVoter = $isNationalVoter = $attendedKkAssembly = $kkAssemblyAttendanceCount = $kkAssemblyAbsenceReason = $votedLastSkElection = '';
                 $specificNeeds = [];
                 $govtIdType = $govtIdNumber = '';
-                $consentAccepted = $dataPrivacyAccepted = 0;
-                $documentConsentAccepted = $matchingConsentAccepted = 0;
-                $notificationConsentAccepted = $minorConsentAccepted = 0;
+                $dataPrivacyAccepted = $consentAccepted = 0;
+                $minorConsentAccepted = 0;
             } catch (Exception $e) {
                 $database->rollback();
                 $errorMessage = $e->getMessage();
@@ -772,7 +749,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <span class="material-symbols-outlined text-blue-700">account_circle</span>
                                     Your account
                                 </h3>
-                                <p class="text-sm text-slate-600 mb-4">Choose the username, email, and password youâ€™ll use to sign in.</p>
+                                <p class="text-sm text-slate-600 mb-4">Choose the username, email, and password you'll use to sign in.</p>
                                 <div class="space-y-4">
                                     <div>
                                         <label class="block text-sm font-semibold text-slate-700 mb-2">Username</label>
@@ -783,8 +760,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                             placeholder="Enter username (4+ characters)">
                                     </div>
                                     <div>
-                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Email
-                                            Address</label>
+                                        <label class="block text-sm font-semibold text-slate-700 mb-2">Email Address <span class="text-red-600" aria-hidden="true">*</span></label>
                                         <input type="email" name="email" value="<?php echo htmlspecialchars($email); ?>"
                                             required
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -894,9 +870,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <!-- Contact # and Phone -->
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-1">Mobile number <span class="text-red-600">*</span></label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-1">Mobile number <span class="text-slate-500 font-normal">(optional)</span></label>
                                             <input type="tel" name="phone"
-                                                value="<?php echo htmlspecialchars($phone); ?>" required
+                                                value="<?php echo htmlspecialchars($phone); ?>"
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 placeholder="09XXXXXXXXX">
                                         </div>
@@ -1304,8 +1280,10 @@ if ($isAjaxRequest && !empty($errors)) {
                                 <!-- Data Privacy Notice -->
                                 <div
                                     class="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-2xl max-h-48 overflow-y-auto">
-                                    <h4 class="font-bold text-blue-900 mb-2">ðŸ“‹ Data Privacy Notice (RA 10173 - Data
-                                        Privacy Act of 2012)</h4>
+                                    <h4 class="font-bold text-blue-900 mb-2 flex items-center gap-2">
+                                        <span class="material-symbols-outlined text-sm" aria-hidden="true">policy</span>
+                                        Data Privacy Notice (RA 10173 - Data Privacy Act of 2012)
+                                    </h4>
                                     <div class="text-xs text-slate-700 space-y-2">
                                         <p><strong>Collection and Use:</strong> Your personal information including
                                             name, contact details, educational background, skills, and identifying
@@ -1350,67 +1328,30 @@ if ($isAjaxRequest && !empty($errors)) {
                                     </div>
                                 </div>
 
-                                <!-- Checkboxes -->
+                                <!-- Required privacy and terms acknowledgments -->
                                 <div class="space-y-3 mb-4">
-                                    <label
-                                        class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
+                                    <label class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
                                         <input type="checkbox" name="data_privacy_accepted"
                                             <?php echo $dataPrivacyAccepted ? 'checked' : ''; ?>
                                             required
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
-                                            <strong>I acknowledge and consent</strong> to the collection, processing,
-                                            and lawful sharing of my personal data as described in the
-                                            <a href="privacy-policy.php" target="_blank" class="text-blue-700 underline">Privacy Policy</a>
-                                            and notice above.
+                                            <strong>I have read and consent</strong> to the collection, processing, and
+                                            lawful sharing of my personal data as described in the
+                                            <a href="privacy-policy.php" target="_blank" rel="noopener noreferrer" class="text-blue-700 underline">Privacy Policy</a>
+                                            and Data Privacy Notice above.
                                         </span>
                                     </label>
 
-                                    <label
-                                        class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
+                                    <label class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
                                         <input type="checkbox" name="consent_accepted"
                                             <?php echo $consentAccepted ? 'checked' : ''; ?>
                                             required
                                             class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
                                         <span class="text-sm text-slate-700">
-                                            <strong>I understand and accept</strong> the terms and conditions of the
-                                            <a href="terms-of-service.php" target="_blank" class="text-blue-700 underline">Terms of Service</a>.
-                                            I confirm that my submitted information is accurate and complete.
-                                        </span>
-                                    </label>
-
-                                    <label class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
-                                        <input type="checkbox" name="document_consent_accepted"
-                                            <?php echo $documentConsentAccepted ? 'checked' : ''; ?>
-                                            required
-                                            class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
-                                        <span class="text-sm text-slate-700">
-                                            <strong>I consent to verification document processing.</strong>
-                                            I authorize the system to store and show my selected identity or residency
-                                            document only to authorized reviewers needed for verification.
-                                        </span>
-                                    </label>
-
-                                    <label class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
-                                        <input type="checkbox" name="matching_consent_accepted"
-                                            <?php echo $matchingConsentAccepted ? 'checked' : ''; ?>
-                                            required
-                                            class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
-                                        <span class="text-sm text-slate-700">
-                                            <strong>I consent to opportunity matching.</strong>
-                                            Authorized municipal staff and relevant providers may use my profile and
-                                            skills to compare me with eligible opportunities. Matching is not a guarantee of acceptance.
-                                        </span>
-                                    </label>
-
-                                    <label class="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-2xl hover:bg-slate-50 transition">
-                                        <input type="checkbox" name="notification_consent_accepted"
-                                            <?php echo $notificationConsentAccepted ? 'checked' : ''; ?>
-                                            class="mt-1 w-5 h-5 rounded border-slate-300 focus:ring-2 focus:ring-blue-500 flex-shrink-0">
-                                        <span class="text-sm text-slate-700">
-                                            <strong>Optional:</strong> I agree to receive service, application, and
-                                            opportunity notifications by in-app, email, SMS, or browser-push channels
-                                            when these channels are available. I can decline or manage them later.
+                                            <strong>I have read and accept</strong> the
+                                            <a href="terms-of-service.php" target="_blank" rel="noopener noreferrer" class="text-blue-700 underline">Terms of Service</a>.
+                                            I confirm that the information I submitted is accurate and complete.
                                         </span>
                                     </label>
 
@@ -1842,6 +1783,8 @@ if ($isAjaxRequest && !empty($errors)) {
 
                 signupForm.addEventListener('submit', async (event) => {
                     event.preventDefault();
+                    if (signupForm.dataset.submitting === 'true') return;
+
                     if (!validateForm()) {
                         const firstInvalid = signupForm.querySelector('[aria-invalid="true"]');
                         if (firstInvalid) {
@@ -1851,6 +1794,7 @@ if ($isAjaxRequest && !empty($errors)) {
                         return;
                     }
 
+                    signupForm.dataset.submitting = 'true';
                     if (submitButton) {
                         submitButton.disabled = true;
                         submitButton.classList.add('opacity-60', 'cursor-wait');
@@ -1884,6 +1828,7 @@ if ($isAjaxRequest && !empty($errors)) {
                     } catch (error) {
                         addFieldError('_form', 'Unable to submit your registration right now. Check your connection and try again.');
                     } finally {
+                        delete signupForm.dataset.submitting;
                         if (submitButton) {
                             submitButton.disabled = false;
                             submitButton.classList.remove('opacity-60', 'cursor-wait');

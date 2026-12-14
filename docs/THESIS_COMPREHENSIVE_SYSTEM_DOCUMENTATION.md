@@ -304,7 +304,7 @@ Total Pages Documented: 49 pages in pages/ + 3 root handlers = 52 pages
 - **Purpose**: Primary citizen intake form where youth register and complete their initial Katipunan ng Kabataan profiling questionnaire.
 - **UI Features**:
   - Multi-section wizard:
-    * *Account Credentials*: Username, password, confirmed password, email, mobile phone.
+    * *Account Credentials*: Username, password, confirmed password, required email, optional mobile phone.
     * *Personal & Demographics*: First name, middle name, last name, suffix, date of birth (with real-time age calculation), gender, civil status.
     * *Geographic Location*: Barangay selector (restricted to Panaon's 16 official barangays), purok/street address.
     * *Education & Status*: Educational attainment level, student/working status, OSY designation, reason for leaving school (if OSY).
@@ -312,25 +312,25 @@ Total Pages Documented: 49 pages in pages/ + 3 root handlers = 52 pages
     * *Document & ID Upload*: Government/student ID type selection, front ID image upload, 2x2 profile picture upload.
     * *Data Privacy Consent*: Explicit checkbox acknowledging processing under RA 10173.
 - **Technical Processes**:
-  - Server-side validation of age (15–30), email format, phone format, and file upload MIME types/sizes (JPEG, PNG, WebP $\le$ 5MB).
+  - Server-side validation of age (15–30), required email format, optional phone format when supplied, and file upload MIME types/sizes (JPEG, PNG, WebP $\le$ 5MB).
   - Database transaction:
     1. Inserts into `users` table (`role = 'youth'`, `status = 'Pending'`).
     2. Uploads and securely renames identity files to `uploads/documents/` and `uploads/profiles/`.
     3. Inserts into `osy_profiles` (`verification_status = 'Pending'`, `registration_status = 'Submitted'`).
-    4. Generates an OTP verification token for email and SMS validation.
-    5. Dispatches verification code via Brevo / Semaphore.
+    4. Generates an OTP verification token for email and, when provided, mobile.
+    5. Dispatches verification code via Brevo and, when provided, Semaphore.
     6. Stores verification state in session and redirects to `verify-signup.php`.
 - **Thesis Context**: Foundational for Chapter 3 (Methodology: Data Gathering Instrument) and Chapter 4 (Implementation: Intake Subsystem).
 
 #### 14. `pages/verify-signup.php` (Registration Contact Verification)
 - **File**: `c:\xampp\htdocs\osy_db\pages\verify-signup.php`
 - **Access Control**: Users with active `pending_signup_verification` session.
-- **Purpose**: Validates ownership of provided email address and phone number before granting active queue entry.
-- **UI Features**: OTP input cards (6-digit numeric fields), countdown timer for resend request, separate tabs/controls for Email and SMS verification.
+- **Purpose**: Validates ownership of the required email address and, when provided, the phone number before completing signup verification.
+- **UI Features**: OTP input cards (6-digit numeric fields), countdown timer for resend request, and separate controls for Email and optional SMS verification.
 - **Technical Processes**:
   - Validates submitted OTP against hash and timestamp in session/database.
   - Limits verification attempts (max 5 tries) to mitigate automated guessing.
-  - Upon completion, marks contact channels verified in `users` and transitions registration state to `Submitted` awaiting SK review.
+  - Email verification is always required; mobile verification is required only when a mobile number was supplied. Upon completion, marks the applicable contact channels verified in `users`; the profile remains `Submitted` awaiting SK review.
 
 #### 15. `pages/verify-otp.php` (Login Two-Factor / Email OTP Verification)
 - **File**: `c:\xampp\htdocs\osy_db\pages\verify-otp.php`

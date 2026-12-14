@@ -82,7 +82,7 @@ Profile records can contain:
 
 The exact fields available on a form can differ by registration or staff workflow. A blank field is not evidence that the person lacks that qualification. Profile data is used for discovery, reporting, matching, and follow-up; it is not itself an official determination of eligibility.
 
-Youth account registration includes email or phone contact verification flows. Verification uses a one-time code, expiry, resend delay, and attempt limit. Contact verification proves control of that contact channel for the flow; it does not verify a person's identity, age, residence, or eligibility.
+Youth account registration requires an email address, which is verified with a one-time code. A mobile number is optional; when supplied, it is also verified with a one-time code. Codes have an expiry, resend delay, and attempt limit. Contact verification proves control of that contact channel for the flow; it does not verify a person's identity, age, residence, or eligibility.
 
 Profile workflows include creating, viewing, searching/filtering, editing, and deleting profiles, plus profile detail views. Image, government-ID, and certification uploads are supported in the profile service, with size/type checks in the upload flow. There are also profile document viewing workflows. The exact document types accepted can vary by upload purpose.
 
@@ -250,7 +250,7 @@ Behind these screens, the application has data/action endpoints for profiles, op
 ### Youth journey
 
 1. Create a youth account through signup.
-2. Verify an email or phone contact where prompted.
+2. Verify the email address; verify a mobile number too if one was provided.
 3. Provide profile, demographic, education, location, skills, interests, and supporting-document information requested by the form.
 4. Submit the profile for applicable review/verification.
 5. View available job, training, and scholarship listings.

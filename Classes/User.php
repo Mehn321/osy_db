@@ -369,11 +369,17 @@ class User
     {
         try {
             $userId = (int) $userId;
-            if ($userId <= 0 || !filter_var($email, FILTER_VALIDATE_EMAIL) || trim($phone) === '') {
-                throw new Exception('A valid email address and phone number are required.');
+            $phone = trim($phone);
+            if ($userId <= 0 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                throw new Exception('A valid email address is required.');
             }
 
-            foreach (['email', 'phone'] as $channel) {
+            $channels = ['email' => $email];
+            if ($phone !== '') {
+                $channels['phone'] = $phone;
+            }
+
+            foreach ($channels as $channel => $destination) {
                 $code = (string) random_int(100000, 999999);
                 $this->db->execute(
                     "UPDATE user_2fa_codes SET consumed_at = NOW() WHERE user_id = ? AND purpose = 'signup' AND channel = ? AND consumed_at IS NULL",
@@ -393,12 +399,12 @@ class User
                         'Complete Your Registration',
                         '<p>Your email verification code is:</p><p style="font-size:30px;font-weight:800;letter-spacing:4px;color:#1d4ed8;">' . htmlspecialchars($code) . '</p><p>This code expires in 10 minutes.</p>'
                     );
-                    $result = $emailService->send($email, 'Your Registration Verification Code', $body);
+                    $result = $emailService->send($destination, 'Your Registration Verification Code', $body);
                 } else {
                     require_once __DIR__ . '/SmsService.php';
                     $sms = new SmsService($this->db);
                     $result = $sms->send(
-                        $phone,
+                        $destination,
                         'Your registration verification code is ' . $code . '. It expires in 10 minutes.',
                         'Registration Verification Code'
                     );
@@ -408,14 +414,14 @@ class User
                 }
             }
 
-            $resendAvailableAt = time() + self::OTP_RESEND_COOLDOWN_SECONDS;
+            $resendAvailableAt = array_fill_keys(
+                array_keys($channels),
+                time() + self::OTP_RESEND_COOLDOWN_SECONDS
+            );
             $_SESSION['pending_signup_verification'] = [
                 'user_id' => $userId,
                 'created_at' => time(),
-                'resend_available_at' => [
-                    'email' => $resendAvailableAt,
-                    'phone' => $resendAvailableAt,
-                ],
+                'resend_available_at' => $resendAvailableAt,
             ];
             return ['success' => true];
         } catch (Exception $e) {
@@ -503,6 +509,19 @@ class User
             if ($userId <= 0 || !in_array($channel, ['email', 'phone'], true)) {
                 throw new Exception('Your signup verification session has expired. Please register again.');
             }
+            $account = $this->db->fetchOne(
+                'SELECT email, phone FROM users WHERE id = ? LIMIT 1',
+                [$userId],
+                'i'
+            );
+            if (!$account) {
+                throw new Exception('Your signup verification session has expired. Please register again.');
+            }
+            $destination = trim((string) ($account[$channel] ?? ''));
+            if (($channel === 'email' && !filter_var($destination, FILTER_VALIDATE_EMAIL))
+                || ($channel === 'phone' && $destination === '')) {
+                throw new Exception('No valid ' . $channel . ' contact was provided for this registration.');
+            }
             if (!preg_match('/^\d{6}$/', trim($otp))) {
                 throw new Exception('Enter a valid 6-digit verification code.');
             }
@@ -521,8 +540,13 @@ class User
             $this->db->execute("UPDATE user_2fa_codes SET consumed_at = NOW() WHERE id = ?", [(int) $row['id']], 'i');
             $column = $channel === 'email' ? 'email_verified_at' : 'phone_verified_at';
             $this->db->execute("UPDATE users SET {$column} = NOW() WHERE id = ?", [$userId], 'i');
-            $verified = $this->db->fetchOne("SELECT email_verified_at, phone_verified_at FROM users WHERE id = ?", [$userId], 'i');
-            if (!empty($verified['email_verified_at']) && !empty($verified['phone_verified_at'])) {
+            $verified = $this->db->fetchOne(
+                "SELECT email_verified_at, phone_verified_at, phone FROM users WHERE id = ?",
+                [$userId],
+                'i'
+            );
+            $phoneRequired = trim((string) ($verified['phone'] ?? '')) !== '';
+            if (!empty($verified['email_verified_at']) && (!$phoneRequired || !empty($verified['phone_verified_at']))) {
                 unset($_SESSION['pending_signup_verification']);
                 return ['success' => true, 'complete' => true];
             }

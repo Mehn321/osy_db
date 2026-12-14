@@ -4,8 +4,47 @@ require_once __DIR__ . '/../Classes/User.php';
 
 class YouthSignupVerificationTestDatabase extends Database
 {
+    private ?array $account = null;
+    private array $otpRows = [];
+
     public function __construct()
     {
+    }
+
+    public function setAccount(array $account): void
+    {
+        $this->account = $account;
+    }
+
+    public function setOtp(string $channel, string $code): void
+    {
+        $this->otpRows[$channel] = [
+            'id' => count($this->otpRows) + 1,
+            'otp_hash' => password_hash($code, PASSWORD_BCRYPT),
+            'expires_at' => date('Y-m-d H:i:s', time() + 600),
+            'attempts' => 0,
+        ];
+    }
+
+    public function fetchOne(string $query, array $params = [], string $types = ''): ?array
+    {
+        if (strpos($query, 'FROM users') !== false) {
+            return $this->account;
+        }
+        if (strpos($query, 'FROM user_2fa_codes') !== false) {
+            return $this->otpRows[$params[1] ?? ''] ?? null;
+        }
+        return null;
+    }
+
+    public function execute(string $query, array $params = [], string $types = ''): int
+    {
+        if (strpos($query, 'SET email_verified_at = NOW()') !== false && $this->account !== null) {
+            $this->account['email_verified_at'] = date('Y-m-d H:i:s');
+        } elseif (strpos($query, 'SET phone_verified_at = NOW()') !== false && $this->account !== null) {
+            $this->account['phone_verified_at'] = date('Y-m-d H:i:s');
+        }
+        return 1;
     }
 }
 
@@ -38,5 +77,49 @@ $_SESSION['youth_signup_verification']['phone'] = [
     'verified' => true,
 ];
 assertYouthSignupVerification($user->isYouthSignupContactVerified('phone', '09123456789'), 'Phone verification should match local and international Philippine number formats.');
+
+$database = new YouthSignupVerificationTestDatabase();
+$database->setAccount([
+    'email' => 'email-only@example.com',
+    'phone' => null,
+    'email_verified_at' => null,
+    'phone_verified_at' => null,
+]);
+$database->setOtp('email', '123456');
+$user = new User($database);
+$_SESSION['pending_signup_verification'] = ['user_id' => 1];
+$emailOnlyResult = $user->verifySignupOtp('email', '123456');
+assertYouthSignupVerification(!empty($emailOnlyResult['success']) && !empty($emailOnlyResult['complete']), 'Verifying email should complete signup when no phone number was supplied.');
+assertYouthSignupVerification(!isset($_SESSION['pending_signup_verification']), 'Completed email-only verification should clear the pending signup session.');
+
+$database = new YouthSignupVerificationTestDatabase();
+$database->setAccount([
+    'email' => 'email-and-phone@example.com',
+    'phone' => '09123456789',
+    'email_verified_at' => null,
+    'phone_verified_at' => null,
+]);
+$database->setOtp('email', '123456');
+$database->setOtp('phone', '654321');
+$user = new User($database);
+$_SESSION['pending_signup_verification'] = ['user_id' => 2];
+$emailResult = $user->verifySignupOtp('email', '123456');
+assertYouthSignupVerification(!empty($emailResult['success']) && empty($emailResult['complete']), 'Email verification must not complete signup when a phone number was supplied but not verified.');
+$phoneResult = $user->verifySignupOtp('phone', '654321');
+assertYouthSignupVerification(!empty($phoneResult['success']) && !empty($phoneResult['complete']), 'Verifying both supplied contacts should complete signup.');
+
+$database = new YouthSignupVerificationTestDatabase();
+$database->setAccount([
+    'email' => 'email-only@example.com',
+    'phone' => null,
+    'email_verified_at' => null,
+    'phone_verified_at' => null,
+]);
+$user = new User($database);
+$_SESSION['pending_signup_verification'] = ['user_id' => 3];
+$phoneResult = $user->verifySignupOtp('phone', '123456');
+assertYouthSignupVerification(empty($phoneResult['success']), 'Phone verification must be rejected when no phone number was supplied.');
+$phoneResendResult = $user->resendSignupOtp('phone');
+assertYouthSignupVerification(empty($phoneResendResult['success']), 'A phone verification code must not be resent when no phone number was supplied.');
 
 echo "Youth signup verification checks passed.\n";
