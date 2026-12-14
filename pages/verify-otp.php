@@ -15,7 +15,7 @@ if ($user->isLoggedIn()) {
 }
 
 if (!$user->isOtpVerificationPending()) {
-    $loginPage = function_exists('getLoginPageForRole') ? getLoginPageForRole() : 'youth-login.php';
+    $loginPage = function_exists('getLoginPageForRole') ? getLoginPageForRole() : '../index.php';
     header('Location: ' . $loginPage);
     exit;
 }
@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $targetUrl = 'dashboard.php';
             }
             session_write_close();
-            header('Location: ' . $targetUrl);
+            header('Location: ' . $targetUrl, true, 303);
             exit;
         }
 

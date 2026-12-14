@@ -10,17 +10,9 @@ if (isset($_SESSION['role'])) {
 }
 
 if (isset($role)) {
-    if ($role === 'youth') {
-        $redirectUrl = 'youth-login.php';
-    } elseif ($role === 'lydo') {
-        $redirectUrl = 'lydo-login.php';
-    } elseif ($role === 'sk_chairman') {
-        $redirectUrl = 'sk-login.php';
-    } elseif ($role === 'employer') {
-        $redirectUrl = 'peso-login.php';
-    } elseif ($role === 'training_provider') {
-        $redirectUrl = 'tesda-login.php';
-    }
+    $redirectUrl = function_exists('getLoginPageForRole')
+        ? getLoginPageForRole($role)
+        : '../index.php';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

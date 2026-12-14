@@ -73,5 +73,37 @@ assertProviderLoginRole(
     getLoginPageForRole(User::ROLE_TRAINING_PROVIDER) === 'tesda-login.php',
     'TESDA role routing must use the TESDA login page.'
 );
+assertProviderLoginRole(
+    getLoginPageForRole(User::ROLE_LYDO) === 'lydo-login.php',
+    'LYDO role routing must use the LYDO login page.'
+);
+assertProviderLoginRole(
+    getLoginPageForRole(User::ROLE_SK_CHAIRMAN) === 'sk-login.php',
+    'SK Chairman role routing must use the SK login page.'
+);
+assertProviderLoginRole(
+    getLoginPageForRole(User::ROLE_YOUTH) === 'youth-login.php',
+    'Youth role routing must use the Youth login page.'
+);
+assertProviderLoginRole(
+    getLoginPageForRole('unknown-role') === '../index.php',
+    'Unknown roles must return to the public portal instead of a role login page.'
+);
+assertProviderLoginRole(
+    getLoginPageForRole(null) === '../index.php',
+    'Missing role state must return to the public portal instead of a role login page.'
+);
+assertProviderLoginRole(
+    User::normalizeLoginRole('admin') === User::ROLE_LYDO,
+    'Legacy admin role must normalize to LYDO.'
+);
+assertProviderLoginRole(
+    getLoginPageForRole('admin') === 'lydo-login.php',
+    'Legacy admin role must route to the LYDO login page.'
+);
+assertProviderLoginRole(
+    User::normalizeLoginRole('unknown_role') === null,
+    'Unknown roles must not be accepted as login roles.'
+);
 
 echo "Provider login role isolation passed.\n";

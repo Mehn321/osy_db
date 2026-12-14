@@ -66,6 +66,7 @@ try {
         `mime_type` varchar(100) NOT NULL,
         `file_size` int(11) NOT NULL,
         `uploaded_by` int(11) NOT NULL,
+        `share_token` char(64) DEFAULT NULL,
         `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (`id`),
         KEY `idx_attachment_entity` (`entity_type`,`entity_id`)

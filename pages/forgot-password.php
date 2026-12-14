@@ -19,9 +19,9 @@ if (isset($_GET['return'])) {
         'training_provider' => 'tesda-login.php',
         'admin' => 'login.php'
     ];
-    $_SESSION['pwd_reset_return'] = $allowedReturns[$_GET['return']] ?? 'youth-login.php';
+    $_SESSION['pwd_reset_return'] = $allowedReturns[$_GET['return']] ?? '../index.php';
 }
-$returnUrl = $_SESSION['pwd_reset_return'] ?? 'youth-login.php';
+$returnUrl = $_SESSION['pwd_reset_return'] ?? '../index.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!consumeFormNonce($_POST['form_nonce'] ?? '')) {

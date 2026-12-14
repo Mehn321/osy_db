@@ -16,23 +16,40 @@ if (!$attachment) {
     exit;
 }
 
-if (!$user->isLoggedIn()) {
+$hasValidShareToken = AttachmentService::hasValidShareToken($attachment, $_GET['token'] ?? null);
+
+if (!$user->isLoggedIn() && !$hasValidShareToken) {
     $recipientUserId = AttachmentService::getRecipientUserId($attachment);
     if ($recipientUserId === null && $attachment['entity_type'] === 'notification') {
         $notification = $database->fetchOne(
-            'SELECT id FROM notifications WHERE id = ? LIMIT 1',
+            'SELECT id, recipient_type, recipient_id FROM notifications WHERE id = ? LIMIT 1',
             [(int) $attachment['entity_id']],
             'i'
         );
         if (!$notification) {
             $recipientUserId = (int) $attachment['entity_id'];
+        } elseif ($notification['recipient_type'] === 'Specific') {
+            $recipientUserId = (int) $notification['recipient_id'];
+        } elseif (in_array($notification['recipient_type'], ['All', 'OSY'], true)) {
+            $recipientUserId = 0;
+        } elseif ($notification['recipient_type'] === 'Role') {
+            $roleRecipient = $database->fetchOne(
+                'SELECT role FROM notification_role_recipients WHERE notification_id = ? AND role = ? LIMIT 1',
+                [(int) $notification['id'], 'youth'],
+                'is'
+            );
+            $recipientUserId = $roleRecipient ? 0 : null;
         }
     }
 
-    $recipient = $recipientUserId !== null
-        ? $database->fetchOne('SELECT role FROM users WHERE id = ? LIMIT 1', [$recipientUserId], 'i')
-        : null;
-    if (($recipient['role'] ?? '') !== 'youth') {
+    $recipientRole = null;
+    if ($recipientUserId > 0) {
+        $recipient = $database->fetchOne('SELECT role FROM users WHERE id = ? LIMIT 1', [$recipientUserId], 'i');
+        $recipientRole = $recipient['role'] ?? null;
+    } elseif ($recipientUserId === 0) {
+        $recipientRole = 'youth';
+    }
+    if ($recipientRole !== 'youth') {
         http_response_code(401);
         exit;
     }
@@ -51,9 +68,9 @@ $sessionUserId = (int) ($_SESSION['user_id'] ?? 0);
 $sessionRole = (string) ($_SESSION['role'] ?? '');
 $recipientUserId = AttachmentService::getRecipientUserId($attachment);
 $hasRecipientScope = $recipientUserId !== null;
-$authorized = AttachmentService::isRecipient($attachment, $sessionUserId);
+$authorized = $hasValidShareToken || AttachmentService::isRecipient($attachment, $sessionUserId);
 
-if (!$hasRecipientScope && $attachment['entity_type'] === 'notification') {
+if (!$hasValidShareToken && !$hasRecipientScope && $attachment['entity_type'] === 'notification') {
     $notification = $database->fetchOne(
         'SELECT * FROM notifications WHERE id = ? LIMIT 1',
         [(int) $attachment['entity_id']],

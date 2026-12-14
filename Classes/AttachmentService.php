@@ -163,7 +163,8 @@ class AttachmentService
         string $entityType,
         int $entityId,
         int $uploadedBy,
-        ?int $recipientUserId = null
+        ?int $recipientUserId = null,
+        bool $createPublicLink = false
     ): array {
         if ($entityType !== 'notification') {
             throw new InvalidArgumentException('Attachments are only supported for notifications.');
@@ -181,6 +182,7 @@ class AttachmentService
                 continue;
             }
             $storedName = bin2hex(random_bytes(16)) . '.' . strtolower(pathinfo((string) $source['original_name'], PATHINFO_EXTENSION));
+            $shareToken = $createPublicLink ? bin2hex(random_bytes(32)) : null;
             $targetKey = 'uploads/attachments/' . $storedName;
             $storageAttempted = false;
             try {
@@ -192,8 +194,8 @@ class AttachmentService
                 }
                 $this->db->execute(
                     "INSERT INTO attachments
-                     (entity_type, entity_id, original_name, stored_name, mime_type, file_size, uploaded_by, recipient_user_id, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())",
+                     (entity_type, entity_id, original_name, stored_name, mime_type, file_size, uploaded_by, recipient_user_id, share_token, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())",
                     [
                         $entityType,
                         $entityId,
@@ -203,8 +205,9 @@ class AttachmentService
                         (int) $source['file_size'],
                         $uploadedBy,
                         $recipientUserId,
+                        $shareToken !== null ? hash('sha256', $shareToken) : null,
                     ],
-                    'sisssiii'
+                    'sisssiiis'
                 );
             } catch (Throwable $exception) {
                 if ($storageAttempted && !$this->deleteStoredAttachment($targetKey)) {
@@ -212,7 +215,7 @@ class AttachmentService
                 }
                 throw $exception;
             }
-            $copies[] = [
+            $copy = [
                 'id' => (int) $this->db->lastInsertId(),
                 'original_name' => $source['original_name'],
                 'stored_name' => $storedName,
@@ -220,8 +223,21 @@ class AttachmentService
                 'file_size' => (int) $source['file_size'],
                 'path' => $target,
             ];
+            if ($shareToken !== null) {
+                $copy['share_token'] = $shareToken;
+            }
+            $copies[] = $copy;
         }
         return $copies;
+    }
+
+    public static function hasValidShareToken(array $attachment, mixed $token): bool
+    {
+        $storedHash = (string) ($attachment['share_token'] ?? '');
+        return is_string($token)
+            && preg_match('/\A[a-f0-9]{64}\z/i', $token) === 1
+            && $storedHash !== ''
+            && hash_equals($storedHash, hash('sha256', $token));
     }
 
     public static function getRecipientUserId(array $attachment): ?int

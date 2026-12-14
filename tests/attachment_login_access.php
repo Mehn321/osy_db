@@ -71,6 +71,13 @@ assertAttachmentLoginAccess(
         && !AttachmentService::isRecipient(['recipient_user_id' => null], 12),
     'A mismatched recipient or an attachment without explicit ownership must not be mistaken for a recipient-scoped copy.'
 );
+$shareToken = str_repeat('a', 64);
+assertAttachmentLoginAccess(
+    AttachmentService::hasValidShareToken(['share_token' => hash('sha256', $shareToken)], $shareToken)
+        && !AttachmentService::hasValidShareToken(['share_token' => hash('sha256', $shareToken)], str_repeat('b', 64))
+        && !AttachmentService::hasValidShareToken(['share_token' => hash('sha256', $shareToken)], ['invalid']),
+    'Only the exact unguessable share token should grant anonymous attachment access.'
+);
 
 $testUploadRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'osy-attachment-test-' . bin2hex(random_bytes(8));
 $testUploadDir = $testUploadRoot . DIRECTORY_SEPARATOR . 'attachments';
@@ -146,15 +153,22 @@ try {
         'notification',
         12,
         4,
-        12
+        12,
+        true
     );
-    $insert = $database->executed[0] ?? null;
+    $insert = $database->executed[array_key_last($database->executed)] ?? null;
     assertAttachmentLoginAccess(
         count($copies) === 1
             && is_array($insert)
             && str_contains($insert[0], 'recipient_user_id')
             && ($insert[1][7] ?? null) === 12,
         'Copied SMS attachments must persist their intended recipient separately from the notification entity ID.'
+    );
+    assertAttachmentLoginAccess(
+        str_contains($insert[0], 'share_token')
+            && strlen((string) ($copies[0]['share_token'] ?? '')) === 64
+            && ($insert[1][8] ?? null) === hash('sha256', $copies[0]['share_token']),
+        'SMS attachments should return a one-time generated bearer token and persist only its hash.'
     );
 } finally {
     foreach (scandir($testUploadDir) ?: [] as $testFile) {

@@ -97,10 +97,17 @@ class EmploymentNotificationTestAttachmentService extends AttachmentService
         string $entityType,
         int $entityId,
         int $uploadedBy,
-        ?int $recipientUserId = null
+        ?int $recipientUserId = null,
+        bool $createPublicLink = false
     ): array {
-        $this->copies[] = [$sourceAttachments, $entityType, $entityId, $uploadedBy, $recipientUserId];
-        return [];
+        $this->copies[] = [$sourceAttachments, $entityType, $entityId, $uploadedBy, $recipientUserId, $createPublicLink];
+        return array_map(static function (array $attachment) use ($recipientUserId): array {
+            $copy = $attachment;
+            $copy['id'] = 19;
+            $copy['recipient_user_id'] = $recipientUserId;
+            $copy['share_token'] = str_repeat('a', 64);
+            return $copy;
+        }, $sourceAttachments);
     }
 }
 
@@ -176,7 +183,7 @@ assertEmploymentNotification(
     'Selected channels should report accepted deliveries and unavailable contacts separately.'
 );
 assertEmploymentNotification(
-    str_contains($service->sms->messages[0][1], 'schedule.pdf: https://portal.example.test/api/download_attachment.php?id=19')
+    str_contains($service->sms->messages[0][1], 'schedule.pdf: https://portal.example.test/api/download_attachment.php?id=19&token=' . str_repeat('a', 64))
         && $service->email->messages[0][3][0]['name'] === 'schedule.pdf'
         && $service->notification->messages[0] === [
             21,
@@ -185,7 +192,8 @@ assertEmploymentNotification(
             'Match',
             12,
         ]
-        && $service->attachments->copies[0][4] === 21,
+        && $service->attachments->copies[0][4] === 21
+        && $service->attachments->copies[0][5] === true,
     'Email attachments, SMS links, and private in-app attachment copies should reach the intended recipients.'
 );
 

@@ -43,7 +43,7 @@ function ensureProfileContactColumns(Database $database): void
 function ensureApplicationSchemaUpdated(Database $database, bool $force = false): void
 {
     $schemaLockFile = dirname(__DIR__) . '/.schema_upgraded';
-    $schemaVersion = '5';
+    $schemaVersion = '6';
     if (
         !$force
         && file_exists($schemaLockFile)
@@ -131,6 +131,7 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
                 `file_size` int(11) NOT NULL,
                 `uploaded_by` int(11) NOT NULL,
                 `recipient_user_id` int(11) DEFAULT NULL,
+                `share_token` char(64) DEFAULT NULL,
                 `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (`id`),
                 KEY `idx_attachment_entity` (`entity_type`,`entity_id`)
@@ -147,6 +148,10 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
         }
         if (!$hasRecipientUserId) {
             $database->execute("ALTER TABLE `attachments` ADD COLUMN `recipient_user_id` int(11) DEFAULT NULL AFTER `uploaded_by`");
+        }
+        $attachmentColumns = array_column($database->fetchAll("SHOW COLUMNS FROM `attachments`"), 'Field');
+        if (!in_array('share_token', $attachmentColumns, true)) {
+            $database->execute("ALTER TABLE `attachments` ADD COLUMN `share_token` char(64) DEFAULT NULL AFTER `recipient_user_id`");
         }
 
         $notificationColumns = $database->fetchAll("SHOW COLUMNS FROM `notifications`");

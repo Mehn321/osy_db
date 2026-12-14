@@ -200,7 +200,8 @@ class ProviderNotificationService
                         $sourceAttachments,
                         'notification',
                         (int) $saved['id'],
-                        $providerId
+                        $providerId,
+                        (int) $recipient['user_id']
                     );
                 }
             }
@@ -236,8 +237,21 @@ class ProviderNotificationService
                         $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
                         $basePath = preg_replace('#/api$#', '', $basePath) ?: '';
                         $links = [];
-                        foreach ($sourceAttachments as $attachment) {
-                            $links[] = $attachment['original_name'] . ': ' . $scheme . '://' . $host . $basePath . '/api/download_attachment.php?id=' . (int) $attachment['id'];
+                        try {
+                            $recipientCopies = $attachmentService->copyForEntity(
+                                $sourceAttachments,
+                                'notification',
+                                (int) $recipient['user_id'],
+                                $providerId,
+                                (int) $recipient['user_id'],
+                                true
+                            );
+                            foreach ($recipientCopies as $attachment) {
+                                $links[] = $attachment['original_name'] . ': ' . $scheme . '://' . $host . $basePath . '/api/download_attachment.php?id=' . (int) $attachment['id'] . '&token=' . rawurlencode($attachment['share_token']);
+                            }
+                        } catch (Throwable $exception) {
+                            $deliveryErrors[] = 'SMS attachment link could not be created.';
+                            error_log('Unable to create provider SMS attachment links: ' . $exception);
                         }
                         $smsMessage .= "\n\nAttachment download links:\n" . implode("\n", $links);
                     }

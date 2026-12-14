@@ -19,6 +19,24 @@ class User
     public const ROLE_TRAINING_PROVIDER = 'training_provider';
     /** All provider roles that must go through approval before they can log in */
     public const PROVIDER_ROLES = [self::ROLE_EMPLOYER, self::ROLE_TRAINING_PROVIDER];
+    public const LOGIN_ROLES = [
+        self::ROLE_LYDO,
+        self::ROLE_SK_CHAIRMAN,
+        self::ROLE_YOUTH,
+        self::ROLE_EMPLOYER,
+        self::ROLE_TRAINING_PROVIDER,
+    ];
+
+    public static function normalizeLoginRole($role): ?string
+    {
+        $normalized = strtolower(trim((string) $role));
+        if ($normalized === 'admin') {
+            return self::ROLE_LYDO;
+        }
+        return in_array($normalized, self::LOGIN_ROLES, true)
+            ? $normalized
+            : null;
+    }
 
     public function isOfficialProvider(array $user): bool
     {
@@ -514,8 +532,8 @@ class User
 
             $role = $user['role'];
             // Auto-convert legacy admin role to lydo
-            if ($role === 'admin') {
-                $role = 'lydo';
+            if (strtolower(trim((string) $role)) === 'admin') {
+                $role = self::ROLE_LYDO;
                 $this->db->execute("UPDATE users SET role = 'lydo' WHERE id = ?", [$user['id']], "i");
             }
             $status = $user['status'] ?? 'Active';
@@ -530,6 +548,10 @@ class User
                 if (!in_array($role, $allowedRoles, true)) {
                     throw new Exception('This account is not allowed to sign in on this page.');
                 }
+            }
+
+            if (!in_array($role, self::LOGIN_ROLES, true)) {
+                throw new Exception('This account has an invalid role.');
             }
 
             if (in_array($role, self::PROVIDER_ROLES, true) && $status !== 'Active') {
@@ -1625,7 +1647,17 @@ class User
 
     public function isOtpVerificationPending()
     {
-        return !empty($_SESSION['pending_auth']) && !empty($_SESSION['pending_auth']['user']['id']);
+        $pendingAuth = $_SESSION['pending_auth'] ?? null;
+        $pendingUser = is_array($pendingAuth['user'] ?? null) ? $pendingAuth['user'] : null;
+        $role = self::normalizeLoginRole($pendingUser['role'] ?? null);
+        $loginRole = $pendingAuth['login_role'] ?? null;
+
+        return is_array($pendingAuth)
+            && is_array($pendingUser)
+            && !empty($pendingUser['id'])
+            && is_string($role)
+            && in_array($role, self::LOGIN_ROLES, true)
+            && $loginRole === $role;
     }
 
     public function getPendingOtpIdentityLabel()
@@ -1660,6 +1692,35 @@ class User
 
             $pendingUser = $_SESSION['pending_auth']['user'];
             $userId = (int) $pendingUser['id'];
+            $loginRole = self::normalizeLoginRole(
+                $_SESSION['pending_auth']['login_role'] ?? ($pendingUser['role'] ?? null)
+            );
+            $pendingRole = self::normalizeLoginRole($pendingUser['role'] ?? null);
+            if (
+                $loginRole === null
+                || $pendingRole === null
+                || $loginRole !== $pendingRole
+            ) {
+                unset($_SESSION['pending_auth']);
+                throw new Exception('Verification session role is invalid. Please log in again.');
+            }
+
+            $account = $this->db->fetchOne(
+                "SELECT id, role FROM users WHERE id = ? LIMIT 1",
+                [$userId],
+                'i'
+            );
+            $accountRole = self::normalizeLoginRole($account['role'] ?? null);
+            if (!$account || $accountRole === null || $accountRole !== $pendingRole) {
+                unset($_SESSION['pending_auth']);
+                throw new Exception('The account role changed. Please log in again.');
+            }
+
+            if (($account['role'] ?? '') === 'admin') {
+                $this->db->execute("UPDATE users SET role = 'lydo' WHERE id = ?", [$userId], "i");
+            }
+            $_SESSION['pending_auth']['login_role'] = $accountRole;
+            $_SESSION['pending_auth']['user']['role'] = $accountRole;
 
             $otpRow = $this->db->fetchOne(
                 "SELECT id, otp_hash, expires_at, attempts FROM user_2fa_codes WHERE user_id = ? AND consumed_at IS NULL ORDER BY id DESC LIMIT 1",
@@ -1750,6 +1811,18 @@ class User
 
     private function startEmailOtpLogin(array $pendingUser, bool $rememberLogin = false)
     {
+        $canonicalRole = self::normalizeLoginRole($pendingUser['role'] ?? null);
+        if ($canonicalRole === null) {
+            return [
+                'success' => false,
+                'message' => 'This account has an invalid role.'
+            ];
+        }
+        $pendingUser['role'] = $canonicalRole;
+        $pendingUser['temp_password_required'] = $canonicalRole !== self::ROLE_YOUTH
+            ? (int) ($pendingUser['temp_password_required'] ?? 0)
+            : 0;
+
         if (empty($pendingUser['email']) || !filter_var($pendingUser['email'], FILTER_VALIDATE_EMAIL)) {
             return [
                 'success' => false,
@@ -1764,6 +1837,7 @@ class User
 
         $_SESSION['pending_auth'] = [
             'user' => $pendingUser,
+            'login_role' => $pendingUser['role'],
             'remember_login' => $rememberLogin,
             'resend_available_at' => time() + self::OTP_RESEND_COOLDOWN_SECONDS,
             'created_at' => time(),
@@ -1826,6 +1900,17 @@ class User
         $pendingUser = $_SESSION['pending_auth']['user'] ?? null;
         if (!$pendingUser || empty($pendingUser['id'])) {
             throw new Exception('Verification session is invalid.');
+        }
+
+        $role = self::normalizeLoginRole($pendingUser['role'] ?? null);
+        $loginRole = self::normalizeLoginRole($_SESSION['pending_auth']['login_role'] ?? null);
+        if (
+            !is_string($role)
+            || !in_array($role, self::LOGIN_ROLES, true)
+            || $loginRole !== $role
+        ) {
+            unset($_SESSION['pending_auth']);
+            throw new Exception('Verification session role is invalid. Please log in again.');
         }
 
         $this->replaceRememberLoginCookie(

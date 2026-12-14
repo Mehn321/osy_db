@@ -449,7 +449,8 @@ if ($smsEnabled || $emailEnabled) {
             'notification',
             $recipientId,
             (int) $_SESSION['user_id'],
-            $recipientId
+            $recipientId,
+            true
           )
           : [];
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
@@ -458,7 +459,7 @@ if ($smsEnabled || $emailEnabled) {
         $basePath = preg_replace('#/api$#', '', $basePath) ?: '';
         $links = [];
         foreach ($recipientCopies as $attachment) {
-          $links[] = $attachment['original_name'] . ': ' . $scheme . '://' . $host . $basePath . '/api/download_attachment.php?id=' . (int) $attachment['id'];
+          $links[] = $attachment['original_name'] . ': ' . $scheme . '://' . $host . $basePath . '/api/download_attachment.php?id=' . (int) $attachment['id'] . '&token=' . rawurlencode($attachment['share_token']);
         }
         if ($links) $smsText .= "\n\nAttachment download links:\n" . implode("\n", $links);
       }
@@ -518,7 +519,7 @@ if ($type === 'AI_Credit') {
       $result['message'] = 'Notification sent to LYDO successfully.';
       $in_app_sent = 1;
       $push_sent += (int) ($note['push_delivered'] ?? 0);
-      if ($sourceAttachments) $attachmentService->copyForEntity($sourceAttachments, 'notification', (int) $note['id'], (int) $_SESSION['user_id']);
+      if ($sourceAttachments) $attachmentService->copyForEntity($sourceAttachments, 'notification', (int) $note['id'], (int) $_SESSION['user_id'], $lydoId);
     } else {
       $result = $note;
       $in_app_failed = 1;
@@ -601,7 +602,13 @@ if ($type === 'AI_Credit') {
       if ($note['success']) {
         $created++;
         $push_sent += (int) ($note['push_delivered'] ?? 0);
-        if ($sourceAttachments) $attachmentService->copyForEntity($sourceAttachments, 'notification', (int) $note['id'], (int) $_SESSION['user_id']);
+        if ($sourceAttachments) $attachmentService->copyForEntity(
+          $sourceAttachments,
+          'notification',
+          (int) $note['id'],
+          (int) $_SESSION['user_id'],
+          (int) $recipientId
+        );
       } else {
         $failed++;
         $errors[] = ($rec['fullname'] ?? trim(($rec['first_name'] ?? '') . ' ' . ($rec['last_name'] ?? ''))) . ': ' . $note['message'];

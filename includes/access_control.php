@@ -16,13 +16,18 @@ function getLoginPageForRole($role = null)
             ?? $_COOKIE['last_login_role']
             ?? null;
     }
+    if (is_string($role) && strtolower(trim($role)) === 'admin') {
+        $role = 'lydo';
+    }
     switch ($role) {
         case 'lydo':              return 'lydo-login.php';
         case 'sk_chairman':      return 'sk-login.php';
         case 'employer':         return 'peso-login.php';
         case 'training_provider': return 'tesda-login.php';
         case 'youth':
-        default:                 return 'youth-login.php';
+            return 'youth-login.php';
+        default:
+            return '../index.php';
     }
 }
 

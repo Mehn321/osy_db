@@ -87,7 +87,7 @@ class EmploymentNotificationDeliveryService
         }
 
         $attachmentService = null;
-        if ($attachments && !empty($channels['in_app'])) {
+        if ($attachments) {
             try {
                 $attachmentService = $this->createAttachmentService();
             } catch (Throwable $exception) {
@@ -114,9 +114,26 @@ class EmploymentNotificationDeliveryService
                     $smsMessage = $message;
                     if ($attachments) {
                         $links = [];
-                        foreach ($attachments as $attachment) {
-                            $links[] = $attachment['original_name'] . ': '
-                                . $attachmentDownloadBaseUrl . (int) $attachment['id'];
+                        $recipientUserId = (int) ($recipient['active_linked_user_id'] ?? 0);
+                        if ($attachmentService instanceof AttachmentService) {
+                            try {
+                                $recipientCopies = $attachmentService->copyForEntity(
+                                    $attachments,
+                                    'notification',
+                                    $recipientUserId > 0 ? $recipientUserId : $senderId,
+                                    $senderId,
+                                    $recipientUserId > 0 ? $recipientUserId : null,
+                                    true
+                                );
+                                foreach ($recipientCopies as $attachment) {
+                                    $links[] = $attachment['original_name'] . ': '
+                                        . $attachmentDownloadBaseUrl . (int) $attachment['id']
+                                        . '&token=' . rawurlencode($attachment['share_token']);
+                                }
+                            } catch (Throwable $exception) {
+                                $recordFailure('SMS attachment', 'One or more attachment links could not be created.');
+                                error_log('Unable to create recipient SMS attachment links: ' . $exception);
+                            }
                         }
                         if ($links) {
                             $smsMessage .= "\n\nAttachment download links:\n" . implode("\n", $links);

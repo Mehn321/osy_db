@@ -41,6 +41,11 @@ class RememberedLoginTestDatabase extends Database
             }
         }
 
+        if (strpos($query, 'SELECT id, role FROM users WHERE id =') !== false) {
+            $userId = (int) ($params[0] ?? 0);
+            return $this->users[$userId] ?? null;
+        }
+
         return null;
     }
 
@@ -261,6 +266,7 @@ $_SESSION = [
             'barangay' => 'Poblacion',
             'temp_password_required' => 0,
         ],
+        'login_role' => 'youth',
         'remember_login' => true,
     ],
 ];
@@ -288,6 +294,7 @@ $_SESSION = [
             'image_path' => 'uploads/profiles/remember-test.jpg',
             'temp_password_required' => 0,
         ],
+        'login_role' => 'youth',
         'remember_login' => false,
     ],
 ];

@@ -7,7 +7,7 @@ $basePath = $basePath === '/' ? '' : $basePath;
 
 // Ensure user is logged in
 if (!$user->isLoggedIn()) {
-    $loginPage = function_exists('getLoginPageForRole') ? getLoginPageForRole() : 'youth-login.php';
+    $loginPage = function_exists('getLoginPageForRole') ? getLoginPageForRole() : '../index.php';
     header('Location: ' . $loginPage);
     exit;
 }

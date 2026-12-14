@@ -42,9 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 // Fallback: user needs manual login (pending approval, inactive, etc.)
                 $role = $account['role'] ?? '';
-                $loginPage = $role === 'youth'
-                    ? 'youth-login.php'
-                    : ($role === 'employer' ? 'peso-login.php' : 'tesda-login.php');
+                $loginPage = function_exists('getLoginPageForRole')
+                    ? getLoginPageForRole($role)
+                    : '../index.php';
                 session_write_close();
                 header('Location: ' . $loginPage . '?verified=1');
             }
