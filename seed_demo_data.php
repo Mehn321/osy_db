@@ -801,12 +801,12 @@ if (!$confirmedDatabase || !hash_equals((string) DB_NAME, $confirmedDatabase)) {
     fwrite(STDERR, "Set DEMO_SEED_CONFIRM_DATABASE to the exact database name configured for this local run.\n");
     exit(2);
 }
-if (!$demoPassword || strlen($demoPassword) < 12
+if (!$demoPassword || strlen($demoPassword) < 8
     || !preg_match('/[A-Z]/', $demoPassword)
     || !preg_match('/[a-z]/', $demoPassword)
     || !preg_match('/\d/', $demoPassword)
     || !preg_match('/[^a-zA-Z0-9]/', $demoPassword)) {
-    fwrite(STDERR, "DEMO_SEED_PASSWORD must be at least 12 characters and include upper/lowercase letters, a number, and a symbol.\n");
+    fwrite(STDERR, "DEMO_SEED_PASSWORD must be at least 8 characters and include upper/lowercase letters, a number, and a symbol.\n");
     exit(2);
 }
 

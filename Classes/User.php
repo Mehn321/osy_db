@@ -108,8 +108,7 @@ class User
         }
     }
 
-    private const PASSWORD_MIN_LENGTH = 12;
-    private const PASSWORD_CHANGE_MIN_LENGTH = 8;
+    private const PASSWORD_MIN_LENGTH = 8;
     private const OTP_EXPIRY_SECONDS = 600;
     private const OTP_RESEND_COOLDOWN_SECONDS = 60;
     private const OTP_MAX_ATTEMPTS = 5;
@@ -1467,7 +1466,7 @@ class User
                 'first_name' => $user['first_name'] ?? '',
                 'last_name' => $user['last_name'] ?? '',
                 'fullname' => $user['fullname'] ?? '',
-            ], self::PASSWORD_CHANGE_MIN_LENGTH);
+            ]);
             if (!$passwordValidation['valid']) {
                 throw new Exception($passwordValidation['message']);
             }
@@ -2583,7 +2582,7 @@ class User
                 'first_name' => $userRow['first_name'] ?? '',
                 'last_name' => $userRow['last_name'] ?? '',
                 'fullname' => $userRow['fullname'] ?? '',
-            ], self::PASSWORD_CHANGE_MIN_LENGTH);
+            ]);
             if (!$passwordValidation['valid']) {
                 throw new Exception($passwordValidation['message']);
             }

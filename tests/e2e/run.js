@@ -27,7 +27,7 @@ if (process.env.TEST_SEED_DEMO !== 'YES') {
     fail('Set TEST_SEED_DEMO=YES to confirm synthetic demo data may be written to the test database.');
 }
 if (
-    password.length < 12
+    password.length < 8
     || !/[A-Z]/.test(password)
     || !/[a-z]/.test(password)
     || !/\d/.test(password)

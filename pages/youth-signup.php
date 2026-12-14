@@ -173,8 +173,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         if (empty($password)) {
             $errors[] = 'Password is required.';
             $fieldErrors['password'][] = end($errors);
-        } elseif (strlen($password) < 12) {
-            $errors[] = 'Password must be at least 12 characters long.';
+        } elseif (strlen($password) < 8) {
+            $errors[] = 'Password must be at least 8 characters long.';
             $fieldErrors['password'][] = end($errors);
         } else {
             $passwordRules = [
@@ -796,18 +796,18 @@ if ($isAjaxRequest && !empty($errors)) {
                                             <div class="relative">
                                                 <input type="password" name="password" required
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                    minlength="12" autocomplete="new-password"
+                                                    minlength="8" autocomplete="new-password"
                                                     placeholder="Create a strong password">
                                                 <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                                             </div>
-                                            <p class="text-xs text-slate-500">At least 12 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
+                                            <p class="text-xs text-slate-500">At least 8 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                                         </div>
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Confirm Password</label>
                                             <div class="relative">
                                                 <input type="password" name="confirm_password" required
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                    minlength="12" autocomplete="new-password"
+                                                    minlength="8" autocomplete="new-password"
                                                     placeholder="Re-enter your password">
                                                 <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                                             </div>
@@ -1729,7 +1729,7 @@ if ($isAjaxRequest && !empty($errors)) {
                     }
                     const password = signupForm.elements.password.value;
                     const passwordRules = [
-                        [password.length >= 12, 'Password must be at least 12 characters long.'],
+                        [password.length >= 8, 'Password must be at least 8 characters long.'],
                         [/[A-Z]/.test(password) && /[a-z]/.test(password), 'Password must include both uppercase and lowercase letters.'],
                         [/\d/.test(password), 'Password must include at least one number.'],
                         [/[^a-zA-Z0-9]/.test(password), 'Password must include at least one symbol.']

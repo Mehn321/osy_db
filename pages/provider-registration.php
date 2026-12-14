@@ -88,8 +88,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
             if (empty($password)) {
                 throw new Exception('Password is required.');
             }
-            if (strlen($password) < 12) {
-                throw new Exception('Password must be at least 12 characters and include uppercase and lowercase letters, a number, and a symbol.');
+            if (strlen($password) < 8) {
+                throw new Exception('Password must be at least 8 characters and include uppercase and lowercase letters, a number, and a symbol.');
             }
             if ($password !== $confirmPassword) {
                 throw new Exception('Passwords do not match.');
@@ -335,17 +335,17 @@ if ($user->isLoggedIn()) {
                     <div class="space-y-2">
                         <label class="block text-sm font-bold text-slate-700">Password</label>
                         <div class="relative">
-                            <input type="password" name="password" id="password" required minlength="12" autocomplete="new-password" class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Create a strong password">
+                            <input type="password" name="password" id="password" required minlength="8" autocomplete="new-password" class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Create a strong password">
                             <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                         </div>
-                        <p class="text-xs text-slate-500">At least 12 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
+                        <p class="text-xs text-slate-500">At least 8 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                     </div>
 
                     <!-- Confirm Password -->
                     <div class="space-y-2">
                         <label class="block text-sm font-bold text-slate-700">Confirm Password</label>
                         <div class="relative">
-                            <input type="password" name="confirm_password" id="confirm_password" required minlength="12" autocomplete="new-password" class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Confirm your password">
+                            <input type="password" name="confirm_password" id="confirm_password" required minlength="8" autocomplete="new-password" class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Confirm your password">
                             <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                         </div>
                         <p id="password-match-error" class="text-xs text-red-600 hidden">Passwords do not match.</p>

@@ -20,7 +20,7 @@ if ($confirmation === '' || !hash_equals($databaseName, $confirmation)) {
     exit(2);
 }
 if (
-    strlen($password) < 12
+    strlen($password) < 8
     || !preg_match('/[A-Z]/', $password)
     || !preg_match('/[a-z]/', $password)
     || !preg_match('/\d/', $password)

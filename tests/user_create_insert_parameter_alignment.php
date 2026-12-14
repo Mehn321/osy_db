@@ -102,4 +102,29 @@ assertUserCreateInsertAlignment(
     'Organization names should continue to display when no personal name is set.'
 );
 
+$eightCharacterPasswordResult = (new User(new UserCreateInsertAlignmentTestDatabase()))->createUser([
+    'username' => 'eight_char_test',
+    'email' => 'eight_char@example.test',
+    'fullname' => 'Test User',
+    'role' => 'youth',
+    'password' => 'Abcdef1!',
+]);
+assertUserCreateInsertAlignment(
+    $eightCharacterPasswordResult['success'],
+    'A strong password of exactly 8 characters should be accepted.'
+);
+
+$sevenCharacterPasswordResult = (new User(new UserCreateInsertAlignmentTestDatabase()))->createUser([
+    'username' => 'seven_char_test',
+    'email' => 'seven_char@example.test',
+    'fullname' => 'Test User',
+    'role' => 'youth',
+    'password' => 'Abcde1!',
+]);
+assertUserCreateInsertAlignment(
+    !$sevenCharacterPasswordResult['success']
+        && $sevenCharacterPasswordResult['message'] === 'Password must be at least 8 characters long.',
+    'A password shorter than 8 characters should be rejected with the 8-character minimum.'
+);
+
 echo "User creation INSERT parameter alignment checks passed.\n";

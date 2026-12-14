@@ -275,7 +275,7 @@ Preview the seed plan without inserting demo records:
 php .\seed_demo_data.php
 ```
 
-To apply it, use a local/development database only. Set the database-confirmation variable to the exact database name from your local configuration, and choose a unique demo password that is at least 12 characters with uppercase and lowercase letters, a number, and a symbol:
+To apply it, use a local/development database only. Set the database-confirmation variable to the exact database name from your local configuration, and choose a unique demo password that is at least 8 characters with uppercase and lowercase letters, a number, and a symbol:
 
 ```powershell
 $env:DEMO_SEED_CONFIRM_DATABASE = "<your-local-database-name>"
