@@ -24,12 +24,20 @@ $isTrainingProvider = $userRole === 'training_provider';
 
 if ($isLydoOrAdmin && isset($_GET['provider_id']) && ctype_digit((string)$_GET['provider_id'])) {
     $targetProviderId = (int)$_GET['provider_id'];
-    $providerUser = $database->fetchOne("SELECT id, fullname, role, provider_type FROM users WHERE id = ?", [$targetProviderId], 'i');
+    $providerUser = $database->fetchOne(
+        "SELECT u.id, COALESCE(NULLIF(urp.organization_name, ''), u.fullname) AS organization_name,
+                u.role, u.provider_type
+         FROM users u
+         LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
+         WHERE u.id = ?",
+        [$targetProviderId],
+        'i'
+    );
     if ($providerUser) {
         $userId      = (int)$providerUser['id'];
         $isEmployer  = ($providerUser['provider_type'] === 'employer' || $providerUser['role'] === 'employer');
         $isTrainingProvider = !$isEmployer;
-        $fullname    = $providerUser['fullname'] ?? 'Provider';
+        $providerName = $providerUser['organization_name'] ?? 'Provider';
         $roleLabel   = $isEmployer ? 'Employer' : 'Training Provider';
         $whereClause = "WHERE o.provider_id = ?";
         $params      = [$userId];
@@ -37,7 +45,7 @@ if ($isLydoOrAdmin && isset($_GET['provider_id']) && ctype_digit((string)$_GET['
     } else {
         $userId      = (int)$_SESSION['user_id'];
         $isEmployer  = false;
-        $fullname    = 'All Providers';
+        $providerName = 'All Providers';
         $roleLabel   = 'Provider';
         $whereClause = "WHERE 1=1";
         $params      = [];
@@ -46,7 +54,7 @@ if ($isLydoOrAdmin && isset($_GET['provider_id']) && ctype_digit((string)$_GET['
 } elseif ($isLydoOrAdmin) {
     $userId      = (int)$_SESSION['user_id'];
     $isEmployer  = false;
-    $fullname    = 'All Providers';
+    $providerName = 'All Providers';
     $roleLabel   = 'Provider';
     $whereClause = "WHERE 1=1";
     $params      = [];
@@ -54,7 +62,15 @@ if ($isLydoOrAdmin && isset($_GET['provider_id']) && ctype_digit((string)$_GET['
 } else {
     $userId      = (int) $_SESSION['user_id'];
     $isEmployer  = ($userRole === 'employer');
-    $fullname    = $_SESSION['fullname'] ?? 'Provider';
+    $providerAccount = $database->fetchOne(
+        "SELECT COALESCE(NULLIF(urp.organization_name, ''), u.fullname) AS organization_name
+         FROM users u
+         LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
+         WHERE u.id = ?",
+        [(int) $_SESSION['user_id']],
+        'i'
+    );
+    $providerName = $providerAccount['organization_name'] ?? 'Provider';
     $roleLabel   = $isEmployer ? 'Employer' : 'Training Provider';
     $whereClause = "WHERE o.provider_id = ?";
     $params      = [$userId];
@@ -161,7 +177,7 @@ if ($type === 'summary') {
 
     // ── Cover rows ──────────────────────────────────────────────────────────
     fputcsv($out, [($isEmployer ? 'Job Openings' : 'Training Programs') . ' — Summary Report']);
-    fputcsv($out, ["Provider: {$fullname}"]);
+    fputcsv($out, ["Provider: {$providerName}"]);
     fputcsv($out, ["Generated: {$dateGenerated}"]);
     fputcsv($out, []);  // blank row
 
@@ -300,7 +316,7 @@ if ($type === 'applicants') {
 
     // ── Cover rows ──────────────────────────────────────────────────────────
     fputcsv($out, [($isEmployer ? 'Job Applicants' : 'Program Applicants') . ' — Full List']);
-    fputcsv($out, ["Provider: {$fullname}"]);
+    fputcsv($out, ["Provider: {$providerName}"]);
     fputcsv($out, ["Generated: {$dateGenerated}"]);
     fputcsv($out, ["Total Records: " . count($rows)]);
     fputcsv($out, []);

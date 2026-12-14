@@ -37,10 +37,15 @@ function demoSeedUser(Database $database, array $account, string $passwordHash, 
         throw new RuntimeException('Refusing to overwrite an account that does not match the demo username and email.');
     }
 
+    $nameParts = in_array($account['role'], User::PROVIDER_ROLES, true)
+        ? ['first_name' => null, 'last_name' => null]
+        : User::splitLegacyName((string) $account['fullname']);
     $values = [
         $account['username'],
         $account['email'],
         $passwordHash,
+        $nameParts['first_name'],
+        $nameParts['last_name'],
         $account['fullname'],
         $account['role'],
         $account['is_active'],
@@ -55,7 +60,7 @@ function demoSeedUser(Database $database, array $account, string $passwordHash, 
         demoSeedExecute(
             $database,
             'UPDATE users
-             SET username = ?, email = ?, password = ?, fullname = ?, role = ?, is_active = ?,
+             SET username = ?, email = ?, password = ?, first_name = ?, last_name = ?, fullname = ?, role = ?, is_active = ?,
                  status = ?, barangay = ?, provider_type = ?, provider_document_path = NULL,
                  temp_password_required = 0, approval_remark = ?, created_by = ?
              WHERE id = ?',
@@ -67,9 +72,9 @@ function demoSeedUser(Database $database, array $account, string $passwordHash, 
     demoSeedExecute(
         $database,
         'INSERT INTO users
-         (username, email, password, fullname, role, is_active, status, barangay, provider_type,
+         (username, email, password, first_name, last_name, fullname, role, is_active, status, barangay, provider_type,
           provider_document_path, temp_password_required, approval_remark, created_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, NOW())',
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, NOW())',
         $values
     );
 

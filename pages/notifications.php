@@ -309,7 +309,14 @@ if (isset($_GET['deleted'])) {
 
                                 const details = document.createElement('span');
                                 details.className = 'text-sm text-slate-800 dark:text-slate-200 font-medium';
-                                details.appendChild(document.createTextNode(account.fullname || 'Unnamed profile'));
+                                const displayName = [
+                                    account.first_name,
+                                    account.middle_name,
+                                    account.last_name
+                                ].filter(part => String(part || '').trim())
+                                    .map(part => String(part).trim())
+                                    .join(' ') || account.fullname || 'Unnamed profile';
+                                details.appendChild(document.createTextNode(displayName));
 
                                 const metadata = document.createElement('span');
                                 metadata.className = 'text-xs text-slate-500';

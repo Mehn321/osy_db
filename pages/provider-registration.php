@@ -54,6 +54,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
             if (!in_array($providerType, ['employer', 'training_provider'], true)) {
                 throw new Exception('Please select a valid provider type.');
             }
+            $organizationNameLength = function_exists('mb_strlen')
+                ? mb_strlen($organizationName, 'UTF-8')
+                : strlen($organizationName);
+            if ($organizationName === '' || $organizationNameLength > 100) {
+                throw new Exception('Enter an organization name of no more than 100 characters.');
+            }
             $profileFieldLimits = [
                 'industry' => 120,
                 'website' => 255,
@@ -304,7 +310,7 @@ if ($user->isLoggedIn()) {
                     <!-- Full Name -->
                     <div class="space-y-2">
                         <label class="block text-sm font-bold text-slate-700">Organization Name</label>
-                        <input type="text" name="organization_name" value="<?php echo htmlspecialchars($organizationName); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Enter your organization name">
+                        <input type="text" name="organization_name" value="<?php echo htmlspecialchars($organizationName); ?>" required maxlength="100" class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Enter your organization name">
                     </div>
 
                     <!-- Username -->

@@ -91,7 +91,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_chairman'])) {
             $termEnd = trim((string) ($_POST['term_end'] ?? ''));
             $officeContact = trim((string) ($_POST['office_contact'] ?? ''));
 
-            if ($firstName === '' || $lastName === '' || $username === '' || $email === '' || $barangay === '') {
+            $fullNameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
+            if ($firstName === '' || $lastName === '') {
+                throw new Exception('First name and last name are required.');
+            }
+            if ($fullNameLength > 100) {
+                throw new Exception('First name and last name must total no more than 100 characters.');
+            }
+            if ($username === '' || $email === '' || $barangay === '') {
                 throw new Exception('All chairman details are required.');
             }
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -192,8 +199,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
             if (strlen($phone) > 20) {
                 throw new Exception('Phone number must be 20 characters or fewer.');
             }
-            if ($firstName === '' || $lastName === '') {
-                throw new Exception('First name and last name are required.');
+            $fullNameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
+            if ($firstName === '' || $lastName === '' || $fullNameLength > 100) {
+                throw new Exception('Enter a first name and last name totaling no more than 100 characters.');
             }
 
             foreach (['Term start' => $termStart, 'Term end' => $termEnd] as $label => $termDate) {
@@ -599,8 +607,8 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         });
     }
 
-    function getInitials(fullname) {
-        return String(fullname || '?')
+    function getInitials(displayName) {
+        return String(displayName || '?')
             .trim()
             .split(/\s+/)
             .slice(0, 2)
@@ -614,7 +622,8 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         const search = document.getElementById('chairmenSearch').value.trim().toLowerCase();
         const visible = chairmen.filter(chairman => {
             const matchesSearch = !search || [
-                chairman.fullname,
+                chairman.first_name,
+                chairman.last_name,
                 chairman.username,
                 chairman.email,
                 chairman.phone,
@@ -645,7 +654,8 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         }
 
         tbody.innerHTML = visible.map(chairman => {
-            const fullname = escapeHtml(chairman.fullname);
+            const rawDisplayName = [chairman.first_name, chairman.last_name].filter(Boolean).join(' ');
+            const displayName = escapeHtml(rawDisplayName);
             const username = escapeHtml(chairman.username);
             const phone = escapeHtml(chairman.phone || chairman.office_contact || '');
             const position = escapeHtml(chairman.official_position || '');
@@ -660,9 +670,9 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                 <tr class="border-t border-slate-200 dark:border-slate-700">
                     <td data-label="Chairman" class="px-5 py-4">
                         <div class="flex items-center gap-3">
-                            <span class="w-9 h-9 shrink-0 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 inline-flex items-center justify-center text-xs font-extrabold">${escapeHtml(getInitials(chairman.fullname))}</span>
+                            <span class="w-9 h-9 shrink-0 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 inline-flex items-center justify-center text-xs font-extrabold">${escapeHtml(getInitials(rawDisplayName))}</span>
                             <div class="min-w-0">
-                                <p class="font-bold text-slate-900 dark:text-white truncate">${fullname}</p>
+                                <p class="font-bold text-slate-900 dark:text-white truncate">${displayName}</p>
                                 <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${metaLine}</p>
                             </div>
                         </div>
@@ -676,14 +686,14 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                     <td data-label="Created" class="px-4 py-4 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(formatCreatedDate(chairman.created_at))}</td>
                     <td data-label="Actions" class="table-actions px-5 py-4 text-right">
                         <div class="flex flex-wrap items-center justify-end gap-2">
-                            <button type="button" onclick="openEditChairman(${Number(chairman.id)})" data-position="${escapeHtml(chairman.official_position || '')}" data-office-contact="${escapeHtml(chairman.office_contact || '')}" data-term-start="${escapeHtml(chairman.term_start || '')}" data-term-end="${escapeHtml(chairman.term_end || '')}" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300 text-xs font-bold transition" title="Edit ${fullname}">
+                            <button type="button" onclick="openEditChairman(${Number(chairman.id)})" data-position="${escapeHtml(chairman.official_position || '')}" data-office-contact="${escapeHtml(chairman.office_contact || '')}" data-term-start="${escapeHtml(chairman.term_start || '')}" data-term-end="${escapeHtml(chairman.term_end || '')}" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300 text-xs font-bold transition" title="Edit ${displayName}">
                                 <span class="material-symbols-outlined text-base">edit</span>Edit
                             </button>
                             <form method="POST" class="inline-block" data-confirm="Permanently delete this SK Chairman account? This cannot be undone." data-confirm-title="Delete Chairman">
                                 <input type="hidden" name="form_nonce" value="${escapeHtml(document.querySelector('input[name="form_nonce"]')?.value || '')}">
                                 <input type="hidden" name="delete_chairman" value="1">
                                 <input type="hidden" name="chairman_id" value="${Number(chairman.id)}">
-                                <button type="submit" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-300 text-xs font-bold transition" title="Delete ${fullname}">
+                                <button type="submit" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-300 text-xs font-bold transition" title="Delete ${displayName}">
                                     <span class="material-symbols-outlined text-base">delete</span>Delete
                                 </button>
                             </form>

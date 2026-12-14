@@ -13,6 +13,9 @@ if (!$user->isLoggedIn() || ($_SESSION['role'] ?? '') !== 'lydo') {
 $accounts = $database->fetchAll(
     "SELECT p.id AS profile_id,
             p.created_by,
+            p.first_name,
+            p.middle_name,
+            p.last_name,
             CONCAT_WS(' ', p.first_name, p.middle_name, p.last_name) AS fullname,
             p.profile_type,
             u.role,

@@ -176,10 +176,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $nameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
-        if ($isOrganizationAccount && ($fullname === '' || $nameLength > 180)) {
-            $validationError = 'Enter an organization name of no more than 180 characters.';
-        } elseif (!$isOrganizationAccount && ($firstName === '' || $lastName === '' || $nameLength > 200)) {
-            $validationError = 'Enter both a first name and a last name.';
+        if ($isOrganizationAccount && ($fullname === '' || $nameLength > 100)) {
+            $validationError = 'Enter an organization name of no more than 100 characters.';
+        } elseif (!$isOrganizationAccount && ($firstName === '' || $lastName === '' || $nameLength > 100)) {
+            $validationError = 'Enter a first name and last name totaling no more than 100 characters.';
         } elseif (strlen($username) < 3 || strlen($username) > 50) {
             $validationError = 'Username must be between 3 and 50 characters.';
         } elseif (!preg_match('/^[A-Za-z0-9._-]+$/', $username)) {
@@ -214,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $profileResult = $usernameResult;
             } elseif ($isOrganizationAccount) {
                 $profileValues['organization_name'] = $organizationName;
-                $profileResult = $user->updateProfile($userId, $organizationName, $email, $phone);
+                $profileResult = $user->updateOrganizationProfile($userId, $organizationName, $email, $phone);
             } else {
                 $profileResult = $user->updatePersonalProfile($userId, $firstName, $lastName, $email, $phone);
             }
@@ -268,6 +268,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+$accountDisplayName = $isOrganizationAccount
+    ? (string) (($account['organization_name'] ?? '') ?: ($account['fullname'] ?? ''))
+    : User::formatName($account);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -417,7 +421,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php if ($isOrganizationAccount): ?>
                             <div>
                                 <label for="organization_name" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Organization name</label>
-                                <input id="organization_name" name="organization_name" required maxlength="180" value="<?php echo htmlspecialchars($account['organization_name'] ?? $account['fullname'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                                <input id="organization_name" name="organization_name" required maxlength="100" value="<?php echo htmlspecialchars($account['organization_name'] ?? $account['fullname'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
                             </div>
                         <?php else: ?>
                             <div>

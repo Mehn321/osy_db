@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($result['complete']) {
             // Fetch the full user record to perform auto-login
             $newUser = $database->fetchOne(
-                "SELECT id, username, email, fullname, role, status, barangay, temp_password_required FROM users WHERE id = ? LIMIT 1",
+                "SELECT id, username, email, first_name, last_name, fullname, role, status, barangay, temp_password_required FROM users WHERE id = ? LIMIT 1",
                 [(int) $pending['user_id']],
                 'i'
             );

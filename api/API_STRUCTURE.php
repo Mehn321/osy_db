@@ -25,7 +25,8 @@ Response:
     "user": {
         "id": 1,
         "username": "admin1",
-        "fullname": "Senior Administrator",
+        "first_name": "Senior",
+        "last_name": "Administrator",
         "role": "admin"
     }
 }
@@ -38,7 +39,8 @@ POST /api/users/register.php
     "username": "newuser",
     "email": "user@example.com",
     "password": "SecurePass123",
-    "fullname": "New User",
+    "first_name": "New",
+    "last_name": "User",
     "role": "staff"
 }
 Response: { "success": true, "user_id": 10 }

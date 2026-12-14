@@ -18,7 +18,8 @@ SELECT
     u.id as user_id,
     u.status as user_status,
     u.username,
-    u.fullname,
+    u.first_name AS account_first_name,
+    u.last_name AS account_last_name,
     u.role,
     o.id as profile_id,
     o.first_name,
@@ -42,7 +43,7 @@ try {
     echo "<tr>";
     echo "<th>User ID</th>";
     echo "<th>Username</th>";
-    echo "<th>Fullname</th>";
+    echo "<th>Account Name</th>";
     echo "<th>User Status</th>";
     echo "<th>Profile ID</th>";
     echo "<th>Profile Name</th>";
@@ -56,7 +57,7 @@ try {
         echo "<tr>";
         echo "<td>" . htmlspecialchars($row['user_id'] ?? '-') . "</td>";
         echo "<td>" . htmlspecialchars($row['username'] ?? '-') . "</td>";
-        echo "<td>" . htmlspecialchars($row['fullname'] ?? '-') . "</td>";
+        echo "<td>" . htmlspecialchars(trim(($row['account_first_name'] ?? '') . ' ' . ($row['account_last_name'] ?? '')) ?: '-') . "</td>";
         echo "<td style='background: " . ($row['user_status'] === 'Active' ? '#90EE90' : '#FFB6C6') . "'>" . htmlspecialchars($row['user_status'] ?? '-') . "</td>";
         echo "<td>" . htmlspecialchars($row['profile_id'] ?? '-') . "</td>";
         echo "<td>" . htmlspecialchars(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? '')) . "</td>";

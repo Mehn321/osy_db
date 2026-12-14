@@ -59,9 +59,16 @@ try {
     $opportunity['required_skills'] = !empty($requiredSkills) ? array_values(array_column($requiredSkills, 'skill')) : [];
 
     if (!empty($opportunity['created_by'])) {
-        $creator = $database->fetchOne("SELECT fullname FROM users WHERE id = ?", [(int) $opportunity['created_by']], 'i');
-        if ($creator && !empty($creator['fullname'])) {
-            $opportunity['provider_name'] = $creator['fullname'];
+        $creator = $database->fetchOne(
+            "SELECT COALESCE(NULLIF(urp.organization_name, ''), u.fullname) AS provider_name
+             FROM users u
+             LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
+             WHERE u.id = ?",
+            [(int) $opportunity['created_by']],
+            'i'
+        );
+        if ($creator && !empty($creator['provider_name'])) {
+            $opportunity['provider_name'] = $creator['provider_name'];
         }
     }
 

@@ -121,7 +121,8 @@ class User
     private $username;
     private $email;
     private $role;
-    private $fullname;
+    private $firstName;
+    private $lastName;
 
     private $commonWeakPasswords = [
         'password',
@@ -296,6 +297,10 @@ class User
             ], '');
             if ($firstName === '' || $lastName === '') {
                 throw new Exception('First name and last name are required.');
+            }
+            $fullNameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
+            if ($fullNameLength > 100) {
+                throw new Exception('First name and last name must total no more than 100 characters.');
             }
             $passwordValidation = $this->validateStrongPassword($password, [
                 'username' => $username,
@@ -668,7 +673,8 @@ class User
                 $this->user_id = (int) $user['id'];
                 $this->username = $user['username'];
                 $this->email = $user['email'];
-                $this->fullname = $user['fullname'];
+                $this->firstName = $user['first_name'] ?? '';
+                $this->lastName = $user['last_name'] ?? '';
                 $this->role = $role;
 
 
@@ -861,7 +867,8 @@ class User
 
         $this->user_id = (int) $remembered['user_id'];
         $this->username = $remembered['username'];
-        $this->fullname = $remembered['fullname'];
+        $this->firstName = $remembered['first_name'] ?? '';
+        $this->lastName = $remembered['last_name'] ?? '';
         $this->email = $remembered['email'];
         $this->role = $remembered['role'];
 
@@ -1032,6 +1039,10 @@ class User
                 'first_name' => $firstName,
                 'last_name' => $lastName,
             ]);
+            $fullNameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
+            if ($fullNameLength > 100) {
+                throw new Exception('First name and last name must total no more than 100 characters.');
+            }
             $existing = $this->db->fetchOne(
                 "SELECT email, fullname FROM users WHERE id = ? LIMIT 1",
                 [$user_id],
@@ -1070,9 +1081,16 @@ class User
         }
     }
 
-    public function updateProfile(int $user_id, string $fullname, string $email, ?string $phone = null)
+    public function updateOrganizationProfile(int $user_id, string $organizationName, string $email, ?string $phone = null)
     {
         try {
+            $organizationName = trim($organizationName);
+            $organizationNameLength = function_exists('mb_strlen')
+                ? mb_strlen($organizationName, 'UTF-8')
+                : strlen($organizationName);
+            if ($organizationName === '' || $organizationNameLength > 100) {
+                throw new Exception('Organization name must be no more than 100 characters.');
+            }
             $existing = $this->db->fetchOne(
                 "SELECT email FROM users WHERE id = ? LIMIT 1",
                 [$user_id],
@@ -1081,10 +1099,10 @@ class User
 
             if ($phone === null) {
                 $query = "UPDATE users SET fullname = ?, email = ? WHERE id = ?";
-                $this->db->execute($query, [$fullname, $email, $user_id], "ssi");
+                $this->db->execute($query, [$organizationName, $email, $user_id], "ssi");
             } else {
                 $query = "UPDATE users SET fullname = ?, email = ?, phone = ? WHERE id = ?";
-                $this->db->execute($query, [$fullname, $email, $phone, $user_id], "sssi");
+                $this->db->execute($query, [$organizationName, $email, $phone, $user_id], "sssi");
             }
 
             if ($existing && isset($existing['email']) && strcasecmp((string) $existing['email'], (string) $email) !== 0) {
@@ -1092,7 +1110,7 @@ class User
                     [
                         'id' => (int) $user_id,
                         'email' => (string) $email,
-                        'fullname' => (string) $fullname,
+                        'fullname' => (string) $organizationName,
                     ],
                     'Security Alert: Email Address Changed',
                     'Your account email address was changed. If this was not you, please secure your account immediately.'
@@ -1109,6 +1127,11 @@ class User
                 'message' => $e->getMessage()
             ];
         }
+    }
+
+    public function updateProfile(int $user_id, string $fullname, string $email, ?string $phone = null)
+    {
+        return $this->updateOrganizationProfile($user_id, $fullname, $email, $phone);
     }
 
     public function updateUsername(int $userId, string $username): array
@@ -1424,7 +1447,7 @@ class User
     {
         try {
             $user = $this->db->fetchOne(
-                "SELECT username, email, fullname, password FROM users WHERE id = ? LIMIT 1",
+                "SELECT username, email, first_name, last_name, fullname, role, password FROM users WHERE id = ? LIMIT 1",
                 [$user_id],
                 "i"
             );
@@ -1433,6 +1456,7 @@ class User
                 throw new Exception("User not found");
             }
 
+            $user = self::normalizeNameParts($user);
             if (!password_verify($current_password, $user['password'])) {
                 throw new Exception("Current password is incorrect");
             }
@@ -1440,6 +1464,8 @@ class User
             $passwordValidation = $this->validateStrongPassword($new_password, [
                 'username' => $user['username'] ?? '',
                 'email' => $user['email'] ?? '',
+                'first_name' => $user['first_name'] ?? '',
+                'last_name' => $user['last_name'] ?? '',
                 'fullname' => $user['fullname'] ?? '',
             ], self::PASSWORD_CHANGE_MIN_LENGTH);
             if (!$passwordValidation['valid']) {
@@ -1506,6 +1532,7 @@ class User
                 $fullname = self::formatName([
                     'first_name' => $firstName,
                     'last_name' => $lastName,
+                    'organization_name' => $isProvider ? $fullname : '',
                 ], '');
             }
 
@@ -1517,6 +1544,10 @@ class User
             }
             if ($fullname === '') {
                 throw new Exception($isProvider ? 'organization_name is required' : 'First name and last name are required');
+            }
+            $fullNameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
+            if ($fullNameLength > 100) {
+                throw new Exception($isProvider ? 'Organization name must be no more than 100 characters' : 'First name and last name must total no more than 100 characters');
             }
 
             $existing = $this->db->fetchOne(
@@ -2013,7 +2044,8 @@ class User
         $this->user_id = (int) $pendingUser['id'];
         $this->username = $pendingUser['username'];
         $this->email = $pendingUser['email'];
-        $this->fullname = $pendingUser['fullname'];
+        $this->firstName = $pendingUser['first_name'] ?? '';
+        $this->lastName = $pendingUser['last_name'] ?? '';
         $this->role = $pendingUser['role'];
 
 
@@ -2078,7 +2110,8 @@ class User
         $this->user_id  = (int) $userRecord['id'];
         $this->username = $userRecord['username'];
         $this->email    = $userRecord['email'];
-        $this->fullname = $userRecord['fullname'] ?? '';
+        $this->firstName = $userRecord['first_name'] ?? '';
+        $this->lastName = $userRecord['last_name'] ?? '';
         $this->role     = $userRecord['role'];
 
         $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -2144,11 +2177,13 @@ class User
         if (!empty($context['email']) && strpos((string) $context['email'], '@') !== false) {
             $keywords[] = strtolower(substr((string) $context['email'], 0, strpos((string) $context['email'], '@')));
         }
-        if (!empty($context['fullname'])) {
-            $fullname = strtolower((string) $context['fullname']);
-            foreach (preg_split('/\s+/', $fullname) as $part) {
-                if ($part !== '') {
-                    $keywords[] = $part;
+        foreach (['first_name', 'last_name', 'fullname', 'organization_name'] as $nameField) {
+            if (!empty($context[$nameField])) {
+                $name = strtolower((string) $context[$nameField]);
+                foreach (preg_split('/\s+/', $name) as $part) {
+                    if ($part !== '') {
+                        $keywords[] = $part;
+                    }
                 }
             }
         }
@@ -2372,7 +2407,7 @@ class User
 
         require_once __DIR__ . '/EmailService.php';
         $emailService = new EmailService($this->db);
-        $name = htmlspecialchars((string) ($userData['fullname'] ?? $userData['username'] ?? 'User'));
+        $name = htmlspecialchars(self::formatName($userData, (string) ($userData['username'] ?? 'User')));
         $body = $emailService->buildStyledEmail(
             'Account Activity Alert',
             '<p>Hello ' . $name . ',</p><p>' . htmlspecialchars($message) . '</p><p>Time: ' . date('Y-m-d H:i:s') . '</p>'
@@ -2537,14 +2572,16 @@ class User
 
             $userId = (int) $_SESSION['pwd_reset']['user_id'];
 
-            $userRow = $this->db->fetchOne("SELECT username, email, fullname FROM users WHERE id = ? LIMIT 1", [$userId], "i");
+            $userRow = $this->db->fetchOne("SELECT username, email, first_name, last_name, fullname, role FROM users WHERE id = ? LIMIT 1", [$userId], "i");
             if (!$userRow) {
                 throw new Exception("User not found.");
             }
-
+            $userRow = self::normalizeNameParts($userRow);
             $passwordValidation = $this->validateStrongPassword($newPassword, [
                 'username' => $userRow['username'] ?? '',
                 'email' => $userRow['email'] ?? '',
+                'first_name' => $userRow['first_name'] ?? '',
+                'last_name' => $userRow['last_name'] ?? '',
                 'fullname' => $userRow['fullname'] ?? '',
             ], self::PASSWORD_CHANGE_MIN_LENGTH);
             if (!$passwordValidation['valid']) {

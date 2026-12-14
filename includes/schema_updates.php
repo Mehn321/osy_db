@@ -55,7 +55,7 @@ function ensureUserNameColumns(Database $database): void
 
     $database->execute(
         "UPDATE `users` u
-         SET u.first_name = CASE
+         SET first_name = CASE
                  WHEN u.role = 'youth' THEN COALESCE(
                      (SELECT NULLIF(TRIM(p.first_name), '')
                       FROM `osy_profiles` p
@@ -66,16 +66,22 @@ function ensureUserNameColumns(Database $database): void
                  )
                  ELSE NULLIF(SUBSTRING_INDEX(TRIM(u.fullname), ' ', 1), '')
              END,
-             u.last_name = CASE
+             last_name = CASE
                  WHEN u.role = 'youth' THEN COALESCE(
                      (SELECT NULLIF(TRIM(p.last_name), '')
                       FROM `osy_profiles` p
                       WHERE p.created_by = u.id
                       ORDER BY p.id DESC
                       LIMIT 1),
-                     NULLIF(TRIM(SUBSTRING(TRIM(u.fullname), LOCATE(' ', TRIM(u.fullname)) + 1)), '')
+                     CASE WHEN LOCATE(' ', TRIM(u.fullname)) > 0
+                          THEN NULLIF(TRIM(SUBSTRING(TRIM(u.fullname), LOCATE(' ', TRIM(u.fullname)) + 1)), '')
+                          ELSE NULL
+                     END
                  )
-                 ELSE NULLIF(TRIM(SUBSTRING(TRIM(u.fullname), LOCATE(' ', TRIM(u.fullname)) + 1)), '')
+                 ELSE CASE WHEN LOCATE(' ', TRIM(u.fullname)) > 0
+                           THEN NULLIF(TRIM(SUBSTRING(TRIM(u.fullname), LOCATE(' ', TRIM(u.fullname)) + 1)), '')
+                           ELSE NULL
+                      END
              END
          WHERE u.role IN ('admin', 'lydo', 'sk_chairman', 'youth')
            AND NULLIF(TRIM(u.first_name), '') IS NULL

@@ -11,11 +11,12 @@ try {
         $oppModel->autoCloseExpired();
 
         $opps = $database->fetchAll(
-            "SELECT o.*, 
-                    COALESCE(u.fullname, o.training_provider, 'Public Employment Service Office') AS provider_name, 
+            "SELECT o.*,
+                    COALESCE(NULLIF(urp.organization_name, ''), u.fullname, o.training_provider, 'Public Employment Service Office') AS provider_name,
                     u.provider_type 
              FROM opportunities o 
              LEFT JOIN users u ON o.created_by = u.id 
+             LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
              WHERE o.status = 'Open' AND (o.deadline IS NULL OR o.deadline >= CURDATE())
              ORDER BY o.created_at DESC"
         );

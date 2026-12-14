@@ -819,8 +819,16 @@ if ($isVerified) {
                 <h3 class="font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2"><span class="material-symbols-outlined text-blue-800">badge</span> Personal information</h3>
                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div>
-                        <dt class="text-slate-500">Full name</dt>
-                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($fullName)); ?></dd>
+                        <dt class="text-slate-500">First name</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['first_name'] ?? '')); ?></dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-500">Middle name</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['middle_name'] ?? '')); ?></dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-500">Last name</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-white mt-1"><?php echo htmlspecialchars(osy_display($profile['last_name'] ?? '')); ?></dd>
                     </div>
                     <div>
                         <dt class="text-slate-500">Suffix</dt>

@@ -20,15 +20,20 @@ echo "=== SYSTEM USER CREDENTIALS (One from Each Role) ===\n\n";
 
 foreach ($roles as $role) {
     // Get one user of this role
-    $query = "SELECT id, username, email, password, fullname, role FROM users WHERE role = ? LIMIT 1";
+    $query = "SELECT id, username, email, password, first_name, last_name, fullname, role FROM users WHERE role = ? LIMIT 1";
     $user = $db->fetchOne($query, [$role], "s");
     
     if ($user) {
+        $displayName = trim((string) ($user['first_name'] ?? '') . ' ' . (string) ($user['last_name'] ?? ''));
+        if ($displayName === '') {
+            $displayName = (string) ($user['fullname'] ?? '');
+        }
         $credentials[$role] = [
             'id' => $user['id'],
             'username' => $user['username'],
             'old_email' => $user['email'],
-            'fullname' => $user['fullname'],
+            'first_name' => $user['first_name'] ?? '',
+            'last_name' => $user['last_name'] ?? '',
             'role' => $user['role'],
             'password_hash' => $user['password']
         ];
@@ -36,7 +41,7 @@ foreach ($roles as $role) {
         echo "╔═ Role: " . strtoupper(str_replace('_', ' ', $role)) . "\n";
         echo "║\n";
         echo "║  ✓ Username: " . $user['username'] . "\n";
-        echo "║  ✓ Fullname: " . $user['fullname'] . "\n";
+        echo "║  ✓ Name: " . $displayName . "\n";
         echo "║  ✓ User ID: " . $user['id'] . "\n";
         echo "║  ✓ Old Email: " . $user['email'] . "\n";
         echo "║\n";

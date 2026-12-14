@@ -124,13 +124,13 @@ if (preg_match('/\{\{[^}]+\}\}/', $title . "\n" . $message_text) === 1) {
 // ── Build recipient list ──────────────────────────────────────────────────────
 $mapRegisteredUsers = static function (array $users): array {
   return array_map(static function (array $registeredUser): array {
-    $nameParts = preg_split('/\s+/', trim((string) ($registeredUser['fullname'] ?? '')), 2) ?: [];
+    $registeredUser = User::normalizeNameParts($registeredUser);
     return [
       'id' => (int) $registeredUser['id'],
       'created_by' => (int) $registeredUser['id'],
-      'first_name' => $nameParts[0] ?? '',
-      'last_name' => $nameParts[1] ?? '',
-      'fullname' => trim((string) ($registeredUser['fullname'] ?? '')),
+      'first_name' => $registeredUser['first_name'] ?? '',
+      'last_name' => $registeredUser['last_name'] ?? '',
+      'fullname' => User::formatName($registeredUser),
       'email' => $registeredUser['email'] ?? '',
       'phone' => $registeredUser['phone'] ?? '',
       'barangay' => $registeredUser['barangay'] ?? '',
@@ -140,7 +140,7 @@ $mapRegisteredUsers = static function (array $users): array {
 };
 
 $fetchActiveUsers = static function (array $ids = [], array $roles = []) use ($database, $mapRegisteredUsers): array {
-  $query = "SELECT id, fullname, email, phone, barangay, role
+  $query = "SELECT id, first_name, last_name, fullname, email, phone, barangay, role
             FROM users
             WHERE status = 'Active' AND COALESCE(is_active, 1) = 1";
   $params = [];
@@ -161,7 +161,7 @@ $fetchActiveUsers = static function (array $ids = [], array $roles = []) use ($d
 $fetchSelectedUsers = static function (array $ids) use ($database, $mapRegisteredUsers): array {
   if (!$ids) return [];
   $placeholders = implode(',', array_fill(0, count($ids), '?'));
-  $query = "SELECT id, fullname, email, phone, barangay, role
+  $query = "SELECT id, first_name, last_name, fullname, email, phone, barangay, role
             FROM users
             WHERE id IN ({$placeholders})
               AND status = 'Active'

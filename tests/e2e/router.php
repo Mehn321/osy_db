@@ -38,7 +38,7 @@ if (preg_match('#^/__test/login/(lydo|sk_chairman|youth|employer|training_provid
     ];
     [$username, $role] = $accounts[$matches[1]];
     $account = $database->fetchOne(
-        'SELECT id, username, email, fullname, role, status, barangay, image_path, temp_password_required
+        'SELECT id, username, email, first_name, last_name, fullname, role, status, barangay, image_path, temp_password_required
          FROM users WHERE username = ? AND role = ? AND status = ? AND is_active = 1 LIMIT 1',
         [$username, $role, 'Active'],
         'sss'

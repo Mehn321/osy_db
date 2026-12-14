@@ -84,5 +84,22 @@ assertUserCreateInsertAlignment(
     end($values) === 'NOW()',
     'The users INSERT should continue assigning created_at with NOW().'
 );
+assertUserCreateInsertAlignment(
+    in_array('first_name', $columns, true) && in_array('last_name', $columns, true),
+    'User creation should persist first and last names in separate columns.'
+);
+assertUserCreateInsertAlignment(
+    $params[array_search('first_name', $columns, true)] === 'Test'
+        && $params[array_search('last_name', $columns, true)] === 'Chairman',
+    'Legacy full-name input should be split into first and last names.'
+);
+assertUserCreateInsertAlignment(
+    User::formatName(['first_name' => 'Nia', 'last_name' => 'Rivera']) === 'Nia Rivera',
+    'Display names should be composed from first and last name fields.'
+);
+assertUserCreateInsertAlignment(
+    User::formatName(['fullname' => 'Demo Organization']) === 'Demo Organization',
+    'Organization names should continue to display when no personal name is set.'
+);
 
 echo "User creation INSERT parameter alignment checks passed.\n";

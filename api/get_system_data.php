@@ -38,9 +38,6 @@ try {
         $data = $cache->remember($cacheKey, function () use ($database) {
             return $database->fetchAll(
                 "SELECT u.id, u.username, u.first_name, u.last_name,
-                        CASE WHEN NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') IS NOT NULL
-                             THEN TRIM(CONCAT_WS(' ', u.first_name, u.last_name))
-                             ELSE u.fullname END AS fullname,
                         u.email, u.phone, u.barangay, u.created_at,
                         urp.official_position, urp.term_start, urp.term_end, urp.office_contact
                  FROM users u

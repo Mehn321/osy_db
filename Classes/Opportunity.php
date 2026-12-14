@@ -122,7 +122,11 @@ class Opportunity
     public function getAll(array $filters = []): array
     {
         $this->autoCloseExpired();
-        $query = "SELECT o.*, u.fullname as provider_name, u.provider_type as provider_type FROM {$this->table} o LEFT JOIN users u ON o.created_by = u.id WHERE 1=1";
+        $query = "SELECT o.*, COALESCE(NULLIF(urp.organization_name, ''), u.fullname) AS provider_name, u.provider_type AS provider_type
+                  FROM {$this->table} o
+                  LEFT JOIN users u ON o.created_by = u.id
+                  LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
+                  WHERE 1=1";
         $params = [];
         $types = '';
         if (isset($filters['type']) && $filters['type'] !== '' && $filters['type'] !== 'All') {
@@ -462,9 +466,10 @@ class Opportunity
     {
         $this->autoCloseExpired();
         $providerId = $providerId ?? (int) ($_SESSION['user_id'] ?? 0);
-        $query  = "SELECT o.*, u.fullname AS provider_name
+        $query  = "SELECT o.*, COALESCE(NULLIF(urp.organization_name, ''), u.fullname) AS provider_name
                    FROM {$this->table} o
                    LEFT JOIN users u ON o.provider_id = u.id
+                   LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
                    WHERE o.provider_id = ?";
         $params = [$providerId];
         $types  = 'i';
@@ -560,9 +565,10 @@ class Opportunity
     {
         $this->autoCloseExpired();
 
-        $query = "SELECT o.*, u.fullname as provider_name, u.provider_type 
+        $query = "SELECT o.*, COALESCE(NULLIF(urp.organization_name, ''), u.fullname) AS provider_name, u.provider_type
                  FROM {$this->table} o 
                  LEFT JOIN users u ON o.provider_id = u.id 
+                 LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
                  WHERE o.status = ? AND u.status = ?";
 
         $params = ['Open', 'Active'];
