@@ -37,7 +37,7 @@ if (!is_string($csrfToken) || !validateCsrfToken($csrfToken)) {
 }
 
 $formNonce = $_POST['form_nonce'] ?? '';
-if (!is_string($formNonce) || !validateFormNonce($formNonce)) {
+if (!is_string($formNonce) || !consumeFormNonce($formNonce)) {
     http_response_code(409);
     echo json_encode(['success' => false, 'message' => 'This form has expired. Refresh the page and try again.']);
     exit;

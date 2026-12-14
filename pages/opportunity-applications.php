@@ -283,7 +283,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <button type="submit" id="providerNotificationSubmit" class="inline-flex items-center gap-2 rounded-xl bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 shadow disabled:cursor-wait disabled:opacity-70">
                                     <span class="material-symbols-outlined text-base">send</span>
                                     <span id="providerNotificationSubmitText">Send Notification</span>
-                                    <span id="providerNotificationSpinner" class="material-symbols-outlined hidden animate-spin text-base" aria-hidden="true">progress_activity</span>
+                                    <span id="providerNotificationSpinner" class="material-symbols-outlined animate-spin text-base" style="display: none;" aria-hidden="true">progress_activity</span>
                                 </button>
                             </div>
                         </div>
@@ -877,7 +877,7 @@ require_once __DIR__ . '/../includes/header.php';
                 submitButton.disabled = isSubmitting;
                 submitButton.setAttribute('aria-busy', isSubmitting ? 'true' : 'false');
                 submitText.textContent = isSubmitting ? 'Sending...' : getSubmitLabel();
-                spinner.classList.toggle('hidden', !isSubmitting);
+                spinner.style.display = isSubmitting ? 'inline-block' : 'none';
             };
 
             const openModal = () => {
