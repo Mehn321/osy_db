@@ -3,7 +3,6 @@
 --
 -- Practical 1NF -> 5NF normalization without unnecessary 1:1 or micro-catalog bloat:
 --   * 1NF: Multi-valued fields split into child/junction tables
---     (youth_profile_skills, youth_profile_interests, youth_profile_specific_needs,
 --      youth_profile_certificates, youth_govt_ids, opportunity_benefits,
 --      opportunity_required_skills).
 --   * 2NF / 3NF: Shared lookups extracted to barangays, education_levels, courses,
@@ -70,11 +69,6 @@ CREATE TABLE `system_settings` (
   PRIMARY KEY (`setting_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `application_migrations` (
-  `migration_key` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `applied_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`migration_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
 -- 2. Users, Office/Provider Profiles & Security
@@ -139,17 +133,6 @@ CREATE TABLE `user_role_profiles` (
   CONSTRAINT `fk_user_role_profiles_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`barangay_id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `user_security_settings` (
-  `user_security_setting_id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int NOT NULL,
-  `two_factor_enabled` tinyint(1) NOT NULL DEFAULT '1',
-  `alert_email_enabled` tinyint(1) NOT NULL DEFAULT '1',
-  `last_password_changed_at` datetime DEFAULT NULL,
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`user_security_setting_id`),
-  UNIQUE KEY `uq_user_security_settings_user` (`user_id`),
-  CONSTRAINT `fk_user_security_settings_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_2fa_codes` (
   `user_2fa_code_id` int NOT NULL AUTO_INCREMENT,
@@ -166,19 +149,6 @@ CREATE TABLE `user_2fa_codes` (
   CONSTRAINT `fk_user_2fa_codes_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `user_login_events` (
-  `login_event_id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int NOT NULL,
-  `ip_address` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `user_agent` varchar(1000) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `login_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `login_result` enum('success','failed') COLLATE utf8mb4_unicode_ci NOT NULL,
-  `failure_reason` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  PRIMARY KEY (`login_event_id`),
-  KEY `idx_user_login_events_user` (`user_id`),
-  KEY `idx_user_login_events_result` (`login_result`),
-  CONSTRAINT `fk_user_login_events_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_password_history` (
   `password_history_id` int NOT NULL AUTO_INCREMENT,
@@ -303,14 +273,6 @@ CREATE TABLE `youth_profile_interests` (
   CONSTRAINT `fk_youth_profile_interests_profile` FOREIGN KEY (`youth_profile_id`) REFERENCES `youth_profiles` (`youth_profile_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `youth_profile_specific_needs` (
-  `youth_profile_specific_need_id` int NOT NULL AUTO_INCREMENT,
-  `youth_profile_id` int NOT NULL,
-  `specific_need` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
-  PRIMARY KEY (`youth_profile_specific_need_id`),
-  UNIQUE KEY `uq_youth_profile_specific_needs_pair` (`youth_profile_id`,`specific_need`),
-  CONSTRAINT `fk_youth_profile_needs_profile` FOREIGN KEY (`youth_profile_id`) REFERENCES `youth_profiles` (`youth_profile_id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `youth_profile_certificates` (
   `youth_certificate_id` int NOT NULL AUTO_INCREMENT,
@@ -525,15 +487,6 @@ CREATE TABLE `notification_user_recipients` (
   CONSTRAINT `fk_notification_user_recipients_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `notification_role_recipients` (
-  `notification_role_recipient_id` int NOT NULL AUTO_INCREMENT,
-  `notification_id` int NOT NULL,
-  `role` enum('admin','lydo','sk_chairman','youth','employer','training_provider') COLLATE utf8mb4_unicode_ci NOT NULL,
-  PRIMARY KEY (`notification_role_recipient_id`),
-  UNIQUE KEY `uq_notification_role_recipients_pair` (`notification_id`,`role`),
-  KEY `idx_notification_role` (`role`),
-  CONSTRAINT `fk_notification_role_notification` FOREIGN KEY (`notification_id`) REFERENCES `notifications` (`notification_id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `notification_groups` (
   `group_id` int NOT NULL AUTO_INCREMENT,

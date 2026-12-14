@@ -16,7 +16,7 @@ $errors = [];
 
 // Initialize variables so form doesn't crash on initial GET
 $providerType = 'employer';
-$fullname = '';
+$organizationName = '';
 $username = '';
 $email = '';
 $phone = '';
@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
 
     // Unconditionally capture POST data to retain inputs
     $providerType = $_POST['provider_type'] ?? 'employer';
-    $fullname = trim($_POST['fullname'] ?? '');
+    $organizationName = trim($_POST['organization_name'] ?? '');
     $username = trim($_POST['username'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
@@ -148,21 +148,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
                 'email' => $email,
                 'phone' => $phone,
                 'password' => $password,
-                'fullname' => $fullname,
+                'organization_name' => $organizationName,
+                'fullname' => $organizationName,
                 'role' => $providerType,
                 'barangay' => $address,
                 'provider_type' => $providerType,
                 'provider_document_path' => $documentPath,
                 'role_profile' => $providerType === 'employer'
                     ? [
-                        'organization_name' => $fullname,
+                        'organization_name' => $organizationName,
                         'industry' => $providerProfile['industry'],
                         'organization_address' => $address,
                         'website' => $providerProfile['website'],
                         'hiring_focus' => $providerProfile['hiring_focus'],
                     ]
                     : [
-                        'organization_name' => $fullname,
+                        'organization_name' => $organizationName,
                         'accreditation' => $providerProfile['accreditation'],
                         'organization_address' => $address,
                         'website' => $providerProfile['website'],
@@ -302,8 +303,8 @@ if ($user->isLoggedIn()) {
 
                     <!-- Full Name -->
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Full Name / Company Name</label>
-                        <input type="text" name="fullname" value="<?php echo htmlspecialchars($fullname); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Enter your full name or company name">
+                        <label class="block text-sm font-bold text-slate-700">Organization Name</label>
+                        <input type="text" name="organization_name" value="<?php echo htmlspecialchars($organizationName); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="Enter your organization name">
                     </div>
 
                     <!-- Username -->
@@ -437,10 +438,10 @@ if ($user->isLoggedIn()) {
         };
         providerTypeInputs.forEach((input) => input.addEventListener('change', updateProviderProfileFields));
 
-        // Auto-generate username from fullname
-        document.querySelector('input[name="fullname"]').addEventListener('input', function() {
-            const fullname = this.value;
-            const username = fullname.toLowerCase()
+        // Auto-generate username from the organization name
+        document.querySelector('input[name="organization_name"]').addEventListener('input', function() {
+            const organizationName = this.value;
+            const username = organizationName.toLowerCase()
                 .replace(/[^a-z0-9]/g, '')
                 .substring(0, 20);
             document.querySelector('input[name="username"]').value = username;

@@ -34,10 +34,14 @@ try {
         $userModel = new User($database);
         $userModel->ensureAccountProfileSchema();
 
-        $cacheKey = 'sk_chairmen_list_v2';
+        $cacheKey = 'sk_chairmen_list_v3';
         $data = $cache->remember($cacheKey, function () use ($database) {
             return $database->fetchAll(
-                "SELECT u.id, u.username, u.fullname, u.email, u.phone, u.barangay, u.created_at,
+                "SELECT u.id, u.username, u.first_name, u.last_name,
+                        CASE WHEN NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') IS NOT NULL
+                             THEN TRIM(CONCAT_WS(' ', u.first_name, u.last_name))
+                             ELSE u.fullname END AS fullname,
+                        u.email, u.phone, u.barangay, u.created_at,
                         urp.official_position, urp.term_start, urp.term_end, urp.office_contact
                  FROM users u
                  LEFT JOIN user_role_profiles urp ON urp.user_id = u.id AND urp.role = 'sk_chairman'

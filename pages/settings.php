@@ -52,7 +52,7 @@ try {
     $user->ensureAccountProfileSchema();
 } catch (Throwable $e) {}
 $lydoAccount = $database->fetchOne(
-    'SELECT u.username, u.email, u.fullname, u.phone,
+    'SELECT u.username, u.email, u.first_name, u.last_name, u.fullname, u.phone,
             p.job_title, p.department, p.office_location, p.bio
      FROM users u
      LEFT JOIN user_role_profiles p ON p.user_id = u.id
@@ -69,7 +69,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $messageType = 'error';
     } else {
         if (isset($_POST['update_profile'])) {
-            $fullname = trim((string) ($_POST['fullname'] ?? ''));
+            $firstName = trim((string) ($_POST['first_name'] ?? ''));
+            $lastName = trim((string) ($_POST['last_name'] ?? ''));
+            $fullname = User::formatName([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+            ], '');
             $email = trim((string) ($_POST['email'] ?? ''));
             $phone = trim((string) ($_POST['phone'] ?? ''));
             $roleProfileData = [
@@ -78,18 +83,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'office_location' => trim((string) ($_POST['office_location'] ?? '')),
                 'bio' => trim((string) ($_POST['bio'] ?? '')),
             ];
-            $result = $user->updateProfile(
+            $result = $user->updatePersonalProfile(
                 $_SESSION['user_id'],
-                $fullname,
+                $firstName,
+                $lastName,
                 $email,
                 $phone
             );
             if ($result['success']) {
                 $roleResult = $user->updateRoleProfile((int) $_SESSION['user_id'], 'lydo', $roleProfileData);
+                $_SESSION['first_name'] = $firstName;
+                $_SESSION['last_name'] = $lastName;
                 $_SESSION['fullname'] = $fullname;
                 $_SESSION['email'] = $email;
                 $_SESSION['phone'] = $phone;
-                $lydoAccount = array_merge($lydoAccount, ['fullname' => $fullname, 'email' => $email, 'phone' => $phone], $roleProfileData);
+                $lydoAccount = array_merge($lydoAccount, [
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'fullname' => $fullname,
+                    'email' => $email,
+                    'phone' => $phone,
+                ], $roleProfileData);
                 $message = $roleResult['success'] ? $result['message'] : $roleResult['message'];
                 $messageType = $roleResult['success'] ? 'success' : 'error';
             } else {
@@ -348,8 +362,12 @@ $scoringPct = $syncStats['total_possible'] > 0
                             <input type="text" value="<?php echo htmlspecialchars($lydoAccount['username'] ?? $_SESSION['username'] ?? 'N/A'); ?>" disabled class="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-lg disabled:opacity-60" />
                         </div>
                         <div>
-                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Full Name</label>
-                            <input type="text" name="fullname" value="<?php echo htmlspecialchars($lydoAccount['fullname'] ?? $_SESSION['fullname'] ?? 'N/A'); ?>" required maxlength="100" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                            <label for="first_name" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">First Name</label>
+                            <input id="first_name" type="text" name="first_name" value="<?php echo htmlspecialchars($lydoAccount['first_name'] ?? $_SESSION['first_name'] ?? ''); ?>" required maxlength="100" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                        </div>
+                        <div>
+                            <label for="last_name" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Last Name</label>
+                            <input id="last_name" type="text" name="last_name" value="<?php echo htmlspecialchars($lydoAccount['last_name'] ?? $_SESSION['last_name'] ?? ''); ?>" required maxlength="100" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
                         </div>
                     </div>
 

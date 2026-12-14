@@ -12,13 +12,8 @@ erDiagram
   direction LR
   notification_user_recipients {
     int notification_user_recipient_id PK
-    int notification_id UK,FK
-    int user_id UK,FK
-  }
-  notification_role_recipients {
-    int notification_role_recipient_id PK
-    int notification_id UK,FK
-    enum role UK
+    int notification_id FK
+    int user_id FK
   }
   attachments {
     int attachment_id PK
@@ -43,14 +38,14 @@ erDiagram
   }
   notification_reads {
     int notification_read_id PK
-    int notification_id UK,FK
-    int user_id UK,FK
+    int notification_id FK
+    int user_id FK
     datetime read_at
   }
   push_notification_deliveries {
     int push_delivery_id PK
-    int notification_id UK,FK
-    int user_id UK,FK
+    int notification_id FK
+    int user_id FK
     enum status
     datetime updated_at
   }
@@ -62,8 +57,8 @@ erDiagram
   }
   notification_group_users {
     int notification_group_user_id PK
-    int group_id UK,FK
-    int user_id UK,FK
+    int group_id FK
+    int user_id FK
   }
   notification_templates {
     int template_id PK
@@ -77,7 +72,7 @@ erDiagram
   }
   push_subscriptions {
     int push_subscription_id PK
-    int user_id UK,FK
+    int user_id FK
     text endpoint
     binary endpoint_hash UK
     varchar p256dh
@@ -97,7 +92,6 @@ erDiagram
   %% H-R connect to the corresponding users.user_id relationships in Part 1.
   %% Balance three incoming and three outgoing relationships around the notifications hub.
   notification_user_recipients }o--|| notifications : "has recipient"
-  notification_role_recipients }o--|| notifications : "target role"
   attachments }o--|| notifications : "has attachment"
   notifications }o--o| H : "H: created by"
   notifications ||--o{ notification_reads : "read status"

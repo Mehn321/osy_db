@@ -97,7 +97,7 @@ if (!is_string($type) || !in_array($type, Notification::supportedTypes(), true))
   echo json_encode(['success' => false, 'message' => 'Choose a valid notification type.']);
   exit;
 }
-if (!in_array($target_group, ['All', 'OSY', 'Non-OSY', 'Matched', 'Unemployed', 'Employed', 'In Training', 'Specific', 'Role'], true)) {
+if (!in_array($target_group, ['All', 'OSY', 'Non-OSY', 'Matched', 'Unemployed', 'Employed', 'In Training', 'Specific'], true)) {
   echo json_encode(['success' => false, 'message' => 'Choose a valid notification audience.']);
   exit;
 }
@@ -211,7 +211,6 @@ $fetchSelectedProfiles = static function (array $profileIds) use ($database): ar
 
 $recipients        = [];
 $recipient_type_db = 'Specific';
-$recipient_roles = [];
 $aiCreditRecipientId = null;
 
 if ($type === 'AI_Credit') {
@@ -234,19 +233,6 @@ if ($type === 'AI_Credit') {
   case 'OSY':
     $recipients = $fetchActiveUsers([], ['youth']);
     $recipient_type_db = 'OSY';
-    break;
-  case 'Role':
-    $allowedRoles = Notification::supportedRecipientRoles();
-    $submittedRoles = $_POST['recipient_roles'] ?? [];
-    $recipient_roles = is_array($submittedRoles)
-      ? array_values(array_intersect($allowedRoles, array_map('strval', $submittedRoles)))
-      : [];
-    if (!$recipient_roles) {
-      echo json_encode(['success' => false, 'message' => 'Select at least one valid account type.']);
-      exit;
-    }
-    $recipients = $fetchActiveUsers([], $recipient_roles);
-    $recipient_type_db = 'Role';
     break;
   case 'Specific':
     $submittedIds = $_POST['specific_ids'] ?? [];
@@ -529,23 +515,6 @@ if ($type === 'AI_Credit') {
   // Existing generic handling
   if (!$inAppEnabled) {
     $result['message'] = 'External notification sent successfully.';
-  } elseif ($target_group === 'Role' && $recipient_type_db === 'Role') {
-    $note = $notification->create([
-      'title' => $title,
-      'message' => $message_text,
-      'type' => $type,
-      'recipient_type' => 'Role',
-      'recipient_roles' => $recipient_roles,
-    ]);
-    $in_app_sent = $note['success'] ? 1 : 0;
-    $in_app_failed = $note['success'] ? 0 : 1;
-    if ($note['success']) {
-      $result['id'] = $note['id'];
-      $push_sent += (int) ($note['push_delivered'] ?? 0);
-      if ($sourceAttachments) $attachmentService->copyForEntity($sourceAttachments, 'notification', (int) $note['id'], (int) $_SESSION['user_id']);
-    } else {
-      $result = $note;
-    }
   } elseif ($recipient_type_db === 'All' && $target_group === 'All') {
     $note = $notification->create([
       'title' => $title,

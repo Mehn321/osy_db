@@ -50,14 +50,6 @@ erDiagram
     text provider_document_path
     datetime updated_at
   }
-  user_security_settings {
-    int user_security_setting_id PK
-    int user_id UK,FK
-    tinyint two_factor_enabled
-    tinyint alert_email_enabled
-    datetime last_password_changed_at
-    datetime updated_at
-  }
   user_2fa_codes {
     int user_2fa_code_id PK
     int user_id FK
@@ -68,15 +60,6 @@ erDiagram
     int attempts
     datetime created_at
     datetime consumed_at
-  }
-  user_login_events {
-    int login_event_id PK
-    int user_id FK
-    varchar ip_address
-    varchar user_agent
-    datetime login_at
-    enum login_result
-    varchar failure_reason
   }
   user_password_history {
     int password_history_id PK
@@ -108,16 +91,10 @@ erDiagram
     text setting_value
     datetime updated_at
   }
-  application_migrations {
-    varchar migration_key PK
-    datetime applied_at
-  }
   %% Keep the account and its role profile together near the diagram center.
   users ||--||  user_role_profiles : "profile"
-  A o|--o{ user_role_profiles : "A: office location"
-  user_security_settings o|--|| users : "security settings"
+  A o|--o{ user_role_profiles : "A: SK barangay assignment"
   user_2fa_codes }o--|| users : "OTP codes"
-  user_login_events }o--|| users : "login history"
   user_password_history }o--|| users : "password history"
   users ||--o{ user_remember_tokens : "remember login"
   users ||--o{ user_trusted_devices : "trusted devices"

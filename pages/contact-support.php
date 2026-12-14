@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         require_once __DIR__ . '/../Classes/EmailService.php';
 
-        $senderName = trim((string) ($_SESSION['fullname'] ?? $_SESSION['username'] ?? 'Portal user'));
+        $senderName = User::formatName($_SESSION, 'Portal user');
         $safeName = htmlspecialchars($senderName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeEmail = htmlspecialchars($senderEmail, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeRole = htmlspecialchars(ucwords(str_replace('_', ' ', $role)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

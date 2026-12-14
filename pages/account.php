@@ -21,7 +21,7 @@ try {
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
 $account = $database->fetchOne(
-    'SELECT u.username, u.email, u.fullname, u.phone, u.role, u.barangay, u.image_path,
+    'SELECT u.username, u.email, u.first_name, u.last_name, u.fullname, u.phone, u.role, u.barangay, u.image_path,
             u.official_provider_key,
             p.user_id AS role_profile_user_id,
             p.job_title, p.department, p.office_location, p.bio,
@@ -41,6 +41,7 @@ if (!$account || !in_array($account['role'], $supportedRoles, true)) {
 }
 
 $role = $account['role'];
+$isOrganizationAccount = in_array($role, ['employer', 'training_provider'], true);
 $officialProviderKey = strtolower(trim((string) ($account['official_provider_key'] ?? '')));
 $roleLabels = [
     'admin' => 'Administrator',
@@ -96,6 +97,15 @@ $roleFieldDefinitions = [
     'training_provider' => $providerProfileContent['tesda']['fields'],
 ];
 $roleFields = $roleFieldDefinitions[$role];
+if ($isOrganizationAccount) {
+    $roleFields = array_values(array_filter(
+        $roleFields,
+        static fn(array $field): bool => $field['name'] !== 'organization_name'
+    ));
+}
+$accountDisplayName = $isOrganizationAccount
+    ? (string) (($account['organization_name'] ?? '') ?: ($account['fullname'] ?? ''))
+    : User::formatName($account);
 $providerProfile = $providerProfileContent[$officialProviderKey] ?? null;
 if ($providerProfile !== null) {
     $pageTitle = $providerProfile['label'];
@@ -123,7 +133,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = 'This request has already been submitted or the session expired. Please refresh and try again.';
         $messageType = 'error';
     } elseif (isset($_POST['update_profile'])) {
-        $fullname = trim((string) ($_POST['fullname'] ?? ''));
+        $firstName = trim((string) ($_POST['first_name'] ?? ''));
+        $lastName = trim((string) ($_POST['last_name'] ?? ''));
+        $organizationName = trim((string) ($_POST['organization_name'] ?? ''));
+        $fullname = $isOrganizationAccount
+            ? $organizationName
+            : User::formatName([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+            ], '');
         $username = trim((string) ($_POST['username'] ?? ''));
         $email = trim((string) ($_POST['email'] ?? ''));
         $phone = trim((string) ($_POST['phone'] ?? ''));
@@ -157,9 +175,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        $fullNameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
-        if ($fullname === '' || $fullNameLength > 100) {
-            $validationError = 'Enter a full name of no more than 100 characters.';
+        $nameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
+        if ($isOrganizationAccount && ($fullname === '' || $nameLength > 180)) {
+            $validationError = 'Enter an organization name of no more than 180 characters.';
+        } elseif (!$isOrganizationAccount && ($firstName === '' || $lastName === '' || $nameLength > 200)) {
+            $validationError = 'Enter both a first name and a last name.';
         } elseif (strlen($username) < 3 || strlen($username) > 50) {
             $validationError = 'Username must be between 3 and 50 characters.';
         } elseif (!preg_match('/^[A-Za-z0-9._-]+$/', $username)) {
@@ -178,19 +198,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($validationError !== '') {
             $message = $validationError;
             $messageType = 'error';
-            $account['fullname'] = $fullname;
+            if ($isOrganizationAccount) {
+                $account['organization_name'] = $organizationName;
+            } else {
+                $account['first_name'] = $firstName;
+                $account['last_name'] = $lastName;
+                $account['fullname'] = $fullname;
+            }
             $account['username'] = $username;
             $account['email'] = $email;
             $account['phone'] = $phone;
         } else {
             $usernameResult = $user->updateUsername($userId, $username);
-            $profileResult = $usernameResult['success']
-                ? $user->updateProfile($userId, $fullname, $email, $phone)
-                : $usernameResult;
+            if (!$usernameResult['success']) {
+                $profileResult = $usernameResult;
+            } elseif ($isOrganizationAccount) {
+                $profileValues['organization_name'] = $organizationName;
+                $profileResult = $user->updateProfile($userId, $organizationName, $email, $phone);
+            } else {
+                $profileResult = $user->updatePersonalProfile($userId, $firstName, $lastName, $email, $phone);
+            }
             if ($profileResult['success']) {
                 $roleResult = $user->updateRoleProfile($userId, $role, $profileValues);
                 $_SESSION['username'] = $username;
-                $_SESSION['fullname'] = $fullname;
+                if ($isOrganizationAccount) {
+                    $_SESSION['fullname'] = $organizationName;
+                    $account['organization_name'] = $organizationName;
+                } else {
+                    $_SESSION['first_name'] = $firstName;
+                    $_SESSION['last_name'] = $lastName;
+                    $_SESSION['fullname'] = $fullname;
+                    $account['first_name'] = $firstName;
+                    $account['last_name'] = $lastName;
+                }
                 $_SESSION['email'] = $email;
                 $_SESSION['phone'] = $phone;
                 $account['username'] = $username;
@@ -245,7 +285,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <div class="min-w-0 flex-1">
                 <p class="text-xs font-bold uppercase tracking-[0.2em] text-blue-200"><?php echo htmlspecialchars($roleLabels[$role]); ?> account</p>
-                <h1 class="mt-1 break-words text-2xl font-extrabold tracking-tight sm:text-3xl"><?php echo htmlspecialchars($account['fullname'] ?? 'My Profile'); ?></h1>
+                <h1 class="mt-1 break-words text-2xl font-extrabold tracking-tight sm:text-3xl"><?php echo htmlspecialchars($accountDisplayName !== '' ? $accountDisplayName : 'My Profile'); ?></h1>
                 <p class="mt-1 text-sm text-blue-100"><?php echo $isEditing
                     ? 'Update your contact information and office profile.'
                     : ($providerProfile['description'] ?? 'Your contact information and role-specific profile.'); ?></p>
@@ -281,12 +321,16 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
                 <dl class="grid gap-4 sm:grid-cols-2">
-                    <?php foreach ([
-                        'Full name' => $account['fullname'] ?? '',
+                    <?php foreach (array_merge($isOrganizationAccount
+                        ? ['Organization name' => $accountDisplayName]
+                        : [
+                            'First name' => $account['first_name'] ?? '',
+                            'Last name' => $account['last_name'] ?? '',
+                        ], [
                         'Username' => $account['username'] ?? '',
                         'Email address' => $account['email'] ?? '',
                         'Phone number' => $account['phone'] ?? '',
-                    ] as $label => $value): ?>
+                    ]) as $label => $value): ?>
                         <?php $value = trim((string) $value); ?>
                         <div>
                             <dt class="text-xs font-bold uppercase tracking-wide text-slate-500"><?php echo htmlspecialchars($label); ?></dt>
@@ -370,10 +414,21 @@ require_once __DIR__ . '/../includes/header.php';
                     <form method="POST" class="space-y-4">
                         <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
                         <input type="hidden" name="update_profile" value="1">
-                        <div>
-                            <label for="fullname" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Full name</label>
-                            <input id="fullname" name="fullname" required maxlength="100" value="<?php echo htmlspecialchars($account['fullname'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
-                        </div>
+                        <?php if ($isOrganizationAccount): ?>
+                            <div>
+                                <label for="organization_name" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Organization name</label>
+                                <input id="organization_name" name="organization_name" required maxlength="180" value="<?php echo htmlspecialchars($account['organization_name'] ?? $account['fullname'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            </div>
+                        <?php else: ?>
+                            <div>
+                                <label for="first_name" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">First name</label>
+                                <input id="first_name" name="first_name" required maxlength="100" value="<?php echo htmlspecialchars($account['first_name'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            </div>
+                            <div>
+                                <label for="last_name" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Last name</label>
+                                <input id="last_name" name="last_name" required maxlength="100" value="<?php echo htmlspecialchars($account['last_name'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            </div>
+                        <?php endif; ?>
                         <div>
                             <label for="email" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Email address</label>
                             <input id="email" name="email" type="email" required maxlength="100" value="<?php echo htmlspecialchars($account['email'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">

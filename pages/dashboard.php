@@ -29,7 +29,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 $userBarangay = $_SESSION['barangay'] ?? '';
 $userId       = $_SESSION['user_id'];
-$fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
+$fullname     = htmlspecialchars(User::formatName($_SESSION));
 ?>
 
 <?php if ($userRole === 'lydo'): ?>
@@ -234,8 +234,8 @@ $fullname     = htmlspecialchars($_SESSION['fullname'] ?? 'User');
 <?php else: ?>
 <!-- ═══════════════ YOUTH / DEFAULT (no heavy data, static) ═══════════════ -->
 <div class="mb-10">
-    <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">Welcome to the Portal</h2>
-    <p class="text-slate-600 dark:text-slate-400 font-medium">Find the best opportunities matched for your skills.</p>
+    <h2 class="text-3xl font-extrabold text-slate-950 dark:text-white tracking-tight mb-2">Welcome to the Portal</h2>
+    <p class="text-slate-700 dark:text-slate-300 font-medium">Find the best opportunities matched for your skills.</p>
 </div>
 <div class="bg-blue-900 rounded-3xl p-12 text-white flex flex-col md:flex-row items-center justify-between gap-8">
     <div>

@@ -177,23 +177,11 @@ if (isset($_GET['deleted'])) {
                             <option value="Unemployed">Unemployed Youth</option>
                             <option value="Employed">Employed Youth</option>
                             <option value="In Training">Youth In Training</option>
-                            <option value="Role">Select Account Types...</option>
                             <option value="Specific">Specific Individuals...</option>
                         </select>
                     </div>
                 </div>
 
-                <div id="role_recipients_container" class="hidden mt-4">
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Select account types</label>
-                    <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
-                        <?php foreach (Notification::supportedRecipientRoles() as $role): ?>
-                            <label class="flex items-center gap-2 rounded-lg bg-slate-100 dark:bg-slate-700 p-3 text-sm text-slate-800 dark:text-slate-200">
-                                <input type="checkbox" name="recipient_roles[]" value="<?php echo htmlspecialchars($role); ?>" class="recipient-role-checkbox h-4 w-4">
-                                <?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $role))); ?>
-                            </label>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
 
                 <!-- Specific Recipients Checkboxes -->
                 <div id="specific_recipients_container" class="hidden mt-4">
@@ -395,12 +383,10 @@ if (isset($_GET['deleted'])) {
                     document.getElementById('templateSelect').value = '';
                     document.getElementById('selected_template_id').value = '';
                     document.querySelectorAll('[name="specific_ids[]"]').forEach(cb => cb.checked = false);
-                    document.querySelectorAll('[name="recipient_roles[]"]').forEach(cb => cb.checked = false);
                     document.querySelector('[name="send_in_app"]').checked = true;
                     document.querySelector('[name="send_sms"]').checked = false;
                     document.querySelector('[name="send_email"]').checked = false;
                     document.getElementById('specific_recipients_container').style.display = 'none';
-                    document.getElementById('role_recipients_container').style.display = 'none';
 
                     // Show modal
                     document.getElementById('sendModal').classList.remove('hidden');
@@ -412,7 +398,6 @@ if (isset($_GET['deleted'])) {
                 window.toggleSpecificRecipients = function() {
                     const group = document.getElementById('target_group_select').value;
                     document.getElementById('specific_recipients_container').style.display = (group === 'Specific') ? 'block' : 'none';
-                    document.getElementById('role_recipients_container').style.display = (group === 'Role') ? 'block' : 'none';
                     if (group === 'Specific') {
                         window.loadSpecificRecipients();
                     }
@@ -685,11 +670,6 @@ if (isset($_GET['deleted'])) {
                     if (groupVal === 'Specific') {
                         document.querySelectorAll('[name="specific_ids[]"]').forEach(cb => {
                             if (cb.checked) formData.append('specific_ids[]', cb.value);
-                        });
-                    }
-                    if (groupVal === 'Role') {
-                        document.querySelectorAll('[name="recipient_roles[]"]:checked').forEach(cb => {
-                            formData.append('recipient_roles[]', cb.value);
                         });
                     }
 

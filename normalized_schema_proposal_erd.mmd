@@ -27,10 +27,6 @@ erDiagram
     text setting_value
     datetime updated_at
   }
-  application_migrations {
-    varchar migration_key PK
-    datetime applied_at
-  }
   users {
     int user_id PK
     varchar username UK
@@ -74,14 +70,6 @@ erDiagram
     text provider_document_path
     datetime updated_at
   }
-  user_security_settings {
-    int user_security_setting_id PK
-    int user_id UK,FK
-    tinyint two_factor_enabled
-    tinyint alert_email_enabled
-    datetime last_password_changed_at
-    datetime updated_at
-  }
   user_2fa_codes {
     int user_2fa_code_id PK
     int user_id FK
@@ -92,15 +80,6 @@ erDiagram
     int attempts
     datetime created_at
     datetime consumed_at
-  }
-  user_login_events {
-    int login_event_id PK
-    int user_id FK
-    varchar ip_address
-    varchar user_agent
-    datetime login_at
-    enum login_result
-    varchar failure_reason
   }
   user_password_history {
     int password_history_id PK
@@ -129,7 +108,7 @@ erDiagram
   }
   youth_profiles {
     int youth_profile_id PK
-    int user_id UK,FK
+    int user_id FK
     enum profile_type
     varchar first_name
     varchar middle_name
@@ -164,39 +143,35 @@ erDiagram
     varchar kk_assembly_absence_reason
     tinyint voted_last_sk_election
     int approved_by FK
+    int created_by FK
     datetime approved_at
     datetime created_at
     datetime updated_at
   }
   youth_profile_skills {
     int youth_profile_skill_id PK
-    int youth_profile_id UK,FK
-    int skill_id UK,FK
+    int youth_profile_id FK
+    int skill_id FK
     enum skill_type
-    int primary_profile_id UK
+    int primary_profile_id FK
   }
   youth_profile_interests {
     int youth_profile_interest_id PK
-    int youth_profile_id UK,FK
-    varchar interest UK
-  }
-  youth_profile_specific_needs {
-    int youth_profile_specific_need_id PK
-    int youth_profile_id UK,FK
-    varchar specific_need UK
+    int youth_profile_id FK
+    varchar interest
   }
   youth_profile_certificates {
     int youth_certificate_id PK
-    int youth_profile_id UK,FK
-    varchar certificate_name UK
+    int youth_profile_id FK
+    varchar certificate_name
     text document_path
     datetime created_at
   }
   youth_govt_ids {
     int youth_govt_id PK
-    int youth_profile_id UK,FK
-    int govt_id_type_id UK,FK
-    varchar id_number UK
+    int youth_profile_id FK
+    int govt_id_type_id FK
+    varchar id_number
     varchar image_path
     datetime created_at
   }
@@ -240,20 +215,20 @@ erDiagram
   }
   opportunity_benefits {
     int opportunity_benefit_id PK
-    int opportunity_id UK,FK
-    varchar benefit UK
+    int opportunity_id FK
+    varchar benefit
   }
   opportunity_required_skills {
     int opportunity_required_skill_id PK
-    int opportunity_id UK,FK
-    int skill_id UK,FK
+    int opportunity_id FK
+    int skill_id FK
     enum importance_level
     datetime created_at
   }
   youth_matches {
     int match_id PK
-    int youth_profile_id UK,FK
-    int opportunity_id UK,FK
+    int youth_profile_id FK
+    int opportunity_id FK
     int match_score
     varchar semantic_status
     tinyint is_application
@@ -265,8 +240,8 @@ erDiagram
   }
   youth_match_score_factors {
     int match_score_factor_id PK
-    int match_id UK,FK
-    smallint factor_order UK
+    int match_id FK
+    smallint factor_order
     varchar label
     decimal score
     varchar status
@@ -309,13 +284,8 @@ erDiagram
   }
   notification_user_recipients {
     int notification_user_recipient_id PK
-    int notification_id UK,FK
-    int user_id UK,FK
-  }
-  notification_role_recipients {
-    int notification_role_recipient_id PK
-    int notification_id UK,FK
-    enum role UK
+    int notification_id FK
+    int user_id FK
   }
   notification_groups {
     int group_id PK
@@ -325,13 +295,13 @@ erDiagram
   }
   notification_group_users {
     int notification_group_user_id PK
-    int group_id UK,FK
-    int user_id UK,FK
+    int group_id FK
+    int user_id FK
   }
   notification_reads {
     int notification_read_id PK
-    int notification_id UK,FK
-    int user_id UK,FK
+    int notification_id FK
+    int user_id FK
     datetime read_at
   }
   notification_templates {
@@ -357,14 +327,14 @@ erDiagram
   }
   push_notification_deliveries {
     int push_delivery_id PK
-    int notification_id UK,FK
-    int user_id UK,FK
+    int notification_id FK
+    int user_id FK
     enum status
     datetime updated_at
   }
   push_subscriptions {
     int push_subscription_id PK
-    int user_id UK,FK
+    int user_id FK
     text endpoint
     binary endpoint_hash UK
     varchar p256dh
@@ -384,9 +354,7 @@ erDiagram
   %% Create the user and its single role profile together; the FK alone cannot enforce the reverse requirement.
   users ||--|| user_role_profiles : "fk_user_role_profiles_user"
   barangays o|--o{ user_role_profiles : "fk_user_role_profiles_barangay"
-  users ||--o| user_security_settings : "fk_user_security_settings_user"
   users ||--o{ user_2fa_codes : "fk_user_2fa_codes_user"
-  users ||--o{ user_login_events : "fk_user_login_events_user"
   users ||--o{ user_password_history : "fk_user_password_history_user"
   users ||--o{ user_remember_tokens : "fk_user_remember_tokens_user"
   users ||--o{ user_trusted_devices : "fk_user_trusted_devices_user"
@@ -394,11 +362,11 @@ erDiagram
   education_levels o|--o{ youth_profiles : "fk_youth_profiles_education"
   courses o|--o{ youth_profiles : "fk_youth_profiles_course"
   barangays o|--o{ youth_profiles : "fk_youth_profiles_barangay"
+  users o|--o{ youth_profiles : "fk_youth_profiles_creator"
   users o|--o{ youth_profiles : "fk_youth_profiles_approver"
   youth_profiles ||--o{ youth_profile_skills : "fk_youth_profile_skills_profile"
   skill_catalog ||--o{ youth_profile_skills : "fk_youth_profile_skills_skill"
   youth_profiles ||--o{ youth_profile_interests : "fk_youth_profile_interests_profile"
-  youth_profiles ||--o{ youth_profile_specific_needs : "fk_youth_profile_needs_profile"
   youth_profiles ||--o{ youth_profile_certificates : "fk_youth_profile_certificates_profile"
   youth_profiles ||--o{ youth_govt_ids : "fk_youth_govt_ids_profile"
   govt_id_types ||--o{ youth_govt_ids : "fk_youth_govt_ids_type"
@@ -419,7 +387,6 @@ erDiagram
   users o|--o{ notifications : "fk_notifications_creator"
   notifications ||--o{ notification_user_recipients : "fk_notification_user_recipients_notification"
   users ||--o{ notification_user_recipients : "fk_notification_user_recipients_user"
-  notifications ||--o{ notification_role_recipients : "fk_notification_role_notification"
   users ||--o{ notification_groups : "fk_notification_groups_creator"
   notification_groups ||--o{ notification_group_users : "fk_notification_group_user_group"
   users ||--o{ notification_group_users : "fk_notification_group_user_user"

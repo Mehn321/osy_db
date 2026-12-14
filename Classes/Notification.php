@@ -57,7 +57,7 @@ class Notification
                 $data['recipient_id'] = (int) $lydoId;
             }
             $recipientType = (string) ($data['recipient_type'] ?? 'All');
-            if (!in_array($recipientType, ['All', 'OSY', 'Specific', 'Role'], true)) {
+            if (!in_array($recipientType, ['All', 'OSY', 'Specific'], true)) {
                 throw new InvalidArgumentException('Choose a valid notification audience.');
             }
             $recipientId = isset($data['recipient_id']) ? filter_var($data['recipient_id'], FILTER_VALIDATE_INT) : null;
@@ -66,13 +66,6 @@ class Notification
             }
             if ($recipientType !== 'Specific') {
                 $recipientId = null;
-            }
-            $recipientRoles = array_values(array_unique(array_filter(
-                is_array($data['recipient_roles'] ?? null) ? $data['recipient_roles'] : [],
-                static fn($role): bool => in_array($role, self::supportedRecipientRoles(), true)
-            )));
-            if ($recipientType === 'Role' && !$recipientRoles) {
-                throw new InvalidArgumentException('Choose at least one valid account role.');
             }
             $query = "INSERT INTO {$this->table} 
                      (title, message, type, recipient_type, recipient_id, status, created_by, created_at)
@@ -92,15 +85,6 @@ class Notification
             ], "sssssi");
 
             $notificationId = (int) $this->db->lastInsertId();
-            if ($recipientType === 'Role') {
-                foreach ($recipientRoles as $role) {
-                    $this->db->execute(
-                        'INSERT INTO notification_role_recipients (notification_id, role) VALUES (?, ?)',
-                        [$notificationId, $role],
-                        'is'
-                    );
-                }
-            }
             $this->db->commit();
             $transactionStarted = false;
             $pushDeliveries = $sendPush
@@ -194,7 +178,6 @@ class Notification
         try {
             $this->db->beginTransaction();
             $transactionStarted = true;
-            $this->db->execute('DELETE FROM notification_role_recipients WHERE notification_id = ?', [$id], 'i');
             $this->db->execute("DELETE FROM {$this->table} WHERE id = ?", [$id], 'i');
             $this->db->commit();
             $transactionStarted = false;
@@ -390,7 +373,10 @@ class Notification
                    WHEN u.role = 'sk_chairman' THEN 'SK Chairman'
                    WHEN u.role = 'employer' AND u.official_provider_key = 'peso' THEN 'PESO'
                    WHEN u.role = 'training_provider' AND u.official_provider_key = 'tesda' THEN 'TESDA'
-                   ELSE u.fullname
+                   ELSE COALESCE(
+                       NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
+                       u.fullname
+                   )
                         END AS sender_name,
                         IF(nr.read_at IS NOT NULL, 'Read', n.status) as status
                  FROM {$this->table} n
@@ -404,12 +390,6 @@ class Notification
             $query .= " OR n.recipient_type = 'OSY'";
         }
         $query .= " OR n.recipient_type = 'All'";
-        $query .= " OR (n.recipient_type = 'Role' AND EXISTS (
-            SELECT 1 FROM notification_role_recipients nrr
-            WHERE nrr.notification_id = n.id AND nrr.role = ?
-        ))";
-        $params[] = (string) $role;
-        $types .= 's';
 
         $query .= ") ORDER BY n.created_at DESC LIMIT ?";
         $params[] = $limit;
@@ -438,13 +418,6 @@ class Notification
                 $canAccess = true;
             } elseif ($notification['recipient_type'] === 'OSY' && $role === 'youth') {
                 $canAccess = true;
-            } elseif ($notification['recipient_type'] === 'Role' && $role !== null) {
-                $matchingRole = $this->db->fetchOne(
-                    'SELECT 1 AS can_access FROM notification_role_recipients WHERE notification_id = ? AND role = ? LIMIT 1',
-                    [$notification_id, $role],
-                    'is'
-                );
-                $canAccess = $matchingRole !== null;
             }
 
             if (!$canAccess) {
@@ -541,12 +514,6 @@ class Notification
             $query .= " OR n.recipient_type = 'OSY'";
         }
         $query .= " OR n.recipient_type = 'All'";
-        $query .= " OR (n.recipient_type = 'Role' AND EXISTS (
-            SELECT 1 FROM notification_role_recipients nrr
-            WHERE nrr.notification_id = n.id AND nrr.role = ?
-        ))";
-        $params[] = (string) $role;
-        $types .= 's';
 
         $query .= ")";
 

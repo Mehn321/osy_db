@@ -53,13 +53,13 @@ $unreadCount = $notification->getUnreadCount(
 ?>
 
 <div class="mb-10">
-    <nav class="flex items-center gap-2 text-xs font-semibold text-slate-600 tracking-wider uppercase mb-4">
+    <nav class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 tracking-wider uppercase mb-4">
         <span><?= ($isEmployer || $isTrainingProvider) ? 'Provider Workspace' : 'Main' ?></span>
         <span class="material-symbols-outlined text-[14px]">chevron_right</span>
-        <span class="text-blue-900 font-bold">My Notifications</span>
+        <span class="text-blue-950 dark:text-blue-300 font-bold">My Notifications</span>
     </nav>
     <div class="flex flex-wrap items-center gap-3">
-        <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight"><?= htmlspecialchars($isEmployer ? 'Employment Updates' : ($isTrainingProvider ? 'Training Program Updates' : 'Your Notifications')) ?></h1>
+        <h1 class="text-3xl font-extrabold text-slate-950 dark:text-white tracking-tight"><?= htmlspecialchars($isEmployer ? 'Employment Updates' : ($isTrainingProvider ? 'Training Program Updates' : 'Your Notifications')) ?></h1>
         <div id="unread-badge-container">
             <?php if ($unreadCount > 0): ?>
                 <span class="inline-flex items-center gap-2 rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-sm font-semibold">
@@ -68,12 +68,12 @@ $unreadCount = $notification->getUnreadCount(
                 </span>
             <?php endif; ?>
         </div>
-        <button id="mark-all-read-btn" type="button" class="<?= $unreadCount > 0 ? 'inline-flex' : 'hidden' ?> items-center gap-2 px-4 py-2 rounded-lg border border-blue-200 bg-white text-blue-800 text-sm font-bold hover:bg-blue-50 transition-colors">
+        <button id="mark-all-read-btn" type="button" class="<?= $unreadCount > 0 ? 'inline-flex' : 'hidden' ?> items-center gap-2 px-4 py-2 rounded-lg border border-blue-200 bg-white text-blue-900 text-sm font-bold hover:bg-blue-50 transition-colors">
             <span class="material-symbols-outlined text-base">done_all</span>
             <span>Mark all as read</span>
         </button>
     </div>
-    <p class="text-slate-600 mt-2 max-w-2xl"><?= htmlspecialchars($notificationIntro) ?></p>
+    <p class="text-slate-700 dark:text-slate-300 mt-2 max-w-2xl"><?= htmlspecialchars($notificationIntro) ?></p>
 </div>
 
 <?php if ($message): ?>
@@ -278,7 +278,7 @@ $unreadCount = $notification->getUnreadCount(
                 }
 
                 if (!res || !res.success || !res.notifications || res.notifications.length === 0) {
-                    list.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-12 text-center"><span class="material-symbols-outlined text-6xl text-slate-300 mb-4">notifications_off</span><h2 class="text-xl font-bold text-slate-900 dark:text-white mb-2">No notifications yet</h2><p class="text-slate-500">${escapeHtml(noNotificationsMessage)}</p></div>`;
+                    list.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-12 text-center"><span class="material-symbols-outlined text-6xl text-slate-300 mb-4">notifications_off</span><h2 class="text-xl font-bold text-slate-950 dark:text-white mb-2">No notifications yet</h2><p class="text-slate-600 dark:text-slate-300">${escapeHtml(noNotificationsMessage)}</p></div>`;
                     return;
                 }
 
@@ -314,7 +314,7 @@ $unreadCount = $notification->getUnreadCount(
                     const btnHtml = isNew ? `
                     <form method="POST" class="mark-read-form flex-shrink-0">
                         <input type="hidden" name="notification_id" value="${notif.id}">
-                        <button type="submit" name="mark_read" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors">
+                        <button type="submit" name="mark_read" class="px-4 py-2 bg-blue-700 text-white rounded-lg text-sm font-bold hover:bg-blue-800 transition-colors">
                             Mark as Read
                         </button>
                     </form>
@@ -325,12 +325,12 @@ $unreadCount = $notification->getUnreadCount(
                     <div class="flex items-start justify-between gap-4">
                         <div class="flex-1">
                             <div class="flex items-center gap-2 mb-2">
-                                <h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(notif.title)}</h3>
+                                <h3 class="text-lg font-bold text-slate-950 dark:text-white">${escapeHtml(notif.title)}</h3>
                                 ${badgeHtml}
                             </div>
-                            <p class="text-slate-600 dark:text-slate-300 mb-3">${escapeHtml(notif.message)}</p>
+                            <p class="text-slate-700 dark:text-slate-300 mb-3">${escapeHtml(notif.message)}</p>
                             ${attachmentHtml}
-                            <div class="flex items-center gap-4 text-sm text-slate-500">
+                            <div class="flex items-center gap-4 text-sm text-slate-600 dark:text-slate-300">
                                 <span class="flex items-center gap-1">
                                     <span class="material-symbols-outlined text-base">schedule</span>
                                     ${formattedDate}

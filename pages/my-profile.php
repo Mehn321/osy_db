@@ -262,7 +262,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                         }
                     }
 
-                    $_SESSION['fullname'] = trim($firstName . ' ' . $lastName);
+                    $_SESSION['first_name'] = $firstName;
+                    $_SESSION['last_name'] = $lastName;
+                    $_SESSION['fullname'] = User::formatName([
+                        'first_name' => $firstName,
+                        'last_name' => $lastName,
+                    ]);
                     if ($email !== '') {
                         $_SESSION['email'] = $email;
                     }

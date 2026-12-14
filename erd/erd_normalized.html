@@ -35,9 +35,7 @@
         <div class="entity"><h3>user_role_profiles</h3><ul><li><span class="pk">user_id [PK/FK]</span></li><li>role, job_title, department</li><li>organization_name, hiring_focus</li><li>accreditation, training_specializations</li></ul></div>
         <div class="entity"><h3>youth_profiles</h3><ul><li><span class="pk">id [PK]</span></li><li>profile_type, name, contact fields</li><li>age, gender, civil_status</li><li>education_level, course, barangay</li><li>province, municipality, address</li><li>primary_skill, skills, interests</li><li>eligibility_status, status</li><li>registration_status, verification_status</li><li><span class="fk">approved_by</span>, <span class="fk">created_by</span></li></ul></div>
         <div class="entity"><h3>youth_barangay_transfers</h3><ul><li><span class="pk">id [PK]</span></li><li><span class="fk">profile_id [FK]</span></li><li>from_barangay, to_barangay, status</li><li>requested_by, reviewed_by</li></ul></div>
-        <div class="entity"><h3>user_security_settings</h3><ul><li><span class="pk">user_id [PK/FK]</span></li><li>two_factor_enabled, alert_email_enabled</li><li>last_password_changed_at</li></ul></div>
         <div class="entity"><h3>user_2fa_codes</h3><ul><li><span class="pk">id [PK]</span></li><li><span class="fk">user_id [FK]</span></li><li>channel, purpose, expiry, attempts</li></ul></div>
-        <div class="entity"><h3>user_login_events</h3><ul><li><span class="pk">id [PK]</span></li><li><span class="fk">user_id [FK]</span></li><li>ip_address, login_result, login_at</li></ul></div>
         <div class="entity"><h3>user_password_history</h3><ul><li><span class="pk">id [PK]</span></li><li><span class="fk">user_id [FK]</span></li><li>password_hash, created_at</li></ul></div>
         <div class="entity"><h3>user_trusted_devices</h3><ul><li><span class="pk">id [PK]</span></li><li><span class="fk">user_id [FK]</span></li><li>token_hash, device_label, expiry</li></ul></div>
         <div class="entity"><h3>system_references</h3><ul><li><span class="pk">id [PK]</span></li><li>category, value</li><li>is_active, created_at</li></ul></div>
@@ -56,7 +54,6 @@
       <h2>Communication and System</h2>
       <div class="grid">
         <div class="entity"><h3>notifications</h3><ul><li><span class="pk">id [PK]</span></li><li>title, message, type</li><li>recipient_type, recipient_id</li><li>status, <span class="fk">created_by</span></li></ul></div>
-        <div class="entity"><h3>notification_role_recipients</h3><ul><li><span class="pk">notification_id [PK/FK]</span></li><li><span class="pk">role [PK]</span></li></ul></div>
         <div class="entity"><h3>notification_reads</h3><ul><li><span class="pk">id [PK]</span></li><li><span class="fk">notification_id [FK]</span></li><li><span class="fk">user_id [FK]</span></li><li>read_at</li></ul></div>
         <div class="entity"><h3>notification_templates</h3><ul><li><span class="pk">id [PK]</span></li><li><span class="uk">name [UK]</span></li><li>subject, body, type, is_active</li></ul></div>
         <div class="entity"><h3>notification_groups</h3><ul><li><span class="pk">id [PK]</span></li><li>name, <span class="fk">created_by</span></li></ul></div>
@@ -68,7 +65,6 @@
         <div class="entity"><h3>audit_logs</h3><ul><li><span class="pk">id [PK]</span></li><li><span class="fk">actor_id [FK]</span></li><li>action, target_type, target_id, metadata</li></ul></div>
         <div class="entity"><h3>ai_usage_log</h3><ul><li><span class="pk">id [PK]</span></li><li>endpoint, model</li><li>token counts, HTTP status, success</li></ul></div>
         <div class="entity"><h3>system_settings</h3><ul><li><span class="pk">id [PK]</span></li><li><span class="uk">setting_key [UK]</span></li><li>setting_value</li></ul></div>
-        <div class="entity"><h3>application_migrations</h3><ul><li><span class="pk">migration_key [PK]</span></li><li>applied_at</li></ul></div>
       </div>
     </div>
     <div class="section">
@@ -76,7 +72,7 @@
       <div class="relations">
         users 1:N youth_profiles; users 1:N opportunities; users 1:N notifications; youth_profiles 1:N youth_matches;
         opportunities 1:N youth_matches; opportunities 1:N opportunity_required_skills;
-        notifications 1:N notification_role_recipients; notifications 1:N notification_reads;
+        notifications 1:N notification_reads;
         notifications 1:N push_notification_deliveries; notification_groups 1:N group_members;
         notification_groups 1:N notification_group_users.
       </div>

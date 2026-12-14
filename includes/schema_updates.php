@@ -40,10 +40,53 @@ function ensureProfileContactColumns(Database $database): void
     }
 }
 
+function ensureUserNameColumns(Database $database): void
+{
+    $userColumns = array_column($database->fetchAll("SHOW COLUMNS FROM `users`"), 'Field');
+    foreach ([
+        'first_name' => "VARCHAR(100) DEFAULT NULL AFTER `password`",
+        'last_name' => "VARCHAR(100) DEFAULT NULL AFTER `first_name`",
+    ] as $column => $definition) {
+        if (!in_array($column, $userColumns, true)) {
+            $database->execute("ALTER TABLE `users` ADD COLUMN `{$column}` {$definition}");
+            $userColumns[] = $column;
+        }
+    }
+
+    $database->execute(
+        "UPDATE `users` u
+         SET u.first_name = CASE
+                 WHEN u.role = 'youth' THEN COALESCE(
+                     (SELECT NULLIF(TRIM(p.first_name), '')
+                      FROM `osy_profiles` p
+                      WHERE p.created_by = u.id
+                      ORDER BY p.id DESC
+                      LIMIT 1),
+                     NULLIF(SUBSTRING_INDEX(TRIM(u.fullname), ' ', 1), '')
+                 )
+                 ELSE NULLIF(SUBSTRING_INDEX(TRIM(u.fullname), ' ', 1), '')
+             END,
+             u.last_name = CASE
+                 WHEN u.role = 'youth' THEN COALESCE(
+                     (SELECT NULLIF(TRIM(p.last_name), '')
+                      FROM `osy_profiles` p
+                      WHERE p.created_by = u.id
+                      ORDER BY p.id DESC
+                      LIMIT 1),
+                     NULLIF(TRIM(SUBSTRING(TRIM(u.fullname), LOCATE(' ', TRIM(u.fullname)) + 1)), '')
+                 )
+                 ELSE NULLIF(TRIM(SUBSTRING(TRIM(u.fullname), LOCATE(' ', TRIM(u.fullname)) + 1)), '')
+             END
+         WHERE u.role IN ('admin', 'lydo', 'sk_chairman', 'youth')
+           AND NULLIF(TRIM(u.first_name), '') IS NULL
+           AND NULLIF(TRIM(u.last_name), '') IS NULL"
+    );
+}
+
 function ensureApplicationSchemaUpdated(Database $database, bool $force = false): void
 {
     $schemaLockFile = dirname(__DIR__) . '/.schema_upgraded';
-    $schemaVersion = '6';
+    $schemaVersion = '7';
     if (
         !$force
         && file_exists($schemaLockFile)
@@ -56,6 +99,7 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
         $database->disablePrimaryKeyRequirement();
         $database->initializeSchema(dirname(__DIR__) . '/database_dump.sql');
         ensureProfileContactColumns($database);
+        ensureUserNameColumns($database);
 
         $opportunityIndexRows = $database->fetchAll("SHOW INDEX FROM `opportunities`");
         $opportunityIndexes = [];
@@ -162,23 +206,15 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
                 break;
             }
         }
-        if ($notificationType !== '' && stripos($notificationType, "'Role'") === false) {
+        if ($notificationType !== '' && stripos($notificationType, "'Role'") !== false) {
+            $database->execute("UPDATE `notifications` SET `recipient_type` = 'All' WHERE `recipient_type` = 'Role'");
             $database->execute(
                 "ALTER TABLE `notifications`
-                 MODIFY COLUMN `recipient_type` ENUM('All','OSY','Specific','Role') DEFAULT 'All'"
+                 MODIFY COLUMN `recipient_type` ENUM('All','OSY','Specific') DEFAULT 'All'"
             );
         }
 
-        $database->execute(
-            "CREATE TABLE IF NOT EXISTS `notification_role_recipients` (
-                `notification_id` int(11) NOT NULL,
-                `role` varchar(32) NOT NULL,
-                PRIMARY KEY (`notification_id`, `role`),
-                KEY `idx_notification_role` (`role`),
-                CONSTRAINT `fk_notification_role_notification`
-                    FOREIGN KEY (`notification_id`) REFERENCES `notifications` (`id`) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
-        );
+        $database->execute("DROP TABLE IF EXISTS `notification_role_recipients`");
 
         $database->execute(
             "CREATE TABLE IF NOT EXISTS `matching_score_sync_queue` (
@@ -238,39 +274,7 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
 
-        $database->execute(
-            "CREATE TABLE IF NOT EXISTS `application_migrations` (
-                `migration_key` varchar(100) NOT NULL,
-                `applied_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (`migration_key`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
-        );
-
-        $migrationStarted = false;
-        try {
-            if ($database->beginTransaction()) {
-                $migrationStarted = true;
-                $migrationInserted = $database->execute(
-                    "INSERT IGNORE INTO `application_migrations` (`migration_key`) VALUES (?)",
-                    ['clear_non_youth_profile_account_links'],
-                    's'
-                );
-                if ($migrationInserted > 0) {
-                    $database->execute(
-                        "UPDATE `osy_profiles` p
-                         JOIN `users` u ON u.id = p.created_by
-                         SET p.created_by = NULL
-                         WHERE COALESCE(u.role, '') <> 'youth'"
-                    );
-                }
-                $database->commit();
-                $migrationStarted = false;
-            }
-        } catch (Throwable $e) {
-            if ($migrationStarted) {
-                $database->rollback();
-            }
-        }
+        $database->execute("DROP TABLE IF EXISTS `application_migrations`");
 
         foreach ($notificationColumns as $column) {
             if (($column['Field'] ?? '') === 'type' && stripos((string) ($column['Type'] ?? ''), "'AI_Credit'") === false) {
@@ -280,11 +284,12 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
                      ENUM('Opportunity','Match','System','Reminder','AI_Credit') DEFAULT 'System'"
                 );
             }
-            if (($column['Field'] ?? '') === 'recipient_type' && stripos((string) ($column['Type'] ?? ''), "'Role'") === false) {
+            if (($column['Field'] ?? '') === 'recipient_type' && stripos((string) ($column['Type'] ?? ''), "'Role'") !== false) {
+                $database->execute("UPDATE `notifications` SET `recipient_type` = 'All' WHERE `recipient_type` = 'Role'");
                 $database->execute(
                     "ALTER TABLE `notifications`
                      MODIFY COLUMN `recipient_type`
-                     ENUM('All','OSY','Specific','Role') DEFAULT 'All'"
+                     ENUM('All','OSY','Specific') DEFAULT 'All'"
                 );
             }
         }

@@ -51,10 +51,8 @@ DROP TABLE IF EXISTS `notification_youth`;
 DROP TABLE IF EXISTS `notification_templates`;
 DROP TABLE IF EXISTS `notification_groups`;
 DROP TABLE IF EXISTS `notification_group_members`;
-DROP TABLE IF EXISTS `user_security_settings`;
 DROP TABLE IF EXISTS `user_password_history`;
 DROP TABLE IF EXISTS `user_2fa_codes`;
-DROP TABLE IF EXISTS `user_login_events`;
 DROP TABLE IF EXISTS `push_subscriptions`;
 DROP TABLE IF EXISTS `system_settings`;
 DROP TABLE IF EXISTS `ai_usage_log`;
@@ -472,14 +470,6 @@ CREATE TABLE `notification_group_members` (
   PRIMARY KEY (`group_id`, `youth_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `user_security_settings` (
-  `user_id` int,
-  `two_factor_enabled` boolean NOT NULL DEFAULT false,
-  `alert_email_enabled` boolean NOT NULL DEFAULT true,
-  `updated_at` datetime,
-  PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE `user_password_history` (
   `id` int AUTO_INCREMENT,
   `user_id` int NOT NULL,
@@ -497,17 +487,6 @@ CREATE TABLE `user_2fa_codes` (
   `expires_at` datetime NOT NULL,
   `attempts` int NOT NULL DEFAULT 0,
   `consumed_at` datetime,
-  `created_at` datetime,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `user_login_events` (
-  `id` int AUTO_INCREMENT,
-  `user_id` int,
-  `email` varchar(100),
-  `login_result` varchar(30) NOT NULL,
-  `ip_address` varchar(45),
-  `user_agent` text,
   `created_at` datetime,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -596,7 +575,6 @@ ALTER TABLE `notification_youth` ADD CONSTRAINT `fk_notification_youth_notificat
 ALTER TABLE `notification_youth` ADD CONSTRAINT `fk_notification_youth_youth_id_36` FOREIGN KEY (`youth_id`) REFERENCES `youth_profiles` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `notification_group_members` ADD CONSTRAINT `fk_notification_group_members_group_id_37` FOREIGN KEY (`group_id`) REFERENCES `notification_groups` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `notification_group_members` ADD CONSTRAINT `fk_notification_group_members_youth_id_38` FOREIGN KEY (`youth_id`) REFERENCES `youth_profiles` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE `user_security_settings` ADD CONSTRAINT `fk_user_security_settings_user_id_39` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `user_password_history` ADD CONSTRAINT `fk_user_password_history_user_id_40` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `user_2fa_codes` ADD CONSTRAINT `fk_user_2fa_codes_user_id_41` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE `users` ADD CONSTRAINT `fk_users_provider_type_id_42` FOREIGN KEY (`provider_type_id`) REFERENCES `provider_types` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
@@ -612,7 +590,6 @@ ALTER TABLE `message_participants` ADD CONSTRAINT `fk_message_participants_user_
 ALTER TABLE `message_participants` ADD CONSTRAINT `fk_message_participants_youth_id_52` FOREIGN KEY (`youth_id`) REFERENCES `youth_profiles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE `notifications` ADD CONSTRAINT `fk_notifications_created_by_53` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE `notification_templates` ADD CONSTRAINT `fk_notification_templates_created_by_54` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE `user_login_events` ADD CONSTRAINT `fk_user_login_events_user_id_55` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE `push_subscriptions` ADD CONSTRAINT `fk_push_subscriptions_user_id_56` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE `push_subscriptions` ADD CONSTRAINT `fk_push_subscriptions_youth_id_57` FOREIGN KEY (`youth_id`) REFERENCES `youth_profiles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE `audit_logs` ADD CONSTRAINT `fk_audit_logs_actor_id_58` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;

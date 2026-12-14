@@ -386,50 +386,12 @@ foreach ($osyDatabase->calls as $call) {
 }
 assertPushNotification($osyAudienceQueryFound, 'OSY push delivery should match the youth in-app audience.');
 
-$roleDatabase = new PushNotificationTestDatabase();
-$roleDatabase->audienceUsers = [['user_id' => 5]];
-$roleDatabase->subscriptions = [[
-    'id' => 51,
-    'user_id' => 5,
-    'endpoint' => 'https://push.example.test/user-5',
-    'p256dh' => 'key-5',
-    'auth' => 'auth-5',
-]];
-$roleService = new PushNotificationTestService($roleDatabase);
-$roleService->reports = [new PushNotificationTestReport('https://push.example.test/user-5', true)];
+$unsupportedRoleDatabase = new PushNotificationTestDatabase();
+$unsupportedRoleService = new PushNotificationTestService($unsupportedRoleDatabase);
 assertPushNotification(
-    $roleService->sendNotificationToAudience(204, 'Role', null, 'Role title', 'Role message') === 1,
-    'Role-targeted notifications should be pushed immediately to subscribed accounts in the selected roles.'
+    $unsupportedRoleService->sendNotificationToAudience(204, 'Role', null, 'Role title', 'Role message') === 0,
+    'Role-targeted push audiences should be unsupported after removing notification_role_recipients.'
 );
-$roleAudienceQueryFound = false;
-foreach ($roleDatabase->calls as $call) {
-    if (
-        $call[0] === 'fetchAll'
-        && str_contains($call[1], 'JOIN notification_role_recipients nrr ON nrr.role = u.role')
-        && ($call[2] ?? []) === [204]
-    ) {
-        $roleAudienceQueryFound = true;
-    }
-}
-assertPushNotification($roleAudienceQueryFound, 'Immediate role pushes should use the stored notification-role relation.');
-
-$roleUnreadDatabase = new PushNotificationTestDatabase();
-$roleUnreadService = new PushNotificationTestService($roleUnreadDatabase);
-assertPushNotification(
-    $roleUnreadService->sendUnreadNotifications(8, 'training_provider') === 0,
-    'Role-targeted unread notifications should be considered for later push delivery.'
-);
-$roleUnreadQueryFound = false;
-foreach ($roleUnreadDatabase->calls as $call) {
-    if (
-        $call[0] === 'fetchAll'
-        && str_contains($call[1], "n.recipient_type = 'Role'")
-        && in_array('training_provider', $call[2], true)
-    ) {
-        $roleUnreadQueryFound = true;
-    }
-}
-assertPushNotification($roleUnreadQueryFound, 'Missed pushes should include role-targeted notifications for the current role.');
 
 $handledMessages = [];
 set_error_handler(static function (int $severity, string $message) use (&$handledMessages): bool {

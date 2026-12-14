@@ -50,7 +50,8 @@ class AuditLog
 
     public function getAll($filters = [], $limit = 100, $offset = 0)
     {
-        $query = "SELECT al.*, u.fullname AS actor_name
+        $query = "SELECT al.*,
+                         COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.fullname) AS actor_name
                   FROM {$this->table} al
                   LEFT JOIN users u ON u.id = al.actor_id
                   WHERE 1=1";

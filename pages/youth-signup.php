@@ -477,7 +477,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 }
 
                 // 1. Create user account with role=youth, status=Pending
-                $userResult = $user->register($username, $email, $password, $firstName . ' ' . $lastName, 'youth');
+                $userResult = $user->register($username, $email, $password, $firstName, $lastName, 'youth');
 
                 if (!$userResult['success']) {
                     throw new Exception($userResult['message']);

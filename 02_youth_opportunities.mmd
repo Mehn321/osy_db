@@ -29,7 +29,7 @@ erDiagram
   }
   youth_profiles {
     int youth_profile_id PK
-    int user_id UK,FK
+    int user_id FK
     enum profile_type
     varchar first_name
     varchar middle_name
@@ -64,6 +64,7 @@ erDiagram
     varchar kk_assembly_absence_reason
     tinyint voted_last_sk_election
     int approved_by FK
+    int created_by FK
     datetime approved_at
     datetime created_at
     datetime updated_at
@@ -96,33 +97,28 @@ erDiagram
   }
   youth_profile_skills {
     int youth_profile_skill_id PK
-    int youth_profile_id UK,FK
-    int skill_id UK,FK
+    int youth_profile_id FK
+    int skill_id FK
     enum skill_type
-    int primary_profile_id UK
+    int primary_profile_id FK
   }
   youth_profile_interests {
     int youth_profile_interest_id PK
-    int youth_profile_id UK,FK
-    varchar interest UK
-  }
-  youth_profile_specific_needs {
-    int youth_profile_specific_need_id PK
-    int youth_profile_id UK,FK
-    varchar specific_need UK
+    int youth_profile_id FK
+    varchar interest
   }
   youth_profile_certificates {
     int youth_certificate_id PK
-    int youth_profile_id UK,FK
-    varchar certificate_name UK
+    int youth_profile_id FK
+    varchar certificate_name
     text document_path
     datetime created_at
   }
   youth_govt_ids {
     int youth_govt_id PK
-    int youth_profile_id UK,FK
-    int govt_id_type_id UK,FK
-    varchar id_number UK
+    int youth_profile_id FK
+    int govt_id_type_id FK
+    varchar id_number
     varchar image_path
     datetime created_at
   }
@@ -140,20 +136,20 @@ erDiagram
   }
   opportunity_benefits {
     int opportunity_benefit_id PK
-    int opportunity_id UK,FK
-    varchar benefit UK
+    int opportunity_id FK
+    varchar benefit
   }
   opportunity_required_skills {
     int opportunity_required_skill_id PK
-    int opportunity_id UK,FK
-    int skill_id UK,FK
+    int opportunity_id FK
+    int skill_id FK
     enum importance_level
     datetime created_at
   }
   youth_matches {
     int match_id PK
-    int youth_profile_id UK,FK
-    int opportunity_id UK,FK
+    int youth_profile_id FK
+    int opportunity_id FK
     int match_score
     varchar semantic_status
     tinyint is_application
@@ -165,8 +161,8 @@ erDiagram
   }
   youth_match_score_factors {
     int match_score_factor_id PK
-    int match_id UK,FK
-    smallint factor_order UK
+    int match_id FK
+    smallint factor_order
     varchar label
     decimal score
     varchar status
@@ -198,7 +194,7 @@ erDiagram
     datetime created_at
   }
   %% A connects to user_role_profiles in Part 1; B-C and E-G connect to users.user_id in Part 1.
-  barangays o|--o{ A : "A: office location"
+  barangays o|--o{ A : "A: SK barangay assignment"
   barangays ||--o{ youth_barangay_transfers : "from_barangay_id"
   barangays ||--o{ youth_barangay_transfers : "to_barangay_id"
   barangays o|--o{ youth_profiles : "lives in"
@@ -211,7 +207,6 @@ erDiagram
   youth_profiles ||--o{ youth_govt_ids : "has ID"
   youth_govt_ids }o--|| govt_id_types : "ID type"
   youth_profiles ||--o{ youth_profile_interests : "has interest"
-  youth_profiles ||--o{ youth_profile_specific_needs : "has need"
   youth_profiles ||--o{ youth_profile_certificates : "has certificate"
   youth_profiles }o--o| C : "C: approved by"
   youth_profiles }o--o| education_levels : "education"

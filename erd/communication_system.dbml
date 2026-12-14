@@ -75,13 +75,6 @@ Table notification_group_members {
   }
 }
 
-Table user_security_settings {
-  user_id int [pk]
-  two_factor_enabled boolean [not null, default: false]
-  alert_email_enabled boolean [not null, default: true]
-  updated_at datetime
-}
-
 Table user_password_history {
   id int [pk, increment]
   user_id int [not null]
@@ -98,16 +91,6 @@ Table user_2fa_codes {
   expires_at datetime [not null]
   attempts int [not null, default: 0]
   consumed_at datetime
-  created_at datetime
-}
-
-Table user_login_events {
-  id int [pk, increment]
-  user_id int
-  email varchar(100)
-  login_result varchar(30) [not null]
-  ip_address varchar(45)
-  user_agent text
   created_at datetime
 }
 
@@ -228,12 +211,10 @@ Ref: notifications.id < notification_youth.notification_id
 Ref: youth_profiles.id < notification_youth.youth_id
 Ref: notification_groups.id < notification_group_members.group_id
 Ref: youth_profiles.id < notification_group_members.youth_id
-Ref: users.id - user_security_settings.user_id
 Ref: users.id < user_password_history.user_id
 Ref: users.id < user_2fa_codes.user_id
 Ref: users.id ?< notifications.created_by
 Ref: users.id ?< notification_templates.created_by
-Ref: users.id ?< user_login_events.user_id
 Ref: users.id ?< push_subscriptions.user_id
 Ref: youth_profiles.id ?< push_subscriptions.youth_id
 Ref: users.id ?< audit_logs.actor_id

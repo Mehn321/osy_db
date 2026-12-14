@@ -9,9 +9,9 @@ erDiagram
         varchar email UK
         varchar phone
         varchar fullname
-        enum role
+        varchar role
         enum status
-        varchar barangay
+        int barangay_id FK
         enum provider_type
         varchar official_provider_key UK
         int created_by FK
@@ -35,11 +35,9 @@ erDiagram
         date date_of_birth
         varchar gender
         varchar civil_status
-        varchar education_level
-        varchar course
-        varchar barangay
-        varchar province
-        varchar municipality
+        int education_level_id FK
+        int course_id FK
+        int barangay_id FK
         varchar primary_skill
         text skills
         text interests
@@ -53,19 +51,12 @@ erDiagram
 
     youth_barangay_transfers {
         int id PK
-        int profile_id FK
-        varchar from_barangay
-        varchar to_barangay
+        int youth_profile_id FK
+        int from_barangay_id FK
+        int to_barangay_id FK
         enum status
         int requested_by FK
         int reviewed_by FK
-    }
-
-    user_security_settings {
-        int user_id PK,FK
-        boolean two_factor_enabled
-        boolean alert_email_enabled
-        datetime last_password_changed_at
     }
 
     user_trusted_devices {
@@ -85,14 +76,6 @@ erDiagram
         int attempts
     }
 
-    user_login_events {
-        int id PK
-        int user_id FK
-        varchar ip_address
-        enum login_result
-        datetime login_at
-    }
-
     user_password_history {
         int id PK
         int user_id FK
@@ -105,8 +88,6 @@ erDiagram
     users ||--o{ youth_profiles : "creates or approves"
     users ||--o{ youth_barangay_transfers : "requests or reviews"
     youth_profiles ||--o{ youth_barangay_transfers : "transfers"
-    users ||--o| user_security_settings : "configures"
     users ||--o{ user_trusted_devices : "trusts"
     users ||--o{ user_2fa_codes : "authenticates"
-    users ||--o{ user_login_events : "generates"
     users ||--o{ user_password_history : "uses"

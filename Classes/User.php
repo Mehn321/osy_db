@@ -38,6 +38,47 @@ class User
             : null;
     }
 
+    public static function formatName(array $identity, string $fallback = 'User'): string
+    {
+        $firstName = trim((string) ($identity['first_name'] ?? ''));
+        $lastName = trim((string) ($identity['last_name'] ?? ''));
+        $personalName = trim($firstName . ' ' . $lastName);
+        if ($personalName !== '') {
+            return $personalName;
+        }
+
+        $legacyName = trim((string) ($identity['fullname'] ?? ''));
+        if ($legacyName !== '') {
+            return $legacyName;
+        }
+
+        $username = trim((string) ($identity['username'] ?? ''));
+        return $username !== '' ? $username : $fallback;
+    }
+
+    public static function splitLegacyName(string $name): array
+    {
+        $parts = preg_split('/\s+/', trim($name), 2) ?: [];
+        return [
+            'first_name' => $parts[0] ?? '',
+            'last_name' => $parts[1] ?? '',
+        ];
+    }
+
+    public static function normalizeNameParts(array $identity): array
+    {
+        if (
+            empty($identity['first_name'])
+            && empty($identity['last_name'])
+            && !in_array($identity['role'] ?? '', self::PROVIDER_ROLES, true)
+        ) {
+            $identity = array_merge($identity, self::splitLegacyName((string) ($identity['fullname'] ?? '')));
+        }
+
+        $identity['fullname'] = self::formatName($identity);
+        return $identity;
+    }
+
     public function isOfficialProvider(array $user): bool
     {
         $providerKey = strtolower(trim((string) ($user['official_provider_key'] ?? '')));
@@ -241,16 +282,26 @@ class User
     /**
      * Register a new user
      */
-    public function register(string $username, string $email, string $password, string $fullname, string $role = 'youth')
+    public function register(string $username, string $email, string $password, string $firstName, string $lastName, string $role = 'youth')
     {
         try {
             if (in_array($role, self::PROVIDER_ROLES, true)) {
                 throw new Exception('Provider accounts are created only by the system migration.');
             }
+            $firstName = trim($firstName);
+            $lastName = trim($lastName);
+            $fullname = self::formatName([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+            ], '');
+            if ($firstName === '' || $lastName === '') {
+                throw new Exception('First name and last name are required.');
+            }
             $passwordValidation = $this->validateStrongPassword($password, [
                 'username' => $username,
                 'email' => $email,
-                'fullname' => $fullname,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
             ]);
             if (!$passwordValidation['valid']) {
                 throw new Exception($passwordValidation['message']);
@@ -287,8 +338,12 @@ class User
             $status = ($role === 'youth') ? 'Pending' : 'Active';
 
             // Insert user
-            $query = "INSERT INTO users (username, email, password, fullname, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())";
-            $this->db->execute($query, [$username, $email, $hashed_password, $fullname, $role, $status], "ssssss");
+            $query = "INSERT INTO users (username, email, password, first_name, last_name, fullname, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())";
+            $this->db->execute(
+                $query,
+                [$username, $email, $hashed_password, $firstName, $lastName, $fullname, $role, $status],
+                "ssssssss"
+            );
 
             $createdId = (int) $this->db->lastInsertId();
             $this->rememberPassword($createdId, $hashed_password);
@@ -496,7 +551,7 @@ class User
             }
 
             $user = $this->db->fetchOne(
-                "SELECT id, username, email, password, fullname, role, is_active, status, barangay, image_path, official_provider_key, temp_password_required FROM users WHERE username = ? LIMIT 1",
+                "SELECT id, username, email, password, first_name, last_name, fullname, role, is_active, status, barangay, image_path, official_provider_key, temp_password_required FROM users WHERE username = ? LIMIT 1",
                 [$username],
                 "s"
             );
@@ -506,12 +561,13 @@ class User
                 throw new Exception("Wrong username or password.");
             }
 
+            $user = self::normalizeNameParts($user);
+
             if (!password_verify($password, $user['password'])) {
                 $attempts = $_SESSION['login_attempts'][$attemptKey] ?? 0;
                 $attempts++;
                 $_SESSION['login_attempts'][$attemptKey] = $attempts;
 
-                $this->recordLoginEvent((int) $user['id'], 'failed', 'invalid_password');
 
                 if ($attempts >= 5) {
                     $_SESSION['login_lockout_until'][$attemptKey] = $now + 900;
@@ -596,6 +652,8 @@ class User
 
                 $_SESSION['user_id'] = (int) $user['id'];
                 $_SESSION['username'] = $user['username'];
+                $_SESSION['first_name'] = $user['first_name'] ?? '';
+                $_SESSION['last_name'] = $user['last_name'] ?? '';
                 $_SESSION['fullname'] = $user['fullname'];
                 $_SESSION['role'] = $role;
                 $_SESSION['email'] = $user['email'];
@@ -613,7 +671,6 @@ class User
                 $this->fullname = $user['fullname'];
                 $this->role = $role;
 
-                $this->recordLoginEvent((int) $user['id'], 'success', 'direct_login');
 
                 return [
                     'success' => true,
@@ -622,6 +679,8 @@ class User
                     'user' => [
                         'id' => $user['id'],
                         'username' => $user['username'],
+                        'first_name' => $user['first_name'] ?? '',
+                        'last_name' => $user['last_name'] ?? '',
                         'fullname' => $user['fullname'],
                         'role' => $role
                     ]
@@ -631,6 +690,8 @@ class User
             $pendingUser = [
                 'id' => (int) $user['id'],
                 'username' => $user['username'],
+                'first_name' => $user['first_name'] ?? '',
+                'last_name' => $user['last_name'] ?? '',
                 'fullname' => $user['fullname'],
                 'email' => $user['email'],
                 'role' => $role,
@@ -653,6 +714,8 @@ class User
                 'user' => [
                     'id' => $user['id'],
                     'username' => $user['username'],
+                    'first_name' => $user['first_name'] ?? '',
+                    'last_name' => $user['last_name'] ?? '',
                     'fullname' => $user['fullname'],
                     'role' => $role
                 ]
@@ -705,6 +768,8 @@ class User
         return [
             'id' => $_SESSION['user_id'],
             'username' => $_SESSION['username'],
+            'first_name' => $_SESSION['first_name'] ?? '',
+            'last_name' => $_SESSION['last_name'] ?? '',
             'fullname' => $_SESSION['fullname'],
             'role' => $_SESSION['role'],
             'email' => $_SESSION['email']
@@ -748,7 +813,7 @@ class User
         $validator = $matches[2];
         $remembered = $this->db->fetchOne(
             "SELECT r.id, r.user_id, r.validator_hash, r.expires_at,
-                    u.username, u.fullname, u.email, u.role, u.status, u.is_active,
+                    u.username, u.first_name, u.last_name, u.fullname, u.email, u.role, u.status, u.is_active,
                     u.barangay, u.image_path, u.official_provider_key, u.temp_password_required
              FROM user_remember_tokens r
              JOIN users u ON u.id = r.user_id
@@ -779,6 +844,9 @@ class User
 
         $_SESSION['user_id'] = (int) $remembered['user_id'];
         $_SESSION['username'] = $remembered['username'];
+        $remembered = self::normalizeNameParts($remembered);
+        $_SESSION['first_name'] = $remembered['first_name'] ?? '';
+        $_SESSION['last_name'] = $remembered['last_name'] ?? '';
         $_SESSION['fullname'] = $remembered['fullname'];
         $_SESSION['role'] = $remembered['role'];
         $_SESSION['email'] = $remembered['email'];
@@ -797,7 +865,6 @@ class User
         $this->email = $remembered['email'];
         $this->role = $remembered['role'];
 
-        $this->recordLoginEvent((int) $remembered['user_id'], 'success', 'remembered_login');
     }
 
     private function isAccountAllowedToRestore(array $user): bool
@@ -953,11 +1020,61 @@ class User
     /**
      * Update user profile
      */
+    public function updatePersonalProfile(int $user_id, string $firstName, string $lastName, string $email, ?string $phone = null)
+    {
+        try {
+            $firstName = trim($firstName);
+            $lastName = trim($lastName);
+            if ($firstName === '' || $lastName === '') {
+                throw new Exception('First name and last name are required.');
+            }
+            $fullname = self::formatName([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+            ]);
+            $existing = $this->db->fetchOne(
+                "SELECT email, fullname FROM users WHERE id = ? LIMIT 1",
+                [$user_id],
+                "i"
+            );
+
+            if ($phone === null) {
+                $query = "UPDATE users SET first_name = ?, last_name = ?, fullname = ?, email = ? WHERE id = ?";
+                $this->db->execute($query, [$firstName, $lastName, $fullname, $email, $user_id], "ssssi");
+            } else {
+                $query = "UPDATE users SET first_name = ?, last_name = ?, fullname = ?, email = ?, phone = ? WHERE id = ?";
+                $this->db->execute($query, [$firstName, $lastName, $fullname, $email, $phone, $user_id], "sssssi");
+            }
+
+            if ($existing && isset($existing['email']) && strcasecmp((string) $existing['email'], (string) $email) !== 0) {
+                $this->sendActivityAlertEmail(
+                    [
+                        'id' => (int) $user_id,
+                        'email' => (string) $email,
+                        'fullname' => (string) $fullname,
+                    ],
+                    'Security Alert: Email Address Changed',
+                    'Your account email address was changed. If this was not you, please secure your account immediately.'
+                );
+            }
+
+            return [
+                'success' => true,
+                'message' => 'Profile updated successfully'
+            ];
+        } catch (Exception $e) {
+            return [
+                'success' => false,
+                'message' => $e->getMessage()
+            ];
+        }
+    }
+
     public function updateProfile(int $user_id, string $fullname, string $email, ?string $phone = null)
     {
         try {
             $existing = $this->db->fetchOne(
-                "SELECT email, fullname FROM users WHERE id = ? LIMIT 1",
+                "SELECT email FROM users WHERE id = ? LIMIT 1",
                 [$user_id],
                 "i"
             );
@@ -1283,7 +1400,12 @@ class User
      */
     public function getAllUsers()
     {
-        $query = "SELECT id, username, email, fullname, role, created_at FROM users ORDER BY created_at DESC";
+        $query = "SELECT id, username, email, first_name, last_name,
+                         CASE WHEN NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), '') IS NOT NULL
+                              THEN TRIM(CONCAT_WS(' ', first_name, last_name))
+                              ELSE fullname END AS fullname,
+                         role, created_at
+                  FROM users ORDER BY created_at DESC";
         return $this->db->fetchAll($query);
     }
 
@@ -1332,13 +1454,6 @@ class User
             $query = "UPDATE users SET password = ?, temp_password_required = 0 WHERE id = ?";
             $this->db->execute($query, [$hashed, $user_id], "si");
             $this->rememberPassword((int) $user_id, $hashed);
-            $this->db->execute(
-                "INSERT INTO user_security_settings (user_id, two_factor_enabled, alert_email_enabled, last_password_changed_at, updated_at)
-                 VALUES (?, 1, 1, NOW(), NOW())
-                 ON DUPLICATE KEY UPDATE two_factor_enabled = 1, last_password_changed_at = NOW(), updated_at = NOW()",
-                [(int) $user_id],
-                'i'
-            );
 
             $this->sendActivityAlertEmail(
                 [
@@ -1375,11 +1490,33 @@ class User
     public function createUser(array $data)
     {
         try {
-            $required = ['username', 'email', 'fullname', 'role'];
+            $role = trim((string) ($data['role'] ?? ''));
+            $isProvider = in_array($role, self::PROVIDER_ROLES, true);
+            $firstName = trim((string) ($data['first_name'] ?? ''));
+            $lastName = trim((string) ($data['last_name'] ?? ''));
+            $fullname = trim((string) ($data['fullname'] ?? ''));
+            if ($isProvider) {
+                $fullname = trim((string) ($data['organization_name'] ?? $fullname));
+            } else {
+                if ($firstName === '' || $lastName === '') {
+                    $legacyNameParts = self::splitLegacyName($fullname);
+                    $firstName = $firstName !== '' ? $firstName : $legacyNameParts['first_name'];
+                    $lastName = $lastName !== '' ? $lastName : $legacyNameParts['last_name'];
+                }
+                $fullname = self::formatName([
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                ], '');
+            }
+
+            $required = ['username', 'email', 'role'];
             foreach ($required as $field) {
                 if (empty($data[$field])) {
                     throw new Exception("{$field} is required");
                 }
+            }
+            if ($fullname === '') {
+                throw new Exception($isProvider ? 'organization_name is required' : 'First name and last name are required');
             }
 
             $existing = $this->db->fetchOne(
@@ -1391,7 +1528,6 @@ class User
                 throw new Exception('Username or email already exists');
             }
 
-            $role = $data['role'];
             $validRoles = [
                 self::ROLE_LYDO,
                 self::ROLE_SK_CHAIRMAN,
@@ -1405,7 +1541,8 @@ class User
             $passwordValidation = $this->validateStrongPassword($passwordPlain, [
                 'username' => $data['username'] ?? '',
                 'email'    => $data['email']    ?? '',
-                'fullname' => $data['fullname'] ?? '',
+                'first_name' => $firstName,
+                'last_name' => $lastName,
             ]);
             if (!$passwordValidation['valid']) {
                 throw new Exception($passwordValidation['message']);
@@ -1415,7 +1552,6 @@ class User
 
             // Providers start inactive (is_active = 0) and in Pending status.
             // They can only log in after LYDO approves them (sets is_active = 1, status = 'Active').
-            $isProvider = false;
             $isActive   = 1;
             $status     = $data['status'] ?? 'Active';
 
@@ -1424,16 +1560,18 @@ class User
             $this->db->beginTransaction();
             try {
                 $query = "INSERT INTO users
-                    (username, email, phone, password, fullname, role, is_active, status,
+                    (username, email, phone, password, first_name, last_name, fullname, role, is_active, status,
                      barangay, provider_type, official_provider_key, provider_document_path,
                      temp_password_required, approval_remark, created_by, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
                 $this->db->execute($query, [
                     $data['username'],
                     $data['email'],
                     $data['phone'] ?? null,
                     $hashedPassword,
-                    $data['fullname'],
+                    $isProvider ? null : $firstName,
+                    $isProvider ? null : $lastName,
+                    $fullname,
                     $role,
                     $isActive,
                     $status,
@@ -1444,7 +1582,7 @@ class User
                     $data['temp_password_required'] ?? (($role === self::ROLE_YOUTH || $isProvider) ? 0 : 1),
                     $data['approval_remark'] ?? null,
                     $data['created_by'] ?? null,
-                ], 'ssssssisssssisi');
+                ], 'ssssssssisssssisi');
 
                 $createdId = $this->db->lastInsertId();
                 $this->rememberPassword((int) $createdId, $hashedPassword);
@@ -1577,72 +1715,6 @@ class User
         $query .= " ORDER BY created_at DESC";
 
         return $this->db->fetchAll($query, $params, $types);
-    }
-
-    public function getSecuritySettings(int $userId)
-    {
-        $userId = (int) $userId;
-        $this->db->execute(
-            "INSERT IGNORE INTO user_security_settings (user_id, two_factor_enabled, alert_email_enabled) VALUES (?, 1, 1)",
-            [$userId],
-            'i'
-        );
-
-        $row = $this->db->fetchOne(
-            "SELECT two_factor_enabled, alert_email_enabled, last_password_changed_at, updated_at FROM user_security_settings WHERE user_id = ? LIMIT 1",
-            [$userId],
-            'i'
-        );
-
-        return [
-            'two_factor_enabled' => (int) ($row['two_factor_enabled'] ?? 1),
-            'alert_email_enabled' => (int) ($row['alert_email_enabled'] ?? 1),
-            'last_password_changed_at' => $row['last_password_changed_at'] ?? null,
-            'updated_at' => $row['updated_at'] ?? null,
-        ];
-    }
-
-    public function updateSecuritySettings(int $userId, bool $alertEmailEnabled)
-    {
-        try {
-            $userId = (int) $userId;
-            $alertEmailEnabled = $alertEmailEnabled ? 1 : 0;
-
-            // 2FA remains enforced and email-based in this rollout.
-            $this->db->execute(
-                "INSERT INTO user_security_settings (user_id, two_factor_enabled, alert_email_enabled, updated_at)
-                 VALUES (?, 1, ?, NOW())
-                 ON DUPLICATE KEY UPDATE two_factor_enabled = 1, alert_email_enabled = VALUES(alert_email_enabled), updated_at = NOW()",
-                [$userId, $alertEmailEnabled],
-                'ii'
-            );
-
-            return [
-                'success' => true,
-                'message' => 'Security preferences updated successfully.'
-            ];
-        } catch (Exception $e) {
-            return [
-                'success' => false,
-                'message' => $e->getMessage()
-            ];
-        }
-    }
-
-    public function getRecentLoginEvents(int $userId, int $limit = 10)
-    {
-        $userId = (int) $userId;
-        $limit = max(1, min(50, (int) $limit));
-
-        return $this->db->fetchAll(
-            "SELECT login_at, ip_address, user_agent, login_result, failure_reason
-             FROM user_login_events
-             WHERE user_id = ?
-             ORDER BY id DESC
-             LIMIT ?",
-            [$userId, $limit],
-            'ii'
-        );
     }
 
     public function isOtpVerificationPending()
@@ -1901,6 +1973,7 @@ class User
         if (!$pendingUser || empty($pendingUser['id'])) {
             throw new Exception('Verification session is invalid.');
         }
+        $pendingUser = self::normalizeNameParts($pendingUser);
 
         $role = self::normalizeLoginRole($pendingUser['role'] ?? null);
         $loginRole = self::normalizeLoginRole($_SESSION['pending_auth']['login_role'] ?? null);
@@ -1924,6 +1997,8 @@ class User
 
         $_SESSION['user_id'] = (int) $pendingUser['id'];
         $_SESSION['username'] = $pendingUser['username'];
+        $_SESSION['first_name'] = $pendingUser['first_name'] ?? '';
+        $_SESSION['last_name'] = $pendingUser['last_name'] ?? '';
         $_SESSION['fullname'] = $pendingUser['fullname'];
         $_SESSION['role'] = $pendingUser['role'];
         $_SESSION['email'] = $pendingUser['email'];
@@ -1941,7 +2016,6 @@ class User
         $this->fullname = $pendingUser['fullname'];
         $this->role = $pendingUser['role'];
 
-        $this->recordLoginEvent((int) $pendingUser['id'], 'success', 'otp_verified');
 
         // Set a fallback cookie so getLoginPageForRole() can redirect back to
         // the correct portal if the session cookie is ever lost mid-redirect.
@@ -1979,16 +2053,19 @@ class User
      * Directly log in a user from a known user record (e.g. after signup verification).
      * Does NOT require pending_auth — the caller must have already verified identity.
      *
-     * @param array $userRecord  Row from `users` table (must include id, username, email, role, fullname, status)
+     * @param array $userRecord  Row from `users` table (must include id, username, email, role, and status)
      */
     public function forceLoginUser(array $userRecord): void
     {
+        $userRecord = self::normalizeNameParts($userRecord);
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }
 
         $_SESSION['user_id']  = (int) $userRecord['id'];
         $_SESSION['username'] = $userRecord['username'];
+        $_SESSION['first_name'] = $userRecord['first_name'] ?? '';
+        $_SESSION['last_name'] = $userRecord['last_name'] ?? '';
         $_SESSION['fullname'] = $userRecord['fullname'] ?? '';
         $_SESSION['role']     = $userRecord['role'];
         $_SESSION['email']    = $userRecord['email'];
@@ -2014,7 +2091,6 @@ class User
             'samesite' => 'Lax',
         ]);
 
-        $this->recordLoginEvent((int) $userRecord['id'], 'success', 'signup_verified');
     }
 
     private function validateStrongPassword(
@@ -2285,18 +2361,6 @@ class User
         ]);
     }
 
-    private function recordLoginEvent(int $userId, string $result, string $reason = '')
-    {
-        $ipAddress = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
-        $userAgent = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 1000);
-
-        $this->db->execute(
-            "INSERT INTO user_login_events (user_id, ip_address, user_agent, login_at, login_result, failure_reason) VALUES (?, ?, ?, NOW(), ?, ?)",
-            [(int) $userId, $ipAddress, $userAgent, (string) $result, (string) $reason],
-            'issss'
-        );
-    }
-
     private function sendActivityAlertEmail(array $userData, string $subject, string $message)
     {
         $userId = (int) ($userData['id'] ?? 0);
@@ -2305,15 +2369,6 @@ class User
             return;
         }
 
-        $alertPref = $this->db->fetchOne(
-            "SELECT alert_email_enabled FROM user_security_settings WHERE user_id = ? LIMIT 1",
-            [$userId],
-            'i'
-        );
-
-        if (isset($alertPref['alert_email_enabled']) && (int) $alertPref['alert_email_enabled'] !== 1) {
-            return;
-        }
 
         require_once __DIR__ . '/EmailService.php';
         $emailService = new EmailService($this->db);

@@ -32,13 +32,6 @@ if (!$user->isLoggedIn() && !$hasValidShareToken) {
             $recipientUserId = (int) $notification['recipient_id'];
         } elseif (in_array($notification['recipient_type'], ['All', 'OSY'], true)) {
             $recipientUserId = 0;
-        } elseif ($notification['recipient_type'] === 'Role') {
-            $roleRecipient = $database->fetchOne(
-                'SELECT role FROM notification_role_recipients WHERE notification_id = ? AND role = ? LIMIT 1',
-                [(int) $notification['id'], 'youth'],
-                'is'
-            );
-            $recipientUserId = $roleRecipient ? 0 : null;
         }
     }
 
@@ -86,14 +79,6 @@ if (!$hasValidShareToken && !$hasRecipientScope && $attachment['entity_type'] ==
         }
         if (!$authorized && $notification['recipient_type'] === 'OSY') {
             $authorized = $sessionRole === 'youth';
-        }
-        if (!$authorized && $notification['recipient_type'] === 'Role') {
-            $roleMatches = $database->fetchOne(
-                'SELECT role FROM notification_role_recipients WHERE notification_id = ? AND role = ? LIMIT 1',
-                [(int) $notification['id'], $sessionRole],
-                'is'
-            );
-            $authorized = $roleMatches !== null;
         }
     } elseif ((int) $attachment['entity_id'] > 0) {
         $eligible = $database->fetchOne(

@@ -136,10 +136,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $senderLabel = match ($_SESSION['role'] ?? '') {
                     'employer' => ($providerAccount['official_provider_key'] ?? '') === 'peso'
                         ? 'PESO'
-                        : ($_SESSION['fullname'] ?? 'Employer'),
+                        : User::formatName($_SESSION, 'Employer'),
                     'training_provider' => ($providerAccount['official_provider_key'] ?? '') === 'tesda'
                         ? 'TESDA'
-                        : ($_SESSION['fullname'] ?? 'Training Provider'),
+                        : User::formatName($_SESSION, 'Training Provider'),
                     'lydo' => 'LYDO',
                     'sk_chairman' => 'SK Chairman',
                     default => 'Opportunity Team',

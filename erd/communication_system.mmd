@@ -24,11 +24,6 @@ erDiagram
         int created_by FK
     }
 
-    notification_role_recipients {
-        int notification_id PK,FK
-        varchar role PK
-    }
-
     notification_reads {
         int id PK
         int notification_id FK
@@ -77,7 +72,7 @@ erDiagram
 
     push_notification_deliveries {
         int notification_id PK,FK
-        int user_id PK,FK
+        int user_id FK
         enum status
     }
 
@@ -105,11 +100,6 @@ erDiagram
         text setting_value
     }
 
-    application_migrations {
-        varchar migration_key PK
-        datetime applied_at
-    }
-
     users ||--o{ notifications : "creates"
     users ||--o{ notification_reads : "reads"
     users ||--o{ notification_templates : "creates"
@@ -119,7 +109,6 @@ erDiagram
     users ||--o{ push_notification_deliveries : "receives"
     users ||--o{ attachments : "uploads"
     users ||--o{ audit_logs : "performs"
-    notifications ||--o{ notification_role_recipients : "targets"
     notifications ||--o{ notification_reads : "has"
     notifications ||--o{ push_notification_deliveries : "has"
     notifications ||--o{ attachments : "has"

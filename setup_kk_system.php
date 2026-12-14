@@ -190,7 +190,7 @@
               `title` varchar(255) NOT NULL,
               `message` text NOT NULL,
               `type` enum('Opportunity','Match','System','Reminder','AI_Credit') DEFAULT 'System',
-              `recipient_type` enum('All','OSY','Specific','Role') DEFAULT 'All',
+              `recipient_type` enum('All','OSY','Specific') DEFAULT 'All',
               `recipient_id` int(11) DEFAULT NULL,
               `status` enum('Sent','Read','Failed') DEFAULT 'Sent',
               `created_by` int(11) DEFAULT NULL,
@@ -207,17 +207,12 @@
         }
 
         $recipientTypeColumn = $conn->query("SHOW COLUMNS FROM `notifications` LIKE 'recipient_type'");
-        if ($recipientTypeColumn && ($column = $recipientTypeColumn->fetch_assoc()) && strpos($column['Type'], "'Role'") === false) {
+        if ($recipientTypeColumn && ($column = $recipientTypeColumn->fetch_assoc()) && strpos($column['Type'], "'Role'") !== false) {
+            $conn->query("UPDATE `notifications` SET `recipient_type` = 'All' WHERE `recipient_type` = 'Role'");
             $conn->query("ALTER TABLE `notifications`
-                MODIFY COLUMN `recipient_type` ENUM('All','OSY','Specific','Role') DEFAULT 'All'");
+                MODIFY COLUMN `recipient_type` ENUM('All','OSY','Specific') DEFAULT 'All'");
         }
-
-        $conn->query("CREATE TABLE IF NOT EXISTS `notification_role_recipients` (
-            `notification_id` int(11) NOT NULL,
-            `role` varchar(32) NOT NULL,
-            PRIMARY KEY (`notification_id`, `role`),
-            KEY `idx_notification_role` (`role`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $conn->query("DROP TABLE IF EXISTS `notification_role_recipients`");
         $conn->query("CREATE TABLE IF NOT EXISTS `notification_groups` (
             `id` int(11) NOT NULL AUTO_INCREMENT,
             `name` varchar(255) NOT NULL,

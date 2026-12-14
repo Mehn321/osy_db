@@ -912,6 +912,12 @@ class OSYProfile
                 $userTypes = '';
 
                 if ($newFullname !== '') {
+                    $userUpdates[] = 'first_name = ?';
+                    $userParams[] = $newFirstName;
+                    $userTypes .= 's';
+                    $userUpdates[] = 'last_name = ?';
+                    $userParams[] = $newLastName;
+                    $userTypes .= 's';
                     $userUpdates[] = 'fullname = ?';
                     $userParams[] = $newFullname;
                     $userTypes .= 's';

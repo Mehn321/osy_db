@@ -74,6 +74,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
             body {
                 margin: 0;
                 padding: 0;
+                overflow-x: clip;
             }
 
             body {

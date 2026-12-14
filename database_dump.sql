@@ -275,18 +275,11 @@ CREATE TABLE `notifications` (
   `title` varchar(255) NOT NULL,
   `message` text NOT NULL,
   `type` enum('Opportunity','Match','System','Reminder','AI_Credit') DEFAULT 'System',
-  `recipient_type` enum('All','OSY','Specific','Role') DEFAULT 'All',
+  `recipient_type` enum('All','OSY','Specific') DEFAULT 'All',
   `recipient_id` int(11) DEFAULT NULL,
   `status` enum('Sent','Read','Failed') DEFAULT 'Sent',
   `created_by` int(11) DEFAULT NULL,
   `created_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `notification_role_recipients` (
-  `notification_id` int(11) NOT NULL,
-  `role` varchar(32) NOT NULL,
-  PRIMARY KEY (`notification_id`,`role`),
-  KEY `idx_notification_role` (`role`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `attachments` (
@@ -720,6 +713,8 @@ CREATE TABLE `users` (
   `email` varchar(100) NOT NULL,
   `phone` varchar(20) DEFAULT NULL,
   `password` varchar(255) NOT NULL,
+  `first_name` varchar(100) DEFAULT NULL,
+  `last_name` varchar(100) DEFAULT NULL,
   `fullname` varchar(100) NOT NULL,
   `image_path` varchar(255) DEFAULT NULL,
   `role` enum('admin','lydo','sk_chairman','youth','employer','training_provider') DEFAULT 'lydo',

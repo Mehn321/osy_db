@@ -4,6 +4,18 @@ $basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
 $basePath = $basePath === '/' ? '' : $basePath;
 
 if (!empty($_SESSION['user_id'])) {
+    // The account name may be changed by another user, so refresh it on every page load.
+    $currentNameRow = $database->fetchOne(
+        "SELECT first_name, last_name, fullname FROM users WHERE id = ? LIMIT 1",
+        [$_SESSION['user_id']],
+        'i'
+    );
+    if ($currentNameRow) {
+        $_SESSION['first_name'] = (string) ($currentNameRow['first_name'] ?? '');
+        $_SESSION['last_name'] = (string) ($currentNameRow['last_name'] ?? '');
+        $_SESSION['fullname'] = User::formatName($currentNameRow);
+    }
+
     // Cache status/barangay in session — refresh at most every 30 s to avoid a DB
     // round-trip (Singapore → Bangalore) on every single page switch.
     $__lastStatusCheck = (int) ($_SESSION['_status_checked_at'] ?? 0);
@@ -494,7 +506,7 @@ session_write_close();
                             <?php endif; ?>
                         </div>
                         <div class="text-sm hidden sm:block text-left">
-                            <p class="font-semibold text-slate-900 dark:text-white"><?php echo htmlspecialchars($_SESSION['fullname'] ?? 'User'); ?></p>
+                            <p class="font-semibold text-slate-900 dark:text-white"><?php echo htmlspecialchars(User::formatName($_SESSION)); ?></p>
                             <p class="text-xs text-slate-500 dark:text-slate-400"><?php
                                 $roleLabels = [
                                     'admin'             => 'Administrator',

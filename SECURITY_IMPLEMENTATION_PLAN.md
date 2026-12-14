@@ -82,22 +82,11 @@ Alert content requirements:
 
 Add tables/fields:
 
-- user_security_settings
-  - user_id (PK/FK)
-  - two_factor_enabled (bool)
-  - alert_email_enabled (bool, default true)
-  - last_password_changed_at
 - user_password_history
   - id
   - user_id
   - password_hash
   - created_at
-- user_login_events
-  - id
-  - user_id
-  - ip_address
-  - user_agent
-  - login_at
   - login_result (success/failed)
   - failure_reason
 - user_2fa_codes

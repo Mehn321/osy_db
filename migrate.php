@@ -15,6 +15,11 @@ $providerMigrationInTransaction = false;
 try {
     $conn = $database->getConnection();
 
+    $conn->query("DROP TABLE IF EXISTS `notification_role_recipients`");
+    $conn->query("DROP TABLE IF EXISTS `user_login_events`");
+    $conn->query("DROP TABLE IF EXISTS `user_security_settings`");
+    $conn->query("DROP TABLE IF EXISTS `application_migrations`");
+
     // ── 1. system_settings table ──────────────────────────────────────────────
     $conn->query("CREATE TABLE IF NOT EXISTS `system_settings` (
         `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -292,7 +297,6 @@ try {
         'notification_templates' => ['created_by'],
         'notification_groups' => ['created_by'],
         'audit_logs' => ['actor_id'],
-        'user_login_events' => ['user_id'],
         'user_2fa_codes' => ['user_id'],
     ];
     $existingTables = [];
@@ -360,7 +364,6 @@ try {
         'notification_templates' => ['created_by'],
         'notification_groups' => ['created_by'],
         'audit_logs' => ['actor_id'],
-        'user_login_events' => ['user_id'],
     ];
     foreach ($legacyLydoIds as $legacyLydo) {
         $legacyLydoId = (int) $legacyLydo['id'];
@@ -520,23 +523,16 @@ try {
         $conn->query("ALTER TABLE `notifications` ADD COLUMN `recipient_type` ENUM('All','OSY','Specific') DEFAULT 'All' AFTER `type`");
     }
     $recipientTypeColumn = $database->fetchOne("SHOW COLUMNS FROM `notifications` LIKE 'recipient_type'");
-    if ($recipientTypeColumn && stripos((string) $recipientTypeColumn['Type'], "'Role'") === false) {
+    if ($recipientTypeColumn && stripos((string) $recipientTypeColumn['Type'], "'Role'") !== false) {
+        $conn->query("UPDATE `notifications` SET `recipient_type` = 'All' WHERE `recipient_type` = 'Role'");
         $conn->query("ALTER TABLE `notifications`
-            MODIFY COLUMN `recipient_type` ENUM('All','OSY','Specific','Role') DEFAULT 'All'");
+            MODIFY COLUMN `recipient_type` ENUM('All','OSY','Specific') DEFAULT 'All'");
     }
     $notificationTypeColumn = $database->fetchOne("SHOW COLUMNS FROM `notifications` LIKE 'type'");
     if ($notificationTypeColumn && stripos((string) $notificationTypeColumn['Type'], "'AI_Credit'") === false) {
         $conn->query("ALTER TABLE `notifications`
             MODIFY COLUMN `type` ENUM('Opportunity','Match','System','Reminder','AI_Credit') DEFAULT 'System'");
     }
-    $conn->query("CREATE TABLE IF NOT EXISTS `notification_role_recipients` (
-        `notification_id` int(11) NOT NULL,
-        `role` varchar(32) NOT NULL,
-        PRIMARY KEY (`notification_id`, `role`),
-        KEY `idx_notification_role` (`role`),
-        CONSTRAINT `fk_notification_role_notification`
-            FOREIGN KEY (`notification_id`) REFERENCES `notifications` (`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     $conn->query("CREATE TABLE IF NOT EXISTS `notification_groups` (
         `id` int(11) NOT NULL AUTO_INCREMENT,
         `name` varchar(255) NOT NULL,
@@ -720,20 +716,6 @@ try {
         $conn->query("UPDATE users SET role = 'lydo' WHERE role = 'admin'");
     }
 
-    // ── 10. user_security_settings table ──────────────────────────────────────
-    $conn->query("CREATE TABLE IF NOT EXISTS `user_security_settings` (
-        `user_id` int(11) NOT NULL,
-        `two_factor_enabled` tinyint(1) NOT NULL DEFAULT 1,
-        `alert_email_enabled` tinyint(1) NOT NULL DEFAULT 1,
-        `last_password_changed_at` datetime DEFAULT NULL,
-        `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        PRIMARY KEY (`user_id`),
-        CONSTRAINT `fk_user_security_settings_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-
-    $conn->query("INSERT IGNORE INTO user_security_settings (user_id, two_factor_enabled, alert_email_enabled)
-                  SELECT id, 1, 1 FROM users");
-
     // ── 11. user_password_history table ───────────────────────────────────────
     $conn->query("CREATE TABLE IF NOT EXISTS `user_password_history` (
         `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -768,20 +750,6 @@ try {
         CONSTRAINT `fk_user_2fa_codes_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-    // ── 13. user_login_events table ───────────────────────────────────────────
-    $conn->query("CREATE TABLE IF NOT EXISTS `user_login_events` (
-        `id` int(11) NOT NULL AUTO_INCREMENT,
-        `user_id` int(11) NOT NULL,
-        `ip_address` varchar(45) DEFAULT NULL,
-        `user_agent` varchar(1000) DEFAULT NULL,
-        `login_at` datetime DEFAULT CURRENT_TIMESTAMP,
-        `login_result` enum('success','failed') NOT NULL,
-        `failure_reason` varchar(255) DEFAULT NULL,
-        PRIMARY KEY (`id`),
-        KEY `idx_user_login_events_user` (`user_id`),
-        KEY `idx_user_login_events_result` (`login_result`),
-        CONSTRAINT `fk_user_login_events_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     // ── 14. youth_barangay_transfers ──────────────────────────────────────
     // A transfer is kept separate from the youth profile until the receiving

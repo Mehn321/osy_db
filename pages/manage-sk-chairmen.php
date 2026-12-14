@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_chairman'])) {
                 throw $e;
             }
 
-            $cache->forget('sk_chairmen_list_v2');
+            $cache->forget('sk_chairmen_list_v3');
             $message = 'SK Chairman account deleted successfully.';
             $messageType = 'success';
             $auditLog->logAction(
@@ -76,7 +76,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_chairman'])) {
     } else {
         try {
             $chairmanId = intval($_POST['chairman_id']);
-            $fullname = trim($_POST['fullname'] ?? '');
+            $firstName = trim((string) ($_POST['first_name'] ?? ''));
+            $lastName = trim((string) ($_POST['last_name'] ?? ''));
+            $fullname = User::formatName([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+            ], '');
             $username = trim($_POST['username'] ?? '');
             $email = trim($_POST['email'] ?? '');
             $barangay = trim($_POST['barangay'] ?? '');
@@ -86,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_chairman'])) {
             $termEnd = trim((string) ($_POST['term_end'] ?? ''));
             $officeContact = trim((string) ($_POST['office_contact'] ?? ''));
 
-            if ($fullname === '' || $username === '' || $email === '' || $barangay === '') {
+            if ($firstName === '' || $lastName === '' || $username === '' || $email === '' || $barangay === '') {
                 throw new Exception('All chairman details are required.');
             }
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -125,9 +130,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_chairman'])) {
             $database->beginTransaction();
             try {
                 $database->execute(
-                    "UPDATE users SET fullname = ?, username = ?, email = ?, barangay = ?, phone = ? WHERE id = ? AND role = 'sk_chairman'",
-                    [$fullname, $username, $email, $barangay, ($phone !== '' ? $phone : null), $chairmanId],
-                    'sssssi'
+                    "UPDATE users SET first_name = ?, last_name = ?, fullname = ?, username = ?, email = ?, barangay = ?, phone = ? WHERE id = ? AND role = 'sk_chairman'",
+                    [$firstName, $lastName, $fullname, $username, $email, $barangay, ($phone !== '' ? $phone : null), $chairmanId],
+                    'sssssssi'
                 );
                 $profileResult = $userModel->updateRoleProfile($chairmanId, 'sk_chairman', [
                     'official_position' => $officialPosition,
@@ -144,7 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_chairman'])) {
                 throw $e;
             }
 
-            $cache->forget('sk_chairmen_list_v2');
+            $cache->forget('sk_chairmen_list_v3');
             $message = 'SK Chairman details updated successfully.';
             $messageType = 'success';
             $auditLog->logAction(
@@ -171,7 +176,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
         try {
             $username = trim($_POST['username']);
             $email = trim($_POST['email']);
-            $fullname = trim($_POST['fullname']);
+            $firstName = trim((string) ($_POST['first_name'] ?? ''));
+            $lastName = trim((string) ($_POST['last_name'] ?? ''));
+            $fullname = User::formatName([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+            ], '');
             $barangay = trim($_POST['barangay']);
             $phone = trim((string) ($_POST['phone'] ?? ''));
             $officialPosition = trim((string) ($_POST['official_position'] ?? ''));
@@ -181,6 +191,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
 
             if (strlen($phone) > 20) {
                 throw new Exception('Phone number must be 20 characters or fewer.');
+            }
+            if ($firstName === '' || $lastName === '') {
+                throw new Exception('First name and last name are required.');
             }
 
             foreach (['Term start' => $termStart, 'Term end' => $termEnd] as $label => $termDate) {
@@ -216,6 +229,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
             $result = $userModel->createUser([
                 'username' => $username,
                 'email' => $email,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
                 'fullname' => $fullname,
                 'phone' => $phone !== '' ? $phone : null,
                 'role' => 'sk_chairman',
@@ -235,7 +250,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
                 $newChairmanPassword = $result['password'] ?? null;
                 $message = 'SK Chairman account created successfully.';
                 $messageType = 'success';
-                $cache->forget('sk_chairmen_list_v2');
+                $cache->forget('sk_chairmen_list_v3');
 
                 $createdId = $result['id'] ?? $result['user_id'] ?? null;
 
@@ -377,9 +392,15 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
                     <p class="text-sm text-red-800"><?php echo htmlspecialchars($message); ?></p>
                 </div>
             <?php endif; ?>
-            <div>
-                <label for="createFullname" class="text-xs font-bold text-slate-600 dark:text-slate-300">Full Name</label>
-                <input id="createFullname" name="fullname" required class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Juan dela Cruz">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="createFirstName" class="text-xs font-bold text-slate-600 dark:text-slate-300">First Name</label>
+                    <input id="createFirstName" name="first_name" required maxlength="100" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Juan">
+                </div>
+                <div>
+                    <label for="createLastName" class="text-xs font-bold text-slate-600 dark:text-slate-300">Last Name</label>
+                    <input id="createLastName" name="last_name" required maxlength="100" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Dela Cruz">
+                </div>
             </div>
             <div>
                 <label for="createUsername" class="text-xs font-bold text-slate-600 dark:text-slate-300">Username</label>
@@ -483,7 +504,8 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
             <input type="hidden" name="edit_chairman" value="1">
             <input type="hidden" name="chairman_id" id="editChairmanId">
             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
-            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editFullname">Full Name</label><input id="editFullname" name="fullname" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editFirstName">First Name</label><input id="editFirstName" name="first_name" required maxlength="100" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editLastName">Last Name</label><input id="editLastName" name="last_name" required maxlength="100" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editUsername">Username</label><input id="editUsername" name="username" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editEmail">Email Address</label><input id="editEmail" type="email" name="email" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editPhone">Mobile / Contact Phone</label><input id="editPhone" type="tel" name="phone" maxlength="20" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="Optional phone number"></div>
@@ -502,7 +524,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
     const openCreateChairmanButton = document.getElementById('focusCreateChairman');
     const openCreateChairman = () => {
         createChairmanModal?.classList.replace('hidden', 'flex');
-        document.getElementById('createFullname')?.focus();
+        document.getElementById('createFirstName')?.focus();
     };
     const closeCreateChairman = () => {
         if (createChairmanModal?.classList.replace('flex', 'hidden')) {
@@ -519,13 +541,14 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         if (event.target === createChairmanModal) closeCreateChairman();
     });
     if (createChairmanModal?.classList.contains('flex')) {
-        document.getElementById('createFullname')?.focus();
+        document.getElementById('createFirstName')?.focus();
     }
 
     document.querySelectorAll('.edit-chairman-btn').forEach(button => {
         button.addEventListener('click', () => {
             document.getElementById('editChairmanId').value = button.dataset.id;
-            document.getElementById('editFullname').value = button.dataset.fullname;
+            document.getElementById('editFirstName').value = button.dataset.firstName || '';
+            document.getElementById('editLastName').value = button.dataset.lastName || '';
             document.getElementById('editUsername').value = button.dataset.username;
             document.getElementById('editEmail').value = button.dataset.email;
             document.getElementById('editPhone').value = button.dataset.phone || '';
@@ -535,7 +558,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
             document.getElementById('editTermStart').value = button.dataset.termStart || '';
             document.getElementById('editTermEnd').value = button.dataset.termEnd || '';
             editChairmanModal.classList.replace('hidden', 'flex');
-            document.getElementById('editFullname').focus();
+            document.getElementById('editFirstName').focus();
         });
     });
     document.getElementById('closeEditChairman')?.addEventListener('click', closeEditChairman);
@@ -696,7 +719,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         const url = `../api/get_system_data.php?view=sk_chairmen`;
         if (window.swr) {
             window.swr.fetch(url, {
-                cacheKey: 'sk_chairmen_list_v2',
+                cacheKey: 'sk_chairmen_list_v3',
                 onCacheHit: handleChairmenData,
                 onFreshData: handleChairmenData,
                 onError: () => {
@@ -723,7 +746,8 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         const chairman = chairmen.find(item => Number(item.id) === Number(id));
         if (!chairman) return;
         document.getElementById('editChairmanId').value = id;
-        document.getElementById('editFullname').value = chairman.fullname || '';
+        document.getElementById('editFirstName').value = chairman.first_name || '';
+        document.getElementById('editLastName').value = chairman.last_name || '';
         document.getElementById('editUsername').value = chairman.username || '';
         document.getElementById('editEmail').value = chairman.email || '';
         document.getElementById('editPhone').value = chairman.phone || '';
@@ -733,7 +757,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
         document.getElementById('editTermStart').value = chairman.term_start || '';
         document.getElementById('editTermEnd').value = chairman.term_end || '';
         document.getElementById('editChairmanModal').classList.replace('hidden', 'flex');
-        document.getElementById('editFullname').focus();
+        document.getElementById('editFirstName').focus();
     };
 
     document.getElementById('chairmenSearch')?.addEventListener('input', renderChairmen);
