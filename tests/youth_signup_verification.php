@@ -26,6 +26,11 @@ class YouthSignupVerificationTestDatabase extends Database
         ];
     }
 
+    public function fetchAll(string $query, array $params = [], string $types = ''): array
+    {
+        return [];
+    }
+
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
         if (strpos($query, 'FROM users') !== false) {
@@ -39,7 +44,9 @@ class YouthSignupVerificationTestDatabase extends Database
 
     public function execute(string $query, array $params = [], string $types = ''): int
     {
-        if (strpos($query, 'SET email_verified_at = NOW()') !== false && $this->account !== null) {
+        if (strpos($query, 'UPDATE users SET password = ?') === 0 && $this->account !== null) {
+            $this->account['password'] = $params[0];
+        } elseif (strpos($query, 'SET email_verified_at = NOW()') !== false && $this->account !== null) {
             $this->account['email_verified_at'] = date('Y-m-d H:i:s');
         } elseif (strpos($query, 'SET phone_verified_at = NOW()') !== false && $this->account !== null) {
             $this->account['phone_verified_at'] = date('Y-m-d H:i:s');
@@ -155,5 +162,27 @@ $resumedPhoneResult = $user->verifySignupOtp('phone', '654321');
 assertYouthSignupVerification(!empty($resumedPhoneResult['success']) && !empty($resumedPhoneResult['complete']), 'Resumed verification should complete after all supplied contacts are verified.');
 $user->forceLoginUser($database->fetchOne('SELECT * FROM users', [], ''));
 assertYouthSignupVerification(empty($_SESSION['contact_verification_required']), 'Completing contact verification through the shared login flow should clear the restricted-session flag.');
+
+$database = new YouthSignupVerificationTestDatabase();
+$database->setAccount([
+    'id' => 5,
+    'username' => 'signup_youth',
+    'email' => 'signup@example.com',
+    'first_name' => 'Signup',
+    'last_name' => 'Youth',
+    'fullname' => 'Signup Youth',
+    'role' => User::ROLE_YOUTH,
+    'password' => password_hash('OldPassword!47', PASSWORD_BCRYPT),
+]);
+$user = new User($database);
+$passwordUpdate = $user->updatePasswordForSignupEdit(5, 'CedarRiver!47');
+assertYouthSignupVerification(!empty($passwordUpdate['success']), 'A youth editing signup should be able to set a new strong password.');
+$updatedAccount = $database->fetchOne('SELECT * FROM users', [], '');
+assertYouthSignupVerification(
+    password_verify('CedarRiver!47', $updatedAccount['password']) && $updatedAccount['password'] !== 'CedarRiver!47',
+    'The replacement password should be saved as a hash, never as plaintext.'
+);
+$weakPasswordUpdate = $user->updatePasswordForSignupEdit(5, 'weak');
+assertYouthSignupVerification(empty($weakPasswordUpdate['success']), 'A weak replacement password must be rejected.');
 
 echo "Youth signup verification checks passed.\n";

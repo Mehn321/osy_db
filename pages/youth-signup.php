@@ -64,6 +64,8 @@ if ($isEditingPendingSignup) {
         exit;
     }
 }
+$hasExistingGovtId = $isEditingPendingSignup && !empty($pendingSignupProfile['govt_id_image']);
+$hasExistingCertificate = $isEditingPendingSignup && !empty($pendingSignupProfile['certificate_document_path']);
 
 $message = '';
 $messageType = 'success';
@@ -465,9 +467,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             && $_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK;
         $hasValidCertificateUpload = isset($_FILES['certificate_document']['error'])
             && $_FILES['certificate_document']['error'] === UPLOAD_ERR_OK;
-        $hasExistingGovtId = $isEditingPendingSignup && !empty($pendingSignupProfile['govt_id_image']);
-        $hasExistingCertificate = $isEditingPendingSignup && !empty($pendingSignupProfile['certificate_document_path']);
-
         if ($idChoice === 'govt_id' && $hasGovtIdUpload) {
             if ($_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK) {
                 $idUploadFile = $_FILES['govt_id_image'];
@@ -620,6 +619,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     );
                     if (empty($profileResult['success'])) {
                         throw new Exception($profileResult['message'] ?? 'Unable to update the submitted signup.');
+                    }
+
+                    if ($password !== '') {
+                        $passwordResult = $user->updatePasswordForSignupEdit($pendingSignupUserId, $password);
+                        if (empty($passwordResult['success'])) {
+                            throw new Exception($passwordResult['message'] ?? 'Unable to update the password.');
+                        }
                     }
 
                     if ($emailChanged) {
@@ -995,28 +1001,28 @@ if ($isAjaxRequest && !empty($errors)) {
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                             placeholder="Enter email address">
                                     </div>
-                                    <?php if ($isEditingPendingSignup): ?>
-                                        <p class="text-xs text-slate-500">Your saved password is kept unchanged while you edit these details.</p>
-                                        <input type="hidden" name="password" value="">
-                                        <input type="hidden" name="confirm_password" value="">
-                                    <?php else: ?>
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Password</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">
+                                                Password<?php echo $isEditingPendingSignup ? ' (optional)' : ''; ?>
+                                            </label>
                                             <div class="relative">
-                                                <input type="password" name="password" required
+                                                <input type="password" name="password" <?php echo $isEditingPendingSignup ? '' : 'required'; ?>
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                     minlength="8" autocomplete="new-password"
-                                                    placeholder="Create a strong password">
+                                                    placeholder="<?php echo $isEditingPendingSignup ? 'Leave blank to keep current password' : 'Create a strong password'; ?>">
                                                 <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                                             </div>
+                                            <?php if (!$isEditingPendingSignup): ?>
+                                                <p class="text-xs text-slate-500 mt-1">At least 8 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                                             <?php endif; ?>
-                                            <p class="text-xs text-slate-500">At least 8 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-2">Confirm Password</label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-2">
+                                                Confirm Password<?php echo $isEditingPendingSignup ? ' (optional)' : ''; ?>
+                                            </label>
                                             <div class="relative">
-                                                <input type="password" name="confirm_password" required
+                                                <input type="password" name="confirm_password" <?php echo $isEditingPendingSignup ? '' : 'required'; ?>
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                     minlength="8" autocomplete="new-password"
                                                     placeholder="Re-enter your password">
@@ -1024,6 +1030,10 @@ if ($isAjaxRequest && !empty($errors)) {
                                             </div>
                                         </div>
                                     </div>
+                                    <?php if ($isEditingPendingSignup): ?>
+                                        <p class="text-xs text-slate-500">Your current password is not displayed. Leave both fields blank to keep it, or enter a new password in both fields to change it.</p>
+                                        <p class="text-xs text-slate-500">A new password must be at least 8 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
+                                    <?php endif; ?>
                                 </div>
                             </div>
 

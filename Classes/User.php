@@ -1642,6 +1642,52 @@ class User
         }
     }
 
+    public function updatePasswordForSignupEdit(int $userId, string $newPassword): array
+    {
+        try {
+            $user = $this->db->fetchOne(
+                "SELECT username, email, first_name, last_name, fullname, role FROM users WHERE id = ? LIMIT 1",
+                [$userId],
+                'i'
+            );
+            if (!$user || ($user['role'] ?? '') !== self::ROLE_YOUTH) {
+                throw new Exception('Youth account not found.');
+            }
+
+            $user = self::normalizeNameParts($user);
+            $passwordValidation = $this->validateStrongPassword($newPassword, [
+                'username' => $user['username'] ?? '',
+                'email' => $user['email'] ?? '',
+                'first_name' => $user['first_name'] ?? '',
+                'last_name' => $user['last_name'] ?? '',
+                'fullname' => $user['fullname'] ?? '',
+            ]);
+            if (!$passwordValidation['valid']) {
+                throw new Exception($passwordValidation['message']);
+            }
+            if ($this->isPasswordReused($userId, $newPassword)) {
+                throw new Exception('You cannot reuse any of your last 5 passwords.');
+            }
+
+            $hashedPassword = password_hash($newPassword, PASSWORD_BCRYPT);
+            if (!$hashedPassword || !$this->db->execute(
+                'UPDATE users SET password = ?, temp_password_required = 0 WHERE id = ? AND role = ?',
+                [$hashedPassword, $userId, self::ROLE_YOUTH],
+                'sis'
+            )) {
+                throw new Exception('Unable to update the password.');
+            }
+
+            $this->rememberPassword($userId, $hashedPassword);
+            $this->revokeAllTrustedDevices($userId);
+            $this->revokeAllRememberedLogins($userId);
+
+            return ['success' => true, 'message' => 'Password updated successfully.'];
+        } catch (Exception $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
     /**
      * Create a new system user or provider account.
      * Provider accounts (employer / training_provider) are created with

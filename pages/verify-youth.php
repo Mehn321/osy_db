@@ -159,14 +159,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                     }
 
                     if ($action === 'Rejected') {
-                        $database->execute("DELETE FROM osy_matches WHERE osy_id = ?", [$profileId], 'i');
-                        $database->execute("DELETE FROM osy_profiles WHERE id = ?", [$profileId], 'i');
-                        $database->execute("DELETE FROM users WHERE id = ?", [$userId], 'i');
+                        $deleteResult = $osyProfile->deleteRejectedYouthRegistration($profileId, $userId);
+                        if (!$deleteResult['success']) {
+                            $message = 'The rejected youth account could not be deleted completely: ' . $deleteResult['message'];
+                            $messageType = 'error';
+                        } else {
+                            $message = 'Youth profile and account have been permanently deleted.';
+                            $messageType = 'success';
+                        }
                     }
-
-                    $actionLabel = $action === 'Verified' ? 'approved' : ($action === 'Rejected' ? 'rejected' : 'returned for correction');
-                    $message = 'Youth profile has been ' . $actionLabel . '.';
-                    $messageType = 'success';
+                    if ($action !== 'Rejected') {
+                        $actionLabel = $action === 'Verified' ? 'approved' : 'returned for correction';
+                        $message = 'Youth profile has been ' . $actionLabel . '.';
+                        $messageType = 'success';
+                    }
                 }
             }
 

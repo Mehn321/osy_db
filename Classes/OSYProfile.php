@@ -1171,6 +1171,191 @@ class OSYProfile
     }
 
     /**
+     * Permanently delete a rejected youth registration and its account data.
+     */
+    public function deleteRejectedYouthRegistration(int $profileId, int $userId): array
+    {
+        try {
+            $profile = $this->db->fetchOne(
+                "SELECT id, created_by, image_path, govt_id_image,
+                        identity_document_path, certificate_document_path
+                 FROM {$this->table}
+                 WHERE id = ? LIMIT 1",
+                [$profileId],
+                'i'
+            );
+
+            if (!$profile) {
+                throw new Exception('Youth profile not found.');
+            }
+            if ((int) ($profile['created_by'] ?? 0) !== $userId) {
+                throw new Exception('The youth account is not linked to this profile.');
+            }
+
+            $user = $this->db->fetchOne(
+                "SELECT id, role FROM users WHERE id = ? LIMIT 1",
+                [$userId],
+                'i'
+            );
+            if (!$user || ($user['role'] ?? '') !== 'youth') {
+                throw new Exception('Youth account not found.');
+            }
+
+            $uploadPaths = [];
+            foreach ([
+                'image_path',
+                'govt_id_image',
+                'identity_document_path',
+                'certificate_document_path'
+            ] as $column) {
+                foreach ($this->decodeDocumentPaths($profile[$column] ?? null) as $path) {
+                    $uploadPaths[] = $path;
+                }
+            }
+
+            $this->db->beginTransaction();
+
+            $this->db->execute("DELETE FROM osy_matches WHERE osy_id = ?", [$profileId], 'i');
+
+            $this->deleteRowsForExistingColumns(
+                'youth_barangay_transfers',
+                ['profile_id', 'youth_id'],
+                $profileId
+            );
+            $this->deleteRowsForExistingColumns(
+                'group_members',
+                ['osy_id', 'profile_id', 'youth_id'],
+                $profileId
+            );
+
+            $this->deleteRowsForExistingColumns(
+                'notification_reads',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'push_notification_deliveries',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'push_subscriptions',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'user_role_profiles',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'user_remember_tokens',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'user_2fa_codes',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'user_password_history',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'user_security_settings',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'user_trusted_devices',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'user_login_events',
+                ['user_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'notifications',
+                ['recipient_id'],
+                $userId
+            );
+            $this->deleteRowsForExistingColumns(
+                'messages',
+                ['sender_id', 'recipient_id'],
+                $userId
+            );
+
+            $this->db->execute(
+                "DELETE FROM {$this->table} WHERE id = ?",
+                [$profileId],
+                'i'
+            );
+            $this->db->execute(
+                "DELETE FROM users WHERE id = ? AND role = 'youth'",
+                [$userId],
+                'i'
+            );
+
+            $this->db->commit();
+
+            foreach (array_unique($uploadPaths) as $path) {
+                if ($path !== '' && !$this->deleteStoredUpload($path)) {
+                    error_log('Unable to delete rejected youth upload: ' . basename($path));
+                }
+            }
+
+            try {
+                if (class_exists('Cache')) {
+                    (new Cache())->forgetPrefix('dashboard_');
+                    (new Cache())->forgetPrefix('verify_youth_');
+                }
+            } catch (Throwable $e) {}
+
+            return [
+                'success' => true,
+                'message' => 'Youth profile and account permanently deleted.'
+            ];
+        } catch (Throwable $e) {
+            try {
+                $this->db->rollback();
+            } catch (Throwable $rollbackError) {}
+
+            return [
+                'success' => false,
+                'message' => $e->getMessage()
+            ];
+        }
+    }
+
+    private function deleteRowsForExistingColumns(string $table, array $columns, int $value): void
+    {
+        $tableRow = $this->db->fetchOne("SHOW TABLES LIKE '" . str_replace("'", "''", $table) . "'");
+        if (!$tableRow) {
+            return;
+        }
+
+        $columnRows = $this->db->fetchAll("SHOW COLUMNS FROM `{$table}`");
+        $existingColumns = [];
+        foreach ($columnRows as $columnRow) {
+            $existingColumns[strtolower((string) ($columnRow['Field'] ?? ''))] = true;
+        }
+
+        foreach ($columns as $column) {
+            if (isset($existingColumns[strtolower($column)])) {
+                $this->db->execute(
+                    "DELETE FROM `{$table}` WHERE `{$column}` = ?",
+                    [$value],
+                    'i'
+                );
+            }
+        }
+    }
+
+    /**
      * Get pending profiles for a barangay
      */
     public function getPendingByBarangay(string $barangay): array
