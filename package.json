@@ -7,7 +7,8 @@
     "build:css": "tailwindcss -i ./src/input.css -o ./assets/css/tailwind.min.css --minify",
     "test": "php tests/run.php",
     "test:e2e": "node tests/e2e/run.js",
-    "test:deployed": "playwright test --config playwright.deployed.config.js"
+    "test:deployed": "playwright test --config playwright.deployed.config.js",
+    "test:deployed:list": "playwright test --list --config playwright.deployed.config.js"
   },
   "keywords": [],
   "author": "",

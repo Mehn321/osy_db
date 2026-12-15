@@ -1,10 +1,6 @@
 ---
 config:
   layout: elk
-  elk:
-    preset: modelOrder
-    forceNodeModelOrder: true
-    nodePlacementAlignment: NONE
 ---
 erDiagram
   %% Part 2: Youth, opportunities & matching
@@ -197,19 +193,22 @@ erDiagram
     tinyint success
     datetime created_at
   }
-  %% Left-edge connectors
+  %% A connects to user_role_profiles in Part 1; B-C and E-G connect to users.user_id in Part 1.
   barangays o|--o{ A : "A: SK barangay assignment"
-  B o|--o| youth_profiles : "B: account"
-
-  %% Core youth relationships
+  barangays ||--o{ youth_barangay_transfers : "from_barangay_id"
+  barangays ||--o{ youth_barangay_transfers : "to_barangay_id"
   barangays o|--o{ youth_profiles : "lives in"
+  B o|--o| youth_profiles : "B: account"
   courses o|--o{ youth_profiles : "course"
   courses o|--o{ opportunities : "course"
+  G o|--o{ opportunities : "G: provider account"
   youth_profiles ||--o{ youth_barangay_transfers : "transfer for"
+  youth_barangay_transfers }o--o| E : "E: reviewed by"
   youth_profiles ||--o{ youth_govt_ids : "has ID"
   youth_govt_ids }o--|| govt_id_types : "ID type"
   youth_profiles ||--o{ youth_profile_interests : "has interest"
   youth_profiles ||--o{ youth_profile_certificates : "has certificate"
+  youth_profiles }o--o| C : "C: approved by"
   youth_profiles }o--o| education_levels : "education"
   opportunities }o--o| education_levels : "education"
   youth_profiles ||--o{ youth_profile_skills : "has skill"
@@ -219,12 +218,5 @@ erDiagram
   youth_profiles ||--o{ youth_matches : "matched youth"
   opportunities ||--o{ youth_matches : "matched opportunity"
   youth_matches ||--o{ youth_match_score_factors : "score factors"
-  opportunities ||--o{ opportunity_benefits : "offers"
-
-  %% Right-edge connectors
-  barangays ||--o{ youth_barangay_transfers : "from_barangay_id"
-  barangays ||--o{ youth_barangay_transfers : "to_barangay_id"
-  youth_barangay_transfers }o--o| E : "E: reviewed by"
-  youth_profiles }o--o| C : "C: approved by"
   opportunities }o--o| F : "F: created by"
-  opportunities }o--o| G : "G: provider account"
+  opportunities ||--o{ opportunity_benefits : "offers"

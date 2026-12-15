@@ -368,6 +368,39 @@ This is a public-page smoke test, not a full verification of authenticated
 roles or production workflows. Never use it to submit test data to a live
 deployment.
 
+### Approved production test accounts
+
+Authenticated deployed coverage is disabled unless approved test accounts are
+set locally. Use non-privileged or explicitly designated test accounts, never
+real personal accounts or account passwords from documentation. Set the
+environment variables for only the roles you are authorized to test:
+
+```powershell
+$env:DEPLOYED_LYDO_USERNAME = "approved-lydo-test"
+$env:DEPLOYED_LYDO_PASSWORD = "..."
+$env:DEPLOYED_SK_USERNAME = "approved-sk-test"
+$env:DEPLOYED_SK_PASSWORD = "..."
+$env:DEPLOYED_YOUTH_USERNAME = "approved-youth-test"
+$env:DEPLOYED_YOUTH_PASSWORD = "..."
+$env:DEPLOYED_EMPLOYER_USERNAME = "approved-employer-test"
+$env:DEPLOYED_EMPLOYER_PASSWORD = "..."
+$env:DEPLOYED_TRAINING_PROVIDER_USERNAME = "approved-training-test"
+$env:DEPLOYED_TRAINING_PROVIDER_PASSWORD = "..."
+npm run test:deployed
+Remove-Item Env:\DEPLOYED_LYDO_USERNAME, Env:\DEPLOYED_LYDO_PASSWORD
+Remove-Item Env:\DEPLOYED_SK_USERNAME, Env:\DEPLOYED_SK_PASSWORD
+Remove-Item Env:\DEPLOYED_YOUTH_USERNAME, Env:\DEPLOYED_YOUTH_PASSWORD
+Remove-Item Env:\DEPLOYED_EMPLOYER_USERNAME, Env:\DEPLOYED_EMPLOYER_PASSWORD
+Remove-Item Env:\DEPLOYED_TRAINING_PROVIDER_USERNAME, Env:\DEPLOYED_TRAINING_PROVIDER_PASSWORD
+```
+
+Do not enter credentials into repository files or commit them. The suite never
+submits profile, opportunity, application, notification, settings, deletion,
+verification, export, matching, or external-delivery forms. Account login may
+create a session, but it does not change application data. OTP or external
+verification steps stop that role's authentication journey and are reported as
+blocked rather than bypassed.
+
 **Created**: April 2024  
 **Version**: 1.0  
 **License**: MIT
