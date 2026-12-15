@@ -468,7 +468,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         $hasExistingGovtId = $isEditingPendingSignup && !empty($pendingSignupProfile['govt_id_image']);
         $hasExistingCertificate = $isEditingPendingSignup && !empty($pendingSignupProfile['certificate_document_path']);
 
-        if ($hasGovtIdUpload) {
+        if ($idChoice === 'govt_id' && $hasGovtIdUpload) {
             if ($_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK) {
                 $idUploadFile = $_FILES['govt_id_image'];
                 $allowedGovtIdTypes = $ref->getGovtIdTypes();
@@ -505,7 +505,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             }
         }
 
-        if ($hasCertificateUpload) {
+        if ($idChoice === 'cert_residency' && $hasCertificateUpload) {
             if ($_FILES['certificate_document']['error'] === UPLOAD_ERR_OK) {
                 $certificateUploadFile = $_FILES['certificate_document'];
             } elseif ($_FILES['certificate_document']['error'] !== UPLOAD_ERR_NO_FILE) {
@@ -584,14 +584,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                         'reason_for_not_in_school' => $reasonNotInSchool,
                         'engagement_status' => $engagementStatus !== '' ? $engagementStatus : null,
                         'occupation' => $occupation !== '' ? $occupation : null,
-                        'govt_id_type' => $govtIdType,
-                        'govt_id_number' => $govtIdNumber,
                         'profile_type' => ($youthClassification === 'Out of School Youth') ? 'OSY' : 'Regular',
                         'registration_status' => 'Submitted',
                         'data_privacy_accepted' => $dataPrivacyAccepted,
                         'consent_accepted' => $consentAccepted,
                         'minor_consent_accepted' => $minorConsentAccepted,
                     ];
+                    if ($idChoice === 'govt_id') {
+                        $profileData['govt_id_type'] = $govtIdType;
+                        $profileData['govt_id_number'] = $govtIdNumber;
+                    }
 
                     $oldEmail = strtolower(trim((string) ($pendingSignupAccount['email'] ?? '')));
                     $newEmail = strtolower(trim($email));
@@ -721,8 +723,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'reason_for_not_in_school' => $reasonNotInSchool,
                     'engagement_status' => $engagementStatus !== '' ? $engagementStatus : null,
                     'occupation' => $occupation !== '' ? $occupation : null,
-                    'govt_id_type' => $govtIdType,
-                    'govt_id_number' => $govtIdNumber,
                     'profile_type' => ($youthClassification === 'Out of School Youth') ? 'OSY' : 'Regular',
                     'status' => 'Active', // Profile itself is active
                     'registration_status' => 'Submitted',
@@ -733,6 +733,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     'consent_recorded_at' => date('Y-m-d H:i:s'),
                     'created_by' => $userId
                 ];
+                if ($idChoice === 'govt_id') {
+                    $profileData['govt_id_type'] = $govtIdType;
+                    $profileData['govt_id_number'] = $govtIdNumber;
+                }
 
                 $profileResult = $osyProfile->create(
                     $profileData,
@@ -1424,7 +1428,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
                                         <h4 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
                                             <input type="radio" name="id_choice" value="govt_id" id="id_choice_govt"
-                                                <?php echo $idChoice === 'govt_id' || $idChoice === '' ? 'checked' : ''; ?>>
+                                                                <?php echo $idChoice === 'govt_id' ? 'checked' : ''; ?>>
                                             <label for="id_choice_govt" class="cursor-pointer">Government ID</label>
                                         </h4>
 
@@ -1786,6 +1790,31 @@ if ($isAjaxRequest && !empty($errors)) {
                 const submitButton = signupForm.querySelector('button[type="submit"]');
                 let activeErrors = new Map();
 
+                function syncVerificationDocumentFields() {
+                    const selectedChoice = signupForm.querySelector('input[name="id_choice"]:checked');
+                    const choice = selectedChoice ? selectedChoice.value : '';
+                    const govtFields = [
+                        signupForm.elements.namedItem('govt_id_type'),
+                        signupForm.elements.namedItem('govt_id_number'),
+                        signupForm.elements.namedItem('govt_id_image')
+                    ].filter(Boolean);
+                    const certificateFields = [
+                        signupForm.elements.namedItem('certificate_document')
+                    ].filter(Boolean);
+
+                    govtFields.forEach((field) => {
+                        field.disabled = choice !== 'govt_id';
+                    });
+                    certificateFields.forEach((field) => {
+                        field.disabled = choice !== 'cert_residency';
+                    });
+                }
+
+                syncVerificationDocumentFields();
+                signupForm.querySelectorAll('input[name="id_choice"]').forEach((radio) => {
+                    radio.addEventListener('change', syncVerificationDocumentFields);
+                });
+
                 function renderSummary() {
                     if (!summary) return;
                     const messages = Array.from(activeErrors.values()).flat();
@@ -1835,9 +1864,14 @@ if ($isAjaxRequest && !empty($errors)) {
                     const selectedDocumentInput = selectedIdChoice && selectedIdChoice.value === 'cert_residency'
                         ? signupForm.elements.namedItem('certificate_document')
                         : signupForm.elements.namedItem('govt_id_image');
-                    const targetFields = fieldName === '_documents'
-                        ? [selectedIdChoice, selectedDocumentInput].filter(Boolean)
-                        : [field];
+                    let targetFields;
+                    if (fieldName === '_documents') {
+                        targetFields = selectedIdChoice
+                            ? [selectedIdChoice, selectedDocumentInput].filter(Boolean)
+                            : Array.from(signupForm.querySelectorAll('input[name="id_choice"]'));
+                    } else {
+                        targetFields = [field];
+                    }
                     const messages = activeErrors.get(fieldName) || [];
                     if (!messages.includes(message)) messages.push(message);
                     activeErrors.set(fieldName, messages);
@@ -1967,12 +2001,14 @@ if ($isAjaxRequest && !empty($errors)) {
                         : selectedChoice === 'cert_residency'
                             ? <?php echo $hasExistingCertificate ? 'true' : 'false'; ?>
                             : false;
-                    if (!hasSelectedVerificationDocument && !hasExistingVerificationDocument) {
+                    if (!selectedChoice) {
+                        addIssue('_documents', 'Choose Government ID or Certificate of Residency / Indigency for identity verification.');
+                    } else if (!hasSelectedVerificationDocument && !hasExistingVerificationDocument) {
                         addIssue('_documents', selectedChoice === 'cert_residency'
                             ? 'Upload the Certificate of Residency / Indigency selected for verification.'
                             : 'Upload the government ID selected for verification.');
                     }
-                    if (govtIdInput && govtIdInput.files && govtIdInput.files.length > 0) {
+                    if (selectedChoice === 'govt_id' && govtIdInput && govtIdInput.files && govtIdInput.files.length > 0) {
                         if (!signupForm.elements.govt_id_type.value) {
                             addIssue('govt_id_type', 'Government ID type is required when uploading an ID.');
                         }

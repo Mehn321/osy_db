@@ -346,6 +346,8 @@ number.
 
 - [Full system guide](SYSTEM_GUIDE.md) — fuller explanation of roles, feature
   scope, workflows, data concepts, integrations, and limitations.
+- [Security features by role](ROLE_BASED_SECURITY_GUIDE.md) — explains shared
+  safeguards and the access boundaries for Youth, SK, LYDO, PESO, and TESDA.
 - [Context diagram](../CONTEXT_DIAGRAM.md) — system boundary, roles, and
   external information flows.
 - [Database schema dump](../database_dump.sql) — initial database schema and
