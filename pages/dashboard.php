@@ -41,7 +41,7 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
 
 <!-- Summary Cards (skeleton → filled by JS) -->
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10" id="statsGrid">
-    <?php foreach (['Total Youth','OSY Members','Job Opportunities','Training Opportunities'] as $label): ?>
+    <?php foreach (['Total Youth','OSY Members','Available Job Opportunities','Available Training Programs'] as $label): ?>
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
         <div class="w-full">
             <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1"><?= $label ?></p>
@@ -50,6 +50,39 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
         </div>
     </div>
     <?php endforeach; ?>
+</div>
+
+<!-- Currently available opportunities -->
+<div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden mb-10">
+    <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-3">
+        <div>
+            <h4 class="text-lg font-bold text-slate-900 dark:text-white">Currently Available Opportunities</h4>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Open listings with active providers and valid deadlines.</p>
+        </div>
+        <a href="opportunities.php" class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">View All Opportunities</a>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="responsive-table w-full text-left">
+            <thead>
+                <tr class="bg-slate-100 dark:bg-slate-700">
+                    <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Opportunity</th>
+                    <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Type</th>
+                    <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Provider / Location</th>
+                    <th class="px-6 py-4 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Deadline</th>
+                </tr>
+            </thead>
+            <tbody id="lydoAvailableOpportunitiesBody" class="divide-y divide-slate-200 dark:divide-slate-700">
+                <?php for ($i = 0; $i < 5; $i++): ?>
+                <tr>
+                    <td class="px-6 py-4"><div class="skeleton-pulse h-4 w-40 rounded"></div></td>
+                    <td class="px-6 py-4"><div class="skeleton-pulse h-6 w-24 rounded-full"></div></td>
+                    <td class="px-6 py-4"><div class="skeleton-pulse h-4 w-32 rounded"></div></td>
+                    <td class="px-6 py-4"><div class="skeleton-pulse h-4 w-24 rounded"></div></td>
+                </tr>
+                <?php endfor; ?>
+            </tbody>
+        </table>
+    </div>
 </div>
 
 <!-- Charts Row -->
@@ -183,12 +216,12 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
         </span>
     </div>
     <p class="text-slate-600 dark:text-slate-400 font-medium"><?= $isEmployer
-        ? 'Manage your job openings, review job applicants, and track employment outcomes.'
+        ? 'Manage your job opportunities, review job applicants, and track employment outcomes.'
         : 'Manage your training programs, review applicants, and track training progress.' ?></p>
 </div>
 
 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-10" id="providerStatsGrid">
-    <?php foreach ([$isEmployer ? 'Job Openings' : 'Training Programs', 'Applications','Accepted','Hired','Rejected','Fired','Pending'] as $lbl): ?>
+    <?php foreach ([$isEmployer ? 'Job Opportunities' : 'Training Programs', 'Applications','Accepted','Hired','Rejected','Fired','Pending'] as $lbl): ?>
     <div class="bg-white dark:bg-slate-800 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
         <div class="w-full">
             <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1"><?= $lbl ?></p>
@@ -201,7 +234,7 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
 
 <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
     <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
-        <h4 class="text-lg font-bold text-slate-900 dark:text-white">Latest <?= $isEmployer ? 'Job Openings' : 'Training Programs' ?></h4>
+        <h4 class="text-lg font-bold text-slate-900 dark:text-white">Latest <?= $isEmployer ? 'Job Opportunities' : 'Training Programs' ?></h4>
         <a href="<?= $isEmployer ? 'job-openings.php' : 'training-programs.php' ?>" class="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">Manage <?= $isEmployer ? 'Jobs' : 'Programs' ?></a>
     </div>
     <div class="overflow-x-auto">
@@ -240,7 +273,7 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
 <div class="bg-blue-900 rounded-3xl p-12 text-white flex flex-col md:flex-row items-center justify-between gap-8">
     <div>
         <h3 class="text-3xl font-bold mb-4">Start Your Journey Today</h3>
-        <p class="text-blue-100 text-lg max-w-xl mb-8">Browse available job openings and vocational training programs verified by your local government.</p>
+        <p class="text-blue-100 text-lg max-w-xl mb-8">Browse available job opportunities and vocational training programs verified by your local government.</p>
         <a href="opportunities.php" class="inline-flex items-center gap-2 bg-white text-blue-900 px-8 py-4 rounded-2xl font-bold hover:bg-blue-50 transition-colors shadow-xl">
             Explore Opportunities <span class="material-symbols-outlined">explore</span>
         </a>
@@ -281,6 +314,10 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
             'Inactive':    'bg-slate-100 text-slate-700',
             'Open':        'bg-green-100 text-green-700',
             'Closed':      'bg-red-100 text-red-700',
+            'Expired':     'bg-red-100 text-red-700',
+            'Pending':     'bg-yellow-100 text-yellow-700',
+            'Training Started':   'bg-orange-100 text-orange-700',
+            'Training Completed': 'bg-blue-100 text-blue-700',
         };
         const cls = map[status] || 'bg-yellow-100 text-yellow-700';
         return `<span class="inline-flex px-3 py-1 rounded-full text-xs font-bold ${cls}">${esc(status)}</span>`;
@@ -306,8 +343,8 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
                 const cards = [
                     { label:'Total Youth',      val: s.total_kk,               sub: 'All registered youth profiles', color: 'text-blue-900 dark:text-blue-200' },
                     { label:'OSY Members',       val: s.total_osy,              sub: (s.total_kk>0?Math.round(s.total_osy/s.total_kk*100):0)+'% of total KK', color:'text-orange-600' },
-                    { label:'Job Opportunities', val: s.total_job_opportunities, sub:'Total job openings', color:'text-blue-900 dark:text-blue-200' },
-                    { label:'Training Opportunities', val: s.total_training_opportunities, sub:'Total training programs', color:'text-indigo-600' },
+                    { label:'Available Job Opportunities', val: s.total_job_opportunities, sub:'Open to applications', color:'text-blue-900 dark:text-blue-200' },
+                    { label:'Available Training Programs', val: s.total_training_opportunities, sub:'Open to applications', color:'text-indigo-600' },
                 ];
                 const icons = ['groups','person_off','work','school','how_to_reg','check_circle','badge','cancel','person_remove'];
                 const iconBg = ['bg-blue-100 text-blue-900','bg-orange-100 text-orange-600','bg-blue-100 text-blue-900','bg-indigo-100 text-indigo-700','bg-orange-100 text-orange-900','bg-green-100 text-green-700','bg-blue-100 text-blue-700','bg-red-100 text-red-700','bg-rose-100 text-rose-700'];
@@ -322,6 +359,28 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
                             </div>
                             <div class="p-3 ${iconBg[i]} rounded-lg"><span class="material-symbols-outlined text-3xl">${icons[i]}</span></div>
                         </div>`).join('');
+                }
+
+                const availableBody = document.getElementById('lydoAvailableOpportunitiesBody');
+                if (availableBody) {
+                    const opportunities = data.available_opportunities || [];
+                    availableBody.innerHTML = opportunities.length
+                        ? opportunities.map(o => {
+                            const typeLabel = o.type === 'Job Opening' ? 'Job Opportunity' : 'Training';
+                            const typeClass = o.type === 'Job Opening'
+                                ? 'bg-blue-100 text-blue-700'
+                                : 'bg-indigo-100 text-indigo-700';
+                            const providerLocation = [o.provider_name, o.location]
+                                .filter(v => v && String(v).trim())
+                                .join(' · ');
+                            return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                                <td data-label="Opportunity" class="px-6 py-4 font-bold text-slate-900 dark:text-white">${esc(o.title)}</td>
+                                <td data-label="Type" class="px-6 py-4"><span class="inline-flex px-3 py-1 rounded-full text-xs font-bold ${typeClass}">${typeLabel}</span></td>
+                                <td data-label="Provider / Location" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${esc(providerLocation || 'Not specified')}</td>
+                                <td data-label="Deadline" class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">${esc(fmt(o.deadline))}</td>
+                            </tr>`;
+                        }).join('')
+                        : '<tr><td colspan="4" class="px-6 py-12 text-center text-slate-500">No job or training opportunities are currently open to applications.</td></tr>';
                 }
 
                 // Charts (lazy-load ApexCharts so non-chart pages pay 0 KB)
@@ -470,18 +529,17 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
             } else if (role === 'employer' || role === 'training_provider') {
                 const s = data.stats;
                 const isEmployer = (role === 'employer');
-                const postingLabel = isEmployer ? 'Job Openings' : 'Training Programs';
+                const postingLabel = isEmployer ? 'Job Opportunities' : 'Training Programs';
                 const applicationLabel = isEmployer ? 'Job Applications' : 'Program Applications';
                 const grid = document.getElementById('providerStatsGrid');
                 if (grid) {
-                    const openOpps = s.open_opportunities ?? s.total_open ?? 0;
-                    const closedOpps = s.closed_opportunities ?? s.total_closed ?? 0;
+                    const availableOpps = s.available_opportunities ?? s.open_opportunities ?? s.total_open ?? 0;
                     grid.innerHTML = `
                         <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-start justify-between">
                             <div>
                                 <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">${postingLabel}</p>
                                 <h3 class="text-4xl font-black ${isEmployer ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'}">${s.total_posted}</h3>
-                                <p class="text-xs text-slate-500 mt-2">${openOpps} open · ${closedOpps} closed</p>
+                                <p class="text-xs text-slate-500 mt-2">${availableOpps} currently available</p>
                                 <a href="${isEmployer?'job-openings.php':'training-programs.php'}" class="inline-flex items-center text-xs font-bold ${isEmployer ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'} hover:underline mt-4">Manage ${postingLabel} <span class="material-symbols-outlined text-xs">arrow_forward</span></a>
                             </div>
                             <div class="p-3 ${isEmployer ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'} rounded-lg"><span class="material-symbols-outlined text-3xl">${isEmployer?'work':'school'}</span></div>
@@ -490,7 +548,7 @@ $displayName = htmlspecialchars(User::formatName($_SESSION));
                             <div>
                                 <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">${applicationLabel}</p>
                                 <h3 class="text-4xl font-black ${isEmployer ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'}">${s.total_applications}</h3>
-                                <p class="text-xs text-slate-500 mt-2">Received across your ${isEmployer ? 'job openings' : 'training programs'}</p>
+                                <p class="text-xs text-slate-500 mt-2">Received across your ${isEmployer ? 'job opportunities' : 'training programs'}</p>
                             </div>
                             <div class="p-3 ${isEmployer ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'} rounded-lg"><span class="material-symbols-outlined text-3xl">${isEmployer ? 'work' : 'school'}</span></div>
                         </div>

@@ -569,7 +569,8 @@ class Opportunity
                  FROM {$this->table} o 
                  LEFT JOIN users u ON o.provider_id = u.id 
                  LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
-                 WHERE o.status = ? AND u.status = ?";
+                 WHERE o.status = ? AND u.status = ? AND u.is_active = 1
+                   AND (o.deadline IS NULL OR o.deadline >= CURDATE())";
 
         $params = ['Open', 'Active'];
         $types = 'ss';

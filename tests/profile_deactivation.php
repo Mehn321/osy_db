@@ -53,17 +53,14 @@ assertProfileDeactivation(
 
 $applyFilters = $profileReflection->getMethod('applyFilters');
 foreach ([
-    [['profile_visibility' => 'active'], "p.status IN ('Active', 'Employed', 'In Training')"],
-    [['profile_visibility' => 'deactivated'], "p.status IN ('Deactivated', 'Inactive')"],
-    [['profile_visibility' => 'both'], null],
+    [['status' => 'Verified Youth'], "LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'verified'"],
+    [['status' => 'Deactivated'], "p.status IN ('Deactivated', 'Inactive')"],
 ] as [$filters, $expectedCondition]) {
     $query = ' WHERE 1=1';
     $applyFilters->invokeArgs($profile, [&$filters, &$query]);
     assertProfileDeactivation(
-        $expectedCondition === null
-            ? strpos($query, 'p.status IN') === false
-            : strpos($query, $expectedCondition) !== false,
-        'Profile visibility must apply the selected status group.'
+        strpos($query, $expectedCondition) !== false,
+        'Youth status must apply the selected status group.'
     );
 }
 

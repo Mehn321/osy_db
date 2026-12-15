@@ -265,12 +265,22 @@ class Report
                 "SELECT COUNT(*) AS count FROM osy_profiles p " . $profileWhere
             ),
             'total_job_opportunities' => $this->getQueryResult(
-                "SELECT COUNT(*) AS count FROM opportunities o
-                 WHERE o.type = 'Job Opening'" . $opportunityDateWhere
+                "SELECT COUNT(*) AS count
+                 FROM opportunities o
+                 INNER JOIN users u ON u.id = o.provider_id
+                    AND u.status = 'Active' AND u.is_active = 1
+                 WHERE o.type = 'Job Opening'
+                    AND o.status = 'Open'
+                    AND (o.deadline IS NULL OR o.deadline >= CURDATE())" . $opportunityDateWhere
             ),
             'total_training_opportunities' => $this->getQueryResult(
-                "SELECT COUNT(*) AS count FROM opportunities o
-                 WHERE o.type = 'Vocational Training'" . $opportunityDateWhere
+                "SELECT COUNT(*) AS count
+                 FROM opportunities o
+                 INNER JOIN users u ON u.id = o.provider_id
+                    AND u.status = 'Active' AND u.is_active = 1
+                 WHERE o.type = 'Vocational Training'
+                    AND o.status = 'Open'
+                    AND (o.deadline IS NULL OR o.deadline >= CURDATE())" . $opportunityDateWhere
             ),
             'total_applied' => $this->getQueryResult(
                 "SELECT COUNT(*) AS count FROM osy_matches m

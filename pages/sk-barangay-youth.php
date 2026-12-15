@@ -434,11 +434,14 @@ require_once __DIR__ . '/../includes/header.php';
             </select>
         </div>
         <div>
-            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Profile Visibility</label>
-            <select id="filter_visibility" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
-                <option value="active">Active</option>
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Youth Status</label>
+            <select id="filter_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 cursor-pointer">
+                <option value="All Status">All Status</option>
+                <option value="Pending">Pending</option>
+                <option value="Verified Youth">Verified Youth</option>
                 <option value="deactivated">Deactivated</option>
-                <option value="both">Both</option>
+                <option value="Employed">Employed</option>
+                <option value="In Training">In Training</option>
             </select>
         </div>
     </div>
@@ -578,11 +581,11 @@ require_once __DIR__ . '/../includes/header.php';
         const pType  = encodeURIComponent(document.getElementById('filter_type')?.value || 'All Types');
         const gender = encodeURIComponent(document.getElementById('filter_gender')?.value || 'All Genders');
         const edu    = encodeURIComponent(document.getElementById('filter_education')?.value || 'Any Level');
-        const visibility = encodeURIComponent(document.getElementById('filter_visibility')?.value || 'active');
+        const status = encodeURIComponent(document.getElementById('filter_status')?.value || 'All Status');
         const yClass = encodeURIComponent(document.getElementById('filter_classification')?.value || 'All Classifications');
         const workStatus = encodeURIComponent(document.getElementById('filter_work_status')?.value || 'All Work Status');
         const ageGroup = encodeURIComponent(document.getElementById('filter_age_group')?.value || 'All Age Groups');
-        return `&search=${search}&profile_type=${pType}&gender=${gender}&education=${edu}&profile_visibility=${visibility}&youth_classification=${yClass}&work_status=${workStatus}&youth_age_group=${ageGroup}`;
+        return `&search=${search}&profile_type=${pType}&gender=${gender}&education=${edu}&status=${status}&youth_classification=${yClass}&work_status=${workStatus}&youth_age_group=${ageGroup}`;
     }
     
     function handleRegistryData(res, page, tbody) {
@@ -745,7 +748,7 @@ require_once __DIR__ . '/../includes/header.php';
         });
     }
 
-    ['filter_type', 'filter_gender', 'filter_education', 'filter_visibility', 'filter_classification', 'filter_work_status', 'filter_age_group'].forEach(id => {
+    ['filter_type', 'filter_gender', 'filter_education', 'filter_status', 'filter_classification', 'filter_work_status', 'filter_age_group'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             el.addEventListener('change', () => loadRegistry(1));

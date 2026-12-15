@@ -315,7 +315,7 @@ $minScore = $filters['min_score'];
                         <span id="heroStatusText"><?php echo htmlspecialchars($initOppStatus); ?></span>
                     </span>
                     <span id="heroTypeBadge" class="px-2.5 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 font-bold text-xs rounded-lg">
-                        <?php echo htmlspecialchars($selectedOpportunity['type'] ?? 'Job Opening'); ?>
+                        <?php echo htmlspecialchars(($selectedOpportunity['type'] ?? '') === 'Job Opening' ? 'Job Opportunity' : ($selectedOpportunity['type'] ?? 'Job Opportunity')); ?>
                     </span>
                     <span id="heroEmploymentTypeBadge" class="px-2.5 py-1 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300 font-semibold text-xs rounded-lg <?php echo empty($selectedOpportunity['employment_type']) ? 'hidden' : ''; ?>">
                         <?php echo htmlspecialchars($selectedOpportunity['employment_type'] ?? ''); ?>
@@ -1513,7 +1513,7 @@ $minScore = $filters['min_score'];
                     }
                     const typeBadge = document.getElementById('heroTypeBadge');
                     if (typeBadge) {
-                        typeBadge.textContent = opp.type || 'Job Opening';
+                        typeBadge.textContent = opp.type === 'Job Opening' ? 'Job Opportunity' : (opp.type || 'Job Opportunity');
                     }
 
                     const skillsContainer = document.getElementById('heroSkillsContainer');

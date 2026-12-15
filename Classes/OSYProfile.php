@@ -575,13 +575,6 @@ class OSYProfile
 
     private function applyFilters(array $filters, string &$query): void
     {
-        $profileVisibility = strtolower(trim((string) ($filters['profile_visibility'] ?? 'active')));
-        if ($profileVisibility === 'deactivated') {
-            $query .= " AND p.status IN ('Deactivated', 'Inactive')";
-        } elseif ($profileVisibility !== 'both') {
-            $query .= " AND p.status IN ('Active', 'Employed', 'In Training')";
-        }
-
         if (isset($filters['profile_type']) && $filters['profile_type'] != 'All Types') {
             $query .= " AND TRIM(p.profile_type) = '" . $this->db->escape(trim($filters['profile_type'])) . "'";
         }
@@ -602,8 +595,10 @@ class OSYProfile
             $requestedStatus = $this->db->escape(trim($filters['status']));
             if (strtolower(trim($filters['status'])) === 'pending') {
                 $query .= " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending' AND p.status IN ('Active', 'Employed', 'In Training')";
-            } elseif (strtolower(trim($filters['status'])) === 'active') {
-                $query .= " AND TRIM(p.status) = '{$requestedStatus}' AND LOWER(TRIM(COALESCE(p.verification_status, ''))) <> 'pending'";
+            } elseif (strtolower(trim($filters['status'])) === 'verified youth') {
+                $query .= " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'verified' AND p.status NOT IN ('Deactivated', 'Inactive')";
+            } elseif (strtolower(trim($filters['status'])) === 'deactivated') {
+                $query .= " AND p.status IN ('Deactivated', 'Inactive')";
             } else {
                 $query .= " AND TRIM(p.status) = '{$requestedStatus}'";
             }

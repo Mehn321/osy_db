@@ -118,10 +118,10 @@ $filters = [
         </nav>
         <?php if ($isProvider): ?>
             <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">My Opportunities</h1>
-            <p class="text-slate-600 max-w-2xl">Manage your posted job openings and training programs.</p>
+            <p class="text-slate-600 max-w-2xl">Manage your posted job opportunities and training programs.</p>
         <?php elseif ($_SESSION['role'] === 'youth'): ?>
             <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Available Opportunities</h1>
-            <p class="text-slate-600 max-w-2xl">Browse and apply to job openings and training programs
+            <p class="text-slate-600 max-w-2xl">Browse and apply to job opportunities and training programs
                 matching your profile.</p>
         <?php else: ?>
             <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Opportunity Management</h1>
@@ -171,7 +171,7 @@ $filters = [
                 class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all">
                 <option value="All" <?php echo $filters['type'] === 'All' ? ' selected' : ''; ?>>All Types</option>
                 <option value="Job Opening" <?php echo $filters['type'] === 'Job Opening' ? ' selected' : ''; ?>>Job
-                    Opening</option>
+                    Opportunity</option>
                 <option value="Vocational Training"
                     <?php echo $filters['type'] === 'Vocational Training' ? ' selected' : ''; ?>>Training Opportunity
                 </option>
@@ -246,7 +246,7 @@ $filters = [
                     <select name="type" id="opp_type" required onchange="updateTuitionVisibility(this.value)"
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                         <option value="">Select Type</option>
-                        <option value="Job Opening">Job Opening</option>
+                        <option value="Job Opening">Job Opportunity</option>
                         <option value="Vocational Training">Training Opportunity</option>
                     </select>
                 </div>
@@ -874,7 +874,7 @@ $filters = [
 
                 // Right: Jobs
                 html +=
-                    `<div class="min-w-0"><h2 class="text-base font-bold text-blue-900 dark:text-blue-400 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">work</span> Job Openings</h2>`;
+                    `<div class="min-w-0"><h2 class="text-base font-bold text-blue-900 dark:text-blue-400 mb-4 flex items-center gap-2 uppercase tracking-wide"><span class="material-symbols-outlined text-xl">work</span> Job Opportunities</h2>`;
                 if (jobOpps.length) {
                     html += `<div class="space-y-6">${jobOpps.map(renderOppCard).join('')}</div>`;
                 } else {

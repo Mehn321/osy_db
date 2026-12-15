@@ -144,7 +144,7 @@ if (isset($_GET['deleted'])) {
                         <select id="templateSelect" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white" onchange="applyTemplate()">
                             <option value="">-- Custom Message --</option>
                             <?php foreach ($templates as $t): ?>
-                                <option value="<?php echo htmlspecialchars($t['body']); ?>" data-template-id="<?php echo (int)$t['id']; ?>"><?php echo htmlspecialchars($t['name']); ?></option>
+                                <option value="<?php echo htmlspecialchars($t['body']); ?>" data-template-id="<?php echo (int)$t['id']; ?>" data-template-subject="<?php echo htmlspecialchars($t['subject'] ?? ''); ?>"><?php echo htmlspecialchars($t['name']); ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -366,6 +366,7 @@ if (isset($_GET['deleted'])) {
                     const selected = sel.options[sel.selectedIndex];
                     document.getElementById('selected_template_id').value = selected?.dataset.templateId || '';
                     if (sel.value) {
+                        document.querySelector('[name="title"]').value = selected?.dataset.templateSubject || '';
                         document.getElementById('customMessageArea').value = sel.value;
                     }
                 }

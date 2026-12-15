@@ -108,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             Your Future,<br />Starts Here.
                         </h1>
                         <p class="text-blue-100/90 text-lg max-w-sm font-medium leading-relaxed">
-                            Discover exclusive job openings, enroll in skill-building training programs, and unlock your true potential in our community.
+                            Discover exclusive job opportunities, enroll in skill-building training programs, and unlock your true potential in our community.
                         </p>
                     </div>
                     

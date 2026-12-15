@@ -63,6 +63,12 @@ assertMatchingApplicationList(
     strpos($matchesQuery, "o.status = 'Open'") !== false,
     'The existing opportunity-match query must continue to include open recommendations.'
 );
+assertMatchingApplicationList(
+    strpos($matchesQuery, '(o.deadline IS NULL OR o.deadline >= CURDATE())') !== false
+        && strpos($matchesQuery, "active_provider.status = 'Active'") !== false
+        && strpos($matchesQuery, 'active_provider.is_active = 1') !== false,
+    'Open recommendations should only include listings that can still accept applications.'
+);
 
 $matching->getMatchesForOpportunity(91, 0, null, null, true);
 [$applicantPipelineQuery, $applicantPipelineParams, $applicantPipelineTypes] = $database->queries[2];

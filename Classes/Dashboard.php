@@ -43,9 +43,13 @@ class Dashboard
                 ) p
                 CROSS JOIN (
                     SELECT
-                        SUM(IF(type = 'Job Opening', 1, 0)) AS total_job_opportunities,
-                        SUM(IF(type = 'Vocational Training', 1, 0)) AS total_training_opportunities
-                    FROM opportunities
+                        SUM(IF(o.type = 'Job Opening', 1, 0)) AS total_job_opportunities,
+                        SUM(IF(o.type = 'Vocational Training', 1, 0)) AS total_training_opportunities
+                    FROM opportunities o
+                    INNER JOIN users u ON u.id = o.provider_id
+                        AND u.status = 'Active' AND u.is_active = 1
+                    WHERE o.status = 'Open'
+                        AND (o.deadline IS NULL OR o.deadline >= CURDATE())
                 ) o
                 CROSS JOIN (
                     SELECT
@@ -133,7 +137,11 @@ class Dashboard
             $row = $this->db->fetchOne(
                 "SELECT
                     COUNT(DISTINCT o.id)                               AS total_posted,
-                    COUNT(DISTINCT CASE WHEN o.status = 'Open' THEN o.id END) AS open_opportunities,
+                    COUNT(DISTINCT CASE
+                        WHEN o.status = 'Open'
+                            AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+                            AND u.status = 'Active' AND u.is_active = 1
+                        THEN o.id END) AS available_opportunities,
                     COUNT(DISTINCT CASE WHEN o.status = 'Closed' THEN o.id END) AS closed_opportunities,
                     COUNT(DISTINCT CASE WHEN m.is_application = 1 THEN m.id END) AS total_applications,
                     SUM(IF(m.is_application = 1 AND m.status = 'Accepted', 1, 0)) AS accepted_applications,
@@ -143,6 +151,7 @@ class Dashboard
                     SUM(IF(m.is_application = 1 AND m.status = 'Pending', 1, 0)) AS pending_applications
                  FROM opportunities o
                  LEFT JOIN osy_matches m ON m.opportunity_id = o.id
+                 LEFT JOIN users u ON u.id = o.provider_id
                  WHERE o.provider_id = ?",
                 [$userId],
                 'i'
@@ -150,7 +159,7 @@ class Dashboard
 
             return [
                 'total_posted'          => (int) ($row['total_posted']          ?? 0),
-                'open_opportunities'    => (int) ($row['open_opportunities']    ?? 0),
+                'available_opportunities' => (int) ($row['available_opportunities'] ?? 0),
                 'closed_opportunities'  => (int) ($row['closed_opportunities']  ?? 0),
                 'total_applications'    => (int) ($row['total_applications']    ?? 0),
                 'accepted_applications' => (int) ($row['accepted_applications'] ?? 0),
@@ -336,11 +345,32 @@ class Dashboard
     }
 
     /**
+     * Get currently available opportunities for the LYDO dashboard.
+     */
+    public function getAvailableOpportunities(int $limit = 8): array
+    {
+        $query = "SELECT o.id, o.title, o.type, o.location, o.deadline,
+                         COALESCE(NULLIF(urp.organization_name, ''), u.fullname) AS provider_name
+                  FROM opportunities o
+                  INNER JOIN users u ON u.id = o.provider_id
+                      AND u.status = 'Active' AND u.is_active = 1
+                  LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
+                  WHERE o.status = 'Open'
+                    AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+                  ORDER BY o.created_at DESC
+                  LIMIT ?";
+        return $this->db->fetchAll($query, [$limit], 'i');
+    }
+
+    /**
      * Get recent opportunities by provider
      */
     public function getRecentOpportunitiesByProvider($userId, $limit = 5)
     {
-        $query = "SELECT o.id, o.title, o.type, o.location, o.deadline, o.status, o.created_at,
+        $query = "SELECT o.id, o.title, o.type, o.location, o.deadline,
+                         CASE WHEN o.status = 'Open' AND o.deadline < CURDATE()
+                              THEN 'Expired' ELSE o.status END AS status,
+                         o.created_at,
                          COUNT(CASE WHEN m.is_application = 1 THEN m.id END) AS applicant_count
                  FROM opportunities o
                  LEFT JOIN osy_matches m ON m.opportunity_id = o.id

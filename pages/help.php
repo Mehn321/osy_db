@@ -39,11 +39,11 @@ $helpByRole = [
         ],
     ],
     'employer' => [
-        'intro' => 'Create job openings, review applicants, and connect with youth whose skills match your needs.',
+        'intro' => 'Create job opportunities, review applicants, and connect with youth whose skills match your needs.',
         'guides' => [
-            ['icon' => 'work', 'title' => 'Manage job openings', 'steps' => ['Open Job Openings from the side menu.', 'Select Post New Job and complete the job details, then submit the form.', 'Use the Edit Job action to update a posting or View Applicants to open its candidate pipeline.']],
+            ['icon' => 'work', 'title' => 'Manage job opportunities', 'steps' => ['Open Job Opportunities from the side menu.', 'Select Post New Job and complete the job details, then submit the form.', 'Use the Edit Job action to update a posting or View Applicants to open its candidate pipeline.']],
             ['icon' => 'psychology', 'title' => 'Review job matches', 'steps' => ['Open Skills Matching from the side menu or select View Applicants for a job.', 'Choose the job under Target Opportunity and review candidates in the Employment Pipeline.', 'Use Details to inspect a candidate, Accept or Reject pending candidates, or Disapprove an accepted candidate.']],
-            ['icon' => 'groups', 'title' => 'Track applicants', 'steps' => ['Open Job Openings and select View Applicants beside a job.', 'Review candidates in the Shortlisted, Rejected, and Accepted sections.', 'Open candidate details before making a decision.']],
+            ['icon' => 'groups', 'title' => 'Track applicants', 'steps' => ['Open Job Opportunities and select View Applicants beside a job.', 'Review candidates in the Shortlisted, Rejected, and Accepted sections.', 'Open candidate details before making a decision.']],
             ['icon' => 'notifications', 'title' => 'Follow updates and maintain your profile', 'steps' => ['Open My Notifications from the side menu or notification bell.', 'Open My Profile from the side menu or the top-right profile icon.', 'Select Edit Profile to update your contact details, company information, hiring focus, or profile photo; change your password from the same page.']],
         ],
         'faqs' => [
@@ -61,7 +61,7 @@ $helpByRole = [
             ['icon' => 'manage_accounts', 'title' => 'Manage your account', 'steps' => ['Open My Profile from the side menu or select the top-right profile icon.', 'Choose Edit Profile to update your contact details, institution information, training specializations, or profile photo.', 'In the Change Password section, enter your current and new passwords, then select Change password.']],
         ],
         'faqs' => [
-            ['q' => 'Why is my program missing from the applicant selector?', 'a' => 'The selector lists programs owned by your account. Confirm that you are signed in with the account that created the program and that the program is not a job opening.'],
+            ['q' => 'Why is my program missing from the applicant selector?', 'a' => 'The selector lists programs owned by your account. Confirm that you are signed in with the account that created the program and that the program is not a job opportunity.'],
             ['q' => 'How do I decide on applicants?', 'a' => 'Review the profile and application information for the selected program, then use the status action for each pending application.'],
             ['q' => 'How do I notify applicants about changes?', 'a' => 'Update the program information and use My Notifications to review system messages. Contact Support if a program update is not appearing.'],
         ],
@@ -71,7 +71,7 @@ $helpByRole = [
         'guides' => [
             ['icon' => 'manage_accounts', 'title' => 'Maintain your profile', 'steps' => ['Open My Profile from the side menu or top-right profile icon.', 'Choose Edit Profile to update your contact details, office information, professional background, or profile photo.', 'Use Settings for system configuration such as notifications, AI, and matching.']],
             ['icon' => 'people', 'title' => 'Manage youth records', 'steps' => ['Open Youth Profiles to use KK Profile Management.', 'In Youth Profiles, search by name or email and use the filters for type, barangay, sex, education, or status.', 'Open a profile from its row actions to review details and use the available profile controls.']],
-            ['icon' => 'work', 'title' => 'Monitor opportunities', 'steps' => ['Open Opportunities in the side menu and select All Opportunities, Job Openings, or Training Programs.', 'Use the Search, Type, and Status controls to find a listing.', 'Review its status and applicant activity from the relevant opportunity or applicant page.']],
+            ['icon' => 'work', 'title' => 'Monitor opportunities', 'steps' => ['Open Opportunities in the side menu and select All Opportunities, Job Opportunities, or Training Programs.', 'Use the Search, Type, and Status controls to find a listing.', 'Review its status and applicant activity from the relevant opportunity or applicant page.']],
             ['icon' => 'assessment', 'title' => 'Use reports and settings', 'steps' => ['Open Reports from the side menu to review available summaries and exports.', 'Open My Profile to update your contact and office details. Use Settings for notification services, AI, and matching options.', 'Under Settings > Notifications, set the editable general Contact Support email. LYDO support requests go to the fixed address displayed on Contact Support.']],
         ],
         'faqs' => [

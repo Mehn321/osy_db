@@ -20,7 +20,7 @@ $pageTitle = $isEmployer
     ? 'Employment Updates'
     : ($isTrainingProvider ? 'Training Program Updates' : 'My Notifications');
 $notificationIntro = $isEmployer
-    ? 'Updates about your job openings, applicants, and employment outreach.'
+    ? 'Updates about your job opportunities, applicants, and employment outreach.'
     : ($isTrainingProvider
         ? 'Updates about your training programs, applicants, and enrollment progress.'
         : 'Stay updated with the latest announcements, approvals, and opportunities.');

@@ -347,7 +347,7 @@ session_write_close();
                 } elseif ($userRole === 'employer') {
                     $navItems = [
                         ['name' => 'Dashboard',          'icon' => 'dashboard',          'path' => 'dashboard.php'],
-                        ['name' => 'Job Openings',        'icon' => 'work',               'path' => 'job-openings.php'],
+                        ['name' => 'Job Opportunities',   'icon' => 'work',               'path' => 'job-openings.php'],
                         ['name' => 'Employment',          'icon' => 'badge',              'path' => 'employment.php'],
                         ['name' => 'Employment Reports', 'icon' => 'assessment',         'path' => 'provider-reports.php'],
                         ['name' => 'My Profile',         'icon' => 'person',              'path' => 'account.php'],

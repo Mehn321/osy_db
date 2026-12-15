@@ -341,15 +341,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['export_panaon_profil
     </div>
 
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Job Opportunities</p>
+        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Available Job Opportunities</p>
         <h3 class="text-4xl font-black text-blue-900 dark:text-blue-400"><span id="stat_total_job_opportunities">...</span></h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Total job openings</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Open now within the selected date scope</p>
     </div>
 
     <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Training Opportunities</p>
+        <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Available Training Programs</p>
         <h3 class="text-4xl font-black text-indigo-600 dark:text-indigo-400"><span id="stat_total_training_opportunities">...</span></h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Total training programs</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Open now within the selected date scope</p>
     </div>
 </div>
 

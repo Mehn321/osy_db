@@ -83,10 +83,23 @@ try {
                 $applicationTypes .= 's';
             }
         }
-        if (in_array($filters['postingStatus'], ['Open', 'Closed'], true)) {
-            $postingWhere .= " AND o.status = ?";
-            $postingParams[] = $filters['postingStatus'];
-            $postingTypes .= 's';
+        if (in_array($filters['postingStatus'], ['Open', 'Closed', 'Expired', 'Pending', 'Training Started', 'Training Completed'], true)) {
+            if ($filters['postingStatus'] === 'Open') {
+                $postingWhere .= " AND o.status = 'Open'
+                    AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+                    AND EXISTS (
+                        SELECT 1 FROM users active_provider
+                        WHERE active_provider.id = o.provider_id
+                            AND active_provider.status = 'Active'
+                            AND active_provider.is_active = 1
+                    )";
+            } elseif ($filters['postingStatus'] === 'Expired') {
+                $postingWhere .= " AND o.status = 'Open' AND o.deadline < CURDATE()";
+            } else {
+                $postingWhere .= " AND o.status = ?";
+                $postingParams[] = $filters['postingStatus'];
+                $postingTypes .= 's';
+            }
         }
         if (in_array($filters['applicationStatus'], $validApplicationStatuses, true)) {
             $applicationWhere = " AND m.status = ?";
@@ -105,12 +118,23 @@ try {
         );
         $totalPosted = (int)($totalRow['total'] ?? 0);
 
-        $openRow = $database->fetchOne(
-            "SELECT COUNT(*) AS total FROM opportunities o WHERE {$postingWhere} AND o.status = 'Open'",
+        $availableRow = $database->fetchOne(
+            "SELECT COUNT(*) AS total
+             FROM opportunities o
+             WHERE {$postingWhere}
+                AND o.status = 'Open'
+                AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+                AND EXISTS (
+                    SELECT 1 FROM users active_provider
+                    WHERE active_provider.id = o.provider_id
+                        AND active_provider.status = 'Active'
+                        AND active_provider.is_active = 1
+                )",
             $postingParams,
             $postingTypes
         );
-        $totalOpen = (int)($openRow['total'] ?? 0);
+        $totalAvailable = (int)($availableRow['total'] ?? 0);
+        $totalNotAvailable = max(0, $totalPosted - $totalAvailable);
 
         $appsRow = $database->fetchOne(
             "SELECT COUNT(*) AS total
@@ -192,7 +216,10 @@ try {
 
         // ── 2. Applications per posting ───────────────────────────────────────
         $perPosting = $database->fetchAll(
-            "SELECT o.id, o.title, o.type, o.status, o.deadline, o.total_slots,
+            "SELECT o.id, o.title, o.type,
+                    CASE WHEN o.status = 'Open' AND o.deadline < CURDATE()
+                         THEN 'Expired' ELSE o.status END AS display_status,
+                    o.deadline, o.total_slots,
                     COUNT(CASE WHEN m.is_application = 1 THEN m.id END) AS total_apps,
                     SUM(CASE WHEN m.is_application = 1 AND m.status = 'Accepted'  THEN 1 ELSE 0 END) AS accepted,
                     SUM(CASE WHEN m.is_application = 1 AND m.status = 'Rejected'  THEN 1 ELSE 0 END) AS rejected,
@@ -271,8 +298,8 @@ try {
         return [
             'summary' => [
                 'total_posted'       => $totalPosted,
-                'total_open'         => $totalOpen,
-                'total_closed'       => $totalPosted - $totalOpen,
+                'total_available'    => $totalAvailable,
+                'total_not_available' => $totalNotAvailable,
                 'total_applications' => $totalApplications,
                 'total_accepted'     => $totalAccepted,
                 'total_hired'        => $totalHired,

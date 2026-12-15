@@ -62,7 +62,6 @@ $filterDefaults = [
     'youth_classification' => 'All Classifications',
     'work_status' => 'All Work Status',
     'youth_age_group' => 'All Age Groups',
-    'profile_visibility' => 'active',
     'search' => '',
 ];
 $filters = $filterDefaults;
@@ -77,9 +76,6 @@ foreach ($filterDefaults as $key => $value) {
     if (isset($_GET[$key]) && is_string($_GET[$key])) {
         $filters[$key] = $_GET[$key];
     }
-}
-if (!in_array($filters['profile_visibility'], ['active', 'deactivated', 'both'], true)) {
-    $filters['profile_visibility'] = 'active';
 }
 $_SESSION['lydo_profiles_filters'] = $filters;
 
@@ -163,17 +159,10 @@ require_once __DIR__ . '/../includes/header.php';
             <select name="status" id="filter_status" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
                 <option value="All Status" <?php echo $filters['status'] === 'All Status' ? 'selected' : ''; ?>>All Status</option>
                 <option value="Pending" <?php echo $filters['status'] === 'Pending' ? 'selected' : ''; ?>>Pending</option>
-                <option value="Active" <?php echo $filters['status'] === 'Active' ? 'selected' : ''; ?>>Active</option>
+                <option value="Verified Youth" <?php echo $filters['status'] === 'Verified Youth' ? 'selected' : ''; ?>>Verified Youth</option>
+                <option value="Deactivated" <?php echo $filters['status'] === 'Deactivated' ? 'selected' : ''; ?>>Deactivated</option>
                 <option value="Employed" <?php echo $filters['status'] === 'Employed' ? 'selected' : ''; ?>>Employed</option>
                 <option value="In Training" <?php echo $filters['status'] === 'In Training' ? 'selected' : ''; ?>>In Training</option>
-            </select>
-        </div>
-        <div>
-            <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Profile Visibility</label>
-            <select name="profile_visibility" id="filter_visibility" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 pl-4 pr-4 text-sm mt-1.5 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900">
-                <option value="active" <?php echo $filters['profile_visibility'] === 'active' ? 'selected' : ''; ?>>Active</option>
-                <option value="deactivated" <?php echo $filters['profile_visibility'] === 'deactivated' ? 'selected' : ''; ?>>Deactivated</option>
-                <option value="both" <?php echo $filters['profile_visibility'] === 'both' ? 'selected' : ''; ?>>Both</option>
             </select>
         </div>
     </div>
@@ -852,7 +841,6 @@ require_once __DIR__ . '/../includes/header.php';
             youth_classification: document.getElementById('filter_classification')?.value || 'All Classifications',
             work_status:  document.getElementById('filter_work_status')?.value || 'All Work Status',
             youth_age_group: document.getElementById('filter_age_group')?.value || 'All Age Groups',
-            profile_visibility: document.getElementById('filter_visibility')?.value || 'active',
             search:       document.getElementById('filter_search')?.value      || '',
         };
     }
@@ -1029,9 +1017,6 @@ require_once __DIR__ . '/../includes/header.php';
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', () => loadProfiles(1, 'push'));
     });
-    const visibilityFilter = document.getElementById('filter_visibility');
-    if (visibilityFilter) visibilityFilter.addEventListener('change', () => loadProfiles(1, 'push'));
-
     // Search: debounce input to avoid a request for every keystroke.
     const searchEl = document.getElementById('filter_search');
     if (searchEl) {
@@ -1068,7 +1053,6 @@ require_once __DIR__ . '/../includes/header.php';
             youth_classification: 'All Classifications',
             work_status: 'All Work Status',
             youth_age_group: 'All Age Groups',
-            profile_visibility: 'active',
             search: '',
         };
         const fields = {
@@ -1080,7 +1064,6 @@ require_once __DIR__ . '/../includes/header.php';
             youth_classification: 'filter_classification',
             work_status: 'filter_work_status',
             youth_age_group: 'filter_age_group',
-            profile_visibility: 'filter_visibility',
             search: 'filter_search',
         };
         Object.entries(fields).forEach(([name, id]) => {

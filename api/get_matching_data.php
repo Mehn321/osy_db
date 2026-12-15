@@ -192,7 +192,21 @@ try {
         $cacheKey = 'matches_global_' . md5(serialize($filters));
 
         $data = $cache->remember($cacheKey, function () use ($database, $filters) {
-            $where  = !empty($filters['opportunity_id']) ? " WHERE 1=1" : " WHERE (m.is_application = 1 OR o.status = 'Open')";
+            $where = !empty($filters['opportunity_id'])
+                ? " WHERE 1=1"
+                : " WHERE (
+                    m.is_application = 1
+                    OR (
+                        o.status = 'Open'
+                        AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+                        AND EXISTS (
+                            SELECT 1 FROM users active_provider
+                            WHERE active_provider.id = o.provider_id
+                                AND active_provider.status = 'Active'
+                                AND active_provider.is_active = 1
+                        )
+                    )
+                )";
             $params = [];
             $types  = '';
 

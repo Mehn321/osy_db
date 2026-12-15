@@ -297,7 +297,7 @@ if ($user->isLoggedIn()) {
                             <label class="flex items-center gap-3 cursor-pointer">
                                 <input type="radio" name="provider_type" value="employer" <?php echo $providerType === 'employer' ? 'checked' : ''; ?> class="w-4 h-4 text-blue-900">
                                 <span class="text-sm font-semibold text-slate-900">Employer</span>
-                                <span class="text-xs text-slate-500 ml-auto">Post job openings</span>
+                                <span class="text-xs text-slate-500 ml-auto">Post job opportunities</span>
                             </label>
                             <label class="flex items-center gap-3 cursor-pointer">
                                 <input type="radio" name="provider_type" value="training_provider" <?php echo $providerType === 'training_provider' ? 'checked' : ''; ?> class="w-4 h-4 text-blue-900">

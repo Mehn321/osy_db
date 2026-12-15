@@ -131,8 +131,9 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
             <?php endif; ?>
         </div>
 
-        <form method="POST" data-no-ajax="true" class="space-y-4">
+        <form id="verify-otp-form" method="POST" data-no-ajax="true" class="space-y-4">
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
+            <input type="hidden" name="verify_otp" value="1">
             <label class="block text-xs font-bold uppercase tracking-widest text-slate-600">Verification Code</label>
             <input
                 type="text"
@@ -152,7 +153,7 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
                 </label>
             </div>
 
-            <button type="submit" name="verify_otp" class="w-full bg-gradient-to-r from-blue-900 to-blue-800 text-white py-3 rounded-lg font-semibold hover:opacity-95 transition">Verify and Continue</button>
+            <button id="verify-otp-btn" type="submit" class="w-full bg-gradient-to-r from-blue-900 to-blue-800 text-white py-3 rounded-lg font-semibold hover:opacity-95 transition">Verify and Continue</button>
             <button type="button" id="resend-otp-btn" <?php echo $resendSecondsLeft > 0 ? 'disabled' : ''; ?> class="w-full border border-slate-300 text-slate-700 py-3 rounded-lg font-semibold hover:bg-slate-100 transition disabled:cursor-not-allowed disabled:opacity-50">
                 Resend Code<?php if ($resendSecondsLeft > 0): ?> (wait <span id="resend-countdown"><?php echo $resendSecondsLeft; ?></span>s)<?php endif; ?>
             </button>
@@ -163,6 +164,21 @@ $resendSecondsLeft = max(0, $resendAvailableAt - time());
         </div>
     </div>
     <script>
+        const verifyForm = document.getElementById('verify-otp-form');
+        const verifyButton = document.getElementById('verify-otp-btn');
+
+        verifyForm.addEventListener('submit', function(event) {
+            if (verifyForm.dataset.verifying === 'true') {
+                event.preventDefault();
+                return;
+            }
+
+            verifyForm.dataset.verifying = 'true';
+            verifyButton.disabled = true;
+            verifyButton.setAttribute('aria-busy', 'true');
+            verifyButton.textContent = 'Verifying code...';
+        });
+
         const resendButton = document.getElementById('resend-otp-btn');
         let countdownTimer = null;
 

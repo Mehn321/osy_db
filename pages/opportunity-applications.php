@@ -81,7 +81,7 @@ if ($isTrainingProvider) {
 
 if ($opportunityId <= 0) {
     require_once __DIR__ . '/../includes/header.php';
-    $postingTypeLabel = $isEmployer ? 'Job Openings' : 'Training Programs';
+    $postingTypeLabel = $isEmployer ? 'Job Opportunities' : 'Training Programs';
     $createPage = $isEmployer ? 'job-openings.php' : 'training-programs.php';
     echo '<div class="max-w-4xl mx-auto py-16 px-4 text-center">
         <span class="material-symbols-outlined text-6xl text-slate-300 dark:text-slate-600 mb-3">folder_open</span>
@@ -90,7 +90,7 @@ if ($opportunityId <= 0) {
         <div class="mt-6">
             <a href="' . $createPage . '" class="inline-flex items-center gap-2 px-6 py-3 bg-blue-900 text-white rounded-xl font-bold text-sm hover:bg-blue-800 transition-all shadow-md">
                 <span class="material-symbols-outlined text-base">add</span>
-                <span>Post ' . ($isEmployer ? 'a Job Opening' : 'a Training Program') . '</span>
+                <span>Post ' . ($isEmployer ? 'a Job Opportunity' : 'a Training Program') . '</span>
             </a>
         </div>
     </div>';
@@ -141,7 +141,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if ($isTrainingProvider || $isEmployer): ?>
         <div class="mb-6 rounded-xl border p-4 <?php echo $providerSelectorClasses; ?>">
             <label for="programSelector" class="block text-xs font-bold uppercase tracking-wide mb-2 <?php echo $providerLabelClasses; ?>">
-                <?php echo $isEmployer ? 'Selected Job Opening' : 'Selected Training Program'; ?>
+                <?php echo $isEmployer ? 'Selected Job Opportunity' : 'Selected Training Program'; ?>
             </label>
             <div class="flex w-full items-center gap-3">
                 <select id="programSelector" onchange="if (this.value) window.location.href = 'opportunity-applications.php?opportunity_id=' + this.value" class="w-full min-w-0 max-w-xl flex-1 rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-indigo-800 dark:bg-slate-800 dark:text-white">
@@ -158,7 +158,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
             </div>
             <p class="mt-2 text-xs <?php echo $providerLabelClasses; ?>">
-                Review applicants and recommendations for the selected <?php echo $isEmployer ? 'job opening' : 'training program'; ?>.
+                Review applicants and recommendations for the selected <?php echo $isEmployer ? 'job opportunity' : 'training program'; ?>.
             </p>
         </div>
     <?php endif; ?>
@@ -169,7 +169,7 @@ require_once __DIR__ . '/../includes/header.php';
             </h1>
             <p class="text-sm text-slate-500 dark:text-slate-400">
                 <?= $isEmployer
-                    ? 'Review applicants for your job opening, update hiring decisions, and send candidate notifications.'
+                    ? 'Review applicants for your job opportunity, update hiring decisions, and send candidate notifications.'
                     : ($isTrainingProvider
                         ? 'Review applicants for your training program, track training progress, and send program updates.'
                         : 'Review candidate submissions, filter applicants, and send notifications.') ?>

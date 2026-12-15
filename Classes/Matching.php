@@ -1197,7 +1197,19 @@ class Matching
                    AND (
                        (o.type = 'Job Opening'
                         AND (m.match_score >= ? OR (m.is_application = 1 AND m.match_score IS NULL))
-                        AND (m.is_application = 1 OR o.status = 'Open'))
+                        AND (
+                           m.is_application = 1
+                           OR (
+                               o.status = 'Open'
+                               AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+                               AND EXISTS (
+                                   SELECT 1 FROM users active_provider
+                                   WHERE active_provider.id = o.provider_id
+                                       AND active_provider.status = 'Active'
+                                       AND active_provider.is_active = 1
+                               )
+                           )
+                        ))
                        OR (o.type <> 'Job Opening' AND m.is_application = 1)
                    )
                  ORDER BY m.match_score DESC";
@@ -1591,6 +1603,13 @@ class Matching
                  WHERE m.semantic_status = 'fallback'
                    AND o.status = 'Open'
                    AND o.type = 'Job Opening'
+                   AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+                   AND EXISTS (
+                       SELECT 1 FROM users active_provider
+                       WHERE active_provider.id = o.provider_id
+                           AND active_provider.status = 'Active'
+                           AND active_provider.is_active = 1
+                   )
                    AND p.verification_status = 'Verified'
                    AND COALESCE(p.eligibility_status, 'Eligible') = 'Eligible'
                  LIMIT ?",
@@ -1643,7 +1662,15 @@ class Matching
             }
 
             $opportunities = $this->db->fetchAll(
-                "SELECT * FROM opportunities WHERE status = 'Open' AND type = 'Job Opening'"
+                "SELECT o.* FROM opportunities o
+                 WHERE o.status = 'Open' AND o.type = 'Job Opening'
+                   AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+                   AND EXISTS (
+                       SELECT 1 FROM users active_provider
+                       WHERE active_provider.id = o.provider_id
+                           AND active_provider.status = 'Active'
+                           AND active_provider.is_active = 1
+                   )"
             );
             $requiredSkillsByOpportunity = [];
             foreach ($opportunities as $opportunity) {
@@ -1796,8 +1823,15 @@ class Matching
                AND COALESCE(eligibility_status, 'Eligible') = 'Eligible'"
         )['count'] ?? 0);
         $oppsCount = (int) ($this->db->fetchOne(
-            "SELECT COUNT(*) as count FROM opportunities
-             WHERE status = 'Open' AND type = 'Job Opening'"
+            "SELECT COUNT(*) as count FROM opportunities o
+             WHERE o.status = 'Open' AND o.type = 'Job Opening'
+               AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+               AND EXISTS (
+                   SELECT 1 FROM users active_provider
+                   WHERE active_provider.id = o.provider_id
+                       AND active_provider.status = 'Active'
+                       AND active_provider.is_active = 1
+               )"
         )['count'] ?? 0);
         $totalPossible = $profilesCount * $oppsCount;
 
@@ -1810,7 +1844,14 @@ class Matching
              WHERE p.verification_status = 'Verified'
                AND COALESCE(p.eligibility_status, 'Eligible') = 'Eligible'
                AND o.status = 'Open'
-               AND o.type = 'Job Opening'"
+               AND o.type = 'Job Opening'
+               AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+               AND EXISTS (
+                   SELECT 1 FROM users active_provider
+                   WHERE active_provider.id = o.provider_id
+                       AND active_provider.status = 'Active'
+                       AND active_provider.is_active = 1
+               )"
         )['count'] ?? 0);
 
         return [

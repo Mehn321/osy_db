@@ -21,7 +21,7 @@ $rolePortalMap = [
     'youth'             => ['page' => 'youth-login.php',   'label' => 'Youth',              'icon' => 'person',             'desc' => 'Register your profile, find jobs and training opportunities.',         'color' => 'blue'],
     'sk_chairman'       => ['page' => 'sk-login.php',      'label' => 'SK Chairman',         'icon' => 'supervisor_account', 'desc' => 'Verify youth profiles and manage your barangay youth.',               'color' => 'green'],
     'lydo'              => ['page' => 'lydo-login.php',    'label' => 'LYDO / Admin',        'icon' => 'admin_panel_settings','desc' => 'Manage the entire youth registry, reports, and system settings.',    'color' => 'purple'],
-    'employer'          => ['page' => 'peso-login.php',    'label' => 'Employer (PESO)',     'icon' => 'business',           'desc' => 'Post job openings and find skilled youth applicants.',                'color' => 'orange'],
+    'employer'          => ['page' => 'peso-login.php',    'label' => 'Employer (PESO)',     'icon' => 'business',           'desc' => 'Post job opportunities and find skilled youth applicants.',                'color' => 'orange'],
     'training_provider' => ['page' => 'tesda-login.php',  'label' => 'Training Provider',   'icon' => 'school',             'desc' => 'Offer training programs and manage enrollments.',                     'color' => 'teal'],
 ];
 

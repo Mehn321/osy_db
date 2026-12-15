@@ -1,5 +1,5 @@
 <?php
-$pageTitle = 'Job Openings';
+$pageTitle = 'Job Opportunities';
 require_once __DIR__ . '/../init.php';
 
 if (!$user->isLoggedIn()) {
@@ -102,7 +102,7 @@ if (isset($_GET['success'])) {
     $actions = [
         'created' => 'Opportunity created successfully!',
         'updated' => 'Opportunity updated successfully!',
-        'closed' => 'Job opening closed successfully!',
+        'closed' => 'Job opportunity closed successfully!',
         'deleted' => 'Opportunity deleted successfully!'
     ];
     $message = $actions[$_GET['success']] ?? 'Action completed!';
@@ -114,7 +114,7 @@ require_once __DIR__ . '/../includes/header.php';
 <!-- Page Header -->
 <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
     <div class="space-y-1">
-        <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Job Openings</h1>
+        <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Job Opportunities</h1>
         <p class="text-slate-600 max-w-2xl">Manage employment opportunities and professional roles available for the youth community.</p>
     </div>
     <div class="flex flex-col sm:flex-row gap-3">
@@ -139,7 +139,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-end">
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Search</label>
-            <input type="text" id="job_search"  placeholder="Search job openings..." class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all" />
+            <input type="text" id="job_search"  placeholder="Search job opportunities..." class="w-full bg-slate-100 dark:bg-slate-700 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-900 border border-transparent transition-all" />
         </div>
         <div>
             <label class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase pl-1">Status</label>
@@ -192,7 +192,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
                 <select name="type" id="opp_type" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                     <option value="">Select Type</option>
-                    <option value="Job Opening">Job Opening</option>
+                    <option value="Job Opening">Job Opportunity</option>
                     <option value="Vocational Training">Vocational Training</option>
                 </select>
             </div>
@@ -364,7 +364,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div id="closeOpportunityModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 overflow-y-auto p-3 sm:p-4 md:p-6 flex items-center justify-center" onclick="if(event.target === this) closeCloseModal()">
     <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full my-auto shadow-2xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6">
-        <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Close Job Opening</h3>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">Close Job Opportunity</h3>
         <p class="text-slate-600 dark:text-slate-300 text-center text-sm mb-6">This stops new applications while keeping the listing and its history.</p>
         <form method="POST" class="flex flex-col-reverse sm:flex-row gap-3">
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
@@ -487,10 +487,10 @@ require_once __DIR__ . '/../includes/header.php';
             html += `<button onclick="openEditModal(${opp.id})" class="py-2 px-3 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors"><span class="material-symbols-outlined">edit</span></button>`;
         }
         if (opp.status === 'Open') {
-            html += `<button type="button" onclick="closeOpportunity(${opp.id})" title="Close job opening" class="py-2 px-3 hover:bg-amber-100 dark:hover:bg-amber-900/20 rounded-lg text-amber-700 dark:text-amber-300 transition-colors"><span class="material-symbols-outlined">do_not_disturb_on</span></button>`;
+            html += `<button type="button" onclick="closeOpportunity(${opp.id})" title="Close job opportunity" class="py-2 px-3 hover:bg-amber-100 dark:hover:bg-amber-900/20 rounded-lg text-amber-700 dark:text-amber-300 transition-colors"><span class="material-symbols-outlined">do_not_disturb_on</span></button>`;
         }
         if (opp.can_delete) {
-            html += `<button onclick="deleteOpportunity(${opp.id})" title="Delete job opening" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>`;
+            html += `<button onclick="deleteOpportunity(${opp.id})" title="Delete job opportunity" class="py-2 px-3 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-lg text-red-600 dark:text-red-400 transition-colors"><span class="material-symbols-outlined">delete</span></button>`;
         }
         html += `</div>
             </div>`;
@@ -509,7 +509,7 @@ require_once __DIR__ . '/../includes/header.php';
         }
         
         if (!res.success || !res.opportunities || !res.opportunities.length) {
-            container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><span class="material-symbols-outlined text-5xl text-slate-300 mb-3">work_off</span><p class="text-slate-500 font-semibold text-lg">No job openings found</p></div>`;
+            container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700"><span class="material-symbols-outlined text-5xl text-slate-300 mb-3">work_off</span><p class="text-slate-500 font-semibold text-lg">No job opportunities found</p></div>`;
             return;
         }
         
@@ -542,12 +542,12 @@ require_once __DIR__ . '/../includes/header.php';
                     renderJobResults(res);
                 },
                 onError: (err) => {
-                    console.error('Failed to load job openings:', err);
+                    console.error('Failed to load job opportunities:', err);
                     if (loader) loader.classList.add('hidden');
                     if (container) {
                         container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
                             <span class="material-symbols-outlined text-5xl text-rose-400 mb-3">error</span>
-                            <p class="text-slate-600 font-semibold text-lg">Unable to load job openings</p>
+                            <p class="text-slate-600 font-semibold text-lg">Unable to load job opportunities</p>
                             <button onclick="loadJobs()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition">Try Again</button>
                         </div>`;
                     }
@@ -560,12 +560,12 @@ require_once __DIR__ . '/../includes/header.php';
                 .then(r => r.json())
                 .then(res => renderJobResults(res))
                 .catch(err => {
-                    console.error('Failed to load job openings:', err);
+                    console.error('Failed to load job opportunities:', err);
                     if (loader) loader.classList.add('hidden');
                     if (container) {
                         container.innerHTML = `<div class="lg:col-span-2 text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
                             <span class="material-symbols-outlined text-5xl text-rose-400 mb-3">error</span>
-                            <p class="text-slate-600 font-semibold text-lg">Unable to load job openings</p>
+                            <p class="text-slate-600 font-semibold text-lg">Unable to load job opportunities</p>
                             <button onclick="loadJobs()" class="mt-4 px-4 py-2 bg-blue-900 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 transition">Try Again</button>
                         </div>`;
                     }

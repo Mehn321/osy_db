@@ -61,6 +61,25 @@ if (strpos($dashboardQuery, "ELSE 'Unemployed'") === false) {
     throw new RuntimeException('Non-employed College Graduates should be reported as Unemployed.');
 }
 
+$database->queries = [];
+$report->generateMatchingStats();
+$opportunityCountQueries = array_values(array_filter(
+    $database->queries,
+    static fn(string $query): bool => strpos($query, 'FROM opportunities o') !== false
+));
+if (count($opportunityCountQueries) !== 2) {
+    throw new RuntimeException('Matching report statistics should calculate job and training availability separately.');
+}
+foreach ($opportunityCountQueries as $query) {
+    if (
+        strpos($query, "o.status = 'Open'") === false
+        || strpos($query, "(o.deadline IS NULL OR o.deadline >= CURDATE())") === false
+        || strpos($query, "u.status = 'Active' AND u.is_active = 1") === false
+    ) {
+        throw new RuntimeException('LYDO report opportunity totals should only include currently available listings.');
+    }
+}
+
 foreach ($database->queries as $query) {
     if (preg_match('/SELECT\s+[po]\.\*.*GROUP\s+BY\s+[po]\.id\b/is', $query)) {
         throw new RuntimeException('Report queries selecting full row aliases must pre-aggregate before joining.');

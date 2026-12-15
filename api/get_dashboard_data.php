@@ -34,6 +34,7 @@ try {
                 'skill_distribution'   => $dashboard->getSkillDistribution(),
                 'status_distribution'  => $dashboard->getStatusDistribution(),
                 'recent_registrations' => $dashboard->getRecentRegistrations(5),
+                'available_opportunities' => $dashboard->getAvailableOpportunities(8),
             ];
         }, 60);
 

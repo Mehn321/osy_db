@@ -117,8 +117,21 @@ if ($dateMode === 'date_range') {
         $matchJoin .= " AND m.created_at <= '" . $database->escape($endDate) . " 23:59:59'";
     }
 }
-if (in_array($postingStatus, ['Open', 'Closed'], true)) {
-    $whereClause .= " AND o.status = '" . $database->escape($postingStatus) . "'";
+if (in_array($postingStatus, ['Open', 'Closed', 'Expired', 'Pending', 'Training Started', 'Training Completed'], true)) {
+    if ($postingStatus === 'Open') {
+        $whereClause .= " AND o.status = 'Open'
+            AND (o.deadline IS NULL OR o.deadline >= CURDATE())
+            AND EXISTS (
+                SELECT 1 FROM users active_provider
+                WHERE active_provider.id = o.provider_id
+                    AND active_provider.status = 'Active'
+                    AND active_provider.is_active = 1
+            )";
+    } elseif ($postingStatus === 'Expired') {
+        $whereClause .= " AND o.status = 'Open' AND o.deadline < CURDATE()";
+    } else {
+        $whereClause .= " AND o.status = '" . $database->escape($postingStatus) . "'";
+    }
 }
 $validApplicationStatuses = $isTrainingProvider
     ? ['Accepted', 'Rejected', 'Pending', 'Cancelled', 'Training Started', 'Training Completed']
@@ -144,7 +157,10 @@ function safe(mixed $val): string
 // ─────────────────────────────────────────────────────────────────────────────
 if ($type === 'summary') {
     $rows = $database->fetchAll(
-        "SELECT o.id, o.title, o.type, o.status, o.location,
+        "SELECT o.id, o.title, o.type,
+                CASE WHEN o.status = 'Open' AND o.deadline < CURDATE()
+                     THEN 'Expired' ELSE o.status END AS status,
+                o.location,
                 o.total_slots, o.deadline, o.created_at,
                 COUNT(m.id)                                              AS total_applications,
                 SUM(CASE WHEN m.status = 'Accepted'  THEN 1 ELSE 0 END) AS accepted,
@@ -163,7 +179,7 @@ if ($type === 'summary') {
         $types
     );
 
-    $label    = $isEmployer ? 'Job-Openings' : 'Training-Programs';
+    $label    = $isEmployer ? 'Job-Opportunities' : 'Training-Programs';
     $filename = "{$roleLabel}_{$label}_Summary_{$dateStamp}.csv";
 
     header('Content-Type: text/csv; charset=utf-8');
@@ -176,7 +192,7 @@ if ($type === 'summary') {
     fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel
 
     // ── Cover rows ──────────────────────────────────────────────────────────
-    fputcsv($out, [($isEmployer ? 'Job Openings' : 'Training Programs') . ' — Summary Report']);
+    fputcsv($out, [($isEmployer ? 'Job Opportunities' : 'Training Programs') . ' — Summary Report']);
     fputcsv($out, ["Provider: {$providerName}"]);
     fputcsv($out, ["Generated: {$dateGenerated}"]);
     fputcsv($out, []);  // blank row

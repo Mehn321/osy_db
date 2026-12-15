@@ -15,7 +15,8 @@ try {
                     COALESCE(NULLIF(urp.organization_name, ''), u.fullname, o.training_provider, 'Public Employment Service Office') AS provider_name,
                     u.provider_type 
              FROM opportunities o 
-             LEFT JOIN users u ON o.created_by = u.id 
+             INNER JOIN users u ON o.provider_id = u.id
+                AND u.status = 'Active' AND u.is_active = 1
              LEFT JOIN user_role_profiles urp ON urp.user_id = u.id
              WHERE o.status = 'Open' AND (o.deadline IS NULL OR o.deadline >= CURDATE())
              ORDER BY o.created_at DESC"
@@ -1338,7 +1339,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         </div>
                         <h3 class="font-bold text-xl text-slate-900 dark:text-white mb-3">Local connection</h3>
                         <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                            Job openings, vocational training programs, and scholarships are organized in one accessible municipal portal.
+                            Job opportunities, vocational training programs, and scholarships are organized in one accessible municipal portal.
                         </p>
                     </article>
 
@@ -1497,7 +1498,7 @@ $isYouthLoggedIn = ($user->isLoggedIn() && ($_SESSION['role'] ?? '') === 'youth'
                         </div>
                         <div>
                             <h3 class="text-lg font-black text-slate-900 dark:text-white"
-                                x-text="opportunityFilter === 'jobs' ? 'Available PESO Job Openings' : (opportunityFilter === 'training' ? 'Available TESDA Training Programs' : 'All Available Opportunities')"></h3>
+                                x-text="opportunityFilter === 'jobs' ? 'Available PESO Job Opportunities' : (opportunityFilter === 'training' ? 'Available TESDA Training Programs' : 'All Available Opportunities')"></h3>
                             <p class="text-xs text-slate-500 dark:text-slate-400">
                                 Verified positions and training programs for Panaon Katipunan ng Kabataan
                             </p>

@@ -11,7 +11,7 @@ requireRole(['employer', 'training_provider']);
 
 $userRole   = $_SESSION['role'];
 $isEmployer = ($userRole === 'employer');
-$providerPostingLabel = $isEmployer ? 'Job Openings' : 'Training Programs';
+$providerPostingLabel = $isEmployer ? 'Job Opportunities' : 'Training Programs';
 $providerStatusOne = $isEmployer ? 'Hired' : 'Training Started';
 $providerStatusTwo = $isEmployer ? 'Fired' : 'Training Completed';
 $pageTitle = $isEmployer ? 'Employment Reports' : 'Training Reports';
@@ -82,7 +82,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <a href="<?= $isEmployer ? 'job-openings.php' : 'training-programs.php' ?>"
                     class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm hover:border-blue-200 hover:bg-blue-50 hover:text-blue-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                     <span class="material-symbols-outlined text-base"><?= $isEmployer ? 'work' : 'school' ?></span>
-                    My <?= $isEmployer ? 'Job Openings' : 'Programs' ?>
+                    My <?= $isEmployer ? 'Job Opportunities' : 'Programs' ?>
                 </a>
                 <a href="opportunity-applications.php"
                     class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-900/15 hover:bg-blue-800">
@@ -133,8 +133,14 @@ require_once __DIR__ . '/../includes/header.php';
                 <label for="provider-posting-status" class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Posting status</label>
                 <select name="posting_status" id="provider-posting-status" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-700" onchange="this.form.submit()">
                     <option value="All Status" <?= $postingStatus === 'All Status' ? 'selected' : '' ?>>All statuses</option>
-                    <option value="Open" <?= $postingStatus === 'Open' ? 'selected' : '' ?>>Open</option>
+                    <option value="Open" <?= $postingStatus === 'Open' ? 'selected' : '' ?>>Available now</option>
                     <option value="Closed" <?= $postingStatus === 'Closed' ? 'selected' : '' ?>>Closed</option>
+                    <option value="Expired" <?= $postingStatus === 'Expired' ? 'selected' : '' ?>>Expired</option>
+                    <option value="Pending" <?= $postingStatus === 'Pending' ? 'selected' : '' ?>>Pending</option>
+                    <?php if (!$isEmployer): ?>
+                        <option value="Training Started" <?= $postingStatus === 'Training Started' ? 'selected' : '' ?>>Training Started</option>
+                        <option value="Training Completed" <?= $postingStatus === 'Training Completed' ? 'selected' : '' ?>>Training Completed</option>
+                    <?php endif; ?>
                 </select>
             </div>
             <div>
@@ -201,7 +207,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="report-surface flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800 lg:col-span-3">
                 <div class="border-b border-slate-200 p-5 dark:border-slate-700 sm:p-6">
                     <h3 class="font-extrabold text-slate-900 dark:text-white">
-                        Applications per <?= $isEmployer ? 'Job Opening' : 'Training Program' ?>
+                        Applications per <?= $isEmployer ? 'Job Opportunity' : 'Training Program' ?>
                     </h3>
                     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Breakdown of applications for each of your postings</p>
                 </div>
@@ -245,7 +251,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <thead>
                         <tr class="bg-slate-50 dark:bg-slate-700/50">
                             <th class="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Applicant</th>
-                            <th class="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"><?= $isEmployer ? 'Job Opening' : 'Program' ?></th>
+                            <th class="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"><?= $isEmployer ? 'Job Opportunity' : 'Program' ?></th>
                             <th class="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Skill</th>
                             <th class="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Status</th>
                             <th class="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Date Applied</th>
@@ -278,9 +284,9 @@ require_once __DIR__ . '/../includes/header.php';
                             <span class="material-symbols-outlined">summarize</span>
                         </div>
                         <div>
-                            <h4 class="font-bold text-white"><?= $isEmployer ? 'Job Openings' : 'Programs' ?> Summary</h4>
+                            <h4 class="font-bold text-white"><?= $isEmployer ? 'Job Opportunities' : 'Programs' ?> Summary</h4>
                             <p class="mt-1 text-xs leading-relaxed text-blue-100">
-                                One row per <?= $isEmployer ? 'job opening' : 'training program' ?> — total applications,
+                                One row per <?= $isEmployer ? 'job opportunity' : 'training program' ?> — total applications,
                                 accepted, rejected, pending, and acceptance rate.
                             </p>
                         </div>
@@ -375,16 +381,25 @@ require_once __DIR__ . '/../includes/header.php';
         }
 
         function postingStatusBadge(status) {
-            return status === 'Open' ?
-                '<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">Open</span>' :
-                '<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400">Closed</span>';
+            const styles = {
+                'Open': 'bg-green-100 text-green-700',
+                'Closed': 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400',
+                'Expired': 'bg-red-100 text-red-700',
+                'Pending': 'bg-amber-100 text-amber-700',
+                'Training Started': 'bg-orange-100 text-orange-700',
+                'Training Completed': 'bg-blue-100 text-blue-700'
+            };
+            const label = String(status || 'Unknown');
+            return `<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold ${styles[label] || 'bg-slate-100 text-slate-600'}">${label}</span>`;
         }
 
         function renderSummaryCards(s) {
+            const availableCount = s.total_available ?? s.total_open ?? 0;
+            const unavailableCount = s.total_not_available ?? s.total_closed ?? Math.max(0, s.total_posted - availableCount);
             const cards = [{
                     label: postingLabel,
                     value: s.total_posted,
-                    sub: `${s.total_open} open · ${s.total_closed} closed`,
+                    sub: `${availableCount} available · ${unavailableCount} not available`,
                     icon: isEmployer ? 'work' : 'school',
                     color: isEmployer ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200' : 'bg-indigo-100 text-indigo-900 dark:bg-indigo-900/30 dark:text-indigo-200',
                     valcls: isEmployer ? 'text-amber-800 dark:text-amber-200' : 'text-indigo-800 dark:text-indigo-200',
@@ -702,7 +717,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <td class="px-4 py-3 text-center">
                     <span class="font-bold text-amber-600 dark:text-amber-400">${p.pending}</span>
                 </td>
-                <td class="px-4 py-3 text-center">${postingStatusBadge(p.status)}</td>
+                <td class="px-4 py-3 text-center">${postingStatusBadge(p.display_status)}</td>
             </tr>`).join('');
         }
 
