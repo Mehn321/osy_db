@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif (isset($_POST['verify_otp'])) {
         $otp = trim($_POST['otp_code'] ?? '');
-        $result = $user->verifyEmailOtpForPendingLogin($otp);
+        $result = $user->verifyEmailOtpForPendingLogin($otp, !empty($_POST['trust_device']));
 
         if ($result['success']) {
             $attachmentReturnUrl = getPendingAttachmentDownloadUrl();

@@ -92,7 +92,7 @@ function ensureUserNameColumns(Database $database): void
 function ensureApplicationSchemaUpdated(Database $database, bool $force = false): void
 {
     $schemaLockFile = dirname(__DIR__) . '/.schema_upgraded';
-    $schemaVersion = '8';
+    $schemaVersion = '9';
     if (
         !$force
         && file_exists($schemaLockFile)
@@ -104,6 +104,23 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
     try {
         $database->disablePrimaryKeyRequirement();
         $database->initializeSchema(dirname(__DIR__) . '/database_dump.sql');
+        $database->execute(
+            "CREATE TABLE IF NOT EXISTS `user_trusted_devices` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `user_id` int(11) NOT NULL,
+                `token_hash` varchar(255) NOT NULL,
+                `device_label` varchar(255) DEFAULT NULL,
+                `ip_address` varchar(45) DEFAULT NULL,
+                `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+                `last_used_at` datetime DEFAULT NULL,
+                `expires_at` datetime NOT NULL,
+                PRIMARY KEY (`id`),
+                KEY `idx_user_trusted_devices_user` (`user_id`),
+                KEY `idx_user_trusted_devices_expires` (`expires_at`),
+                CONSTRAINT `fk_user_trusted_devices_user`
+                    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
         ensureProfileContactColumns($database);
         ensureUserNameColumns($database);
 

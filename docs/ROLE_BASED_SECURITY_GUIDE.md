@@ -33,6 +33,9 @@ or phone.
 - If a sign-in comes from a login context the system does not recognize, it
   sends a code to the person's email. The code is not needed every time if the
   login context is already recognized.
+- After successful OTP verification, a person can choose to trust that device
+  for up to 90 days. This option is available to Youth, SK Chairman, LYDO,
+  Employer/PESO, and Training Provider/TESDA accounts.
 - A code lasts 10 minutes. A person gets up to five tries to enter it, and
   must wait before asking for another code.
 - The system stores a scrambled check of the code, not the code itself.

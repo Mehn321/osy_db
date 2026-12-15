@@ -7,6 +7,7 @@ class RememberedLoginTestDatabase extends Database
 {
     public array $users = [];
     public array $tokens = [];
+    public array $trustedDevices = [];
     public array $queries = [];
     public ?array $otpCode = null;
     public array $loginAttempts = [];
@@ -60,6 +61,12 @@ class RememberedLoginTestDatabase extends Database
     public function fetchAll(string $query, array $params = [], string $types = ''): array
     {
         $this->queries[] = [$query, $params, $types];
+        if (strpos($query, 'FROM user_trusted_devices') !== false) {
+            return array_values(array_filter(
+                $this->trustedDevices,
+                static fn(array $device): bool => $device['user_id'] === (int) ($params[0] ?? 0)
+            ));
+        }
         return [];
     }
 
@@ -92,6 +99,19 @@ class RememberedLoginTestDatabase extends Database
                 'user_id' => $userId,
                 'selector' => $selector,
                 'validator_hash' => $validatorHash,
+                'expires_at' => date('Y-m-d H:i:s', $expiresAt),
+            ];
+            return 1;
+        }
+
+        if (strpos($query, 'INSERT INTO user_trusted_devices') !== false) {
+            [$userId, $tokenHash, $deviceLabel, $ipAddress, $expiresAt] = $params;
+            $this->trustedDevices[] = [
+                'id' => count($this->trustedDevices) + 1,
+                'user_id' => (int) $userId,
+                'token_hash' => $tokenHash,
+                'device_label' => $deviceLabel,
+                'ip_address' => $ipAddress,
                 'expires_at' => date('Y-m-d H:i:s', $expiresAt),
             ];
             return 1;
@@ -342,6 +362,63 @@ assertRememberedLogin(
         && isset($_SESSION['_status_checked_at'])
         && !isset($_SESSION['pending_auth']),
     'A valid login OTP should establish a complete authenticated session and clear pending auth.'
+);
+assertRememberedLogin(
+    count($database->trustedDevices) === 0,
+    'An unchecked trust-device option must not register the browser as trusted.'
+);
+
+$expectedTrustedDeviceCount = 0;
+foreach (User::LOGIN_ROLES as $role) {
+    $database->users[17]['role'] = $role;
+    $_SESSION = [
+        'pending_auth' => [
+            'user' => [
+                'id' => 17,
+                'username' => 'remember-test',
+                'fullname' => 'Remember Test',
+                'email' => 'remember-test@example.test',
+                'role' => $role,
+                'status' => 'Active',
+                'barangay' => 'Poblacion',
+                'temp_password_required' => 0,
+            ],
+            'login_role' => $role,
+            'remember_login' => false,
+        ],
+    ];
+    $database->otpCode = [
+        'id' => 92,
+        'otp_hash' => password_hash('654321', PASSWORD_DEFAULT),
+        'expires_at' => date('Y-m-d H:i:s', time() + 600),
+        'attempts' => 0,
+    ];
+
+    $verifiedTrustedDeviceLogin = $user->verifyEmailOtpForPendingLogin('654321', true);
+    $expectedTrustedDeviceCount++;
+    $trustedDevice = end($database->trustedDevices);
+    $trustedDeviceExpiresAt = strtotime($trustedDevice['expires_at'] ?? '');
+    assertRememberedLogin(
+        !empty($verifiedTrustedDeviceLogin['success'])
+            && count($database->trustedDevices) === $expectedTrustedDeviceCount
+            && $trustedDevice['user_id'] === 17
+            && $trustedDeviceExpiresAt !== false
+            && abs($trustedDeviceExpiresAt - (time() + (90 * 86400))) <= 2,
+        'A successful OTP with trust enabled must persist a trusted device for role ' . $role . '.'
+    );
+}
+
+$trustedDeviceToken = str_repeat('t', 64);
+$database->trustedDevices[] = [
+    'id' => count($database->trustedDevices) + 1,
+    'user_id' => 17,
+    'token_hash' => password_hash($trustedDeviceToken, PASSWORD_DEFAULT),
+];
+$_COOKIE['td_token'] = $trustedDeviceToken;
+$knownLoginContext = new ReflectionMethod(User::class, 'isKnownLoginContext');
+assertRememberedLogin(
+    $knownLoginContext->invoke($user, 17, '127.0.0.1', 'Test browser'),
+    'A persisted trusted-device token should make the login context known.'
 );
 
 $_SESSION = [];

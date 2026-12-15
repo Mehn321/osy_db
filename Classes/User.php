@@ -1962,7 +1962,7 @@ class User
         return $maskedLocal . '@' . $domain;
     }
 
-    public function verifyEmailOtpForPendingLogin(string $otp)
+    public function verifyEmailOtpForPendingLogin(string $otp, bool $trustDevice = false)
     {
         try {
             if (!$this->isOtpVerificationPending()) {
@@ -2041,8 +2041,7 @@ class User
                 'i'
             );
 
-            // Store user's "trust this device" preference before completing login
-            if (!empty($_POST['trust_device'])) {
+            if ($trustDevice) {
                 $_SESSION['pending_auth']['trust_device'] = true;
             }
 
