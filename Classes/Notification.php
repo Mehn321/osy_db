@@ -387,9 +387,15 @@ class Notification
         $types = 'ii';
 
         if ($role === 'youth') {
-            $query .= " OR n.recipient_type = 'OSY'";
+            $query .= " OR (
+                            n.recipient_type IN ('OSY', 'All')
+                            AND n.created_at >= (SELECT created_at FROM users WHERE id = ?)
+                        )";
+            $params[] = $user_id;
+            $types .= 'i';
+        } else {
+            $query .= " OR n.recipient_type = 'All'";
         }
-        $query .= " OR n.recipient_type = 'All'";
 
         $query .= ") ORDER BY n.created_at DESC LIMIT ?";
         $params[] = $limit;
@@ -511,9 +517,15 @@ class Notification
         $types = 'ii';
 
         if ($role === 'youth') {
-            $query .= " OR n.recipient_type = 'OSY'";
+            $query .= " OR (
+                            n.recipient_type IN ('OSY', 'All')
+                            AND n.created_at >= (SELECT created_at FROM users WHERE id = ?)
+                        )";
+            $params[] = $user_id;
+            $types .= 'i';
+        } else {
+            $query .= " OR n.recipient_type = 'All'";
         }
-        $query .= " OR n.recipient_type = 'All'";
 
         $query .= ")";
 

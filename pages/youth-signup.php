@@ -17,8 +17,8 @@ require_once __DIR__ . '/../Classes/Reference.php';
 $basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
 $basePath = $basePath === '/' ? '' : $basePath;
 
-// If already logged in, redirect
-if (isset($_SESSION['user_id'])) {
+// A youth who is completing contact verification may return to edit the submitted signup.
+if (isset($_SESSION['user_id']) && empty($_SESSION['contact_verification_required'])) {
     header('Location: ' . (rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') === '/' ? '' : rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\')) . '/dashboard.php');
     exit;
 }
@@ -27,6 +27,43 @@ $user = new User($database);
 $osyProfile = new OSYProfile($database);
 $auditLog = new AuditLog($database);
 $ref = new Reference($database);
+
+$pendingSignup = $_SESSION['pending_signup_verification'] ?? [];
+if (
+    empty($pendingSignup['user_id'])
+    && !empty($_SESSION['contact_verification_required'])
+    && !empty($_SESSION['user_id'])
+) {
+    $pendingSignup = [
+        'user_id' => (int) $_SESSION['user_id'],
+        'created_at' => time(),
+        'resend_available_at' => ['email' => 0, 'phone' => 0],
+    ];
+    $_SESSION['pending_signup_verification'] = $pendingSignup;
+}
+$pendingSignupUserId = (int) ($pendingSignup['user_id'] ?? 0);
+$editPendingSignupRequested = isset($_GET['edit']) && $_GET['edit'] === '1'
+    || !empty($_POST['edit_pending_signup']);
+$isEditingPendingSignup = $editPendingSignupRequested && $pendingSignupUserId > 0;
+$pendingSignupAccount = null;
+$pendingSignupProfile = null;
+if ($isEditingPendingSignup) {
+    if ($user->isLoggedIn() && (int) $_SESSION['user_id'] !== $pendingSignupUserId) {
+        header('Location: youth-login.php');
+        exit;
+    }
+
+    $pendingSignupAccount = $database->fetchOne(
+        "SELECT id, username, email, first_name, last_name, fullname, role, phone, status FROM users WHERE id = ? LIMIT 1",
+        [$pendingSignupUserId],
+        'i'
+    );
+    $pendingSignupProfile = $osyProfile->getByUserId($pendingSignupUserId);
+    if (!$pendingSignupAccount || ($pendingSignupAccount['role'] ?? '') !== User::ROLE_YOUTH || !$pendingSignupProfile) {
+        header('Location: youth-login.php');
+        exit;
+    }
+}
 
 $message = '';
 $messageType = 'success';
@@ -87,6 +124,56 @@ $profileImage = '';
 $dataPrivacyAccepted = 0;
 $consentAccepted = 0;
 $minorConsentAccepted = 0;
+$idChoice = '';
+
+if ($isEditingPendingSignup) {
+    $account = $pendingSignupAccount;
+    $profile = $pendingSignupProfile;
+    $username = (string) ($account['username'] ?? '');
+    $email = (string) ($account['email'] ?? '');
+    $firstName = (string) ($profile['first_name'] ?? $account['first_name'] ?? '');
+    $middleName = (string) ($profile['middle_name'] ?? '');
+    $lastName = (string) ($profile['last_name'] ?? $account['last_name'] ?? '');
+    $suffix = (string) ($profile['suffix'] ?? '');
+    $gender = (string) ($profile['gender'] ?? '');
+    $dateOfBirth = (string) ($profile['date_of_birth'] ?? '');
+    $region = (string) ($profile['region'] ?? Location::DEFAULT_REGION);
+    $province = (string) ($profile['province'] ?? '');
+    $municipality = (string) ($profile['municipality'] ?? '');
+    $barangay = (string) ($profile['barangay'] ?? '');
+    $purok = (string) ($profile['purok'] ?? '');
+    $phone = (string) ($account['phone'] ?? '');
+    $age = (string) ($profile['age'] ?? '');
+    $civilStatus = (string) ($profile['civil_status'] ?? '');
+    $youthAgeGroup = (string) ($profile['youth_age_group'] ?? '');
+    $educationLevel = (string) ($profile['education_level'] ?? '');
+    $course = (string) ($profile['course'] ?? '');
+    $experienceYears = (string) ($profile['experience_years'] ?? '');
+    $youthClassification = (string) ($profile['youth_classification'] ?? '');
+    $specificNeeds = array_values(array_filter(array_map('trim', explode(',', (string) ($profile['specific_needs'] ?? '')))));
+    $workStatus = (string) ($profile['work_status'] ?? '');
+    $isSkVoter = (string) ($profile['is_sk_voter'] ?? '');
+    $isNationalVoter = (string) ($profile['is_national_voter'] ?? '');
+    $attendedKkAssembly = (string) ($profile['attended_kk_assembly'] ?? '');
+    $kkAssemblyAttendanceCount = (string) ($profile['kk_assembly_attendance_count'] ?? '');
+    $kkAssemblyAbsenceReason = (string) ($profile['kk_assembly_absence_reason'] ?? '');
+    $votedLastSkElection = (string) ($profile['voted_last_sk_election'] ?? '');
+    $occupation = (string) ($profile['occupation'] ?? '');
+    $primarySkill = (string) ($profile['primary_skill'] ?? '');
+    $skills = (string) ($profile['skills'] ?? '');
+    $certifications = (string) ($profile['certificates'] ?? '');
+    $interests = (string) ($profile['interests'] ?? '');
+    $reasonNotInSchool = (string) ($profile['reason_for_not_in_school'] ?? '');
+    $engagementStatus = (string) ($profile['engagement_status'] ?? '');
+    $govtIdType = (string) ($profile['govt_id_type'] ?? '');
+    $govtIdNumber = (string) ($profile['govt_id_number'] ?? '');
+    $govtIdImage = (string) ($profile['govt_id_image'] ?? '');
+    $profileImage = (string) ($profile['image_path'] ?? '');
+    $dataPrivacyAccepted = (int) ($profile['data_privacy_accepted'] ?? 0);
+    $consentAccepted = (int) ($profile['consent_accepted'] ?? 0);
+    $minorConsentAccepted = (int) ($profile['minor_consent_accepted'] ?? 0);
+    $idChoice = $govtIdImage !== '' ? 'govt_id' : (!empty($profile['certificate_document_path']) ? 'cert_residency' : '');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
     // Unconditionally capture POST data to retain inputs on validation or CSRF failure
@@ -164,29 +251,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $fieldErrors['email'][] = end($errors);
         }
 
-        if (empty($password)) {
-            $errors[] = 'Password is required.';
-            $fieldErrors['password'][] = end($errors);
-        } elseif (strlen($password) < 8) {
-            $errors[] = 'Password must be at least 8 characters long.';
-            $fieldErrors['password'][] = end($errors);
-        } else {
-            $passwordRules = [
-                [preg_match('/[A-Z]/', $password) && preg_match('/[a-z]/', $password), 'Password must include both uppercase and lowercase letters.'],
-                [preg_match('/\d/', $password), 'Password must include at least one number.'],
-                [preg_match('/[^a-zA-Z0-9]/', $password), 'Password must include at least one symbol.'],
-            ];
-            foreach ($passwordRules as [$passes, $passwordError]) {
-                if (!$passes) {
-                    $errors[] = $passwordError;
-                    $fieldErrors['password'][] = end($errors);
+        if (!$isEditingPendingSignup || $password !== '' || $confirmPassword !== '') {
+            if (empty($password)) {
+                $errors[] = 'Password is required.';
+                $fieldErrors['password'][] = end($errors);
+            } elseif (strlen($password) < 8) {
+                $errors[] = 'Password must be at least 8 characters long.';
+                $fieldErrors['password'][] = end($errors);
+            } else {
+                $passwordRules = [
+                    [preg_match('/[A-Z]/', $password) && preg_match('/[a-z]/', $password), 'Password must include both uppercase and lowercase letters.'],
+                    [preg_match('/\d/', $password), 'Password must include at least one number.'],
+                    [preg_match('/[^a-zA-Z0-9]/', $password), 'Password must include at least one symbol.'],
+                ];
+                foreach ($passwordRules as [$passes, $passwordError]) {
+                    if (!$passes) {
+                        $errors[] = $passwordError;
+                        $fieldErrors['password'][] = end($errors);
+                    }
                 }
             }
-        }
 
-        if ($password !== $confirmPassword) {
-            $errors[] = 'Passwords do not match.';
-            $fieldErrors['confirm_password'][] = end($errors);
+            if ($password !== $confirmPassword) {
+                $errors[] = 'Passwords do not match.';
+                $fieldErrors['confirm_password'][] = end($errors);
+            }
         }
 
         if (empty($firstName)) {
@@ -371,11 +460,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         $hasProfileImageUpload = $hasUpload($_FILES['profile_image'] ?? []);
         $hasCertificationUpload = $hasUpload($_FILES['certification_file'] ?? []);
         $hasCertificateUpload = $hasUpload($_FILES['certificate_document'] ?? []);
-        $idChoice = (string) ($_POST['id_choice'] ?? '');
+        $idChoice = (string) ($_POST['id_choice'] ?? $idChoice);
         $hasValidGovtIdUpload = isset($_FILES['govt_id_image']['error'])
             && $_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK;
         $hasValidCertificateUpload = isset($_FILES['certificate_document']['error'])
             && $_FILES['certificate_document']['error'] === UPLOAD_ERR_OK;
+        $hasExistingGovtId = $isEditingPendingSignup && !empty($pendingSignupProfile['govt_id_image']);
+        $hasExistingCertificate = $isEditingPendingSignup && !empty($pendingSignupProfile['certificate_document_path']);
 
         if ($hasGovtIdUpload) {
             if ($_FILES['govt_id_image']['error'] === UPLOAD_ERR_OK) {
@@ -426,10 +517,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         if (!in_array($idChoice, ['govt_id', 'cert_residency'], true)) {
             $errors[] = 'Choose Government ID or Certificate of Residency / Indigency as your verification document.';
             $fieldErrors['id_choice'][] = end($errors);
-        } elseif ($idChoice === 'govt_id' && !$hasValidGovtIdUpload) {
+        } elseif ($idChoice === 'govt_id' && !$hasValidGovtIdUpload && !$hasExistingGovtId) {
             $errors[] = 'Upload the government ID selected for verification.';
             $fieldErrors['_documents'][] = end($errors);
-        } elseif ($idChoice === 'cert_residency' && !$hasValidCertificateUpload) {
+        } elseif ($idChoice === 'cert_residency' && !$hasValidCertificateUpload && !$hasExistingCertificate) {
             $errors[] = 'Upload the Certificate of Residency / Indigency selected for verification.';
             $fieldErrors['_documents'][] = end($errors);
         }
@@ -453,6 +544,124 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
         // If no validation errors, proceed with registration
         if (empty($errors)) {
             try {
+                if ($isEditingPendingSignup) {
+                    $computedAgeInt = ($age !== '' && is_numeric($age)) ? (int) $age : null;
+                    $computedYouthAgeGroup = Location::ageGroupFromAge($computedAgeInt) ?? ($youthAgeGroup !== '' ? $youthAgeGroup : null);
+                    $profileData = [
+                        'username' => $username,
+                        'first_name' => $firstName,
+                        'middle_name' => $middleName,
+                        'last_name' => $lastName,
+                        'suffix' => $suffix !== '' ? $suffix : null,
+                        'email' => $email,
+                        'phone' => $phone !== '' ? $phone : null,
+                        'age' => $computedAgeInt,
+                        'gender' => $gender,
+                        'date_of_birth' => $dateOfBirth,
+                        'education_level' => $educationLevel,
+                        'course' => $course !== '' ? $course : null,
+                        'experience_years' => $experienceYears !== '' ? (int) $normalizedExperienceYears : null,
+                        'civil_status' => $civilStatus,
+                        'region' => $region,
+                        'province' => $province,
+                        'municipality' => $municipality,
+                        'barangay' => $barangay,
+                        'purok' => $purok,
+                        'youth_age_group' => $computedYouthAgeGroup,
+                        'youth_classification' => $youthClassification,
+                        'specific_needs' => !empty($specificNeeds) ? implode(', ', $specificNeeds) : null,
+                        'work_status' => $workStatus,
+                        'is_sk_voter' => $isSkVoter,
+                        'is_national_voter' => $isNationalVoter,
+                        'attended_kk_assembly' => $attendedKkAssembly,
+                        'kk_assembly_attendance_count' => ($attendedKkAssembly === 'Yes') ? $kkAssemblyAttendanceCount : null,
+                        'kk_assembly_absence_reason' => ($attendedKkAssembly === 'No') ? $kkAssemblyAbsenceReason : null,
+                        'voted_last_sk_election' => $votedLastSkElection,
+                        'primary_skill' => $primarySkill,
+                        'skills' => $skills !== '' ? $skills : null,
+                        'certificates' => $certifications !== '' ? $certifications : null,
+                        'interests' => $interests,
+                        'reason_for_not_in_school' => $reasonNotInSchool,
+                        'engagement_status' => $engagementStatus !== '' ? $engagementStatus : null,
+                        'occupation' => $occupation !== '' ? $occupation : null,
+                        'govt_id_type' => $govtIdType,
+                        'govt_id_number' => $govtIdNumber,
+                        'profile_type' => ($youthClassification === 'Out of School Youth') ? 'OSY' : 'Regular',
+                        'registration_status' => 'Submitted',
+                        'data_privacy_accepted' => $dataPrivacyAccepted,
+                        'consent_accepted' => $consentAccepted,
+                        'minor_consent_accepted' => $minorConsentAccepted,
+                    ];
+
+                    $oldEmail = strtolower(trim((string) ($pendingSignupAccount['email'] ?? '')));
+                    $newEmail = strtolower(trim($email));
+                    $normalizePhone = static function (string $value): string {
+                        $digits = preg_replace('/\D+/', '', $value) ?? '';
+                        if ($digits === '') {
+                            return '';
+                        }
+                        if (str_starts_with($digits, '0')) {
+                            return '63' . substr($digits, 1);
+                        }
+                        return str_starts_with($digits, '63') ? $digits : '63' . $digits;
+                    };
+                    $emailChanged = $oldEmail !== $newEmail;
+                    $phoneChanged = $normalizePhone((string) ($pendingSignupAccount['phone'] ?? '')) !== $normalizePhone($phone);
+
+                    $profileResult = $osyProfile->update(
+                        (int) $pendingSignupProfile['id'],
+                        $profileData,
+                        $profileImageUploadFile,
+                        $idUploadFile,
+                        $certificationUploadFile,
+                        $certificateUploadFile
+                    );
+                    if (empty($profileResult['success'])) {
+                        throw new Exception($profileResult['message'] ?? 'Unable to update the submitted signup.');
+                    }
+
+                    if ($emailChanged) {
+                        $database->execute('UPDATE users SET email_verified_at = NULL WHERE id = ?', [$pendingSignupUserId], 'i');
+                    }
+                    if ($phoneChanged) {
+                        $database->execute('UPDATE users SET phone_verified_at = NULL WHERE id = ?', [$pendingSignupUserId], 'i');
+                    }
+                    if ($emailChanged || $phoneChanged) {
+                        foreach (['email' => $emailChanged, 'phone' => $phoneChanged] as $channel => $contactChanged) {
+                            if ($contactChanged) {
+                                $database->execute(
+                                    "UPDATE user_2fa_codes SET consumed_at = NOW() WHERE user_id = ? AND purpose = 'signup' AND channel = ? AND consumed_at IS NULL",
+                                    [$pendingSignupUserId, $channel],
+                                    'is'
+                                );
+                            }
+                        }
+                    }
+
+                    $verificationResult = $user->beginSignupVerification($pendingSignupUserId, $email, $phone);
+                    if (empty($verificationResult['success'])) {
+                        $_SESSION['signup_verification_start_error'] = $verificationResult['message'];
+                        header('Location: verify-signup.php');
+                        exit;
+                    } elseif (!empty($verificationResult['complete'])) {
+                        $verifiedUser = $database->fetchOne(
+                            'SELECT id, username, email, first_name, last_name, fullname, role, status, barangay, temp_password_required FROM users WHERE id = ? LIMIT 1',
+                            [$pendingSignupUserId],
+                            'i'
+                        );
+                        if (!$verifiedUser) {
+                            throw new Exception('The updated youth account could not be found.');
+                        }
+                        $user->forceLoginUser($verifiedUser);
+                        unset($_SESSION['pending_signup_verification']);
+                        session_write_close();
+                        header('Location: dashboard.php');
+                        exit;
+                    } else {
+                        header('Location: verify-signup.php');
+                        exit;
+                    }
+                } else {
                 if (!$database->beginTransaction()) {
                     throw new Exception('Unable to start registration transaction.');
                 }
@@ -575,6 +784,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
 
                 $verificationResult = $user->beginSignupVerification($userId, $email, $phone);
                 if (!$verificationResult['success']) {
+                    if ((int) ($_SESSION['pending_signup_verification']['user_id'] ?? 0) === (int) $userId) {
+                        $_SESSION['signup_verification_start_error'] = $verificationResult['message'];
+                        if ($isAjaxRequest) {
+                            header('Content-Type: application/json; charset=utf-8');
+                            echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
+                            exit;
+                        }
+                        header('Location: verify-signup.php');
+                        exit;
+                    }
                     $errors[] = $verificationResult['message'];
                     $fieldErrors['_form'][] = end($errors);
                 } else {
@@ -605,8 +824,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 $govtIdType = $govtIdNumber = '';
                 $dataPrivacyAccepted = $consentAccepted = 0;
                 $minorConsentAccepted = 0;
+                }
             } catch (Exception $e) {
-                $database->rollback();
+                if (!$isEditingPendingSignup) {
+                    $database->rollback();
+                }
                 $errorMessage = $e->getMessage();
                 $errors[] = $errorMessage;
                 $lowerError = strtolower($errorMessage);
@@ -732,12 +954,15 @@ if ($isAjaxRequest && !empty($errors)) {
                         <!-- Form -->
                         <form method="POST" enctype="multipart/form-data" class="space-y-6">
                             <input type="hidden" name="signup" value="1">
+                            <?php if ($isEditingPendingSignup): ?><input type="hidden" name="edit_pending_signup" value="1"><?php endif; ?>
                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
                             <input type="hidden" name="form_nonce" value="<?php echo htmlspecialchars(getFormNonce()); ?>">
 
                             <div class="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl text-sm text-slate-700 flex items-start gap-3">
                                 <span class="material-symbols-outlined text-blue-700" aria-hidden="true">info</span>
-                                <p>Create your login, add the details needed for your youth profile, and provide one document for identity verification. Your registration will be reviewed by your SK Chairman before your account is activated.</p>
+                                <p><?php echo $isEditingPendingSignup
+                                        ? 'Review and correct your submitted signup information. Your existing password and uploaded documents will be kept unless you replace a document.'
+                                        : 'Create your login, add the details needed for your youth profile, and provide one document for identity verification. Your registration will be reviewed by your SK Chairman before your account is activated.'; ?></p>
                             </div>
 
                             <p class="text-sm text-slate-600"><span class="font-bold text-red-600" aria-hidden="true">*</span> Required information</p>
@@ -766,6 +991,11 @@ if ($isAjaxRequest && !empty($errors)) {
                                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                             placeholder="Enter email address">
                                     </div>
+                                    <?php if ($isEditingPendingSignup): ?>
+                                        <p class="text-xs text-slate-500">Your saved password is kept unchanged while you edit these details.</p>
+                                        <input type="hidden" name="password" value="">
+                                        <input type="hidden" name="confirm_password" value="">
+                                    <?php else: ?>
                                     <div class="grid grid-cols-2 gap-4">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Password</label>
@@ -776,6 +1006,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                                     placeholder="Create a strong password">
                                                 <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 toggle-password-btn"><span class="material-symbols-outlined">visibility</span></button>
                                             </div>
+                                            <?php endif; ?>
                                             <p class="text-xs text-slate-500">At least 8 characters with uppercase and lowercase letters, a number, and a symbol. Avoid common passwords and words from your username, email, or name.</p>
                                         </div>
                                         <div>
@@ -1193,7 +1424,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
                                         <h4 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
                                             <input type="radio" name="id_choice" value="govt_id" id="id_choice_govt"
-                                                checked>
+                                                <?php echo $idChoice === 'govt_id' || $idChoice === '' ? 'checked' : ''; ?>>
                                             <label for="id_choice_govt" class="cursor-pointer">Government ID</label>
                                         </h4>
 
@@ -1228,6 +1459,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <p class="text-xs text-slate-500 mt-1">Accepted: JPEG, PNG, GIF (Max
                                                     5MB)</p>
+                                                <?php if ($isEditingPendingSignup && !empty($pendingSignupProfile['govt_id_image'])): ?>
+                                                    <p class="text-xs text-emerald-700 mt-1">Your existing government ID document is saved and will be kept unless you upload a replacement.</p>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
                                     </div>
@@ -1243,7 +1477,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
                                         <h4 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
                                             <input type="radio" name="id_choice" value="cert_residency"
-                                                id="id_choice_cert">
+                                                id="id_choice_cert" <?php echo $idChoice === 'cert_residency' ? 'checked' : ''; ?>>
                                             <label for="id_choice_cert" class="cursor-pointer">Certificate of Residency
                                                 / Indigency <span class="font-bold text-red-600" aria-hidden="true">*</span></label>
                                         </h4>
@@ -1256,6 +1490,9 @@ if ($isAjaxRequest && !empty($errors)) {
                                                     accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
                                                     class="w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                                                 <p class="text-xs text-slate-500 mt-1">Accepted: JPEG, PNG, GIF, WebP, or PDF (max 5MB).</p>
+                                                <?php if ($isEditingPendingSignup && !empty($pendingSignupProfile['certificate_document_path'])): ?>
+                                                    <p class="text-xs text-emerald-700 mt-1">Your existing certificate is saved and will be kept unless you upload a replacement.</p>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
                                     </div>
@@ -1372,8 +1609,8 @@ if ($isAjaxRequest && !empty($errors)) {
                             <div class="border-t border-slate-200 pt-6 flex gap-4">
                                 <button type="submit"
                                     class="flex-1 rounded-2xl bg-blue-700 text-white px-6 py-3 text-sm font-semibold hover:bg-blue-600 transition flex items-center justify-center gap-2">
-                                    <span class="material-symbols-outlined">person_add</span>
-                                    Create my account
+                                    <span class="material-symbols-outlined"><?php echo $isEditingPendingSignup ? 'save' : 'person_add'; ?></span>
+                                    <?php echo $isEditingPendingSignup ? 'Save changes and return to verification' : 'Create my account'; ?>
                                 </button>
                                 <a href="login.php"
                                     class="flex-1 rounded-2xl border border-slate-200 text-slate-700 px-6 py-3 text-sm font-semibold hover:bg-slate-50 transition flex items-center justify-center gap-2">
@@ -1725,7 +1962,12 @@ if ($isAjaxRequest && !empty($errors)) {
                         : selectedChoice === 'cert_residency'
                             ? certificateInput && certificateInput.files && certificateInput.files.length > 0
                             : false;
-                    if (!hasSelectedVerificationDocument) {
+                    const hasExistingVerificationDocument = selectedChoice === 'govt_id'
+                        ? <?php echo $hasExistingGovtId ? 'true' : 'false'; ?>
+                        : selectedChoice === 'cert_residency'
+                            ? <?php echo $hasExistingCertificate ? 'true' : 'false'; ?>
+                            : false;
+                    if (!hasSelectedVerificationDocument && !hasExistingVerificationDocument) {
                         addIssue('_documents', selectedChoice === 'cert_residency'
                             ? 'Upload the Certificate of Residency / Indigency selected for verification.'
                             : 'Upload the government ID selected for verification.');

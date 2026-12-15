@@ -28,6 +28,11 @@ $notification = new Notification($database);
 
 try {
     $view = $_GET['view'] ?? 'inbox'; // 'inbox' | 'sent' | 'templates'
+    if ($role === 'youth' && $view !== 'inbox') {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'You can only view your own notifications.']);
+        exit;
+    }
 
     if ($view === 'inbox') {
         // Every user fetches their own inbox — no cache (realtime)

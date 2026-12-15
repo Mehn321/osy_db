@@ -220,8 +220,10 @@ if asked about the implementation.
 The codebase includes session-based sign-in, role checks, password hashing,
 prepared database statements, CSRF/form-token checks, contact verification
 flows, account-status checks, and authorization-checked document routes.
-Describe these as safeguards implemented in relevant flows, not a guarantee
-that every possible risk is eliminated.
+Login failures are tracked for each username and browser/device context: five
+incorrect credentials trigger a 15-minute cooldown shared across the
+role-specific login pages. Describe these as safeguards implemented in
+relevant flows, not a guarantee that every possible risk is eliminated.
 
 For a defense:
 

@@ -26,7 +26,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $result = $user->login($username, $password, ['youth'], false, !empty($_POST['remember_login']));
 
     if ($result['success']) {
-        if (!empty($result['requires_otp'])) {
+        if (!empty($result['requires_contact_verification'])) {
+            header('Location: verify-signup.php');
+            exit;
+        } elseif (!empty($result['requires_otp'])) {
             header('Location: verify-otp.php');
             exit;
         } else {

@@ -21,9 +21,8 @@ if (!$opportunity_id || ($action !== 'apply' && $action !== 'cancel')) {
     exit;
 }
 
-// Only verified youth can apply or cancel
-if ($_SESSION['role'] !== 'youth' || $_SESSION['status'] !== 'Active') {
-    echo json_encode(['success' => false, 'message' => 'Only verified youth can apply or cancel opportunities']);
+if ($_SESSION['role'] !== 'youth') {
+    echo json_encode(['success' => false, 'message' => 'Only youth accounts can manage opportunity applications.']);
     exit;
 }
 
@@ -61,6 +60,17 @@ $osyProfileClass = new OSYProfile($database);
 $profile = $osyProfileClass->getByUserId($_SESSION['user_id']);
 if (!$profile) {
     echo json_encode(['success' => false, 'message' => 'Youth profile not found.']);
+    exit;
+}
+
+if (
+    $action === 'apply'
+    && (
+        ($_SESSION['status'] ?? '') !== 'Active'
+        || strcasecmp(trim((string) ($profile['verification_status'] ?? '')), 'Verified') !== 0
+    )
+) {
+    echo json_encode(['success' => false, 'message' => 'You can apply after your SK Chairman verifies your youth profile.']);
     exit;
 }
 

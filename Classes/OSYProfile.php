@@ -759,6 +759,7 @@ class OSYProfile
                 'voted_last_sk_election',
                 'consent_accepted',
                 'data_privacy_accepted',
+                'minor_consent_accepted',
             ];
             if (in_array('email', $this->profileColumns, true)) {
                 $allowedFields[] = 'email';
@@ -897,6 +898,7 @@ class OSYProfile
             $newFullname = trim($newFirstName . ' ' . $newLastName);
             $newEmail = trim((string) ($data['email'] ?? $currentProfile['email'] ?? ''));
             $newPhone = trim((string) ($data['phone'] ?? $currentProfile['phone'] ?? ''));
+            $newUsername = trim((string) ($data['username'] ?? ''));
 
             $conn = $this->db->getConnection();
             $conn->begin_transaction();
@@ -905,6 +907,23 @@ class OSYProfile
                 $userUpdates = [];
                 $userParams = [];
                 $userTypes = '';
+
+                if (array_key_exists('username', $data)) {
+                    if (strlen($newUsername) < 4) {
+                        throw new Exception('Username must be at least 4 characters.');
+                    }
+                    $existingUsername = $this->db->fetchOne(
+                        'SELECT id FROM users WHERE username = ? AND id != ? LIMIT 1',
+                        [$newUsername, $linkedUserId],
+                        'si'
+                    );
+                    if ($existingUsername) {
+                        throw new Exception('Username already exists.');
+                    }
+                    $userUpdates[] = 'username = ?';
+                    $userParams[] = $newUsername;
+                    $userTypes .= 's';
+                }
 
                 if ($newFullname !== '') {
                     $userUpdates[] = 'first_name = ?';
@@ -947,6 +966,12 @@ class OSYProfile
                 } elseif ($newPhone !== '') {
                     $userUpdates[] = 'phone = ?';
                     $userParams[] = $newPhone;
+                    $userTypes .= 's';
+                }
+
+                if (array_key_exists('barangay', $data)) {
+                    $userUpdates[] = 'barangay = ?';
+                    $userParams[] = trim((string) $data['barangay']);
                     $userTypes .= 's';
                 }
 

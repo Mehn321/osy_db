@@ -279,9 +279,18 @@ class PushNotificationService
             'i'
         );
 
-        $audienceCondition = $role === 'youth'
-            ? "OR n.recipient_type IN ('OSY', 'All')"
-            : "OR n.recipient_type = 'All'";
+        $params = [$userId, $userId, $userId];
+        $types = 'iii';
+        if ($role === 'youth') {
+            $audienceCondition = "OR (
+                    n.recipient_type IN ('OSY', 'All')
+                    AND n.created_at >= (SELECT created_at FROM users WHERE id = ?)
+                )";
+            $params[] = $userId;
+            $types .= 'i';
+        } else {
+            $audienceCondition = "OR n.recipient_type = 'All'";
+        }
         $notifications = $this->db->fetchAll(
             "SELECT n.id, n.title, n.message
              FROM notifications n
@@ -299,8 +308,8 @@ class PushNotificationService
                    {$audienceCondition}
                )
              ORDER BY n.created_at ASC, n.id ASC",
-            [$userId, $userId, $userId],
-            'iii'
+            $params,
+            $types
         );
 
         $delivered = 0;

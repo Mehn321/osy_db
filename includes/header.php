@@ -363,10 +363,16 @@ session_write_close();
                         ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                     ];
                 } elseif ($userRole === 'youth') {
-                    if (($_SESSION['status'] ?? '') !== 'Active') {
+                    if (!empty($_SESSION['contact_verification_required'])) {
+                        $navItems = [
+                            ['name' => 'Verify Contacts', 'icon' => 'mark_email_unread', 'path' => 'verify-signup.php'],
+                            ['name' => 'Edit Signup', 'icon' => 'edit', 'path' => 'youth-signup.php?edit=1'],
+                        ];
+                    } elseif (($_SESSION['status'] ?? '') !== 'Active') {
                         $navItems = [
                             ['name' => 'Opportunities',      'icon' => 'work',               'path' => 'opportunities.php'],
                             ['name' => 'My Profile',         'icon' => 'person',             'path' => 'my-profile.php'],
+                            ['name' => 'My Notifications',   'icon' => 'notifications_active', 'path' => 'my-notifications.php'],
                         ];
                     } else {
                         $navItems = [

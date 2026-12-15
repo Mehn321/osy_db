@@ -92,7 +92,7 @@ function ensureUserNameColumns(Database $database): void
 function ensureApplicationSchemaUpdated(Database $database, bool $force = false): void
 {
     $schemaLockFile = dirname(__DIR__) . '/.schema_upgraded';
-    $schemaVersion = '7';
+    $schemaVersion = '8';
     if (
         !$force
         && file_exists($schemaLockFile)
@@ -330,6 +330,17 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
                 KEY `idx_user_remember_expiry` (`expires_at`),
                 CONSTRAINT `fk_user_remember_tokens_user`
                     FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        $database->execute(
+            "CREATE TABLE IF NOT EXISTS `login_attempts` (
+                `attempt_key` char(64) NOT NULL,
+                `failed_attempts` tinyint unsigned NOT NULL DEFAULT 0,
+                `locked_until` datetime DEFAULT NULL,
+                `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`attempt_key`),
+                KEY `idx_login_attempts_updated_at` (`updated_at`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
 

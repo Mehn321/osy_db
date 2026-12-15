@@ -225,6 +225,95 @@ foreach ($publicPageSlugs as $slug) {
 
 $currentPage = basename($serverPhpSelf);
 $requestPage = basename($uriPath);
+$normalizePageName = static function ($page): string {
+    $page = (string) $page;
+    $path = parse_url($page, PHP_URL_PATH);
+    $name = strtolower(basename(str_replace('\\', '/', is_string($path) && $path !== '' ? $path : $page)));
+    return $name !== '' && strpos($name, '.') === false ? $name . '.php' : $name;
+};
+$requestPageNames = array_unique(array_map($normalizePageName, [
+    $currentPage,
+    $requestPage,
+    $_GET['page'] ?? '',
+    $_GET['route'] ?? '',
+]));
+
+if (
+    !empty($_SESSION['contact_verification_required'])
+    && ($_SESSION['role'] ?? '') === User::ROLE_YOUTH
+) {
+    $contactVerificationAllowedPages = [
+        'help.php',
+        'logout.php',
+        'verify-signup.php',
+        'youth-signup.php',
+    ];
+    if (!array_intersect($requestPageNames, $contactVerificationAllowedPages)) {
+        $isApiRequest = strpos($uriPath, '/api/') !== false || strpos($serverPhpSelf, '/api/') !== false;
+        if ($isApiRequest) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'message' => 'Verify your contact information before continuing.']);
+            exit;
+        }
+
+        $verifyPage = strpos($serverPhpSelf, '/pages/') !== false
+            ? 'verify-signup.php'
+            : 'pages/verify-signup.php';
+        header('Location: ' . $verifyPage);
+        exit;
+    }
+}
+
+if (
+    ($_SESSION['role'] ?? '') === User::ROLE_YOUTH
+    && ($_SESSION['status'] ?? '') === 'Pending'
+    && empty($_SESSION['contact_verification_required'])
+) {
+    $isApiRequest = strpos($uriPath, '/api/') !== false || strpos($serverPhpSelf, '/api/') !== false;
+    if ($isApiRequest) {
+        $pendingYouthAllowedApis = [
+            'apply_to_opportunity.php',
+            'download_attachment.php',
+            'get_my_profile.php',
+            'get_my_profile_data.php',
+            'get_notifications_data.php',
+            'get_opportunities_data.php',
+            'mark_all_notifications_read.php',
+            'mark_notification_read.php',
+            'push_config.php',
+            'push_unread_notifications.php',
+            'remove_push_subscription.php',
+            'save_push_subscription.php',
+            'thumb.php',
+        ];
+        if (!in_array(basename($uriPath), $pendingYouthAllowedApis, true)) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'message' => 'This feature is available after SK approval.']);
+            exit;
+        }
+    } else {
+        $pendingYouthAllowedPages = [
+            'dashboard.php',
+            'help.php',
+            'logout.php',
+            'my-notifications.php',
+            'my-profile.php',
+            'opportunities.php',
+            'youth-document.php',
+        ];
+        if (
+            !array_intersect($requestPageNames, $pendingYouthAllowedPages)
+        ) {
+            $opportunitiesPage = strpos($serverPhpSelf, '/pages/') !== false
+                ? 'opportunities.php'
+                : 'pages/opportunities.php';
+            header('Location: ' . $opportunitiesPage);
+            exit;
+        }
+    }
+}
 
 if ($serverRequestMethod === 'POST' && !$isPublicPage) {
     $csrfCandidates = [];

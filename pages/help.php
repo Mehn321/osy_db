@@ -8,6 +8,7 @@ if (!$user->isLoggedIn()) {
 }
 
 $role = (string) ($_SESSION['role'] ?? '');
+$contactVerificationRequired = !empty($_SESSION['contact_verification_required']);
 $helpByRole = [
     'youth' => [
         'intro' => 'Manage your youth profile, track verification, and find opportunities that fit your skills.',
@@ -81,6 +82,34 @@ $helpByRole = [
     ],
 ];
 $helpContent = $helpByRole[$role] ?? $helpByRole['youth'];
+if ($contactVerificationRequired) {
+    $helpContent = [
+        'intro' => 'Finish verifying the email address and mobile number you provided to continue to your youth account.',
+        'guides' => [
+            ['icon' => 'mark_email_unread', 'title' => 'Verify your contact information', 'steps' => ['Return to Verify Contacts from the side menu.', 'Enter the latest code sent to each contact method you provided.', 'If a code expired or did not arrive, use Resend Code after the wait timer.']],
+            ['icon' => 'edit', 'title' => 'Correct your signup details', 'steps' => ['Choose Edit Signup from the side menu or the verification page.', 'Update the incorrect information and save to return to verification.', 'Your existing password and uploaded documents are kept unless you choose to replace a document.']],
+        ],
+        'faqs' => [
+            ['q' => 'Why can I only see the verification pages?', 'a' => 'Your contact information must be verified before the rest of your youth account is available. You can still edit your signup information or use this Help Center.'],
+            ['q' => 'What if I no longer have access to my email or mobile number?', 'a' => 'Use Edit Signup to correct your contact information. A changed contact must be verified using a new code.'],
+        ],
+    ];
+} elseif ($role === User::ROLE_YOUTH && ($_SESSION['status'] ?? '') === 'Pending') {
+    foreach ($helpContent['guides'] as &$guide) {
+        if ($guide['title'] === 'Apply to opportunities') {
+            $guide = [
+                'icon' => 'work',
+                'title' => 'Browse opportunities',
+                'steps' => ['Open Opportunities from the side menu.', 'Select View Details to review jobs and training programs.', 'You can apply after your SK Chairman verifies your youth profile.'],
+            ];
+            break;
+        }
+    }
+    unset($guide);
+    if (isset($helpContent['faqs'][0])) {
+        $helpContent['faqs'][0]['a'] = 'While your registration is awaiting SK approval, you can review or edit your profile, read notifications, and browse opportunities. Applying becomes available after approval.';
+    }
+}
 
 require_once __DIR__ . '/../includes/header.php';
 ?>

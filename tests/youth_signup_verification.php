@@ -122,4 +122,38 @@ assertYouthSignupVerification(empty($phoneResult['success']), 'Phone verificatio
 $phoneResendResult = $user->resendSignupOtp('phone');
 assertYouthSignupVerification(empty($phoneResendResult['success']), 'A phone verification code must not be resent when no phone number was supplied.');
 
+$database = new YouthSignupVerificationTestDatabase();
+$database->setAccount([
+    'id' => 4,
+    'username' => 'pending_youth',
+    'email' => 'pending@example.com',
+    'password' => password_hash('Strong!Pass123', PASSWORD_BCRYPT),
+    'first_name' => 'Pending',
+    'last_name' => 'Youth',
+    'fullname' => 'Pending Youth',
+    'role' => User::ROLE_YOUTH,
+    'is_active' => 1,
+    'status' => 'Pending',
+    'barangay' => 'Poblacion',
+    'phone' => '09123456789',
+    'email_verified_at' => null,
+    'phone_verified_at' => null,
+    'image_path' => null,
+    'temp_password_required' => 0,
+]);
+$database->setOtp('email', '123456');
+$database->setOtp('phone', '654321');
+$user = new User($database);
+$_SESSION = [];
+$loginResult = $user->login('pending_youth', 'Strong!Pass123', [User::ROLE_YOUTH]);
+assertYouthSignupVerification(!empty($loginResult['success']) && !empty($loginResult['requires_contact_verification']), 'A valid pending youth login should start contact verification rather than deny access.');
+assertYouthSignupVerification(!empty($_SESSION['contact_verification_required']), 'Unverified youth login should establish the restricted verification session.');
+assertYouthSignupVerification((int) ($_SESSION['pending_signup_verification']['user_id'] ?? 0) === 4, 'Unverified youth login should resume verification for the existing account.');
+$resumedEmailResult = $user->verifySignupOtp('email', '123456');
+assertYouthSignupVerification(!empty($resumedEmailResult['success']) && empty($resumedEmailResult['complete']), 'Resumed verification should keep the youth restricted until the supplied phone is verified.');
+$resumedPhoneResult = $user->verifySignupOtp('phone', '654321');
+assertYouthSignupVerification(!empty($resumedPhoneResult['success']) && !empty($resumedPhoneResult['complete']), 'Resumed verification should complete after all supplied contacts are verified.');
+$user->forceLoginUser($database->fetchOne('SELECT * FROM users', [], ''));
+assertYouthSignupVerification(empty($_SESSION['contact_verification_required']), 'Completing contact verification through the shared login flow should clear the restricted-session flag.');
+
 echo "Youth signup verification checks passed.\n";

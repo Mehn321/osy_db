@@ -8,6 +8,8 @@ class NotificationAudienceTestDatabase extends Database
     public ?array $notification = null;
     public ?int $lydoUserId = 99;
     public array $queries = [];
+    public array $fetchOneCalls = [];
+    public array $fetchAllCalls = [];
     public bool $roleRecipientMatch = false;
     public array $executed = [];
 
@@ -18,6 +20,7 @@ class NotificationAudienceTestDatabase extends Database
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
         $this->queries[] = $query;
+        $this->fetchOneCalls[] = [$query, $params, $types];
         if (str_contains($query, "role = 'lydo'")) {
             return $this->lydoUserId !== null ? ['id' => $this->lydoUserId] : null;
         }
@@ -39,6 +42,7 @@ class NotificationAudienceTestDatabase extends Database
     public function fetchAll(string $query, array $params = [], string $types = ''): array
     {
         $this->queries[] = $query;
+        $this->fetchAllCalls[] = [$query, $params, $types];
         return [];
     }
 
@@ -238,10 +242,25 @@ assertNotificationAudience(
 );
 
 $notification->getUserNotifications(12);
+$youthInboxQuery = end($database->queries);
+$youthInboxCall = end($database->fetchAllCalls);
 assertNotificationAudience(
-    str_contains(end($database->queries), "OR n.recipient_type = 'All'")
-        && str_contains(end($database->queries), "OR n.recipient_type = 'OSY'"),
-    'Youth inboxes should include All and OSY audience notifications.'
+    str_contains($youthInboxQuery, "(n.recipient_type = 'Specific' AND n.recipient_id = ?)")
+        && str_contains($youthInboxQuery, "n.recipient_type IN ('OSY', 'All')")
+        && str_contains($youthInboxQuery, 'n.created_at >= (SELECT created_at FROM users WHERE id = ?)')
+        && $youthInboxCall[1] === [12, 12, 12, 20]
+        && $youthInboxCall[2] === 'iiii',
+    'Youth inboxes should include only shared audience notifications created after account signup.'
+);
+$notification->getUnreadCount(12, 'youth');
+$youthUnreadCall = end($database->fetchOneCalls);
+assertNotificationAudience(
+    str_contains($youthUnreadCall[0], "(n.recipient_type = 'Specific' AND n.recipient_id = ?)")
+        && str_contains($youthUnreadCall[0], "n.recipient_type IN ('OSY', 'All')")
+        && str_contains($youthUnreadCall[0], 'n.created_at >= (SELECT created_at FROM users WHERE id = ?)')
+        && $youthUnreadCall[1] === [12, 12, 12]
+        && $youthUnreadCall[2] === 'iii',
+    'Youth unread counts should exclude shared notifications created before account signup.'
 );
 
 $database->queries = [];
@@ -249,8 +268,9 @@ $database->role = 'training_provider';
 $notification->getUserNotifications(13);
 assertNotificationAudience(
     str_contains(end($database->queries), "OR n.recipient_type = 'All'")
-        && !str_contains(end($database->queries), "n.recipient_type = 'Role'"),
-    'Training provider inboxes should include All notifications without role-junction queries.'
+        && !str_contains(end($database->queries), "n.recipient_type = 'Role'")
+        && !str_contains(end($database->queries), 'n.created_at >='),
+    'Training provider inboxes should retain All notifications without the youth signup cutoff.'
 );
 
 $database->notification = null;

@@ -9,6 +9,7 @@ class RememberedLoginTestDatabase extends Database
     public array $tokens = [];
     public array $queries = [];
     public ?array $otpCode = null;
+    public array $loginAttempts = [];
     private int $nextTokenId = 1;
 
     public function __construct()
@@ -18,6 +19,13 @@ class RememberedLoginTestDatabase extends Database
     public function fetchOne(string $query, array $params = [], string $types = ''): ?array
     {
         $this->queries[] = [$query, $params, $types];
+        if (strpos($query, 'FROM login_attempts') !== false) {
+            $attempt = $this->loginAttempts[$params[0]] ?? null;
+            return $attempt
+                ? ['failed_attempts' => $attempt['failed_attempts'], 'locked_until' => $attempt['locked_until']]
+                : null;
+        }
+
         if (strpos($query, 'FROM user_remember_tokens r') !== false) {
             $token = $this->tokens[$params[0]] ?? null;
             if (!$token) {
@@ -58,6 +66,24 @@ class RememberedLoginTestDatabase extends Database
     public function execute(string $query, array $params = [], string $types = ''): int
     {
         $this->queries[] = [$query, $params, $types];
+
+        if (strpos($query, 'INSERT INTO login_attempts') !== false) {
+            $key = $params[0];
+            $attempt = $this->loginAttempts[$key] ?? ['failed_attempts' => 0, 'locked_until' => null];
+            $lockTime = $attempt['locked_until'] ? strtotime($attempt['locked_until']) : false;
+            if ($lockTime !== false && $lockTime <= time()) {
+                $attempt = ['failed_attempts' => 1, 'locked_until' => null];
+            } elseif ($lockTime === false) {
+                $attempt['failed_attempts']++;
+            }
+            $this->loginAttempts[$key] = $attempt;
+            return 1;
+        }
+
+        if (strpos($query, 'DELETE FROM login_attempts') !== false) {
+            unset($this->loginAttempts[$params[0]]);
+            return 1;
+        }
 
         if (strpos($query, 'INSERT INTO user_remember_tokens') !== false) {
             [$userId, $selector, $validatorHash, $expiresAt] = $params;
@@ -136,6 +162,9 @@ function rememberedLoginTestUser(): array
         'id' => 17,
         'username' => 'remember-test',
         'email' => 'remember-test@example.test',
+        'email_verified_at' => '2025-01-01 00:00:00',
+        'phone' => '',
+        'phone_verified_at' => null,
         'password' => password_hash('Valid-Test-Password-123!', PASSWORD_DEFAULT),
         'fullname' => 'Remember Test',
         'role' => 'youth',

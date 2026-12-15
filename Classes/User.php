@@ -112,6 +112,8 @@ class User
     private const OTP_EXPIRY_SECONDS = 600;
     private const OTP_RESEND_COOLDOWN_SECONDS = 60;
     private const OTP_MAX_ATTEMPTS = 5;
+    private const LOGIN_MAX_ATTEMPTS = 5;
+    private const LOGIN_LOCKOUT_SECONDS = 900;
     private const TRUSTED_DEVICE_COOKIE = 'td_token';
     private const TRUSTED_DEVICE_DAYS   = 90;
     private const REMEMBER_LOGIN_COOKIE = 'remember_login';
@@ -374,9 +376,32 @@ class User
                 throw new Exception('A valid email address is required.');
             }
 
-            $channels = ['email' => $email];
-            if ($phone !== '') {
+            $account = $this->db->fetchOne(
+                'SELECT email_verified_at, phone_verified_at FROM users WHERE id = ? LIMIT 1',
+                [$userId],
+                'i'
+            );
+            if (!$account) {
+                throw new Exception('The registration account could not be found.');
+            }
+
+            $channels = [];
+            if (empty($account['email_verified_at'])) {
+                $channels['email'] = $email;
+            }
+            if ($phone !== '' && empty($account['phone_verified_at'])) {
                 $channels['phone'] = $phone;
+            }
+
+            $_SESSION['pending_signup_verification'] = [
+                'user_id' => $userId,
+                'created_at' => time(),
+                'resend_available_at' => ['email' => 0, 'phone' => 0],
+            ];
+
+            if (!$channels) {
+                unset($_SESSION['pending_signup_verification']);
+                return ['success' => true, 'complete' => true];
             }
 
             foreach ($channels as $channel => $destination) {
@@ -412,17 +437,10 @@ class User
                 if (empty($result['success'])) {
                     throw new Exception('Unable to send the ' . $channel . ' verification code. Please try again later.');
                 }
+                $_SESSION['pending_signup_verification']['resend_available_at'][$channel] =
+                    time() + self::OTP_RESEND_COOLDOWN_SECONDS;
             }
 
-            $resendAvailableAt = array_fill_keys(
-                array_keys($channels),
-                time() + self::OTP_RESEND_COOLDOWN_SECONDS
-            );
-            $_SESSION['pending_signup_verification'] = [
-                'user_id' => $userId,
-                'created_at' => time(),
-                'resend_available_at' => $resendAvailableAt,
-            ];
             return ['success' => true];
         } catch (Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
@@ -445,13 +463,17 @@ class User
             }
 
             $account = $this->db->fetchOne(
-                'SELECT email, phone FROM users WHERE id = ? LIMIT 1',
+                'SELECT email, phone, email_verified_at, phone_verified_at FROM users WHERE id = ? LIMIT 1',
                 [$userId],
                 'i'
             );
+            $verifiedColumn = $channel === 'email' ? 'email_verified_at' : 'phone_verified_at';
             $destination = trim((string) ($account[$channel] ?? ''));
             if (!$account || ($channel === 'email' && !filter_var($destination, FILTER_VALIDATE_EMAIL)) || ($channel === 'phone' && $destination === '')) {
                 throw new Exception('A valid ' . $channel . ' destination is required to resend the verification code.');
+            }
+            if (!empty($account[$verifiedColumn])) {
+                throw new Exception('This ' . $channel . ' contact is already verified.');
             }
 
             $code = (string) random_int(100000, 999999);
@@ -510,12 +532,27 @@ class User
                 throw new Exception('Your signup verification session has expired. Please register again.');
             }
             $account = $this->db->fetchOne(
-                'SELECT email, phone FROM users WHERE id = ? LIMIT 1',
+                'SELECT email, phone, email_verified_at, phone_verified_at FROM users WHERE id = ? LIMIT 1',
                 [$userId],
                 'i'
             );
             if (!$account) {
                 throw new Exception('Your signup verification session has expired. Please register again.');
+            }
+            $verifiedColumn = $channel === 'email' ? 'email_verified_at' : 'phone_verified_at';
+            if (!empty($account[$verifiedColumn])) {
+                $verificationState = $this->db->fetchOne(
+                    'SELECT email_verified_at, phone_verified_at, phone FROM users WHERE id = ?',
+                    [$userId],
+                    'i'
+                );
+                $phoneRequired = trim((string) ($verificationState['phone'] ?? '')) !== '';
+                $complete = !empty($verificationState['email_verified_at'])
+                    && (!$phoneRequired || !empty($verificationState['phone_verified_at']));
+                if ($complete) {
+                    unset($_SESSION['pending_signup_verification']);
+                }
+                return ['success' => true, 'complete' => $complete, 'message' => 'This ' . $channel . ' contact is already verified.'];
             }
             $destination = trim((string) ($account[$channel] ?? ''));
             if (($channel === 'email' && !filter_var($destination, FILTER_VALIDATE_EMAIL))
@@ -531,7 +568,7 @@ class User
                 'is'
             );
             if (!$row || strtotime($row['expires_at']) < time()) {
-                throw new Exception('That verification code has expired. Please register again.');
+                throw new Exception('That verification code has expired. Use Resend Code to get a new one.');
             }
             if ((int) $row['attempts'] >= self::OTP_MAX_ATTEMPTS || !password_verify(trim($otp), $row['otp_hash'])) {
                 $this->db->execute("UPDATE user_2fa_codes SET attempts = attempts + 1 WHERE id = ?", [(int) $row['id']], 'i');
@@ -565,46 +602,62 @@ class User
     {
         try {
             $normalizedUsername = strtolower(trim($username));
-            $attemptKey = 'login_' . md5($normalizedUsername . '|' . ($_SERVER['REMOTE_ADDR'] ?? ''));
-            $now = time();
-            $lockUntil = $_SESSION['login_lockout_until'][$attemptKey] ?? 0;
+            $attemptKey = hash('sha256', implode("\0", [
+                $normalizedUsername,
+                (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+                substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 1000),
+            ]));
+            $loginAttempt = $this->db->fetchOne(
+                "SELECT failed_attempts, locked_until FROM login_attempts WHERE attempt_key = ? LIMIT 1",
+                [$attemptKey],
+                's'
+            );
+            $lockUntil = !empty($loginAttempt['locked_until'])
+                ? strtotime((string) $loginAttempt['locked_until'])
+                : false;
 
-            if ($lockUntil > $now) {
-                throw new Exception('Too many failed login attempts. Please wait 15 minutes before trying again.');
-            }
-
-            if ($lockUntil > 0) {
-                unset($_SESSION['login_lockout_until'][$attemptKey]);
-                unset($_SESSION['login_attempts'][$attemptKey]);
+            if ($lockUntil !== false && $lockUntil > time()) {
+                throw new Exception(
+                    'Too many failed login attempts. Please wait '
+                    . (int) (self::LOGIN_LOCKOUT_SECONDS / 60)
+                    . ' minutes before trying again.'
+                );
             }
 
             $user = $this->db->fetchOne(
-                "SELECT id, username, email, password, first_name, last_name, fullname, role, is_active, status, barangay, image_path, official_provider_key, temp_password_required FROM users WHERE username = ? LIMIT 1",
+                "SELECT id, username, email, password, first_name, last_name, fullname, role, is_active, status, barangay, phone, email_verified_at, phone_verified_at, image_path, official_provider_key, temp_password_required FROM users WHERE username = ? LIMIT 1",
                 [$username],
                 "s"
             );
 
             if (!$user) {
                 password_verify($password, '$2y$10$7vIhJr6vGqvR4w1Q0KxVjO8jE1fL9i3sV2cU8n4b6mA0yZ7tE5kXa');
+                $attempts = $this->recordFailedLoginAttempt($attemptKey);
+                if ($attempts >= self::LOGIN_MAX_ATTEMPTS) {
+                    throw new Exception(
+                        'Too many failed login attempts. Please wait '
+                        . (int) (self::LOGIN_LOCKOUT_SECONDS / 60)
+                        . ' minutes before trying again.'
+                    );
+                }
                 throw new Exception("Wrong username or password.");
             }
 
             $user = self::normalizeNameParts($user);
 
             if (!password_verify($password, $user['password'])) {
-                $attempts = $_SESSION['login_attempts'][$attemptKey] ?? 0;
-                $attempts++;
-                $_SESSION['login_attempts'][$attemptKey] = $attempts;
-
-
-                if ($attempts >= 5) {
-                    $_SESSION['login_lockout_until'][$attemptKey] = $now + 900;
+                $attempts = $this->recordFailedLoginAttempt($attemptKey);
+                if ($attempts >= self::LOGIN_MAX_ATTEMPTS) {
                     $this->sendActivityAlertEmail(
                         $user,
                         'Security Alert: Login Locked',
                         'Your account had multiple failed login attempts and has been temporarily locked for 15 minutes.'
                     );
-                    throw new Exception('Too many failed login attempts. Please wait 15 minutes before trying again.');
+                    throw new Exception(
+                        'Too many failed login attempts. Please wait '
+                        . (int) (self::LOGIN_LOCKOUT_SECONDS / 60)
+                        . ' minutes before trying again.'
+                    );
                 }
 
                 throw new Exception("Wrong username or password.");
@@ -649,10 +702,6 @@ class User
                 throw new Exception("Your account is suspended. Please contact the system administrator.");
             }
 
-            if ($role === 'youth' && $status === 'Pending') {
-                throw new Exception("Your registration is pending approval from your SK Chairman. Please check back later.");
-            }
-
             if ($role === 'youth' && $status === 'Declined') {
                 throw new Exception("Your registration has been declined. Please contact your SK Chairman for next steps.");
             }
@@ -660,12 +709,42 @@ class User
             // 'Action Required' youth accounts are allowed to log in (read-only intent: fix and
             // resubmit their profile via my-profile.php). Blocking login here would make the
             // "Return for Correction" flow impossible to complete.
-            if ($status !== 'Active' && !($role === 'youth' && $status === 'Action Required')) {
+            if ($status !== 'Active' && !($role === 'youth' && in_array($status, ['Pending', 'Action Required'], true))) {
                 throw new Exception("Your account is not active. Please contact the system administrator.");
             }
 
-            unset($_SESSION['login_attempts'][$attemptKey]);
-            unset($_SESSION['login_lockout_until'][$attemptKey]);
+            $this->db->execute(
+                "DELETE FROM login_attempts WHERE attempt_key = ?",
+                [$attemptKey],
+                's'
+            );
+
+            $emailVerified = !empty($user['email_verified_at']);
+            $phoneRequired = trim((string) ($user['phone'] ?? '')) !== '';
+            $phoneVerified = !$phoneRequired || !empty($user['phone_verified_at']);
+            if ($role === self::ROLE_YOUTH && (!$emailVerified || !$phoneVerified)) {
+                $this->forceLoginUser($user);
+                $_SESSION['contact_verification_required'] = true;
+                $_SESSION['pending_signup_verification'] = [
+                    'user_id' => (int) $user['id'],
+                    'created_at' => time(),
+                    'resend_available_at' => ['email' => 0, 'phone' => 0],
+                ];
+
+                return [
+                    'success' => true,
+                    'requires_contact_verification' => true,
+                    'message' => 'Verify your contact information to continue.',
+                    'user' => [
+                        'id' => $user['id'],
+                        'username' => $user['username'],
+                        'first_name' => $user['first_name'] ?? '',
+                        'last_name' => $user['last_name'] ?? '',
+                        'fullname' => $user['fullname'],
+                        'role' => $role,
+                    ],
+                ];
+            }
 
             $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '';
             $userAgent = substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 1000);
@@ -755,6 +834,39 @@ class User
                 'message' => $e->getMessage()
             ];
         }
+    }
+
+    private function recordFailedLoginAttempt(string $attemptKey): int
+    {
+        $this->db->execute(
+            "INSERT INTO login_attempts (attempt_key, failed_attempts, locked_until)
+             VALUES (?, 1, NULL)
+             ON DUPLICATE KEY UPDATE
+                failed_attempts = CASE
+                    WHEN locked_until IS NOT NULL AND locked_until <= NOW() THEN 1
+                    WHEN locked_until > NOW() THEN failed_attempts
+                    ELSE failed_attempts + 1
+                END,
+                locked_until = CASE
+                    WHEN locked_until IS NOT NULL AND locked_until <= NOW() THEN NULL
+                    WHEN locked_until > NOW() THEN locked_until
+                    WHEN failed_attempts >= " . self::LOGIN_MAX_ATTEMPTS . " THEN DATE_ADD(NOW(), INTERVAL " . self::LOGIN_LOCKOUT_SECONDS . " SECOND)
+                    ELSE NULL
+                END",
+            [$attemptKey],
+            's'
+        );
+
+        $loginAttempt = $this->db->fetchOne(
+            "SELECT failed_attempts FROM login_attempts WHERE attempt_key = ? LIMIT 1",
+            [$attemptKey],
+            's'
+        );
+        if (!$loginAttempt) {
+            throw new Exception('Unable to record the failed login attempt.');
+        }
+
+        return (int) $loginAttempt['failed_attempts'];
     }
 
     /**
@@ -2116,6 +2228,7 @@ class User
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }
+        unset($_SESSION['contact_verification_required']);
 
         $_SESSION['user_id']  = (int) $userRecord['id'];
         $_SESSION['username'] = $userRecord['username'];

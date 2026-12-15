@@ -269,12 +269,26 @@ assertPushNotification(
     'Unread notifications should be sent to a configured subscriber.'
 );
 $youthAudienceQueryFound = false;
+$youthUnreadQuery = null;
+$youthUnreadParams = null;
 foreach ($unreadDatabase->calls as $call) {
-    if ($call[0] === 'fetchAll' && str_contains($call[1], "OR n.recipient_type IN ('OSY', 'All')")) {
+    if ($call[0] === 'fetchAll' && str_contains($call[1], "n.recipient_type IN ('OSY', 'All')")) {
         $youthAudienceQueryFound = true;
     }
+    if ($call[0] === 'fetchAll' && str_contains($call[1], 'FROM notifications')) {
+        $youthUnreadQuery = $call[1];
+        $youthUnreadParams = $call[2];
+    }
 }
-assertPushNotification($youthAudienceQueryFound, 'Youth unread pushes should include OSY-targeted notifications.');
+assertPushNotification(
+    $youthAudienceQueryFound
+        && is_string($youthUnreadQuery)
+        && str_contains($youthUnreadQuery, "(n.recipient_type = 'Specific' AND n.recipient_id = ?)")
+        && str_contains($youthUnreadQuery, "n.recipient_type IN ('OSY', 'All')")
+        && str_contains($youthUnreadQuery, 'n.created_at >= (SELECT created_at FROM users WHERE id = ?)')
+        && $youthUnreadParams === [5, 5, 5, 5],
+    'Youth unread pushes should include only shared notifications created after account signup.'
+);
 
 $nonYouthDatabase = new PushNotificationTestDatabase();
 $nonYouthDatabase->notifications = [];
@@ -284,14 +298,26 @@ assertPushNotification(
     'A user with no matching unread notifications should receive zero pushes.'
 );
 $nonYouthAudienceQueryFound = false;
+$nonYouthUnreadQuery = null;
+$nonYouthUnreadParams = null;
 foreach ($nonYouthDatabase->calls as $call) {
     if ($call[0] === 'fetchAll' && str_contains($call[1], "OR n.recipient_type = 'All'")) {
         $nonYouthAudienceQueryFound = true;
+    }
+    if ($call[0] === 'fetchAll' && str_contains($call[1], 'FROM notifications')) {
+        $nonYouthUnreadQuery = $call[1];
+        $nonYouthUnreadParams = $call[2];
     }
 }
 assertPushNotification(
     $nonYouthAudienceQueryFound,
     'Non-youth unread pushes should include notifications addressed to all users.'
+);
+assertPushNotification(
+    is_string($nonYouthUnreadQuery)
+        && !str_contains($nonYouthUnreadQuery, 'n.created_at >=')
+        && $nonYouthUnreadParams === [8, 8, 8],
+    'Non-youth unread pushes should not use the youth signup cutoff.'
 );
 
 $allForYouthDatabase = new PushNotificationTestDatabase();

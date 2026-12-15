@@ -3,17 +3,35 @@ $pageTitle = 'Verify Registration';
 require_once __DIR__ . '/../init.php';
 
 $pending = $_SESSION['pending_signup_verification'] ?? [];
+if (
+    empty($pending['user_id'])
+    && !empty($_SESSION['contact_verification_required'])
+    && !empty($_SESSION['user_id'])
+) {
+    $pending = [
+        'user_id' => (int) $_SESSION['user_id'],
+        'created_at' => time(),
+        'resend_available_at' => ['email' => 0, 'phone' => 0],
+    ];
+    $_SESSION['pending_signup_verification'] = $pending;
+}
 if (empty($pending['user_id'])) {
     header('Location: youth-signup.php');
     exit;
 }
-$account = $database->fetchOne("SELECT role, phone FROM users WHERE id = ?", [(int) $pending['user_id']], 'i');
+$account = $database->fetchOne("SELECT role, phone, email_verified_at, phone_verified_at FROM users WHERE id = ?", [(int) $pending['user_id']], 'i');
 $isProvider = in_array($account['role'] ?? '', User::PROVIDER_ROLES, true);
+$emailVerified = !empty($account['email_verified_at']);
+$phoneVerified = !empty($account['phone_verified_at']);
 $hasPhone = trim((string) ($account['phone'] ?? '')) !== '';
-$backToSignup = 'youth-signup.php';
+$backToSignup = $isProvider ? 'provider-registration.php' : 'youth-signup.php?edit=1';
 
 $error = '';
 $success = '';
+if (!empty($_SESSION['signup_verification_start_error'])) {
+    $error = (string) $_SESSION['signup_verification_start_error'];
+    unset($_SESSION['signup_verification_start_error']);
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['resend_email']) || isset($_POST['resend_phone'])) {
         $channel = isset($_POST['resend_email']) ? 'email' : 'phone';
@@ -79,13 +97,17 @@ $phoneSecondsLeft = max(0, (int) ($pending['resend_available_at']['phone'] ?? 0)
         <?php if ($success): ?><div class="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm"><?php echo htmlspecialchars($success); ?></div><?php endif; ?>
         <form method="POST" class="space-y-4">
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
-            <input name="email_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Email code" class="w-full border border-slate-300 rounded-lg px-4 py-3">
-            <button type="submit" name="verify_email" value="1" class="w-full bg-blue-900 text-white rounded-lg py-3 font-semibold">Verify Email Code</button>
-            <button type="submit" name="resend_email" value="1" formnovalidate <?php echo $emailSecondsLeft > 0 ? 'disabled' : ''; ?> class="w-full border border-slate-300 text-slate-700 rounded-lg py-3 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
-                Resend Email Code<?php if ($emailSecondsLeft > 0): ?> (wait <span id="email-countdown"><?php echo $emailSecondsLeft; ?></span>s)<?php endif; ?>
-            </button>
+            <?php if ($emailVerified): ?>
+                <p class="rounded-lg bg-green-50 p-3 text-sm text-green-700">Email address verified.</p>
+            <?php else: ?>
+                <input name="email_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Email code" class="w-full border border-slate-300 rounded-lg px-4 py-3">
+                <button type="submit" name="verify_email" value="1" class="w-full bg-blue-900 text-white rounded-lg py-3 font-semibold">Verify Email Code</button>
+                <button type="submit" name="resend_email" value="1" formnovalidate <?php echo $emailSecondsLeft > 0 ? 'disabled' : ''; ?> class="w-full border border-slate-300 text-slate-700 rounded-lg py-3 font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+                    Resend Email Code<?php if ($emailSecondsLeft > 0): ?> (wait <span id="email-countdown"><?php echo $emailSecondsLeft; ?></span>s)<?php endif; ?>
+                </button>
+            <?php endif; ?>
         </form>
-        <?php if ($hasPhone): ?>
+        <?php if ($hasPhone && !$phoneVerified): ?>
             <form method="POST" class="space-y-4 mt-4">
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken()); ?>">
                 <input name="phone_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Mobile code" class="w-full border border-slate-300 rounded-lg px-4 py-3">
@@ -94,9 +116,11 @@ $phoneSecondsLeft = max(0, (int) ($pending['resend_available_at']['phone'] ?? 0)
                     Resend Mobile Code<?php if ($phoneSecondsLeft > 0): ?> (wait <span id="phone-countdown"><?php echo $phoneSecondsLeft; ?></span>s)<?php endif; ?>
                 </button>
             </form>
+        <?php elseif ($hasPhone && $phoneVerified): ?>
+            <p class="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">Mobile number verified.</p>
         <?php endif; ?>
         <a href="<?php echo htmlspecialchars($backToSignup); ?>" class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-blue-900">
-            <span aria-hidden="true">&larr;</span> Back to sign up
+            <span aria-hidden="true">&larr;</span> <?php echo $isProvider ? 'Back to registration' : 'Edit signup information'; ?>
         </a>
     </main>
     <script>

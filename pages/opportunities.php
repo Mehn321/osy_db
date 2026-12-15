@@ -99,6 +99,12 @@ if (isset($_GET['success'])) {
 // Get roles for header rendering
 $isProvider = in_array($_SESSION['role'], ['employer', 'training_provider']);
 $canCreate = ($isProvider && $_SESSION['status'] === 'Active');
+$youthCanApply = false;
+if (($_SESSION['role'] ?? '') === 'youth') {
+    $youthProfile = (new OSYProfile($database))->getByUserId((int) $_SESSION['user_id']);
+    $youthCanApply = ($_SESSION['status'] ?? '') === 'Active'
+        && strcasecmp(trim((string) ($youthProfile['verification_status'] ?? '')), 'Verified') === 0;
+}
 
 // Note: Heavy opportunities list fetching removed (now done via AJAX)
 $filters = [
@@ -121,8 +127,11 @@ $filters = [
             <p class="text-slate-600 max-w-2xl">Manage your posted job opportunities and training programs.</p>
         <?php elseif ($_SESSION['role'] === 'youth'): ?>
             <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Available Opportunities</h1>
-            <p class="text-slate-600 max-w-2xl">Browse and apply to job opportunities and training programs
+            <p class="text-slate-600 max-w-2xl">Browse job opportunities and training programs
                 matching your profile.</p>
+            <?php if (!$youthCanApply): ?>
+                <p class="mt-2 text-sm font-medium text-amber-700">You can browse opportunities now. Applying will be available after your SK Chairman verifies your youth profile.</p>
+            <?php endif; ?>
         <?php else: ?>
             <h1 class="text-4xl font-extrabold text-blue-900 tracking-tight">Opportunity Management</h1>
             <p class="text-slate-600 max-w-2xl">Curate and manage vocational training and employment roles.
@@ -567,10 +576,12 @@ $filters = [
             if (sessionRole === 'youth') {
                 const canApply = opp.status === 'Open' && (!opp.application_status ||
                     (!isJob && opp.application_status === 'Cancelled'));
-                if (canApply) {
+                if (canApply && sessionCanApply) {
                     html += `<button type="button" onclick="applyToOpportunity(${Number(opp.id)}); document.getElementById('detailModal').classList.add('hidden')" class="w-full py-3 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 transition-colors"><span class="material-symbols-outlined text-base align-middle mr-1">send</span> Apply to this opportunity</button>`;
                 } else if (opp.application_status) {
                     html += `<div class="w-full py-3 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-sm font-semibold text-center">Application status: ${opportunityValue(opp.application_status)}</div>`;
+                } else if (canApply && !sessionCanApply) {
+                    html += `<div class="w-full py-3 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 rounded-xl text-sm font-semibold text-center">Applying is available after SK verification.</div>`;
                 }
             }
             document.getElementById('detailContent').innerHTML = html;
@@ -597,6 +608,10 @@ $filters = [
 
         const opportunityCard = document.querySelector(`.opp-card[data-opportunity-id="${id}"]`);
         const isTrainingOpportunity = opportunityCard?.dataset.opportunityType !== 'Job Opening';
+        if (!sessionCanApply && status === 'Cancelled') {
+            currentButton.outerHTML = `<div class="py-2 px-3 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 rounded-lg text-sm font-semibold">Available after SK verification</div>`;
+            return;
+        }
         if (status === 'Pending' || (isTrainingOpportunity && status === 'Accepted')) {
             currentButton.outerHTML = `<button id="cancel-btn-${id}" onclick="cancelApplication(${id})" class="py-2 px-3 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base">cancel</span> Cancel Application</button>`;
         } else if (isTrainingOpportunity && status === 'Cancelled' && opportunityCard?.dataset.opportunityStatus === 'Open') {
@@ -609,6 +624,10 @@ $filters = [
     }
 
     function applyToOpportunity(id) {
+        if (!sessionCanApply) {
+            showToast('You can apply after your SK Chairman verifies your youth profile.', 'error');
+            return;
+        }
         const button = document.getElementById(`apply-btn-${id}`);
         if (button) {
             if (button.disabled) return;
@@ -715,6 +734,7 @@ $filters = [
     var sessionRole = "<?php echo $_SESSION['role']; ?>";
     var sessionUserId = "<?php echo $_SESSION['user_id']; ?>";
     var isProvider = <?php echo $isProvider ? 'true' : 'false'; ?>;
+    var sessionCanApply = <?php echo $youthCanApply ? 'true' : 'false'; ?>;
 
     function renderOppCard(opp) {
         let scoreBadge = '';
@@ -771,8 +791,12 @@ $filters = [
             const canApply = !opp.application_status ||
                 (isTrainingOpportunity && opp.application_status === 'Cancelled');
             if (canApply && opp.status === 'Open') {
+                if (!sessionCanApply) {
+                    buttons += `<div class="py-2 px-3 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 rounded-lg text-sm font-semibold">Available after SK verification</div>`;
+                } else {
                 buttons +=
                     `<button id="apply-btn-${opp.id}" onclick="applyToOpportunity(${opp.id})" class="py-2 px-3 bg-green-600 text-white rounded-lg text-sm font-semibold hover:bg-green-700 transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base">send</span> Apply</button>`;
+                }
             } else if (opp.application_status === 'Pending' || (isTrainingOpportunity && opp.application_status === 'Accepted')) {
                 buttons +=
                     `<button id="cancel-btn-${opp.id}" onclick="cancelApplication(${opp.id})" class="py-2 px-3 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base">cancel</span> Cancel Application</button>`;

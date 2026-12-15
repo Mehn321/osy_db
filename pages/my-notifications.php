@@ -8,11 +8,6 @@ if (!$user->isLoggedIn()) {
     exit;
 }
 
-if (($_SESSION['role'] ?? '') === 'youth' && ($_SESSION['status'] ?? '') !== 'Active') {
-    header('Location: opportunities.php');
-    exit;
-}
-
 $userRole = $_SESSION['role'] ?? '';
 $isEmployer = $userRole === 'employer';
 $isTrainingProvider = $userRole === 'training_provider';
