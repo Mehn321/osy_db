@@ -253,9 +253,7 @@ $filters = [
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
 
-                <?php if ($_SESSION['role'] === 'employer'): ?>
-                    <input type="hidden" name="type" id="opp_type" value="Job Opening">
-                <?php else: ?>
+                <?php if ($_SESSION['role'] !== 'employer'): ?>
                     <div>
                         <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
                         <select name="type" id="opp_type" required onchange="updateTuitionVisibility(this.value)"
@@ -425,13 +423,13 @@ $filters = [
 
     function openCreateModal(type) {
         document.getElementById('modalTitle').textContent = 'Create New ' + (type === 'Job Opening' ? 'Job' : 'Training');
-        document.getElementById('opp_type').value = type;
         document.getElementById('isUpdate').value = '0';
         document.getElementById('isUpdate').name = 'create_opportunity';
         document.getElementById('submitBtn').textContent = 'Create Opportunity';
         document.getElementById('statusContainer').classList.add('hidden');
         document.getElementById('opportunityForm').reset();
-        document.getElementById('opp_type').value = type;
+        const typeInput = document.getElementById('opp_type');
+        if (typeInput) typeInput.value = type;
         updateTuitionVisibility(type);
         document.getElementById('opportunityModal').classList.remove('hidden');
     }
@@ -447,7 +445,8 @@ $filters = [
             document.getElementById('statusContainer').classList.remove('hidden');
 
             document.getElementById('opp_title').value = opp.title;
-            document.getElementById('opp_type').value = opp.type;
+            const typeInput = document.getElementById('opp_type');
+            if (typeInput) typeInput.value = opp.type;
             document.getElementById('opp_location').value = opp.location;
             document.getElementById('opp_total_slots').value = opp.total_slots;
             document.getElementById('opp_deadline').value = opp.deadline;

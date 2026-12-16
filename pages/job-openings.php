@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($_POST['create_opportunity'])) {
             $result = $opportunity->create([
                 'title' => $_POST['title'],
-                'type' => $_POST['type'],
+                'type' => 'Job Opening',
                 'location' => $_POST['location'],
                 'employment_type' => $_POST['employment_type'] ?? null,
                 'work_schedule' => $_POST['work_schedule'] ?? null,
@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (isset($_POST['update_opportunity'])) {
             $result = $opportunity->update($_POST['opportunity_id'], [
                 'title' => $_POST['title'],
-                'type' => $_POST['type'],
+                'type' => 'Job Opening',
                 'location' => $_POST['location'],
                 'employment_type' => $_POST['employment_type'] ?? null,
                 'work_schedule' => $_POST['work_schedule'] ?? null,
@@ -186,15 +186,6 @@ require_once __DIR__ . '/../includes/header.php';
             <div>
                 <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Title</label>
                 <input type="text" name="title" id="opp_title" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-            </div>
-
-            <div>
-                <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
-                <select name="type" id="opp_type" required class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                    <option value="">Select Type</option>
-                    <option value="Job Opening">Job Opportunity</option>
-                    <option value="Vocational Training">Vocational Training</option>
-                </select>
             </div>
 
             <div>
@@ -593,13 +584,11 @@ require_once __DIR__ . '/../includes/header.php';
 
     function openCreateModal(type) {
         document.getElementById('modalTitle').textContent = 'Create New ' + (type === 'Job Opening' ? 'Job' : 'Training');
-        document.getElementById('opp_type').value = type;
         document.getElementById('isUpdate').value = '0';
         document.getElementById('isUpdate').name = 'create_opportunity';
         document.getElementById('submitBtn').textContent = 'Create Opportunity';
         document.getElementById('statusContainer').classList.add('hidden');
         document.getElementById('opportunityForm').reset();
-        document.getElementById('opp_type').value = type;
         document.getElementById('opp_deadline').min = todayForDateInput();
         document.getElementById('opportunityModal').classList.remove('hidden');
     }
@@ -615,7 +604,6 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('statusContainer').classList.remove('hidden');
 
             document.getElementById('opp_title').value = opp.title;
-            document.getElementById('opp_type').value = opp.type;
             document.getElementById('opp_location').value = opp.location;
             document.getElementById('opp_total_slots').value = opp.total_slots;
             document.getElementById('opp_deadline').value = opp.deadline;
