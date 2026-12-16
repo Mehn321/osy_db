@@ -34,6 +34,9 @@ class Opportunity
             if (in_array($_SESSION['role'], ['employer', 'training_provider'], true)) {
                 (new User($this->db))->assertOfficialProvider((int) $_SESSION['user_id'], (string) $_SESSION['role']);
             }
+            if ($_SESSION['role'] === 'employer') {
+                $data['type'] = 'Job Opening';
+            }
             $this->assertRoleCanManageOpportunityType($data['type'] ?? '');
             if (($data['type'] ?? '') === 'Job Opening' && !$this->hasValidJobDeadline($data['deadline'] ?? null)) {
                 throw new Exception('A job opening deadline must be set to today or a future date.');

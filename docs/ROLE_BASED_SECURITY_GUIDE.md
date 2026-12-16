@@ -56,7 +56,7 @@ or phone.
   special form token. This helps stop another website from secretly sending a
   form as you.
 - Database queries use a safer method for handling typed-in values. This helps
-  prevent someone from turning form text into a harmful database command.
+  prevent someone from turning form text into a harmful databasevo command.
 - Uploaded files have size and file-type checks. Private documents are served
   through pages that check who is asking for them.
 - Some important actions, such as youth verification and applications, are
@@ -96,6 +96,8 @@ or phone.
 
 - The employer must use the Employer/PESO sign-in.
 - The account must be active and be the official PESO account.
+- PESO can create and manage job opportunities only. The create form fixes
+  their listing type to Job Opportunity; it cannot create vocational training.
 - It can manage its own allowed job listings and related applicants, not every
   provider's listings.
 - For a job applicant, the employer may access certain certificate documents
@@ -108,6 +110,8 @@ or phone.
 
 - The provider must use the Training Provider/TESDA sign-in.
 - The account must be active and be the official TESDA account.
+- TESDA creates vocational training programs; PESO is responsible for job
+  opportunities.
 - It can work with its own allowed training listings and applicants, not
   another provider's records.
 - It does not get the Employer/PESO document access described above.

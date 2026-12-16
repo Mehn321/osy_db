@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $result = $opportunity->create([
                     'title' => $_POST['title'],
-                    'type' => $_POST['type'],
+                    'type' => $_SESSION['role'] === 'employer' ? 'Job Opening' : ($_POST['type'] ?? ''),
                     'employment_type' => $_POST['employment_type'] ?? null,
                     'work_schedule' => $_POST['work_schedule'] ?? null,
                     'experience_req' => $_POST['experience_req'] ?? null,
@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (isset($_POST['update_opportunity'])) {
             $result = $opportunity->update($_POST['opportunity_id'], [
                 'title' => $_POST['title'],
-                'type' => $_POST['type'],
+                'type' => $_SESSION['role'] === 'employer' ? 'Job Opening' : ($_POST['type'] ?? ''),
                 'employment_type' => $_POST['employment_type'] ?? null,
                 'work_schedule' => $_POST['work_schedule'] ?? null,
                 'experience_req' => $_POST['experience_req'] ?? null,
@@ -140,16 +140,19 @@ $filters = [
     </div>
     <?php if ($canCreate): ?>
         <div class="flex flex-col sm:flex-row gap-3">
-            <button onclick="openCreateModal('Job Opening')"
-                class="px-6 py-3 bg-gradient-to-r from-blue-900 to-blue-800 text-white rounded-xl font-bold text-sm shadow-lg hover:shadow-xl transition-all flex items-center gap-2">
-                <span class="material-symbols-outlined">work</span>
-                Encode New Job
-            </button>
-            <button onclick="openCreateModal('Vocational Training')"
-                class="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-500 text-white rounded-xl font-bold text-sm shadow-lg hover:shadow-xl transition-all flex items-center gap-2">
-                <span class="material-symbols-outlined">school</span>
-                Encode New Training
-            </button>
+            <?php if ($_SESSION['role'] === 'employer'): ?>
+                <button onclick="openCreateModal('Job Opening')"
+                    class="px-6 py-3 bg-gradient-to-r from-blue-900 to-blue-800 text-white rounded-xl font-bold text-sm shadow-lg hover:shadow-xl transition-all flex items-center gap-2">
+                    <span class="material-symbols-outlined">work</span>
+                    Encode New Job
+                </button>
+            <?php else: ?>
+                <button onclick="openCreateModal('Vocational Training')"
+                    class="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-500 text-white rounded-xl font-bold text-sm shadow-lg hover:shadow-xl transition-all flex items-center gap-2">
+                    <span class="material-symbols-outlined">school</span>
+                    Encode New Training
+                </button>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 </div>
@@ -250,15 +253,19 @@ $filters = [
                         class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
                 </div>
 
-                <div>
-                    <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
-                    <select name="type" id="opp_type" required onchange="updateTuitionVisibility(this.value)"
-                        class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
-                        <option value="">Select Type</option>
-                        <option value="Job Opening">Job Opportunity</option>
-                        <option value="Vocational Training">Training Opportunity</option>
-                    </select>
-                </div>
+                <?php if ($_SESSION['role'] === 'employer'): ?>
+                    <input type="hidden" name="type" id="opp_type" value="Job Opening">
+                <?php else: ?>
+                    <div>
+                        <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Type</label>
+                        <select name="type" id="opp_type" required onchange="updateTuitionVisibility(this.value)"
+                            class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900 dark:text-white">
+                            <option value="">Select Type</option>
+                            <option value="Job Opening">Job Opportunity</option>
+                            <option value="Vocational Training">Training Opportunity</option>
+                        </select>
+                    </div>
+                <?php endif; ?>
 
                 <div>
                     <label class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">Location</label>

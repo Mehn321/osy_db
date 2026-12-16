@@ -88,6 +88,21 @@ assertTrainingOpportunityStatus(
     'Free training should persist a zero tuition fee.'
 );
 $database->updates = [];
+$_SESSION['role'] = 'employer';
+$createdPesoJob = $opportunity->create([
+    'title' => 'PESO job listing',
+    'type' => 'Vocational Training',
+    'location' => 'Panaon',
+    'total_slots' => 2,
+    'deadline' => date('Y-m-d'),
+]);
+assertTrainingOpportunityStatus($createdPesoJob['success'], 'PESO submissions should be created as job opportunities.');
+assertTrainingOpportunityStatus(
+    in_array('Job Opening', $database->updates[0][1], true),
+    'PESO submissions must persist the Job Opening type regardless of submitted type.'
+);
+$database->updates = [];
+$_SESSION['role'] = 'training_provider';
 $database->opportunity = [
     'id' => 30,
     'type' => 'Vocational Training',
