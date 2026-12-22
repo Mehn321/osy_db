@@ -99,6 +99,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                 $today = new DateTime('today');
                 if ($birthDate && $birthDate->format('Y-m-d') === $submittedDateOfBirth && $birthDate <= $today) {
                     $calculatedAge = $birthDate->diff($today)->y;
+                    if (!Location::isEligibleYouthAge((int) $calculatedAge)) {
+                        $message = 'Youth age must be between ' . Location::MIN_YOUTH_AGE . ' and ' . Location::MAX_YOUTH_AGE . ' years old.';
+                        $messageType = 'error';
+                        $isEditing = true;
+                    }
                 } else {
                     $message = 'Please enter a valid date of birth.';
                     $messageType = 'error';

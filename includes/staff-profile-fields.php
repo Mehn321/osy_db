@@ -70,7 +70,7 @@ $currentAttended = (string) ($profile['attended_kk_assembly'] ?? '');
             </div>
             <div>
                 <label class="<?php echo $labelClass; ?>">Age <span class="text-red-600">*</span></label>
-                <input type="number" name="age" id="staffAgeInput" min="10" max="60" value="<?php echo htmlspecialchars((string) ($profile['age'] ?? '')); ?>" required class="<?php echo $inputClass; ?>">
+                <input type="number" name="age" id="staffAgeInput" min="15" max="30" value="<?php echo htmlspecialchars((string) ($profile['age'] ?? '')); ?>" required class="<?php echo $inputClass; ?>">
             </div>
             <div>
                 <label class="<?php echo $labelClass; ?>">Sex <span class="text-red-600">*</span></label>

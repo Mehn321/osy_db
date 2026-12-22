@@ -309,7 +309,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     $errors[] = 'Date of birth cannot be in the future.';
                     $fieldErrors['date_of_birth'][] = end($errors);
                 } else {
-                    $age = $dobObject->diff(new DateTime('now'))->y;
+                    $age = $dobObject->diff(new DateTime('today'))->y;
+                    if (!Location::isEligibleYouthAge((int) $age)) {
+                        $errors[] = 'Youth registration is only open to ages ' . Location::MIN_YOUTH_AGE . ' to ' . Location::MAX_YOUTH_AGE . '.';
+                        $fieldErrors['date_of_birth'][] = end($errors);
+                        $fieldErrors['age'][] = end($errors);
+                    }
                 }
             } else {
                 $errors[] = 'Enter a valid date of birth.';
@@ -345,7 +350,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $fieldErrors['barangay'][] = end($errors);
         }
 
-        if ($phone !== '') {
+        if ($phone === '') {
+            $errors[] = 'Mobile number is required.';
+            $fieldErrors['phone'][] = end($errors);
+        } else {
             $phoneDigits = preg_replace('/\D+/', '', $phone);
             if ($phoneDigits === null || strlen($phoneDigits) < 10 || strlen($phoneDigits) > 13) {
                 $errors[] = 'Enter a valid phone number with 10 to 13 digits.';
@@ -1106,18 +1114,19 @@ if ($isAjaxRequest && !empty($errors)) {
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-2">Age <span class="font-bold text-red-600" aria-hidden="true">*</span></label>
                                             <input type="number" name="age"
-                                                value="<?php echo htmlspecialchars($age); ?>" readonly
+                                                value="<?php echo htmlspecialchars($age); ?>" readonly min="15" max="30"
                                                 placeholder="Auto-calculated"
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm bg-slate-100 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            <p id="youthAgeEligibilityError" class="hidden mt-1.5 text-xs font-semibold text-red-600">Youth registration is only open to ages 15 to 30.</p>
                                         </div>
                                     </div>
 
                                     <!-- Contact # and Phone -->
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                                         <div>
-                                            <label class="block text-sm font-semibold text-slate-700 mb-1">Mobile number <span class="text-slate-500 font-normal">(optional)</span></label>
+                                            <label class="block text-sm font-semibold text-slate-700 mb-1">Mobile number <span class="font-bold text-red-600" aria-hidden="true">*</span></label>
                                             <input type="tel" name="phone"
-                                                value="<?php echo htmlspecialchars($phone); ?>"
+                                                value="<?php echo htmlspecialchars($phone); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 placeholder="09XXXXXXXXX">
                                         </div>
@@ -1687,6 +1696,18 @@ if ($isAjaxRequest && !empty($errors)) {
 
             ageInput.value = age >= 0 ? age : '';
 
+            const ageErrorEl = document.getElementById('youthAgeEligibilityError');
+            const isOutOfRange = dobValue !== '' && (age < 15 || age > 30);
+            if (isOutOfRange) {
+                dobInput.setCustomValidity('Youth registration is only open to ages 15 to 30.');
+                ageInput.classList.add('border-red-500', 'text-red-700');
+                if (ageErrorEl) ageErrorEl.classList.remove('hidden');
+            } else {
+                dobInput.setCustomValidity('');
+                ageInput.classList.remove('border-red-500', 'text-red-700');
+                if (ageErrorEl) ageErrorEl.classList.add('hidden');
+            }
+
             // Update Youth Age Group
             let ageGroup = '';
             if (age >= 15 && age <= 17) {
@@ -1945,8 +1966,11 @@ if ($isAjaxRequest && !empty($errors)) {
                     if (dateOfBirth && dateOfBirth > localToday) {
                         addIssue('date_of_birth', 'Date of birth cannot be in the future.');
                     }
-                    const phoneDigits = signupForm.elements.phone.value.replace(/\D/g, '');
-                    if (signupForm.elements.phone.value && (phoneDigits.length < 10 || phoneDigits.length > 13)) {
+                    const phoneValue = signupForm.elements.phone.value.trim();
+                    const phoneDigits = phoneValue.replace(/\D/g, '');
+                    if (!phoneValue) {
+                        addIssue('phone', 'Mobile number is required.');
+                    } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
                         addIssue('phone', 'Enter a valid phone number with 10 to 13 digits.');
                     }
                     const password = signupForm.elements.password.value;

@@ -37,8 +37,8 @@ class Dashboard
                     SELECT
                         COUNT(*) AS total_kk,
                         SUM(IF(profile_type = 'OSY', 1, 0)) AS total_osy,
-                        SUM(IF(status = 'Active' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending', 1, 0)) AS active_osy,
-                        SUM(IF(status = 'Employed' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending', 1, 0)) AS employed_osy
+                        SUM(IF(status = 'Active' AND LOWER(TRIM(COALESCE(verification_status, ''))) = 'verified', 1, 0)) AS active_osy,
+                        SUM(IF(status = 'Employed' AND LOWER(TRIM(COALESCE(verification_status, ''))) = 'verified', 1, 0)) AS employed_osy
                     FROM osy_profiles
                 ) p
                 CROSS JOIN (
@@ -195,7 +195,7 @@ class Dashboard
      */
     public function getActiveOSY()
     {
-        $result = $this->db->fetchOne("SELECT COUNT(*) as total FROM osy_profiles WHERE status = 'Active' AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending'");
+        $result = $this->db->fetchOne("SELECT COUNT(*) as total FROM osy_profiles WHERE status = 'Active' AND LOWER(TRIM(COALESCE(verification_status, ''))) = 'verified'");
         return $result['total'] ?? 0;
     }
 
@@ -204,7 +204,7 @@ class Dashboard
      */
     public function getEmployedOSY()
     {
-        $result = $this->db->fetchOne("SELECT COUNT(*) as total FROM osy_profiles WHERE status = 'Employed'");
+        $result = $this->db->fetchOne("SELECT COUNT(*) as total FROM osy_profiles WHERE status = 'Employed' AND LOWER(TRIM(COALESCE(verification_status, ''))) = 'verified'");
         return $result['total'] ?? 0;
     }
 
@@ -308,9 +308,14 @@ class Dashboard
         $query = "SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
                          COALESCE(NULLIF(p.email, ''), u.email) AS email,
                          p.age, p.primary_skill, p.status, p.verification_status,
-                         CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
-                              AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
-                              ELSE p.status END AS display_status,
+                         CASE
+                              WHEN p.status IN ('Deactivated', 'Inactive') THEN 'Deactivated'
+                              WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('rejected', 'declined') THEN 'Rejected'
+                              WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'action required' THEN 'Action Required'
+                              WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('pending', 'drafting')
+                                   AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                              ELSE p.status
+                         END AS display_status,
                          p.created_at
              FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
              ORDER BY p.created_at DESC LIMIT ?";
@@ -325,9 +330,14 @@ class Dashboard
         $query = "SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
                          COALESCE(NULLIF(p.email, ''), u.email) AS email,
                          p.age, p.primary_skill, p.status, p.verification_status,
-                         CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
-                              AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
-                              ELSE p.status END AS display_status,
+                         CASE
+                              WHEN p.status IN ('Deactivated', 'Inactive') THEN 'Deactivated'
+                              WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('rejected', 'declined') THEN 'Rejected'
+                              WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'action required' THEN 'Action Required'
+                              WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('pending', 'drafting')
+                                   AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                              ELSE p.status
+                         END AS display_status,
                          p.created_at
              FROM osy_profiles p LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
              WHERE p.barangay = ? ORDER BY p.created_at DESC LIMIT ?";

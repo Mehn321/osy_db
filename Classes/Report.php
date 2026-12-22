@@ -75,13 +75,18 @@ class Report
             $types .= 's';
         }
         if (!empty($filters['status']) && !in_array($filters['status'], ['All Status', 'All'], true)) {
-            if (strtolower(trim((string) $filters['status'])) === 'pending') {
-                $query .= " AND LOWER(TRIM(COALESCE(verification_status, ''))) = 'pending' AND status IN ('Active', 'Employed', 'In Training')";
-            } elseif (strtolower(trim((string) $filters['status'])) === 'active') {
-                $query .= " AND status = ? AND LOWER(TRIM(COALESCE(verification_status, ''))) <> 'pending'";
+            $normalizedFilterStatus = strtolower(trim((string) $filters['status']));
+            if ($normalizedFilterStatus === 'pending') {
+                $query .= " AND (LOWER(TRIM(COALESCE(verification_status, ''))) = 'pending' OR LOWER(TRIM(COALESCE(verification_status, ''))) = 'drafting') AND status IN ('Active', 'Employed', 'In Training')";
+            } elseif ($normalizedFilterStatus === 'active') {
+                $query .= " AND status = ? AND LOWER(TRIM(COALESCE(verification_status, ''))) = 'verified'";
                 $params[] = $filters['status'];
                 $types .= 's';
-            } elseif (strtolower(trim((string) $filters['status'])) === 'deactivated') {
+            } elseif ($normalizedFilterStatus === 'rejected') {
+                $query .= " AND LOWER(TRIM(COALESCE(verification_status, ''))) IN ('rejected', 'declined')";
+            } elseif ($normalizedFilterStatus === 'action required') {
+                $query .= " AND LOWER(TRIM(COALESCE(verification_status, ''))) = 'action required'";
+            } elseif ($normalizedFilterStatus === 'deactivated') {
                 $query .= " AND status IN ('Deactivated', 'Inactive')";
             } else {
                 $query .= " AND status = ?";
@@ -136,9 +141,14 @@ class Report
         $query = "SELECT p.*,
                  COALESCE(NULLIF(p.email, ''), u.email) AS email,
                  COALESCE(NULLIF(p.phone, ''), u.phone) AS phone,
-                 CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
-                      AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
-                      ELSE p.status END AS display_status,
+                 CASE
+                      WHEN p.status IN ('Deactivated', 'Inactive') THEN 'Deactivated'
+                      WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('rejected', 'declined') THEN 'Rejected'
+                      WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'action required' THEN 'Action Required'
+                      WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('pending', 'drafting')
+                           AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                      ELSE p.status
+                 END AS display_status,
                  COALESCE(ms.match_count, 0) AS match_count,
                  ms.avg_match_score
                  FROM osy_profiles p
@@ -191,11 +201,15 @@ class Report
                 if ($filter === 'status') {
                     $normalizedStatus = strtolower(trim((string) $value));
                     if ($normalizedStatus === 'pending') {
-                        $matchedProfileConditions[] = "LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'"
+                        $matchedProfileConditions[] = "LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('pending', 'drafting')"
                             . " AND p.status IN ('Active', 'Employed', 'In Training')";
                     } elseif ($normalizedStatus === 'active') {
                         $matchedProfileConditions[] = "p.status = 'Active'"
-                            . " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) <> 'pending'";
+                            . " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'verified'";
+                    } elseif ($normalizedStatus === 'rejected') {
+                        $matchedProfileConditions[] = "LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('rejected', 'declined')";
+                    } elseif ($normalizedStatus === 'action required') {
+                        $matchedProfileConditions[] = "LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'action required'";
                     } elseif ($normalizedStatus === 'deactivated') {
                         $matchedProfileConditions[] = "p.status IN ('Deactivated', 'Inactive')";
                     } else {
@@ -431,11 +445,15 @@ class Report
                 if ($filter === 'status') {
                     $normalizedStatus = strtolower(trim((string) $value));
                     if ($normalizedStatus === 'pending') {
-                        $where .= " AND LOWER(TRIM(COALESCE({$prefix}verification_status, ''))) = 'pending'"
+                        $where .= " AND LOWER(TRIM(COALESCE({$prefix}verification_status, ''))) IN ('pending', 'drafting')"
                             . " AND {$prefix}status IN ('Active', 'Employed', 'In Training')";
                     } elseif ($normalizedStatus === 'active') {
                         $where .= " AND {$prefix}status = 'Active'"
-                            . " AND LOWER(TRIM(COALESCE({$prefix}verification_status, ''))) <> 'pending'";
+                            . " AND LOWER(TRIM(COALESCE({$prefix}verification_status, ''))) = 'verified'";
+                    } elseif ($normalizedStatus === 'rejected') {
+                        $where .= " AND LOWER(TRIM(COALESCE({$prefix}verification_status, ''))) IN ('rejected', 'declined')";
+                    } elseif ($normalizedStatus === 'action required') {
+                        $where .= " AND LOWER(TRIM(COALESCE({$prefix}verification_status, ''))) = 'action required'";
                     } elseif ($normalizedStatus === 'deactivated') {
                         $where .= " AND {$prefix}status IN ('Deactivated', 'Inactive')";
                     } else {

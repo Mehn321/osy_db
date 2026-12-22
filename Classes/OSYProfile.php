@@ -128,9 +128,14 @@ class OSYProfile
     private function profileSelect(string $where = ''): string
     {
         return "SELECT p.*,
-                       CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
-                            AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
-                            ELSE p.status END AS display_status,
+                       CASE
+                           WHEN p.status IN ('Deactivated', 'Inactive') THEN 'Deactivated'
+                           WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('rejected', 'declined') THEN 'Rejected'
+                           WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'action required' THEN 'Action Required'
+                           WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('pending', 'drafting')
+                                AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                           ELSE p.status
+                       END AS display_status,
                        u.id AS linked_user_id,
                        CASE WHEN u.status = 'Active' AND COALESCE(u.is_active, 1) = 1 THEN u.id ELSE NULL END AS active_linked_user_id,
                        " . $this->profileEmailExpression() . " AS email,
@@ -206,9 +211,14 @@ class OSYProfile
             static fn(string $field): string => 'p.`' . $field . '`',
             array_values(array_intersect($listFields, $this->profileColumns))
         );
-        $selectedFields[] = "CASE WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending'
-                                   AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
-                                   ELSE p.status END AS display_status";
+        $selectedFields[] = "CASE
+                                   WHEN p.status IN ('Deactivated', 'Inactive') THEN 'Deactivated'
+                                   WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('rejected', 'declined') THEN 'Rejected'
+                                   WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'action required' THEN 'Action Required'
+                                   WHEN LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('pending', 'drafting')
+                                        AND p.status IN ('Active', 'Employed', 'In Training') THEN 'Pending'
+                                   ELSE p.status
+                               END AS display_status";
         $selectedFields[] = $this->profileEmailExpression() . ' AS email';
         $selectedFields[] = $this->profilePhoneExpression() . ' AS phone';
         $selectedFields[] = $this->profileImageExpression() . ' AS image_path';
@@ -422,6 +432,44 @@ class OSYProfile
         }
     }
 
+    private function validateYouthAgeRange(array $data): void
+    {
+        if (!class_exists('Location')) {
+            return;
+        }
+        $dob = trim((string) ($data['date_of_birth'] ?? ''));
+        if ($dob !== '') {
+            $computedAge = Location::calculateAgeFromDob($dob);
+            if ($computedAge === null) {
+                throw new Exception('Enter a valid date of birth that is not in the future.');
+            }
+            if (!Location::isEligibleYouthAge($computedAge)) {
+                throw new Exception('Youth age must be between ' . Location::MIN_YOUTH_AGE . ' and ' . Location::MAX_YOUTH_AGE . ' years old.');
+            }
+            return;
+        }
+        if (array_key_exists('age', $data) && $data['age'] !== null && $data['age'] !== '') {
+            $age = (int) $data['age'];
+            if (!Location::isEligibleYouthAge($age)) {
+                throw new Exception('Youth age must be between ' . Location::MIN_YOUTH_AGE . ' and ' . Location::MAX_YOUTH_AGE . ' years old.');
+            }
+        }
+    }
+
+    private function invalidateProfileCaches(): void
+    {
+        try {
+            if (class_exists('Cache')) {
+                $cache = new Cache();
+                $cache->forgetPrefix('profiles_');
+                $cache->forgetPrefix('dashboard_');
+                $cache->forgetPrefix('reports_');
+                $cache->forgetPrefix('verify_youth_');
+            }
+        } catch (Throwable $e) {
+        }
+    }
+
     /**
      * Create new youth profile
      */
@@ -430,6 +478,7 @@ class OSYProfile
         $newUploadPaths = [];
         $profileInsertCompleted = false;
         try {
+            $this->validateYouthAgeRange($data);
             if ($this->profileColumns !== []) {
                 foreach ([
                     'email',
@@ -513,6 +562,7 @@ class OSYProfile
 
             $syncQueue = new MatchingSyncQueue($this->db);
             $syncQueue->requestProfileSync((int) $id);
+            $this->invalidateProfileCaches();
 
             return [
                 'success' => true,
@@ -593,11 +643,18 @@ class OSYProfile
 
         if (isset($filters['status']) && $filters['status'] != 'All Status') {
             $requestedStatus = $this->db->escape(trim($filters['status']));
-            if (strtolower(trim($filters['status'])) === 'pending') {
-                $query .= " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'pending' AND p.status IN ('Active', 'Employed', 'In Training')";
-            } elseif (strtolower(trim($filters['status'])) === 'verified youth') {
+            $normalizedRequestedStatus = strtolower(trim($filters['status']));
+            if ($normalizedRequestedStatus === 'pending') {
+                $query .= " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('pending', 'drafting') AND p.status IN ('Active', 'Employed', 'In Training')";
+            } elseif ($normalizedRequestedStatus === 'verified youth') {
                 $query .= " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'verified' AND p.status NOT IN ('Deactivated', 'Inactive')";
-            } elseif (strtolower(trim($filters['status'])) === 'deactivated') {
+            } elseif ($normalizedRequestedStatus === 'active') {
+                $query .= " AND TRIM(p.status) = 'Active' AND LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'verified'";
+            } elseif ($normalizedRequestedStatus === 'rejected') {
+                $query .= " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) IN ('rejected', 'declined')";
+            } elseif ($normalizedRequestedStatus === 'action required') {
+                $query .= " AND LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'action required'";
+            } elseif ($normalizedRequestedStatus === 'deactivated') {
                 $query .= " AND p.status IN ('Deactivated', 'Inactive')";
             } else {
                 $query .= " AND TRIM(p.status) = '{$requestedStatus}'";
@@ -686,6 +743,8 @@ class OSYProfile
             if (!$currentProfile) {
                 throw new Exception("Profile not found");
             }
+
+            $this->validateYouthAgeRange($data);
 
             $educationLevel = $data['education_level'] ?? $currentProfile['education_level'] ?? null;
             if ($this->isCollegeGraduate($educationLevel)) {
@@ -809,9 +868,6 @@ class OSYProfile
                     $params[] = $profileImagePath;
                     $types .= 's';
                     $updatedProfileImagePath = $profileImagePath;
-                    if (!empty($currentProfile['linked_user_id'])) {
-                        $this->db->execute("UPDATE users SET image_path = ? WHERE id = ? AND role = 'youth'", [$profileImagePath, (int)$currentProfile['linked_user_id']], 'si');
-                    }
                 }
             }
 
@@ -975,6 +1031,12 @@ class OSYProfile
                     $userTypes .= 's';
                 }
 
+                if ($updatedProfileImagePath !== null) {
+                    $userUpdates[] = 'image_path = ?';
+                    $userParams[] = $updatedProfileImagePath;
+                    $userTypes .= 's';
+                }
+
                 if ($userUpdates) {
                     $userParams[] = $linkedUserId;
                     $userTypes .= 'i';
@@ -1021,6 +1083,8 @@ class OSYProfile
                 $syncQueue = new MatchingSyncQueue($this->db);
                 $syncQueue->requestProfileSync($id);
             }
+
+            $this->invalidateProfileCaches();
 
             return [
                 'success' => true,
@@ -1094,11 +1158,7 @@ class OSYProfile
                 );
             }
 
-            try {
-                if (class_exists('Cache')) {
-                    (new Cache())->forgetPrefix('dashboard_');
-                }
-            } catch (Throwable $e) {}
+            $this->invalidateProfileCaches();
 
             return [
                 'success' => true,
@@ -1133,9 +1193,21 @@ class OSYProfile
                 $updates[] = 'registration_status = ?';
                 $params[] = 'Approved';
                 $types .= 's';
+                $updates[] = "status = CASE WHEN status = 'Deactivated' AND deactivation_reason = 'Rejected during SK verification' THEN 'Active' ELSE status END";
+                $updates[] = "deactivation_reason = CASE WHEN deactivation_reason = 'Rejected during SK verification' THEN NULL ELSE deactivation_reason END";
             }
 
-            if (in_array($status, ['Rejected', 'Declined', 'Action Required'], true)) {
+            if (in_array($status, ['Rejected', 'Declined'], true)) {
+                $updates[] = 'registration_status = ?';
+                $params[] = 'Submitted';
+                $types .= 's';
+                $updates[] = 'status = ?';
+                $params[] = 'Deactivated';
+                $types .= 's';
+                $updates[] = 'deactivation_reason = ?';
+                $params[] = 'Rejected during SK verification';
+                $types .= 's';
+            } elseif ($status === 'Action Required') {
                 $updates[] = 'registration_status = ?';
                 $params[] = 'Submitted';
                 $types .= 's';
@@ -1152,11 +1224,7 @@ class OSYProfile
                 $syncQueue->requestProfileSync($profile_id);
             }
 
-            try {
-                if (class_exists('Cache')) {
-                    (new Cache())->forgetPrefix('dashboard_');
-                }
-            } catch (Throwable $e) {}
+            $this->invalidateProfileCaches();
 
             return [
                 'success' => true,
@@ -1308,12 +1376,7 @@ class OSYProfile
                 }
             }
 
-            try {
-                if (class_exists('Cache')) {
-                    (new Cache())->forgetPrefix('dashboard_');
-                    (new Cache())->forgetPrefix('verify_youth_');
-                }
-            } catch (Throwable $e) {}
+            $this->invalidateProfileCaches();
 
             return [
                 'success' => true,

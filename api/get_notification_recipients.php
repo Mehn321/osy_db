@@ -27,6 +27,7 @@ $accounts = $database->fetchAll(
      FROM osy_profiles p
      LEFT JOIN users u ON u.id = p.created_by AND u.role = 'youth'
      WHERE COALESCE(p.status, 'Active') NOT IN ('Deactivated', 'Inactive')
+       AND LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'verified'
      ORDER BY fullname ASC"
 );
 

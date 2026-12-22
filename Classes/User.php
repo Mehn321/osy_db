@@ -1179,7 +1179,7 @@ class User
                 throw new Exception('First name and last name must total no more than 100 characters.');
             }
             $existing = $this->db->fetchOne(
-                "SELECT email, fullname FROM users WHERE id = ? LIMIT 1",
+                "SELECT email, fullname, role FROM users WHERE id = ? LIMIT 1",
                 [$user_id],
                 "i"
             );
@@ -1190,6 +1190,28 @@ class User
             } else {
                 $query = "UPDATE users SET first_name = ?, last_name = ?, fullname = ?, email = ?, phone = ? WHERE id = ?";
                 $this->db->execute($query, [$firstName, $lastName, $fullname, $email, $phone, $user_id], "sssssi");
+            }
+
+            if (($existing['role'] ?? '') === self::ROLE_YOUTH) {
+                if ($phone === null) {
+                    $this->db->execute(
+                        "UPDATE osy_profiles SET first_name = ?, last_name = ?, email = ?, updated_at = NOW() WHERE created_by = ?",
+                        [$firstName, $lastName, $email, $user_id],
+                        "sssi"
+                    );
+                } else {
+                    $this->db->execute(
+                        "UPDATE osy_profiles SET first_name = ?, last_name = ?, email = ?, phone = ?, updated_at = NOW() WHERE created_by = ?",
+                        [$firstName, $lastName, $email, $phone, $user_id],
+                        "ssssi"
+                    );
+                }
+                if (class_exists('Cache')) {
+                    (new Cache())->forgetPrefix('profiles_');
+                    (new Cache())->forgetPrefix('dashboard_');
+                    (new Cache())->forgetPrefix('reports_');
+                    (new Cache())->forgetPrefix('verify_youth_');
+                }
             }
 
             if ($existing && isset($existing['email']) && strcasecmp((string) $existing['email'], (string) $email) !== 0) {

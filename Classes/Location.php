@@ -163,6 +163,36 @@ class Location
         ];
     }
 
+    public const MIN_YOUTH_AGE = 15;
+    public const MAX_YOUTH_AGE = 30;
+
+    public static function isEligibleYouthAge(?int $age): bool
+    {
+        return $age !== null && $age >= self::MIN_YOUTH_AGE && $age <= self::MAX_YOUTH_AGE;
+    }
+
+    public static function calculateAgeFromDob(string $dateOfBirth): ?int
+    {
+        $trimmed = trim($dateOfBirth);
+        if ($trimmed === '') {
+            return null;
+        }
+        $dobObject = DateTime::createFromFormat('!Y-m-d', $trimmed);
+        $dobErrors = DateTime::getLastErrors();
+        if (
+            !$dobObject
+            || $dobObject->format('Y-m-d') !== $trimmed
+            || ($dobErrors !== false && ($dobErrors['warning_count'] > 0 || $dobErrors['error_count'] > 0))
+        ) {
+            return null;
+        }
+        $today = new DateTime('today');
+        if ($dobObject > $today) {
+            return null;
+        }
+        return (int) $dobObject->diff($today)->y;
+    }
+
     public static function ageGroupFromAge(?int $age): ?string
     {
         if ($age === null) {

@@ -108,6 +108,14 @@ assertSameVal('Child Youth (15-17 yrs old)', Location::ageGroupFromAge(15), 'Age
 assertSameVal('Core Youth (18-24 yrs old)', Location::ageGroupFromAge(20), 'Age 20 should map to Core Youth');
 assertSameVal('Young Adult (25-30 yrs old)', Location::ageGroupFromAge(30), 'Age 30 should map to Young Adult');
 assertSameVal(null, Location::ageGroupFromAge(31), 'Age 31 should not map to KK youth age group');
+assertTrueCond(Location::isEligibleYouthAge(15) === true, 'Age 15 is eligible youth age');
+assertTrueCond(Location::isEligibleYouthAge(30) === true, 'Age 30 is eligible youth age');
+assertTrueCond(Location::isEligibleYouthAge(14) === false, 'Age 14 is not eligible youth age');
+assertTrueCond(Location::isEligibleYouthAge(31) === false, 'Age 31 is not eligible youth age');
+$dob14 = (new DateTimeImmutable('today'))->modify('-14 years')->format('Y-m-d');
+$dob31 = (new DateTimeImmutable('today'))->modify('-31 years')->format('Y-m-d');
+assertSameVal(14, Location::calculateAgeFromDob($dob14), 'calculateAgeFromDob computes age 14');
+assertSameVal(31, Location::calculateAgeFromDob($dob31), 'calculateAgeFromDob computes age 31');
 
 assertSameVal(
     'Juan D. Dela Cruz Jr.',
@@ -368,6 +376,56 @@ assertTrueCond(
     && strpos($repSql, 'work_status = ?') !== false
     && strpos($repSql, 'youth_age_group = ?') !== false,
     'Report::getYouthProfilingProfiles applies youth_classification, work_status, and youth_age_group filters'
+);
+
+// 7. Age 15-30 enforcement & rejection deactivation consistency
+$underageCreate = $profileModel->create([
+    'first_name' => 'Young',
+    'last_name' => 'User',
+    'date_of_birth' => $dob14,
+]);
+assertTrueCond($underageCreate['success'] === false, 'OSYProfile::create rejects age 14');
+
+$overageUpdate = $profileModel->update(512, [
+    'date_of_birth' => $dob31,
+]);
+assertTrueCond($overageUpdate['success'] === false, 'OSYProfile::update rejects age 31');
+
+$osyDb->queries = [];
+$rejectRes = $profileModel->setVerificationStatus(512, 'Rejected', 'Invalid document', 1);
+assertTrueCond($rejectRes['success'] === true, 'setVerificationStatus accepts Rejected');
+$rejectSql = '';
+foreach ($osyDb->queries as $q) {
+    if ($q[0] === 'execute' && strpos($q[1], 'UPDATE osy_profiles SET') !== false) {
+        $rejectSql = $q[1];
+        break;
+    }
+}
+assertTrueCond(
+    strpos($rejectSql, 'status = ?') !== false && strpos($rejectSql, 'deactivation_reason = ?') !== false,
+    'Rejected youth profile is also deactivated in osy_profiles'
+);
+
+$osyDb->queries = [];
+$profileModel->getAll(['status' => 'Active']);
+$activeFilterSql = '';
+foreach ($osyDb->queries as $q) {
+    if ($q[0] === 'fetchAll' && strpos($q[1], 'FROM osy_profiles p') !== false) {
+        $activeFilterSql = $q[1];
+        break;
+    }
+}
+assertTrueCond(
+    strpos($activeFilterSql, "LOWER(TRIM(COALESCE(p.verification_status, ''))) = 'verified'") !== false,
+    'Active profile filter requires Verified verification_status'
+);
+
+$dashDb->queries = [];
+$dash->getActiveOSY();
+$dashActiveSql = $dashDb->queries[0][1] ?? '';
+assertTrueCond(
+    strpos($dashActiveSql, "LOWER(TRIM(COALESCE(verification_status, ''))) = 'verified'") !== false,
+    'Dashboard::getActiveOSY counts only Verified profiles'
 );
 
 echo "PASS: System data consistency assertions passed.\n";
