@@ -26,25 +26,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($_POST['create_profile'])) {
             $data = osy_collect_profile_post_data($_POST, [], false);
             $data['profile_type'] = $data['profile_type'] ?? 'OSY';
+            $data['created_by'] = $_SESSION['user_id'];
             $data['status'] = $_POST['status'] ?? 'Active';
             $data['registration_status'] = 'Submitted';
+            $data['verification_status'] = 'Pending';
             $data['consent_accepted'] = 1;
             $data['data_privacy_accepted'] = 1;
-            $result = $osyProfile->create($data);
-            $message = $result['message'];
-            if ($result['success']) {
-                header('Location: profiles.php');
-                exit;
+            $validationError = osy_validate_staff_profile_data($data, false);
+            if ($validationError !== null) {
+                $message = $validationError;
+            } else {
+                $result = $osyProfile->create($data);
+                $message = $result['message'];
+                if ($result['success']) {
+                    header('Location: profiles.php');
+                    exit;
+                }
             }
         } elseif (isset($_POST['update_profile'])) {
             $profileId = (int) ($_POST['profile_id'] ?? 0);
             $existingProfile = $profileId > 0 ? ($osyProfile->getById($profileId) ?? []) : [];
             $data = osy_collect_profile_post_data($_POST, $existingProfile, true);
-            $result = $osyProfile->update($profileId, $data);
-            $message = $result['message'];
-            if ($result['success']) {
-                header('Location: profiles.php');
-                exit;
+            $validationError = osy_validate_staff_profile_data($data, true);
+            if ($validationError !== null) {
+                $message = $validationError;
+            } else {
+                $result = $osyProfile->update($profileId, $data);
+                $message = $result['message'];
+                if ($result['success']) {
+                    header('Location: profiles.php');
+                    exit;
+                }
             }
         } elseif (isset($_POST['delete_profile'])) {
             $message = 'Profiles can no longer be deleted. Deactivate the profile instead.';

@@ -176,6 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $nameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
+        $phoneDigits = preg_replace('/\D+/', '', $phone) ?? '';
         if ($isOrganizationAccount && ($fullname === '' || $nameLength > 100)) {
             $validationError = 'Enter an organization name of no more than 100 characters.';
         } elseif (!$isOrganizationAccount && ($firstName === '' || $lastName === '' || $nameLength > 100)) {
@@ -186,6 +187,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $validationError = 'Username may contain only letters, numbers, periods, underscores, and hyphens.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
             $validationError = 'Enter a valid email address of no more than 100 characters.';
+        } elseif ($isOrganizationAccount && $phone === '') {
+            $validationError = 'Phone number is required for provider accounts.';
+        } elseif ($phone !== '' && (strlen($phoneDigits) < 10 || strlen($phoneDigits) > 13)) {
+            $validationError = 'Enter a valid phone number with 10 to 13 digits.';
         } elseif (strlen($phone) > 20) {
             $validationError = 'Phone number must be no more than 20 characters.';
         } elseif ($role === 'sk_chairman'
@@ -438,8 +443,8 @@ require_once __DIR__ . '/../includes/header.php';
                             <input id="email" name="email" type="email" required maxlength="100" value="<?php echo htmlspecialchars($account['email'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
                         </div>
                         <div>
-                            <label for="phone" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone number</label>
-                            <input id="phone" name="phone" type="tel" maxlength="20" value="<?php echo htmlspecialchars($account['phone'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            <label for="phone" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone number<?php echo $isOrganizationAccount ? ' <span class="text-rose-500">*</span>' : ''; ?></label>
+                            <input id="phone" name="phone" type="tel" <?php echo $isOrganizationAccount ? 'required' : ''; ?> maxlength="20" value="<?php echo htmlspecialchars($account['phone'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
                         </div>
                         <div>
                             <label for="username" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Username</label>

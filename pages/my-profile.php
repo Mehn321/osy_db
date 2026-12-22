@@ -83,14 +83,86 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
         $email = trim((string) ($_POST['email'] ?? ''));
         $phone = trim((string) ($_POST['phone'] ?? ''));
         $submittedDateOfBirth = trim($_POST['date_of_birth'] ?? $profile['date_of_birth'] ?? '');
+        $submittedGender = trim((string) ($_POST['gender'] ?? ''));
+        $submittedCivilStatus = trim((string) ($_POST['civil_status'] ?? ''));
+        $submittedPurok = trim((string) ($_POST['purok'] ?? ''));
+        $submittedEducationLevel = trim((string) ($_POST['education_level'] ?? ''));
+        $submittedWorkStatus = trim((string) ($_POST['work_status'] ?? ''));
+        $submittedYouthClassification = trim((string) ($_POST['youth_classification'] ?? ''));
+        $submittedSpecificNeeds = !empty($_POST['specific_needs']) && is_array($_POST['specific_needs'])
+            ? array_values(array_filter(array_map('trim', $_POST['specific_needs'])))
+            : [];
+        $submittedSkVoter = trim((string) ($_POST['is_sk_voter'] ?? ''));
+        $submittedNationalVoter = trim((string) ($_POST['is_national_voter'] ?? ''));
+        $submittedVotedLastSk = trim((string) ($_POST['voted_last_sk_election'] ?? ''));
+        $submittedAttendedKk = trim((string) ($_POST['attended_kk_assembly'] ?? ''));
+        $submittedKkCount = trim((string) ($_POST['kk_assembly_attendance_count'] ?? ''));
+        $submittedKkReason = trim((string) ($_POST['kk_assembly_absence_reason'] ?? ''));
         $submittedCourse = trim((string) ($_POST['course'] ?? ''));
         $submittedExperienceYears = trim((string) ($_POST['experience_years'] ?? ''));
         $normalizedExperienceYears = ltrim($submittedExperienceYears, '0');
         $normalizedExperienceYears = $normalizedExperienceYears !== '' ? $normalizedExperienceYears : '0';
         $calculatedAge = $profile['age'];
+        $phoneDigits = preg_replace('/\D+/', '', $phone) ?? '';
+        $isUnapprovedProfile = in_array($profile['verification_status'] ?? 'Pending', ['Pending', 'Drafting', 'Action Required', 'Rejected', 'Declined'], true);
 
         if ($firstName === '' || $lastName === '') {
             $message = 'First name and last name are required.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $message = 'A valid email address is required.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($phone === '' || strlen($phoneDigits) < 10 || strlen($phoneDigits) > 13) {
+            $message = 'Enter a valid mobile number with 10 to 13 digits.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedDateOfBirth === '') {
+            $message = 'Date of birth is required.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedGender === '' || !in_array($submittedGender, Location::genders(), true)) {
+            $message = 'Please select a valid sex.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedCivilStatus === '') {
+            $message = 'Civil status is required.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedPurok === '') {
+            $message = 'Purok / street address is required.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedEducationLevel === '') {
+            $message = 'Educational attainment is required.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedWorkStatus === '') {
+            $message = 'Work status is required.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedYouthClassification === '') {
+            $message = 'Youth classification is required.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedYouthClassification === 'Youth w/ Specific needs' && empty($submittedSpecificNeeds)) {
+            $message = 'Please select at least one specific need category.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif (!in_array($submittedSkVoter, ['Yes', 'No'], true)
+            || !in_array($submittedNationalVoter, ['Yes', 'No'], true)
+            || !in_array($submittedVotedLastSk, ['Yes', 'No'], true)
+            || !in_array($submittedAttendedKk, ['Yes', 'No'], true)) {
+            $message = 'Please complete all voting and KK assembly questions.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedAttendedKk === 'Yes' && $submittedKkCount === '') {
+            $message = 'Please indicate how many times you attended a KK Assembly.';
+            $messageType = 'error';
+            $isEditing = true;
+        } elseif ($submittedAttendedKk === 'No' && $submittedKkReason === '') {
+            $message = 'Please indicate the reason why you have not attended a KK Assembly.';
             $messageType = 'error';
             $isEditing = true;
         } else {
@@ -143,7 +215,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                     'purok' => trim((string) ($_POST['purok'] ?? $profile['purok'] ?? '')),
                     'province' => Location::isValidProvince(trim($_POST['province'] ?? '')) ? trim($_POST['province']) : ($profile['province'] ?? Location::DEFAULT_PROVINCE),
                     'municipality' => Location::isValidMunicipality(trim($_POST['province'] ?? Location::DEFAULT_PROVINCE), trim($_POST['municipality'] ?? '')) ? trim($_POST['municipality']) : ($profile['municipality'] ?? Location::DEFAULT_MUNICIPALITY),
-                    'barangay' => $profile['barangay'],
+                    'barangay' => ($isUnapprovedProfile && trim((string) ($_POST['barangay'] ?? '')) !== '')
+                        ? trim((string) $_POST['barangay'])
+                        : $profile['barangay'],
                     'education_level' => $_POST['education_level'] ?? $profile['education_level'],
                     'course' => $submittedCourse !== '' ? $submittedCourse : null,
                     'experience_years' => $submittedExperienceYears !== '' ? (int) $normalizedExperienceYears : null,
@@ -212,7 +286,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                 if ($result['success']) {
                     $requestedBarangay = trim($_POST['barangay'] ?? '');
                     $transferRequested = false;
-                    if ($requestedBarangay !== '' && $requestedBarangay !== $profile['barangay']) {
+                    if (!$isUnapprovedProfile && $requestedBarangay !== '' && $requestedBarangay !== $profile['barangay']) {
                         $transfer = $osyProfile->requestBarangayTransfer(
                             $profile['id'],
                             $requestedBarangay,
@@ -245,7 +319,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
                     $resubmitted = false;
                     if (in_array($profile['verification_status'], ['Rejected', 'Declined', 'Action Required'], true)) {
                         $osyProfile->setVerificationStatus($profile['id'], 'Pending', 'Resubmitted by user');
-                        $database->execute("UPDATE users SET status = 'Pending' WHERE id = ? AND role = 'youth'", [$profile['linked_user_id']], 'i');
+                        if (($profile['status'] ?? '') === 'Deactivated' && ($profile['deactivation_reason'] ?? '') === 'Rejected during SK verification') {
+                            $osyProfile->setStatus($profile['id'], 'Active');
+                        }
+                        $database->execute("UPDATE users SET status = 'Pending', is_active = 1 WHERE id = ? AND role = 'youth'", [$profile['linked_user_id']], 'i');
                         $_SESSION['status'] = 'Pending';
                         $resubmitted = true;
                     }
@@ -465,18 +542,18 @@ if ($isVerified) {
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label class="<?php echo $labelClass; ?>">Email</label>
-                                <input type="email" name="email" value="<?php echo htmlspecialchars($profile['email'] ?? ''); ?>" class="<?php echo $inputClass; ?>">
+                                <label class="<?php echo $labelClass; ?>">Email <span class="text-rose-500">*</span></label>
+                                <input type="email" name="email" required value="<?php echo htmlspecialchars($profile['email'] ?? ''); ?>" class="<?php echo $inputClass; ?>">
                             </div>
                             <div>
-                                <label class="<?php echo $labelClass; ?>">Phone</label>
-                                <input type="tel" name="phone" maxlength="20" placeholder="09XXXXXXXXX" value="<?php echo htmlspecialchars($profile['phone'] ?? ''); ?>" class="<?php echo $inputClass; ?>">
+                                <label class="<?php echo $labelClass; ?>">Phone <span class="text-rose-500">*</span></label>
+                                <input type="tel" name="phone" required maxlength="20" placeholder="09XXXXXXXXX" value="<?php echo htmlspecialchars($profile['phone'] ?? ''); ?>" class="<?php echo $inputClass; ?>">
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                             <div>
-                                <label class="<?php echo $labelClass; ?>">Date of birth</label>
-                                <input type="date" name="date_of_birth" id="profileDob" value="<?php echo htmlspecialchars($profile['date_of_birth'] ?? ''); ?>" class="<?php echo $inputClass; ?>">
+                                <label class="<?php echo $labelClass; ?>">Date of birth <span class="text-rose-500">*</span></label>
+                                <input type="date" name="date_of_birth" id="profileDob" required value="<?php echo htmlspecialchars($profile['date_of_birth'] ?? ''); ?>" class="<?php echo $inputClass; ?>">
                             </div>
                             <div>
                                 <label class="<?php echo $labelClass; ?>">Age</label>
@@ -492,8 +569,9 @@ if ($isVerified) {
                                 </select>
                             </div>
                             <div>
-                                <label class="<?php echo $labelClass; ?>">Civil status</label>
-                                <select name="civil_status" class="<?php echo $inputClass; ?>">
+                                <label class="<?php echo $labelClass; ?>">Civil status <span class="text-rose-500">*</span></label>
+                                <select name="civil_status" required class="<?php echo $inputClass; ?>">
+                                    <option value="">Select civil status</option>
                                     <?php foreach (osy_ref_values(['Single', 'Married', 'Widowed', 'Divorced', 'Separated', 'Annulled', 'Unknown', 'Live-in'], $profile['civil_status'] ?? '') as $civilOption): ?>
                                         <option value="<?php echo $civilOption; ?>" <?php echo (($profile['civil_status'] ?? '') === $civilOption) ? 'selected' : ''; ?>><?php echo $civilOption; ?></option>
                                     <?php endforeach; ?>
@@ -538,8 +616,8 @@ if ($isVerified) {
                 </div>
                 <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="<?php echo $labelClass; ?>">Educational attainment</label>
-                        <select name="education_level" class="<?php echo $inputClass; ?>">
+                        <label class="<?php echo $labelClass; ?>">Educational attainment <span class="text-rose-500">*</span></label>
+                        <select name="education_level" required class="<?php echo $inputClass; ?>">
                             <option value="">Select educational attainment</option>
                             <?php foreach ($eduLevels as $eduOption): ?>
                                 <option value="<?php echo htmlspecialchars($eduOption); ?>" <?php echo (($profile['education_level'] ?? '') === $eduOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($eduOption); ?></option>
@@ -559,8 +637,8 @@ if ($isVerified) {
                         <input type="text" name="occupation" maxlength="150" value="<?php echo htmlspecialchars($profile['occupation'] ?? ''); ?>" placeholder="e.g., Farmer, Student, Vendor" class="<?php echo $inputClass; ?>">
                     </div>
                     <div>
-                        <label class="<?php echo $labelClass; ?>">Work status</label>
-                        <select name="work_status" class="<?php echo $inputClass; ?>">
+                        <label class="<?php echo $labelClass; ?>">Work status <span class="text-rose-500">*</span></label>
+                        <select name="work_status" required class="<?php echo $inputClass; ?>">
                             <option value="">Select status</option>
                             <?php foreach ($workStatusOptions as $statusOption): ?>
                                 <option value="<?php echo htmlspecialchars($statusOption); ?>" <?php echo (($profile['work_status'] ?? '') === $statusOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($statusOption); ?></option>
@@ -586,8 +664,8 @@ if ($isVerified) {
                         </datalist>
                     </div>
                     <div class="md:col-span-2">
-                        <label class="<?php echo $labelClass; ?>">Youth classification</label>
-                        <select name="youth_classification" id="youthClassification" class="<?php echo $inputClass; ?>">
+                        <label class="<?php echo $labelClass; ?>">Youth classification <span class="text-rose-500">*</span></label>
+                        <select name="youth_classification" id="youthClassification" required class="<?php echo $inputClass; ?>">
                             <option value="">Select classification</option>
                             <?php foreach ($youthClassificationOptions as $classificationOption): ?>
                                 <option value="<?php echo htmlspecialchars($classificationOption); ?>" <?php echo (($profile['youth_classification'] ?? '') === $classificationOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($classificationOption); ?></option>
@@ -619,8 +697,8 @@ if ($isVerified) {
                         'voted_last_sk_election' => 'Voted in the last SK election',
                     ] as $fieldName => $fieldLabel): ?>
                         <div>
-                            <label class="<?php echo $labelClass; ?>"><?php echo htmlspecialchars($fieldLabel); ?></label>
-                            <select name="<?php echo htmlspecialchars($fieldName); ?>" class="<?php echo $inputClass; ?>">
+                            <label class="<?php echo $labelClass; ?>"><?php echo htmlspecialchars($fieldLabel); ?> <span class="text-rose-500">*</span></label>
+                            <select name="<?php echo htmlspecialchars($fieldName); ?>" required class="<?php echo $inputClass; ?>">
                                 <option value="">Not provided</option>
                                 <?php foreach (['Yes', 'No'] as $yesNoOption): ?>
                                     <option value="<?php echo $yesNoOption; ?>" <?php echo (($profile[$fieldName] ?? '') === $yesNoOption) ? 'selected' : ''; ?>><?php echo $yesNoOption; ?></option>
@@ -629,8 +707,8 @@ if ($isVerified) {
                         </div>
                     <?php endforeach; ?>
                     <div>
-                        <label class="<?php echo $labelClass; ?>">Attended a KK assembly</label>
-                        <select name="attended_kk_assembly" id="attendedKkAssembly" class="<?php echo $inputClass; ?>">
+                        <label class="<?php echo $labelClass; ?>">Attended a KK assembly <span class="text-rose-500">*</span></label>
+                        <select name="attended_kk_assembly" id="attendedKkAssembly" required class="<?php echo $inputClass; ?>">
                             <option value="">Not provided</option>
                             <?php foreach (['Yes', 'No'] as $yesNoOption): ?>
                                 <option value="<?php echo $yesNoOption; ?>" <?php echo (($profile['attended_kk_assembly'] ?? '') === $yesNoOption) ? 'selected' : ''; ?>><?php echo $yesNoOption; ?></option>

@@ -428,4 +428,36 @@ assertTrueCond(
     'Dashboard::getActiveOSY counts only Verified profiles'
 );
 
+// 8. Staff create & edit required-field validation parity
+assertTrueCond(
+    osy_validate_staff_profile_data(['first_name' => 'Juan'], false) !== null,
+    'Staff create validation rejects missing required fields'
+);
+assertSameVal(
+    null,
+    osy_validate_staff_profile_data([
+        'first_name' => 'Juan',
+        'last_name' => 'Dela Cruz',
+        'age' => 20,
+        'gender' => 'Male',
+        'civil_status' => 'Single',
+        'profile_type' => 'OSY',
+        'barangay' => 'Poblacion',
+        'purok' => 'Purok 1',
+        'education_level' => 'High School Grad',
+        'primary_skill' => 'Carpentry',
+        'phone' => '09171234567',
+        'email' => 'juan@example.com',
+    ], false),
+    'Staff create validation accepts complete valid payload'
+);
+assertTrueCond(
+    osy_validate_staff_profile_data(['primary_skill' => ''], true) !== null,
+    'Staff edit validation rejects clearing a required field'
+);
+assertTrueCond(
+    osy_validate_staff_profile_data(['phone' => '123'], true) !== null,
+    'Staff edit validation rejects invalid phone format'
+);
+
 echo "PASS: System data consistency assertions passed.\n";

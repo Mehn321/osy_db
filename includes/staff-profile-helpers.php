@@ -174,6 +174,65 @@ function osy_collect_profile_post_data(array $post, array $existing = [], bool $
 }
 
 /**
+ * Validate required and formatted fields consistently across staff create and edit flows.
+ */
+function osy_validate_staff_profile_data(array $data, bool $isUpdate = false): ?string
+{
+    $requiredLabels = [
+        'first_name' => 'First name',
+        'last_name' => 'Last name',
+        'gender' => 'Sex',
+        'civil_status' => 'Civil status',
+        'profile_type' => 'Profile type',
+        'barangay' => 'Barangay',
+        'purok' => 'Purok / street address',
+        'education_level' => 'Educational attainment',
+        'primary_skill' => 'Primary skill',
+    ];
+
+    foreach ($requiredLabels as $field => $label) {
+        if ($isUpdate && !array_key_exists($field, $data)) {
+            continue;
+        }
+        $val = trim((string) ($data[$field] ?? ''));
+        if ($val === '') {
+            return $label . ' is required.';
+        }
+    }
+
+    $dob = trim((string) ($data['date_of_birth'] ?? ''));
+    if ($dob !== '') {
+        $computedAge = Location::calculateAgeFromDob($dob);
+        if ($computedAge === null) {
+            return 'Enter a valid date of birth that is not in the future.';
+        }
+        if (!Location::isEligibleYouthAge($computedAge)) {
+            return 'Youth age must be between ' . Location::MIN_YOUTH_AGE . ' and ' . Location::MAX_YOUTH_AGE . ' years old.';
+        }
+    } elseif (!$isUpdate || array_key_exists('age', $data)) {
+        $ageVal = $data['age'] ?? null;
+        if ($ageVal === null || $ageVal === '' || !Location::isEligibleYouthAge((int) $ageVal)) {
+            return 'Youth age must be between ' . Location::MIN_YOUTH_AGE . ' and ' . Location::MAX_YOUTH_AGE . ' years old.';
+        }
+    }
+
+    $email = trim((string) ($data['email'] ?? ''));
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return 'Enter a valid email address.';
+    }
+
+    $phone = trim((string) ($data['phone'] ?? ''));
+    if ($phone !== '') {
+        $digits = preg_replace('/\D+/', '', $phone) ?? '';
+        if (strlen($digits) < 10 || strlen($digits) > 13) {
+            return 'Enter a valid phone number with 10 to 13 digits.';
+        }
+    }
+
+    return null;
+}
+
+/**
  * Build option lists needed by staff profile forms, preserving any legacy value on edit.
  */
 function osy_staff_form_options(Reference $ref, array $profile = []): array

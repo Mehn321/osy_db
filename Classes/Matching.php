@@ -1483,6 +1483,7 @@ class Matching
             );
             $osy_list = $this->db->fetchAll(
                 "SELECT * FROM osy_profiles WHERE verification_status = 'Verified'
+                 AND COALESCE(status, 'Active') NOT IN ('Deactivated', 'Inactive')
                  AND COALESCE(eligibility_status, 'Eligible') = 'Eligible'"
             );
             $semanticMatches = $this->getBulkSemanticMatches(
@@ -1655,6 +1656,7 @@ class Matching
                 $profiles,
                 static fn(array $profile): bool =>
                     ($profile['verification_status'] ?? '') === 'Verified'
+                    && !in_array($profile['status'] ?? 'Active', ['Deactivated', 'Inactive'], true)
                     && ($profile['eligibility_status'] ?? 'Eligible') === 'Eligible'
             ));
             if (!$profiles) {
@@ -1820,6 +1822,7 @@ class Matching
         $profilesCount = (int) ($this->db->fetchOne(
             "SELECT COUNT(*) as count FROM osy_profiles
              WHERE verification_status = 'Verified'
+               AND COALESCE(status, 'Active') NOT IN ('Deactivated', 'Inactive')
                AND COALESCE(eligibility_status, 'Eligible') = 'Eligible'"
         )['count'] ?? 0);
         $oppsCount = (int) ($this->db->fetchOne(
@@ -1842,6 +1845,7 @@ class Matching
              JOIN osy_profiles p ON p.id = m.osy_id
              JOIN opportunities o ON o.id = m.opportunity_id
              WHERE p.verification_status = 'Verified'
+               AND COALESCE(p.status, 'Active') NOT IN ('Deactivated', 'Inactive')
                AND COALESCE(p.eligibility_status, 'Eligible') = 'Eligible'
                AND o.status = 'Open'
                AND o.type = 'Job Opening'

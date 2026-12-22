@@ -37,21 +37,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
             unset($data['barangay']);
         }
 
-        $result = $osyProfile->update($profile_id, $data);
-        if ($result['success']) {
-            $redirectTo = trim((string) ($_POST['_redirect_to'] ?? ''));
-            if ($redirectTo === 'sk-barangay-youth.php' && $_SESSION['role'] === 'sk_chairman') {
-                header('Location: sk-barangay-youth.php?success=updated');
-            } elseif ($redirectTo === 'profiles.php' && $_SESSION['role'] === 'lydo') {
-                header('Location: profiles.php?success=updated');
-            } else {
-                header("Location: profile-detail.php?id={$profile_id}&success=updated");
-            }
-            exit;
-        } else {
-            $message = $result['message'];
+        $validationError = osy_validate_staff_profile_data($data, true);
+        if ($validationError !== null) {
+            $message = $validationError;
             $messageType = 'error';
             $profile = array_merge($profile, $data);
+        } else {
+            $result = $osyProfile->update($profile_id, $data);
+            if ($result['success']) {
+                $redirectTo = trim((string) ($_POST['_redirect_to'] ?? ''));
+                if ($redirectTo === 'sk-barangay-youth.php' && $_SESSION['role'] === 'sk_chairman') {
+                    header('Location: sk-barangay-youth.php?success=updated');
+                } elseif ($redirectTo === 'profiles.php' && $_SESSION['role'] === 'lydo') {
+                    header('Location: profiles.php?success=updated');
+                } else {
+                    header("Location: profile-detail.php?id={$profile_id}&success=updated");
+                }
+                exit;
+            } else {
+                $message = $result['message'];
+                $messageType = 'error';
+                $profile = array_merge($profile, $data);
+            }
         }
     }
 }

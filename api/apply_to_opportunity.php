@@ -67,6 +67,7 @@ if (
     $action === 'apply'
     && (
         ($_SESSION['status'] ?? '') !== 'Active'
+        || in_array($profile['status'] ?? '', ['Deactivated', 'Inactive'], true)
         || strcasecmp(trim((string) ($profile['verification_status'] ?? '')), 'Verified') !== 0
     )
 ) {

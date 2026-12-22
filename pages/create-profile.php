@@ -44,14 +44,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_profile'])) {
 
         $draftProfile = array_merge($draftProfile, $data);
 
-        $result = $osyProfile->create($data);
-        if ($result['success']) {
-            $returnPage = ($_SESSION['role'] === 'sk_chairman') ? 'sk-barangay-youth.php' : 'profiles.php';
-            header("Location: {$returnPage}?success=created");
-            exit;
-        } else {
-            $message = $result['message'];
+        $validationError = osy_validate_staff_profile_data($data, false);
+        if ($validationError !== null) {
+            $message = $validationError;
             $messageType = 'error';
+        } else {
+            $result = $osyProfile->create($data);
+            if ($result['success']) {
+                $returnPage = ($_SESSION['role'] === 'sk_chairman') ? 'sk-barangay-youth.php' : 'profiles.php';
+                header("Location: {$returnPage}?success=created");
+                exit;
+            } else {
+                $message = $result['message'];
+                $messageType = 'error';
+            }
         }
     }
 }
