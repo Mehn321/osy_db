@@ -17,9 +17,18 @@ require_once __DIR__ . '/../Classes/Reference.php';
 $basePath = str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'])));
 $basePath = $basePath === '/' ? '' : $basePath;
 
+$isAjaxRequest = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
+    || stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false;
+
 // A youth who is completing contact verification may return to edit the submitted signup.
 if (isset($_SESSION['user_id']) && empty($_SESSION['contact_verification_required'])) {
-    header('Location: ' . (rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') === '/' ? '' : rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\')) . '/dashboard.php');
+    $dashboardUrl = (rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') === '/' ? '' : rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\')) . '/dashboard.php';
+    if ($isAjaxRequest) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => true, 'redirect' => $dashboardUrl]);
+        exit;
+    }
+    header('Location: ' . $dashboardUrl);
     exit;
 }
 
@@ -71,7 +80,6 @@ $message = '';
 $messageType = 'success';
 $errors = [];
 $fieldErrors = [];
-$isAjaxRequest = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
 $currentStep = 1;
 
 // Initialize all form variables to prevent undefined variable warnings
@@ -175,6 +183,23 @@ if ($isEditingPendingSignup) {
     $consentAccepted = (int) ($profile['consent_accepted'] ?? 0);
     $minorConsentAccepted = (int) ($profile['minor_consent_accepted'] ?? 0);
     $idChoice = $govtIdImage !== '' ? 'govt_id' : (!empty($profile['certificate_document_path']) ? 'cert_residency' : '');
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    $sizeError = 'The uploaded files exceed the maximum allowed size. Please upload smaller files and try again.';
+    if ($isAjaxRequest) {
+        http_response_code(413);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => false,
+            'errors' => [$sizeError],
+            'fieldErrors' => ['_documents' => [$sizeError]],
+            'formNonce' => getFormNonce(),
+        ]);
+        exit;
+    }
+    $errors[] = $sizeError;
+    $fieldErrors['_documents'][] = $sizeError;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
@@ -657,6 +682,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     $verificationResult = $user->beginSignupVerification($pendingSignupUserId, $email, $phone);
                     if (empty($verificationResult['success'])) {
                         $_SESSION['signup_verification_start_error'] = $verificationResult['message'];
+                        if ($isAjaxRequest) {
+                            header('Content-Type: application/json; charset=utf-8');
+                            echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
+                            exit;
+                        }
                         header('Location: verify-signup.php');
                         exit;
                     } elseif (!empty($verificationResult['complete'])) {
@@ -671,9 +701,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                         $user->forceLoginUser($verifiedUser);
                         unset($_SESSION['pending_signup_verification']);
                         session_write_close();
+                        if ($isAjaxRequest) {
+                            header('Content-Type: application/json; charset=utf-8');
+                            echo json_encode(['success' => true, 'redirect' => 'dashboard.php']);
+                            exit;
+                        }
                         header('Location: dashboard.php');
                         exit;
                     } else {
+                        if ($isAjaxRequest) {
+                            header('Content-Type: application/json; charset=utf-8');
+                            echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
+                            exit;
+                        }
                         header('Location: verify-signup.php');
                         exit;
                     }
@@ -843,7 +883,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                 $dataPrivacyAccepted = $consentAccepted = 0;
                 $minorConsentAccepted = 0;
                 }
-            } catch (Exception $e) {
+            } catch (Throwable $e) {
                 if (!$isEditingPendingSignup) {
                     $database->rollback();
                 }
@@ -2117,7 +2157,17 @@ if ($isAjaxRequest && !empty($errors)) {
                             body: new FormData(signupForm),
                             headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
                         });
-                        const result = await response.json();
+                        const rawText = await response.text();
+                        let result = null;
+                        try {
+                            result = JSON.parse(rawText);
+                        } catch (parseError) {
+                            if (response.redirected && response.url) {
+                                window.location.assign(response.url);
+                                return;
+                            }
+                            throw new Error(`Unexpected server response (${response.status})`);
+                        }
                         if (result.formNonce) signupForm.elements.form_nonce.value = result.formNonce;
                         if (result.success && result.redirect) {
                             window.location.assign(result.redirect);
