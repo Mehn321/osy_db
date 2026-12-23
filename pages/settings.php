@@ -378,7 +378,7 @@ $scoringPct = $syncStats['total_possible'] > 0
                         </div>
                         <div>
                             <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Phone Number</label>
-                            <input type="tel" name="phone" value="<?php echo htmlspecialchars($lydoAccount['phone'] ?? $_SESSION['phone'] ?? ''); ?>" maxlength="20" placeholder="09XXXXXXXXX" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
+                            <input type="tel" name="phone" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" value="<?php echo htmlspecialchars($lydoAccount['phone'] ?? $_SESSION['phone'] ?? ''); ?>" placeholder="09XXXXXXXXX" class="w-full px-4 py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-900" />
                         </div>
                     </div>
 

@@ -189,10 +189,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $validationError = 'Enter a valid email address of no more than 100 characters.';
         } elseif ($isOrganizationAccount && $phone === '') {
             $validationError = 'Phone number is required for provider accounts.';
-        } elseif ($phone !== '' && (strlen($phoneDigits) < 10 || strlen($phoneDigits) > 13)) {
-            $validationError = 'Enter a valid phone number with 10 to 13 digits.';
-        } elseif (strlen($phone) > 20) {
-            $validationError = 'Phone number must be no more than 20 characters.';
+        } elseif ($phone !== '' && strlen($phoneDigits) !== 11) {
+            $validationError = 'Enter a valid 11-digit phone number.';
+        } elseif (strlen($phone) > 11) {
+            $validationError = 'Phone number must be no more than 11 characters.';
         } elseif ($role === 'sk_chairman'
             && !empty($profileValues['term_start'])
             && !empty($profileValues['term_end'])
@@ -444,7 +444,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
                         <div>
                             <label for="phone" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone number<?php echo $isOrganizationAccount ? ' <span class="text-rose-500">*</span>' : ''; ?></label>
-                            <input id="phone" name="phone" type="tel" <?php echo $isOrganizationAccount ? 'required' : ''; ?> maxlength="20" value="<?php echo htmlspecialchars($account['phone'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
+                            <input id="phone" name="phone" type="tel" <?php echo $isOrganizationAccount ? 'required' : ''; ?> inputmode="numeric" pattern="[0-9]{11}" maxlength="11" value="<?php echo htmlspecialchars($account['phone'] ?? ''); ?>" class="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white">
                         </div>
                         <div>
                             <label for="username" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Username</label>

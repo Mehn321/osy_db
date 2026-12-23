@@ -224,8 +224,8 @@ function osy_validate_staff_profile_data(array $data, bool $isUpdate = false): ?
     $phone = trim((string) ($data['phone'] ?? ''));
     if ($phone !== '') {
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
-        if (strlen($digits) < 10 || strlen($digits) > 13) {
-            return 'Enter a valid phone number with 10 to 13 digits.';
+        if (strlen($digits) !== 11) {
+            return 'Enter a valid 11-digit phone number.';
         }
     }
 

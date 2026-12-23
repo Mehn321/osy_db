@@ -8,7 +8,7 @@ services:
     dockerContext: .
     envVars:
       - key: DB_HOST
-        value: public-mysql-187728d1-kkonek-2026.l.aivencloud.com
+        value: public-mysql-28b7ef86-panaonyouthportal.h.aivencloud.com
       - key: DB_USER
         sync: false
       - key: DB_PASS
@@ -19,10 +19,8 @@ services:
         sync: false
       - key: DB_SSL_MODE
         sync: false
-      - key: DB_SSL_CA
-        value: config/ca.pem
       - key: DB_SSL_VERIFY_SERVER_CERT
-        value: "true"
+        value: "false"
       - key: GEMINI_API_KEY
         sync: false
       - key: SEMAPHORE_API_KEY

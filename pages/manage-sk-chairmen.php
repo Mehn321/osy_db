@@ -104,8 +104,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_chairman'])) {
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 throw new Exception('Enter a valid email address.');
             }
-            if (strlen($phone) > 20) {
-                throw new Exception('Phone number must be 20 characters or fewer.');
+            if ($phone !== '' && strlen(preg_replace('/\D+/', '', $phone) ?? '') !== 11) {
+                throw new Exception('Enter a valid 11-digit phone number.');
             }
             foreach (['Term start' => $termStart, 'Term end' => $termEnd] as $label => $termDate) {
                 if ($termDate === '') {
@@ -196,8 +196,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_chairman'])) {
             $termEnd = trim((string) ($_POST['term_end'] ?? ''));
             $officeContact = trim((string) ($_POST['office_contact'] ?? ''));
 
-            if (strlen($phone) > 20) {
-                throw new Exception('Phone number must be 20 characters or fewer.');
+            if ($phone !== '' && strlen(preg_replace('/\D+/', '', $phone) ?? '') !== 11) {
+                throw new Exception('Enter a valid 11-digit phone number.');
             }
             $fullNameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
             if ($firstName === '' || $lastName === '' || $fullNameLength > 100) {
@@ -420,7 +420,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
             </div>
             <div>
                 <label for="createPhone" class="text-xs font-bold text-slate-600 dark:text-slate-300">Mobile / Contact Phone</label>
-                <input id="createPhone" type="tel" name="phone" maxlength="20" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Optional phone number">
+                <input id="createPhone" type="tel" name="phone" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Optional phone number">
             </div>
             <div>
                 <label for="createBarangay" class="text-xs font-bold text-slate-600 dark:text-slate-300">Assigned Barangay</label>
@@ -447,7 +447,7 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
             </div>
             <div>
                 <label for="createOfficeContact" class="text-xs font-bold text-slate-600 dark:text-slate-300">SK Office Contact</label>
-                <input id="createOfficeContact" type="tel" name="office_contact" maxlength="50" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Optional office phone number">
+                <input id="createOfficeContact" type="tel" name="office_contact" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" class="w-full mt-2 h-11 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 text-sm text-slate-900 dark:text-white" placeholder="Optional office phone number">
             </div>
             <div class="flex justify-end gap-3 pt-2">
                 <button type="button" id="cancelCreateChairman" class="rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 py-3 px-6 text-sm font-semibold">Cancel</button>
@@ -516,10 +516,10 @@ $shouldOpenCreateChairmanModal = $_SERVER['REQUEST_METHOD'] === 'POST'
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editLastName">Last Name</label><input id="editLastName" name="last_name" required maxlength="100" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editUsername">Username</label><input id="editUsername" name="username" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editEmail">Email Address</label><input id="editEmail" type="email" name="email" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
-            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editPhone">Mobile / Contact Phone</label><input id="editPhone" type="tel" name="phone" maxlength="20" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="Optional phone number"></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editPhone">Mobile / Contact Phone</label><input id="editPhone" type="tel" name="phone" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white" placeholder="Optional phone number"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editBarangay">Assigned Barangay</label><select id="editBarangay" name="barangay" required class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"><?php foreach ($barangays as $barangay): ?><option value="<?php echo htmlspecialchars($barangay); ?>"><?php echo htmlspecialchars($barangay); ?></option><?php endforeach; ?></select></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editPosition">Official Position</label><input id="editPosition" name="official_position" maxlength="150" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
-            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editOfficeContact">SK Office Contact</label><input id="editOfficeContact" type="tel" name="office_contact" maxlength="50" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
+            <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editOfficeContact">SK Office Contact</label><input id="editOfficeContact" type="tel" name="office_contact" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editTermStart">Term Start</label><input id="editTermStart" type="date" name="term_start" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div><label class="text-sm font-semibold text-slate-700 dark:text-slate-300" for="editTermEnd">Term End</label><input id="editTermEnd" type="date" name="term_end" class="w-full mt-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-3 px-4 text-sm text-slate-900 dark:text-white"></div>
             <div class="md:col-span-2 flex justify-end gap-3 pt-2"><button type="button" id="cancelEditChairman" class="rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 py-3 px-6 text-sm font-semibold">Cancel</button><button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-blue-900 text-white py-3 px-6 text-sm font-semibold hover:bg-blue-800"><span class="material-symbols-outlined text-base">save</span>Save Details</button></div>

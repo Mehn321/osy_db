@@ -59,7 +59,7 @@ $currentAttended = (string) ($profile['attended_kk_assembly'] ?? '');
             </div>
             <div>
                 <label class="<?php echo $labelClass; ?>">Phone Number</label>
-                <input type="tel" name="phone" value="<?php echo htmlspecialchars((string) ($profile['phone'] ?? '')); ?>" placeholder="09XXXXXXXXX" class="<?php echo $inputClass; ?>">
+                <input type="tel" name="phone" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" value="<?php echo htmlspecialchars((string) ($profile['phone'] ?? '')); ?>" placeholder="09XXXXXXXXX" class="<?php echo $inputClass; ?>">
             </div>
         </div>
 

@@ -355,8 +355,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
             $fieldErrors['phone'][] = end($errors);
         } else {
             $phoneDigits = preg_replace('/\D+/', '', $phone);
-            if ($phoneDigits === null || strlen($phoneDigits) < 10 || strlen($phoneDigits) > 13) {
-                $errors[] = 'Enter a valid phone number with 10 to 13 digits.';
+            if ($phoneDigits === null || strlen($phoneDigits) !== 11) {
+                $errors[] = 'Enter a valid 11-digit phone number.';
                 $fieldErrors['phone'][] = end($errors);
             }
         }
@@ -1125,7 +1125,7 @@ if ($isAjaxRequest && !empty($errors)) {
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                                         <div>
                                             <label class="block text-sm font-semibold text-slate-700 mb-1">Mobile number <span class="font-bold text-red-600" aria-hidden="true">*</span></label>
-                                            <input type="tel" name="phone"
+                                            <input type="tel" name="phone" inputmode="numeric" pattern="[0-9]{11}" maxlength="11"
                                                 value="<?php echo htmlspecialchars($phone); ?>" required
                                                 class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                 placeholder="09XXXXXXXXX">
@@ -1970,8 +1970,8 @@ if ($isAjaxRequest && !empty($errors)) {
                     const phoneDigits = phoneValue.replace(/\D/g, '');
                     if (!phoneValue) {
                         addIssue('phone', 'Mobile number is required.');
-                    } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
-                        addIssue('phone', 'Enter a valid phone number with 10 to 13 digits.');
+                    } else if (phoneDigits.length !== 11) {
+                        addIssue('phone', 'Enter a valid 11-digit phone number.');
                     }
                     const password = signupForm.elements.password.value;
                     const passwordRules = [

@@ -1178,6 +1178,12 @@ class User
             if ($fullNameLength > 100) {
                 throw new Exception('First name and last name must total no more than 100 characters.');
             }
+            if ($phone !== null && trim($phone) !== '') {
+                $phoneDigits = preg_replace('/\D+/', '', trim($phone)) ?? '';
+                if (strlen($phoneDigits) !== 11) {
+                    throw new Exception('Enter a valid 11-digit phone number.');
+                }
+            }
             $existing = $this->db->fetchOne(
                 "SELECT email, fullname, role FROM users WHERE id = ? LIMIT 1",
                 [$user_id],
@@ -1247,6 +1253,12 @@ class User
                 : strlen($organizationName);
             if ($organizationName === '' || $organizationNameLength > 100) {
                 throw new Exception('Organization name must be no more than 100 characters.');
+            }
+            if ($phone !== null && trim($phone) !== '') {
+                $phoneDigits = preg_replace('/\D+/', '', trim($phone)) ?? '';
+                if (strlen($phoneDigits) !== 11) {
+                    throw new Exception('Enter a valid 11-digit phone number.');
+                }
             }
             $existing = $this->db->fetchOne(
                 "SELECT email FROM users WHERE id = ? LIMIT 1",
@@ -1751,6 +1763,13 @@ class User
             $fullNameLength = function_exists('mb_strlen') ? mb_strlen($fullname, 'UTF-8') : strlen($fullname);
             if ($fullNameLength > 100) {
                 throw new Exception($isProvider ? 'Organization name must be no more than 100 characters' : 'First name and last name must total no more than 100 characters');
+            }
+            $phone = trim((string) ($data['phone'] ?? ''));
+            if ($phone !== '') {
+                $phoneDigits = preg_replace('/\D+/', '', $phone) ?? '';
+                if (strlen($phoneDigits) !== 11) {
+                    throw new Exception('Enter a valid 11-digit phone number');
+                }
             }
 
             $existing = $this->db->fetchOne(

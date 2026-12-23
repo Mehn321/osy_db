@@ -100,6 +100,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_provider']))
             if ($phone === '') {
                 throw new Exception('Phone number is required.');
             }
+            $phoneDigits = preg_replace('/\D+/', '', $phone) ?? '';
+            if (strlen($phoneDigits) !== 11) {
+                throw new Exception('Enter a valid 11-digit phone number.');
+            }
 
             $providerFiles = $_FILES['provider_document'] ?? [];
             $fileNames = $providerFiles['name'] ?? [];
@@ -328,7 +332,7 @@ if ($user->isLoggedIn()) {
                     <!-- Phone -->
                     <div class="space-y-2">
                         <label class="block text-sm font-bold text-slate-700">Mobile Number</label>
-                        <input type="tel" name="phone" value="<?php echo htmlspecialchars($phone); ?>" required class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="09XXXXXXXXX">
+                        <input type="tel" name="phone" value="<?php echo htmlspecialchars($phone); ?>" required inputmode="numeric" pattern="[0-9]{11}" maxlength="11" class="w-full bg-slate-100 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-blue-900 text-slate-900" placeholder="09XXXXXXXXX">
                     </div>
 
                     <!-- Password -->

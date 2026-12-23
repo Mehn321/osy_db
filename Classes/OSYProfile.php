@@ -479,6 +479,13 @@ class OSYProfile
         $profileInsertCompleted = false;
         try {
             $this->validateYouthAgeRange($data);
+            $phone = trim((string) ($data['phone'] ?? ''));
+            if ($phone !== '') {
+                $phoneDigits = preg_replace('/\D+/', '', $phone) ?? '';
+                if (strlen($phoneDigits) !== 11) {
+                    throw new Exception('Enter a valid 11-digit phone number.');
+                }
+            }
             if ($this->profileColumns !== []) {
                 foreach ([
                     'email',
@@ -745,6 +752,13 @@ class OSYProfile
             }
 
             $this->validateYouthAgeRange($data);
+            $phone = trim((string) ($data['phone'] ?? $currentProfile['phone'] ?? ''));
+            if ($phone !== '') {
+                $phoneDigits = preg_replace('/\D+/', '', $phone) ?? '';
+                if (strlen($phoneDigits) !== 11) {
+                    throw new Exception('Enter a valid 11-digit phone number.');
+                }
+            }
 
             $educationLevel = $data['education_level'] ?? $currentProfile['education_level'] ?? null;
             if ($this->isCollegeGraduate($educationLevel)) {

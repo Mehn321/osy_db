@@ -114,8 +114,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_profile'])) {
             $message = 'A valid email address is required.';
             $messageType = 'error';
             $isEditing = true;
-        } elseif ($phone === '' || strlen($phoneDigits) < 10 || strlen($phoneDigits) > 13) {
-            $message = 'Enter a valid mobile number with 10 to 13 digits.';
+        } elseif ($phone === '' || strlen($phoneDigits) !== 11) {
+            $message = 'Enter a valid 11-digit mobile number.';
             $messageType = 'error';
             $isEditing = true;
         } elseif ($submittedDateOfBirth === '') {
@@ -547,7 +547,7 @@ if ($isVerified) {
                             </div>
                             <div>
                                 <label class="<?php echo $labelClass; ?>">Phone <span class="text-rose-500">*</span></label>
-                                <input type="tel" name="phone" required maxlength="20" placeholder="09XXXXXXXXX" value="<?php echo htmlspecialchars($profile['phone'] ?? ''); ?>" class="<?php echo $inputClass; ?>">
+                                <input type="tel" name="phone" required inputmode="numeric" pattern="[0-9]{11}" maxlength="11" placeholder="09XXXXXXXXX" value="<?php echo htmlspecialchars($profile['phone'] ?? ''); ?>" class="<?php echo $inputClass; ?>">
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

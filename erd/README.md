@@ -19,18 +19,31 @@ folder are historical design artifacts and are not the live database source of t
 
 ---
 
-## 3-Piece Mermaid ERD (Optimized for Mermaid AI & Visual Tools)
+## 5-Piece Mermaid ERD (Optimized for Mermaid AI & Visual Tools)
 
-Because the database contains 20+ entities with rich relationships, the ERD is split into **3 modular, connected parts**:
+Because the database contains 20+ entities with rich relationships, the ERD is split into **5 modular, connected parts**:
 
 | File | Subsystem | Entities Included | Connectors |
 |------|-----------|-------------------|------------|
-| `youth_users.mmd` | **Part 1: Accounts & Youth Profiles** | `users`, `user_role_profiles`, `youth_profiles`, `youth_barangay_transfers`, security tables | Connectors to Parts 2 and 3 |
-| `opportunities_matching.mmd` | **Part 2: Opportunities & Matching** | `opportunities`, `opportunity_required_skills`, `youth_matches`, `matching_score_sync_queue` | Connectors to Parts 1 and 3 |
-| `communication_system.mmd` | **Part 3: Notifications & System** | `notifications`, `notification_reads`, `notification_templates`, `notification_groups`, `group_members`, `notification_group_users`, `attachments`, `push_notification_deliveries`, `push_subscriptions`, `audit_logs`, `ai_usage_log`, `system_settings` | Connectors to Parts 1 and 2 |
+| `accounts_security.mmd` | **Part 1: Accounts & Security** | `users`, `user_role_profiles`, trusted devices, 2FA codes, password history | Connector proxies to Parts 2, 3, 4, and 5 |
+| `youth_profiles.mmd` | **Part 2: Youth Profiles** | `osy_profiles`, `youth_barangay_transfers` | Connector proxies to Parts 1, 3, and 4 |
+| `opportunities_matching.mmd` | **Part 3: Opportunities & Matching** | `opportunities`, `opportunity_required_skills`, `youth_matches`, `matching_score_sync_queue` | Connectors to Parts 1 and 2 |
+| `notifications_communication.mmd` | **Part 4: Notifications & Communication** | `notifications`, notification reads/templates/groups, attachments, push subscriptions and deliveries | Connectors to Parts 1 and 2 |
+| `system_operations.mmd` | **Part 5: Audit, AI & System Operations** | `audit_logs`, `ai_usage_log`, `system_settings` | Connector to Part 1 |
+
+### Cross-Part Connector Map
+
+| Connector | Relationship |
+|-----------|--------------|
+| `A` | Accounts ↔ Youth Profiles (`users` ↔ `osy_profiles`) |
+| `B` | Accounts ↔ Opportunities (`users` ↔ `opportunities`) |
+| `C` | Accounts ↔ Notifications (`users` ↔ `notifications`) |
+| `D` | Accounts ↔ System Operations (`users` ↔ `audit_logs`) |
+| `E` | Youth Profiles ↔ Opportunities (`osy_profiles` ↔ `osy_matches`) |
+| `F` | Youth Profiles ↔ Notifications (`osy_profiles` ↔ `group_members`) |
 
 ### Complete / Unified Diagram
-- `youth_schema_connectors.mmd` — The entire database schema in one file showing all cross-subsystem connectors [A1-A3], [B1-B7], and [C1-C2].
+- `youth_schema_connectors.mmd` — The entire database schema in one file showing all cross-subsystem relationships. The split files use matched letter-only connector entities `A`–`F`; Mermaid renders each bare entity name as a box without an empty attribute block.
 
 ### Use Case Diagram
 - `use_case_diagram.mmd` — Updated behavioral use-case diagram for the current Youth, PESO, TESDA, SK Chairman, and LYDO workflows.

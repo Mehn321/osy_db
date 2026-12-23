@@ -940,7 +940,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
-                        <input type="tel" name="phone" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
+                        <input type="tel" name="phone" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" class="w-full bg-slate-100 dark:bg-slate-700 border-none rounded-xl py-2.5 px-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white">
                     </div>
                 </div>
 
