@@ -101,8 +101,8 @@ define('DB_SSL_VERIFY_SERVER_CERT', filter_var(
     FILTER_NULL_ON_FAILURE
 ) ?? ((strpos(DB_HOST, 'aivencloud.com') !== false) ? false : true));
 
-// Persistent database connection to eliminate repeated TLS/TCP handshakes across HTTP requests
-$defaultPersistent = (strpos(DB_HOST, 'aivencloud.com') !== false) ? 'true' : 'false';
+// Persistent database connection disabled by default so crashed/aborted requests never leave uncommitted transactions open
+$defaultPersistent = 'false';
 define('DB_PERSISTENT', filter_var(
     getConfiguredValue('DB_PERSISTENT', $localConfig['db']['persistent'] ?? $defaultPersistent),
     FILTER_VALIDATE_BOOLEAN

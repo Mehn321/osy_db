@@ -92,7 +92,7 @@ function ensureUserNameColumns(Database $database): void
 function ensureApplicationSchemaUpdated(Database $database, bool $force = false): void
 {
     $schemaLockFile = dirname(__DIR__) . '/.schema_upgraded';
-    $schemaVersion = '9';
+    $schemaVersion = '11';
     if (
         !$force
         && file_exists($schemaLockFile)
@@ -246,6 +246,23 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
                 `requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (`work_key`),
                 KEY `idx_matching_sync_requested` (`requested_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        $database->execute(
+            "CREATE TABLE IF NOT EXISTS `push_subscriptions` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `user_id` int(11) NOT NULL,
+                `endpoint` varchar(500) NOT NULL,
+                `p256dh` varchar(255) NOT NULL,
+                `auth` varchar(255) NOT NULL,
+                `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `updated_at` datetime DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uniq_push_user_endpoint` (`user_id`, `endpoint`(255)),
+                KEY `idx_push_user` (`user_id`),
+                CONSTRAINT `fk_push_subscriptions_user`
+                    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
 
@@ -482,6 +499,20 @@ function ensureApplicationSchemaUpdated(Database $database, bool $force = false)
         $reasonColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'deactivation_reason'");
         if (!$reasonColumn) {
             $database->execute("ALTER TABLE `osy_profiles` ADD COLUMN `deactivation_reason` TEXT DEFAULT NULL");
+        }
+
+        $eligibilityColumn = $database->fetchOne("SHOW COLUMNS FROM `osy_profiles` LIKE 'eligibility_status'");
+        if (!$eligibilityColumn) {
+            $database->execute("ALTER TABLE `osy_profiles` ADD COLUMN `eligibility_status` VARCHAR(40) NOT NULL DEFAULT 'Eligible' AFTER `engagement_status`");
+            $database->execute(
+                "UPDATE `osy_profiles`
+                 SET `eligibility_status` = CASE
+                     WHEN `date_of_birth` IS NOT NULL AND `date_of_birth` <= DATE_SUB(CURDATE(), INTERVAL 31 YEAR)
+                         THEN 'Youth Eligibility Ended'
+                     ELSE 'Eligible'
+                 END
+                 WHERE `date_of_birth` IS NOT NULL"
+            );
         }
 
         // KK Survey schema: civil_status VARCHAR and new columns

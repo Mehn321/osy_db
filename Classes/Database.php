@@ -26,6 +26,7 @@ class Database
     private float $connectionTimeMs = 0.0;
     private float $queryTimeMs = 0.0;
     private int $queryCount = 0;
+    private bool $inTransaction = false;
 
     public function __construct($host = null, $user = null, $pass = null, $dbname = null, $port = null, $charset = 'utf8mb4', $socket = null, $sslMode = null, $sslCa = null, $sslCert = null, $sslKey = null, $sslVerifyServerCert = null)
     {
@@ -149,6 +150,16 @@ class Database
             throw new Exception("Error loading character set: " . $this->conn->error);
         }
 
+        // Ensure recycled persistent connections never inherit an uncommitted transaction.
+        if (defined('DB_PERSISTENT') && DB_PERSISTENT) {
+            try {
+                @$this->conn->rollback();
+                @$this->conn->autocommit(true);
+            } catch (Throwable $e) {
+                // Ignore cleanup errors on fresh connections
+            }
+        }
+
         if ($connectStartedAt !== null) {
             $this->connectionTimeMs = round((microtime(true) - $connectStartedAt) * 1000, 2);
         }
@@ -268,7 +279,11 @@ class Database
      */
     public function beginTransaction()
     {
-        return $this->conn->begin_transaction();
+        $started = $this->conn->begin_transaction();
+        if ($started) {
+            $this->inTransaction = true;
+        }
+        return $started;
     }
 
     /**
@@ -276,7 +291,11 @@ class Database
      */
     public function commit()
     {
-        return $this->conn->commit();
+        $committed = $this->conn->commit();
+        if ($committed) {
+            $this->inTransaction = false;
+        }
+        return $committed;
     }
 
     /**
@@ -284,7 +303,9 @@ class Database
      */
     public function rollback()
     {
-        return $this->conn->rollback();
+        $rolledBack = $this->conn->rollback();
+        $this->inTransaction = false;
+        return $rolledBack;
     }
 
     /**
@@ -301,7 +322,17 @@ class Database
     public function close()
     {
         if ($this->conn) {
+            if ($this->inTransaction) {
+                try {
+                    @$this->conn->rollback();
+                    @$this->conn->autocommit(true);
+                } catch (Throwable $e) {
+                    // Ignore rollback errors during shutdown
+                }
+                $this->inTransaction = false;
+            }
             $this->conn->close();
+            $this->conn = null;
         }
     }
 

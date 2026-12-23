@@ -1255,7 +1255,7 @@ class OSYProfile
     /**
      * Permanently delete a rejected youth registration and its account data.
      */
-    public function deleteRejectedYouthRegistration(int $profileId, int $userId): array
+    public function deleteRejectedYouthRegistration(int $profileId, ?int $userId = null): array
     {
         try {
             $profile = $this->db->fetchOne(
@@ -1270,17 +1270,26 @@ class OSYProfile
             if (!$profile) {
                 throw new Exception('Youth profile not found.');
             }
-            if ((int) ($profile['created_by'] ?? 0) !== $userId) {
+
+            $linkedUserId = !empty($profile['created_by']) ? (int) $profile['created_by'] : 0;
+            if ($userId !== null && $userId > 0 && $linkedUserId > 0 && $linkedUserId !== $userId) {
                 throw new Exception('The youth account is not linked to this profile.');
             }
+            $targetUserId = $linkedUserId > 0 ? $linkedUserId : (int) ($userId ?? 0);
 
-            $user = $this->db->fetchOne(
-                "SELECT id, role FROM users WHERE id = ? LIMIT 1",
-                [$userId],
-                'i'
-            );
-            if (!$user || ($user['role'] ?? '') !== 'youth') {
-                throw new Exception('Youth account not found.');
+            $deleteUserAccount = false;
+            if ($targetUserId > 0) {
+                $user = $this->db->fetchOne(
+                    "SELECT id, role FROM users WHERE id = ? LIMIT 1",
+                    [$targetUserId],
+                    'i'
+                );
+                if ($user) {
+                    if (($user['role'] ?? '') !== 'youth') {
+                        throw new Exception('Only youth accounts can be deleted via verification rejection.');
+                    }
+                    $deleteUserAccount = true;
+                }
             }
 
             $uploadPaths = [];
@@ -1290,7 +1299,7 @@ class OSYProfile
                 'identity_document_path',
                 'certificate_document_path'
             ] as $column) {
-                foreach ($this->decodeDocumentPaths($profile[$column] ?? null) as $path) {
+                foreach ($this->getDocumentPaths($profile[$column] ?? null) as $path) {
                     $uploadPaths[] = $path;
                 }
             }
@@ -1309,78 +1318,92 @@ class OSYProfile
                 ['osy_id', 'profile_id', 'youth_id'],
                 $profileId
             );
+            $this->deleteRowsForExistingColumns(
+                'osy_profile_contact_archive',
+                ['osy_id', 'profile_id', 'osy_profile_id'],
+                $profileId
+            );
 
-            $this->deleteRowsForExistingColumns(
-                'notification_reads',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'push_notification_deliveries',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'push_subscriptions',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'user_role_profiles',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'user_remember_tokens',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'user_2fa_codes',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'user_password_history',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'user_security_settings',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'user_trusted_devices',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'user_login_events',
-                ['user_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'notifications',
-                ['recipient_id'],
-                $userId
-            );
-            $this->deleteRowsForExistingColumns(
-                'messages',
-                ['sender_id', 'recipient_id'],
-                $userId
-            );
+            if ($deleteUserAccount) {
+                $this->deleteRowsForExistingColumns(
+                    'notification_group_users',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'notification_reads',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'push_notification_deliveries',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'push_subscriptions',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'user_role_profiles',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'user_remember_tokens',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'user_2fa_codes',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'user_password_history',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'user_security_settings',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'user_trusted_devices',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'user_login_events',
+                    ['user_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'notifications',
+                    ['recipient_id'],
+                    $targetUserId
+                );
+                $this->deleteRowsForExistingColumns(
+                    'messages',
+                    ['sender_id', 'recipient_id'],
+                    $targetUserId
+                );
+            }
 
             $this->db->execute(
                 "DELETE FROM {$this->table} WHERE id = ?",
                 [$profileId],
                 'i'
             );
-            $this->db->execute(
-                "DELETE FROM users WHERE id = ? AND role = 'youth'",
-                [$userId],
-                'i'
-            );
+            if ($deleteUserAccount) {
+                $this->db->execute(
+                    "DELETE FROM users WHERE id = ? AND role = 'youth'",
+                    [$targetUserId],
+                    'i'
+                );
+            }
 
             $this->db->commit();
 

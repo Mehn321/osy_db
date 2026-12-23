@@ -98,9 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
 
         if ($result['success']) {
             $profile = $osyProfile->getById($profileId);
+            $linkedUserId = ($profile && !empty($profile['linked_user_id'])) ? (int) $profile['linked_user_id'] : 0;
 
-            if ($profile && !empty($profile['linked_user_id'])) {
-                $userId = $profile['linked_user_id'];
+            if ($linkedUserId > 0) {
+                $userId = $linkedUserId;
 
                 // Bug 4 fix: set user status based on action and CHECK the result
                 if ($action === 'Verified') {
@@ -111,69 +112,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_youth'])) {
                     $newUserStatus = 'Action Required'; // returned for correction, allow login to fix & resubmit
                 }
 
-                $updateResult = $database->execute(
+                $database->execute(
                     "UPDATE users SET status = ? WHERE id = ?",
                     [$newUserStatus, $userId],
                     "si"
                 );
 
-                if (!$updateResult) {
-                    $message = 'Profile status was updated, but the user account status could not be updated. Please contact a system administrator.';
-                    $messageType = 'error';
+                // Send notification to the youth with appropriate message
+                if ($action === 'Verified') {
+                    $notifTitle   = 'Registration Approved ✅';
+                    $notifBody    = 'Your youth registration has been approved by your SK Chairman. You can now log in and access job opportunities and training programs.';
+                } elseif ($action === 'Rejected') {
+                    $notifTitle   = 'Registration Rejected ❌';
+                    $notifBody    = 'Your youth registration has been rejected by your SK Chairman.'
+                        . ($remark ? ' Reason: ' . $remark : '')
+                        . ' You may re-register with a new account or contact your SK Chairman for further guidance.';
                 } else {
-                    // Send notification to the youth with appropriate message
-                    if ($action === 'Verified') {
-                        $notifTitle   = 'Registration Approved ✅';
-                        $notifBody    = 'Your youth registration has been approved by your SK Chairman. You can now log in and access job opportunities and training programs.';
-                    } elseif ($action === 'Rejected') {
-                        $notifTitle   = 'Registration Rejected ❌';
-                        $notifBody    = 'Your youth registration has been rejected by your SK Chairman.'
-                            . ($remark ? ' Reason: ' . $remark : '')
-                            . ' You may re-register with a new account or contact your SK Chairman for further guidance.';
-                    } else {
-                        $notifTitle   = 'Registration Needs Correction ⚠️';
-                        $notifBody    = 'Your youth registration needs corrections before it can be approved.'
-                            . ($remark ? ' Reason: ' . $remark : ' Please review and update your profile.');
-                    }
+                    $notifTitle   = 'Registration Needs Correction ⚠️';
+                    $notifBody    = 'Your youth registration needs corrections before it can be approved.'
+                        . ($remark ? ' Reason: ' . $remark : ' Please review and update your profile.');
+                }
 
-                    $notification->sendToUser($userId, $notifTitle, $notifBody, 'System');
-                    if ($remark !== '') {
-                        $smsService = new SmsService($database);
-                        $emailService = new EmailService($database);
-                        if (!empty($profile['phone'])) {
-                            $smsResult = $smsService->send($profile['phone'], $remark, $notifTitle);
-                            if (empty($smsResult['success'])) {
-                                error_log('Youth verification SMS failed: ' . ($smsResult['message'] ?? 'unknown error'));
-                            }
-                        }
-                        if (!empty($profile['email'])) {
-                            $emailResult = $emailService->send(
-                                $profile['email'],
-                                $notifTitle,
-                                '<p>' . htmlspecialchars($notifBody) . '</p>'
-                            );
-                            if (empty($emailResult['success'])) {
-                                error_log('Youth verification email failed: ' . ($emailResult['message'] ?? 'unknown error'));
-                            }
+                $notification->sendToUser($userId, $notifTitle, $notifBody, 'System');
+                if ($remark !== '') {
+                    $smsService = new SmsService($database);
+                    $emailService = new EmailService($database);
+                    if (!empty($profile['phone'])) {
+                        $smsResult = $smsService->send($profile['phone'], $remark, $notifTitle);
+                        if (empty($smsResult['success'])) {
+                            error_log('Youth verification SMS failed: ' . ($smsResult['message'] ?? 'unknown error'));
                         }
                     }
-
-                    if ($action === 'Rejected') {
-                        $deleteResult = $osyProfile->deleteRejectedYouthRegistration($profileId, $userId);
-                        if (!$deleteResult['success']) {
-                            $message = 'The rejected youth account could not be deleted completely: ' . $deleteResult['message'];
-                            $messageType = 'error';
-                        } else {
-                            $message = 'Youth profile and account have been permanently deleted.';
-                            $messageType = 'success';
+                    if (!empty($profile['email'])) {
+                        $emailResult = $emailService->send(
+                            $profile['email'],
+                            $notifTitle,
+                            '<p>' . htmlspecialchars($notifBody) . '</p>'
+                        );
+                        if (empty($emailResult['success'])) {
+                            error_log('Youth verification email failed: ' . ($emailResult['message'] ?? 'unknown error'));
                         }
-                    }
-                    if ($action !== 'Rejected') {
-                        $actionLabel = $action === 'Verified' ? 'approved' : 'returned for correction';
-                        $message = 'Youth profile has been ' . $actionLabel . '.';
-                        $messageType = 'success';
                     }
                 }
+            }
+
+            if ($action === 'Rejected') {
+                $deleteResult = $osyProfile->deleteRejectedYouthRegistration($profileId, $linkedUserId > 0 ? $linkedUserId : null);
+                if (!$deleteResult['success']) {
+                    $message = 'The rejected youth account could not be deleted completely: ' . $deleteResult['message'];
+                    $messageType = 'error';
+                } else {
+                    $message = 'Youth profile and account have been permanently deleted.';
+                    $messageType = 'success';
+                }
+            } else {
+                $actionLabel = $action === 'Verified' ? 'approved' : 'returned for correction';
+                $message = 'Youth profile has been ' . $actionLabel . '.';
+                $messageType = 'success';
             }
 
             $auditLog->logAction(

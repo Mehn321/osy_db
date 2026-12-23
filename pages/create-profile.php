@@ -9,7 +9,8 @@ requireRole(['lydo', 'sk_chairman']);
 
 $message = '';
 $messageType = '';
-$profileType = in_array($_GET['type'] ?? 'OSY', ['OSY', 'Regular'], true) ? $_GET['type'] : 'OSY';
+$requestedType = $_GET['type'] ?? 'OSY';
+$profileType = in_array($requestedType, ['OSY', 'Regular'], true) ? $requestedType : 'OSY';
 $ref = new Reference($database);
 
 $draftProfile = [
