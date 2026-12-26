@@ -1,0 +1,49 @@
+%% Part 5: Audit, AI, and System Operations
+%% Youth-oriented logical labels; physical schema-name mappings are in README.md.
+%% Each letter marks one distinct cross-part relationship and is matched in both diagrams.
+erDiagram
+    direction LR
+
+    ai_usage_log {
+        int id PK
+        varchar endpoint
+        varchar model
+        int prompt_tokens
+        int response_tokens
+        int total_tokens
+        int http_status
+        boolean success
+        datetime created_at
+    }
+
+    audit_logs {
+        int id PK
+        int actor_id FK
+        varchar actor_role
+        varchar action
+        varchar target_type
+        int target_id
+        text metadata
+        datetime created_at
+    }
+
+    Q
+
+    system_settings {
+        int id PK
+        varchar setting_key UK
+        text setting_value
+        datetime updated_at
+    }
+
+    system_references {
+        int id PK
+        varchar category
+        varchar value
+        boolean is_active
+        datetime created_at
+    }
+
+    audit_logs }o--o| Q : "actor"
+
+    classDef default fill:#FFFFFF,stroke:#000000,color:#000000

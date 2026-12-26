@@ -123,7 +123,7 @@ erDiagram
         varchar purok
         int govt_id_type_reference_id FK
         varchar govt_id_number
-        varchar reason_for_not_in_school
+        text education_participation_reason
         int engagement_status_reference_id FK
         int eligibility_status_reference_id FK
         int occupation_reference_id FK
@@ -427,7 +427,6 @@ erDiagram
     roles ||--o{ users : "assigned to"
     users ||--o| user_role_profiles : "has role details"
     users ||--o| provider_profiles : "has provider details"
-    users ||--o{ users : "creates"
     users o|--o{ youth_profiles : "creates"
     users o|--o{ youth_profiles : "approves"
     users ||--o{ youth_barangay_transfers : "requests"
@@ -492,3 +491,4 @@ erDiagram
     delivery_channels ||--o{ notification_template_channels : "is enabled for"
     notification_groups ||--o{ notification_group_youth_members : "contains youth"
     notification_groups ||--o{ notification_group_users : "contains users"
+    classDef default fill:#FFFFFF,stroke:#000000,color:#000000

@@ -19,14 +19,58 @@ $basePath = $basePath === '/' ? '' : $basePath;
 
 $isAjaxRequest = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
     || stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false;
+$isAjaxPost = $isAjaxRequest && (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST');
+$ajaxResponseSent = false;
+
+$sendAjaxJson = static function (array $payload, int $statusCode = 200) use (&$ajaxResponseSent): void {
+    $ajaxResponseSent = true;
+    while (ob_get_level() > 0) {
+        $buffered = trim((string) ob_get_clean());
+        if ($buffered !== '') {
+            error_log('youth-signup.php suppressed unexpected output before JSON: ' . substr($buffered, 0, 500));
+        }
+    }
+    if (!headers_sent()) {
+        http_response_code($statusCode);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    echo json_encode($payload);
+    exit;
+};
+
+if ($isAjaxPost) {
+    if (ob_get_level() === 0) {
+        ob_start();
+    }
+    register_shutdown_function(static function () use (&$ajaxResponseSent): void {
+        if ($ajaxResponseSent) {
+            return;
+        }
+        $lastError = error_get_last();
+        $fatalTypes = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR];
+        if ($lastError && in_array($lastError['type'] ?? 0, $fatalTypes, true)) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            if (!headers_sent()) {
+                http_response_code(500);
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            $msg = 'Server error during registration: ' . ($lastError['message'] ?? 'Fatal error');
+            echo json_encode([
+                'success' => false,
+                'errors' => [$msg],
+                'fieldErrors' => ['_form' => [$msg]],
+            ]);
+        }
+    });
+}
 
 // A youth who is completing contact verification may return to edit the submitted signup.
 if (isset($_SESSION['user_id']) && empty($_SESSION['contact_verification_required'])) {
     $dashboardUrl = (rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') === '/' ? '' : rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\')) . '/dashboard.php';
     if ($isAjaxRequest) {
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => true, 'redirect' => $dashboardUrl]);
-        exit;
+        $sendAjaxJson(['success' => true, 'redirect' => $dashboardUrl]);
     }
     header('Location: ' . $dashboardUrl);
     exit;
@@ -188,15 +232,12 @@ if ($isEditingPendingSignup) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
     $sizeError = 'The uploaded files exceed the maximum allowed size. Please upload smaller files and try again.';
     if ($isAjaxRequest) {
-        http_response_code(413);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode([
+        $sendAjaxJson([
             'success' => false,
             'errors' => [$sizeError],
             'fieldErrors' => ['_documents' => [$sizeError]],
             'formNonce' => getFormNonce(),
-        ]);
-        exit;
+        ], 413);
     }
     $errors[] = $sizeError;
     $fieldErrors['_documents'][] = $sizeError;
@@ -683,9 +724,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     if (empty($verificationResult['success'])) {
                         $_SESSION['signup_verification_start_error'] = $verificationResult['message'];
                         if ($isAjaxRequest) {
-                            header('Content-Type: application/json; charset=utf-8');
-                            echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
-                            exit;
+                            $sendAjaxJson(['success' => true, 'redirect' => 'verify-signup.php']);
                         }
                         header('Location: verify-signup.php');
                         exit;
@@ -702,17 +741,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                         unset($_SESSION['pending_signup_verification']);
                         session_write_close();
                         if ($isAjaxRequest) {
-                            header('Content-Type: application/json; charset=utf-8');
-                            echo json_encode(['success' => true, 'redirect' => 'dashboard.php']);
-                            exit;
+                            $sendAjaxJson(['success' => true, 'redirect' => 'dashboard.php']);
                         }
                         header('Location: dashboard.php');
                         exit;
                     } else {
                         if ($isAjaxRequest) {
-                            header('Content-Type: application/json; charset=utf-8');
-                            echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
-                            exit;
+                            $sendAjaxJson(['success' => true, 'redirect' => 'verify-signup.php']);
                         }
                         header('Location: verify-signup.php');
                         exit;
@@ -845,9 +880,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     if ((int) ($_SESSION['pending_signup_verification']['user_id'] ?? 0) === (int) $userId) {
                         $_SESSION['signup_verification_start_error'] = $verificationResult['message'];
                         if ($isAjaxRequest) {
-                            header('Content-Type: application/json; charset=utf-8');
-                            echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
-                            exit;
+                            $sendAjaxJson(['success' => true, 'redirect' => 'verify-signup.php']);
                         }
                         header('Location: verify-signup.php');
                         exit;
@@ -856,9 +889,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
                     $fieldErrors['_form'][] = end($errors);
                 } else {
                     if ($isAjaxRequest) {
-                        header('Content-Type: application/json; charset=utf-8');
-                        echo json_encode(['success' => true, 'redirect' => 'verify-signup.php']);
-                        exit;
+                        $sendAjaxJson(['success' => true, 'redirect' => 'verify-signup.php']);
                     }
                     header('Location: verify-signup.php');
                     exit;
@@ -913,15 +944,22 @@ if (!empty($errors)) {
 }
 
 if ($isAjaxRequest && !empty($errors)) {
-    http_response_code(422);
-    header('Content-Type: application/json; charset=utf-8');
-    echo json_encode([
+    $sendAjaxJson([
         'success' => false,
         'errors' => $errors,
         'fieldErrors' => $fieldErrors,
         'formNonce' => getFormNonce(),
-    ]);
-    exit;
+    ], 422);
+}
+
+if ($isAjaxPost) {
+    $fallbackError = 'Your registration request could not be processed (missing form submission data). Please refresh the page and try again.';
+    $sendAjaxJson([
+        'success' => false,
+        'errors' => [$fallbackError],
+        'fieldErrors' => ['_form' => [$fallbackError]],
+        'formNonce' => getFormNonce(),
+    ], 400);
 }
 ?>
 
@@ -2146,6 +2184,9 @@ if ($isAjaxRequest && !empty($errors)) {
                         return;
                     }
 
+                    activeErrors.delete('_form');
+                    renderSummary();
+
                     signupForm.dataset.submitting = 'true';
                     if (submitButton) {
                         submitButton.disabled = true;
@@ -2166,19 +2207,37 @@ if ($isAjaxRequest && !empty($errors)) {
                                 window.location.assign(response.url);
                                 return;
                             }
-                            throw new Error(`Unexpected server response (${response.status})`);
+                            const cleanedSnippet = rawText
+                                .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                                .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                                .replace(/<[^>]+>/g, ' ')
+                                .replace(/\s+/g, ' ')
+                                .trim()
+                                .slice(0, 220);
+                            const statusLabel = response.status
+                                ? `HTTP ${response.status}${response.statusText ? ' ' + response.statusText : ''}`
+                                : 'Invalid response';
+                            throw new Error(
+                                cleanedSnippet
+                                    ? `Server returned an unexpected response (${statusLabel}): ${cleanedSnippet}`
+                                    : `Server returned an empty or invalid response (${statusLabel}).`
+                            );
                         }
                         if (result.formNonce) signupForm.elements.form_nonce.value = result.formNonce;
                         if (result.success && result.redirect) {
                             window.location.assign(result.redirect);
                             return;
                         }
-                        if (result.fieldErrors) {
+                        if (result.fieldErrors && Object.keys(result.fieldErrors).length > 0) {
                             Object.entries(result.fieldErrors).forEach(([fieldName, messages]) => {
                                 messages.forEach((message) => addFieldError(fieldName, message));
                             });
+                        } else if (Array.isArray(result.errors) && result.errors.length > 0) {
+                            result.errors.forEach((message) => addFieldError('_form', message));
+                        } else if (result.message) {
+                            addFieldError('_form', result.message);
                         } else {
-                            addFieldError('_form', 'We could not submit your registration. Please try again.');
+                            addFieldError('_form', `Registration failed (HTTP ${response.status || 'error'}). Please review your details and try again.`);
                         }
                         const firstInvalid = signupForm.querySelector('[aria-invalid="true"]');
                         if (firstInvalid) {
@@ -2188,7 +2247,22 @@ if ($isAjaxRequest && !empty($errors)) {
                             summary.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }
                     } catch (error) {
-                        addFieldError('_form', 'Unable to submit your registration right now. Check your connection and try again.');
+                        let specificMessage;
+                        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                            specificMessage = 'You appear to be offline. Please check your internet connection and try again.';
+                        } else if (error && error.name === 'AbortError') {
+                            specificMessage = 'The registration request timed out before the server responded. Please try again.';
+                        } else if (error instanceof TypeError) {
+                            specificMessage = `Could not reach the server (${error.message || 'network error'}). Please make sure the server is running and try again.`;
+                        } else if (error && error.message) {
+                            specificMessage = error.message;
+                        } else {
+                            specificMessage = 'An unexpected error occurred while submitting your registration. Please try again.';
+                        }
+                        addFieldError('_form', specificMessage);
+                        if (summary) {
+                            summary.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
                     } finally {
                         delete signupForm.dataset.submitting;
                         if (submitButton) {

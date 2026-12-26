@@ -1,0 +1,104 @@
+%% Part 2: Youth Profiles and Transfers
+%% Youth-oriented logical labels; physical schema-name mappings are in README.md.
+%% Each letter marks one distinct cross-part relationship and is matched in both diagrams.
+erDiagram
+    direction LR
+
+    youth_barangay_transfers {
+        int id PK
+        int youth_profile_id FK
+        varchar from_barangay
+        varchar to_barangay
+        enum status
+        text request_remark
+        text review_remark
+        int requested_by FK
+        int reviewed_by FK
+        datetime requested_at
+        datetime reviewed_at
+    }
+
+    A
+    B
+    C
+    D
+
+    youth_profiles {
+        int id PK
+        string profile_type
+        varchar first_name
+        varchar middle_name
+        varchar last_name
+        varchar suffix
+        varchar email
+        varchar phone
+        int age
+        enum gender
+        varchar civil_status
+        date date_of_birth
+        varchar education_level
+        varchar occupation
+        varchar course
+        int experience_years
+        varchar preferred_employment_type
+        text certificates
+        varchar barangay
+        int barangay_id
+        varchar municipality
+        varchar province
+        varchar region
+        varchar purok
+        text address
+        varchar primary_skill
+        text skills
+        text interests
+        varchar govt_id_type
+        varchar govt_id_number
+        varchar govt_id_image
+        text education_participation_reason
+        varchar engagement_status
+        varchar eligibility_status
+        varchar status
+        text deactivation_reason
+        enum registration_status
+        enum verification_status
+        text verification_remark
+        varchar youth_age_group
+        varchar youth_classification
+        text specific_needs
+        varchar work_status
+        varchar is_sk_voter
+        varchar is_national_voter
+        varchar attended_kk_assembly
+        varchar kk_assembly_attendance_count
+        varchar kk_assembly_absence_reason
+        varchar voted_last_sk_election
+        varchar image_path
+        boolean consent_accepted
+        boolean data_privacy_accepted
+        boolean document_consent_accepted
+        boolean matching_consent_accepted
+        boolean notification_consent_accepted
+        boolean minor_consent_accepted
+        datetime consent_recorded_at
+        text identity_document_path
+        text certificate_document_path
+        int approved_by FK
+        datetime approved_at
+        int created_by FK
+        datetime created_at
+        datetime updated_at
+    }
+
+    R
+    S
+
+    A o|--o{ youth_profiles : "created by"
+    B o|--o{ youth_profiles : "approved by"
+    C ||--o{ youth_barangay_transfers : "requested by"
+    D o|--o{ youth_barangay_transfers : "reviewed by"
+    youth_barangay_transfers }o--|| youth_profiles : "belongs to profile"
+    youth_profiles ||--o{ R : "has matches"
+    youth_profiles ||--o{ S : "has group memberships"
+
+    classDef default fill:#FFFFFF,stroke:#000000,color:#000000

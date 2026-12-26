@@ -1,0 +1,144 @@
+%% Part 1: Accounts and Security
+%% Youth-oriented logical labels; physical schema-name mappings are in README.md.
+%% Each letter marks one distinct cross-part relationship and is matched in both diagrams.
+erDiagram
+    direction LR
+
+    user_password_history {
+        int id PK
+        int user_id FK
+        varchar password_hash
+        datetime created_at
+    }
+
+    login_attempts {
+        char attempt_key PK
+        tinyint failed_attempts
+        datetime locked_until
+        datetime updated_at
+    }
+
+    user_trusted_devices {
+        int id PK
+        int user_id FK
+        varchar token_hash
+        varchar device_label
+        varchar ip_address
+        datetime created_at
+        datetime last_used_at
+        datetime expires_at
+    }
+
+    user_2fa_codes {
+        int id PK
+        int user_id FK
+        enum channel
+        enum purpose
+        varchar otp_hash
+        datetime expires_at
+        int attempts
+        datetime consumed_at
+        datetime created_at
+    }
+
+    A
+    B
+    C
+    D
+    E
+    F
+    G
+    H
+
+    users {
+        int id PK
+        varchar username UK
+        varchar email UK
+        varchar phone
+        varchar password
+        varchar first_name
+        varchar last_name
+        varchar fullname
+        varchar image_path
+        varchar role
+        boolean is_active
+        enum status
+        varchar barangay
+        enum provider_type
+        varchar official_provider_key UK
+        text provider_document_path
+        boolean temp_password_required
+        text approval_remark
+        int created_by FK
+        datetime last_login
+        datetime created_at
+        datetime updated_at
+    }
+
+    user_role_profiles {
+        int user_id PK,FK
+        varchar role
+        varchar job_title
+        varchar department
+        varchar office_location
+        text bio
+        varchar official_position
+        date term_start
+        date term_end
+        varchar office_contact
+        varchar organization_name
+        varchar industry
+        varchar organization_address
+        varchar website
+        text hiring_focus
+        varchar accreditation
+        text training_specializations
+        datetime updated_at
+    }
+
+    user_remember_tokens {
+        int id PK
+        int user_id FK
+        char selector UK
+        varchar validator_hash
+        datetime expires_at
+        datetime created_at
+        datetime last_used_at
+    }
+
+    I
+
+    J
+    K
+
+    L
+    M
+    N
+    O
+    P
+    Q
+
+    users ||--o| user_role_profiles : "has role details"
+    user_password_history }o--|| users : "belongs to"
+    user_remember_tokens }o--|| users : "remembers"
+    user_trusted_devices }o--|| users : "trusts"
+    user_2fa_codes }o--|| users : "authenticates"
+    A }o--o| users : "creates youth profiles"
+    users o|--o{ B : "approves youth profiles"
+    C }o--|| users : "requests transfers"
+    users o|--o{ D : "reviews transfers"
+    E }o--o| users : "creates opportunities"
+    users o|--o{ F : "provides opportunities"
+    G }o--o| users : "creates notifications"
+    users o|--o{ H : "receives specific notifications"
+    I }o--|| users : "reads notifications"
+    users o|--o{ J : "creates notification templates"
+    K }o--|| users : "creates notification groups"
+    users ||--o{ L : "joins notification groups"
+    M }o--|| users : "owns push subscriptions"
+    users ||--o{ N : "receives push deliveries"
+    O }o--|| users : "uploads attachments"
+    users o|--o{ P : "receives attachments"
+    Q }o--o| users : "is recorded as audit actor"
+
+    classDef default fill:#FFFFFF,stroke:#000000,color:#000000

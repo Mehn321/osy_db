@@ -1,0 +1,113 @@
+%% Part 4: Notifications and Communication
+%% Youth-oriented logical labels; physical schema-name mappings are in README.md.
+%% Each letter marks one distinct cross-part relationship and is matched in both diagrams.
+erDiagram
+    direction LR
+
+    S
+    notification_groups {
+        int id PK
+        varchar name
+        int created_by FK
+        datetime created_at
+    }
+
+    group_members {
+        int group_id PK,FK
+        int youth_profile_id PK,FK
+    }
+
+    notification_group_users {
+        int group_id PK,FK
+        int user_id PK,FK
+    }
+
+    notification_templates {
+        int id PK
+        varchar name UK
+        varchar subject
+        text body
+        enum type
+        int created_by FK
+        datetime created_at
+        datetime updated_at
+    }
+
+    push_subscriptions {
+        int id PK
+        int user_id FK
+        text endpoint
+        varchar p256dh
+        varchar auth
+        datetime created_at
+        datetime updated_at
+    }
+
+    G
+    H
+    I
+    J
+    K
+    L
+    M
+    N
+    O
+    P
+    notifications {
+        int id PK
+        varchar title
+        text message
+        enum type
+        enum recipient_type
+        int recipient_id FK
+        enum status
+        int created_by FK
+        datetime created_at
+    }
+
+    notification_reads {
+        int id PK
+        int notification_id FK
+        int user_id FK
+        datetime read_at
+    }
+
+    push_notification_deliveries {
+        int notification_id PK,FK
+        int user_id FK
+        enum status
+        datetime updated_at
+    }
+
+    attachments {
+        int id PK
+        enum entity_type
+        int entity_id FK
+        varchar original_name
+        varchar stored_name
+        varchar mime_type
+        int file_size
+        int uploaded_by FK
+        int recipient_user_id FK
+        char share_token
+        datetime created_at
+    }
+
+    G o|--o{ notifications : "created by"
+    H o|--o{ notifications : "specific recipient"
+    I ||--o{ notification_reads : "reader"
+    notification_templates }o--o| J : "created by"
+    notification_groups }o--|| K : "created by"
+    notification_group_users }o--|| L : "member user"
+    push_subscriptions }o--|| M : "belongs to user"
+    N ||--o{ push_notification_deliveries : "recipient"
+    O ||--o{ attachments : "uploader"
+    P o|--o{ attachments : "recipient"
+    notifications ||--o{ notification_reads : "has"
+    notifications ||--o{ push_notification_deliveries : "has"
+    notifications ||--o{ attachments : "has"
+    notification_groups ||--o{ group_members : "contains"
+    notification_groups ||--o{ notification_group_users : "contains"
+    S ||--o{ group_members : "profile membership"
+
+    classDef default fill:#FFFFFF,stroke:#000000,color:#000000

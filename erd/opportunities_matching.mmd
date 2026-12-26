@@ -1,27 +1,50 @@
-%% Part 2: Opportunities and Matching
-%% Logical names correspond to live Aiven MySQL tables and columns.
+%% Part 3: Opportunities and Matching
+%% Youth-oriented logical labels; physical schema-name mappings are in README.md.
+%% Each letter marks one distinct cross-part relationship and is matched in both diagrams.
 erDiagram
-    direction TB
+    direction LR
 
-    users {
+    opportunity_required_skills {
         int id PK
-        enum role
-        enum status
-        varchar official_provider_key
+        int opportunity_id FK
+        varchar skill
+        enum importance_level
+        datetime created_at
     }
 
-    youth_profiles {
-        int id PK
-        enum profile_type
-        varchar eligibility_status
-        enum verification_status
+    matching_score_sync_queue {
+        varchar work_key PK
+        bigint generation
+        datetime requested_at
     }
 
+    ai_semantic_synonyms {
+        int id PK
+        varchar term_a
+        varchar term_b
+        varchar category
+        enum source
+        float confidence
+        datetime created_at
+    }
+
+    E
+    F
     opportunities {
         int id PK
         varchar title
         varchar type
+        varchar employment_type
+        varchar work_schedule
+        varchar experience_req
+        varchar training_provider
+        decimal tuition_fee
+        varchar duration
+        varchar modality
         varchar location
+        varchar compensation
+        text benefits
+        varchar certification
         varchar education_level
         varchar course
         int experience_years
@@ -33,33 +56,30 @@ erDiagram
         enum status
         int created_by FK
         int provider_id FK
+        datetime created_at
+        datetime updated_at
     }
 
-    opportunity_required_skills {
-        int id PK
-        int opportunity_id FK
-        varchar skill
-        enum importance_level
-    }
-
+    R
     youth_matches {
         int id PK
         int youth_profile_id FK
         int opportunity_id FK
         int match_score
+        varchar semantic_status
+        text score_breakdown
         boolean is_application
         enum status
         text notes
         text ai_insight
+        datetime created_at
+        datetime updated_at
     }
 
-    matching_score_sync_queue {
-        varchar work_key PK
-        bigint generation
-        datetime requested_at
-    }
-
-    users ||--o{ opportunities : "creates or owns"
-    opportunities ||--o{ opportunity_required_skills : "requires"
+    E o|--o{ opportunities : "created by"
+    F o|--o{ opportunities : "provided by"
+    opportunity_required_skills }o--|| opportunities : "belongs to opportunity"
     opportunities ||--o{ youth_matches : "has"
-    youth_profiles ||--o{ youth_matches : "has"
+    R ||--o{ youth_matches : "has matches"
+
+    classDef default fill:#FFFFFF,stroke:#000000,color:#000000
